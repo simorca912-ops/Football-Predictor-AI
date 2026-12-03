@@ -1,0 +1,970 @@
+import type {
+  AbsenceImpactSummary,
+  CorrectScorePrediction,
+  FullTimeMatrixProbs,
+  HalfTimeTeamStats,
+  HtFtCode,
+  HtFtCombinationProb,
+  HtFtMatrixSummary,
+  HtFtOutcomeSymbol,
+  LineupVerification,
+  MatchRecord,
+  PlayerAvailabilityStatus,
+  PoissonPrediction,
+  SplitStats,
+  VerifiedPlayerStatus,
+} from './types.ts';
+
+function factorial(n: number): number {
+  let res = 1;
+  for (let i = 2; i <= n; i++) res *= i;
+  return res;
+}
+
+export function poissonPmf(k: number, lambda: number): number {
+  if (lambda <= 0) return k === 0 ? 1 : 0;
+  return (Math.exp(-lambda) * Math.pow(lambda, k)) / factorial(k);
+}
+
+export function statusToArabicLabel(status: PlayerAvailabilityStatus): string {
+  switch (status) {
+    case 'confirmed_injury':
+      return 'إصابة حالية مؤكدة';
+    case 'suspended':
+      return 'غياب بسبب الإيقاف';
+    case 'old_injury_unknown':
+      return 'إصابة قديمة غير معروفة الحالة';
+    case 'returned_to_play':
+      return 'لاعب عاد للمشاركة';
+    case 'available':
+      return 'لاعب متاح';
+    case 'doubtful':
+      return 'شكوك';
+    case 'insufficient_data':
+    default:
+      return 'بيانات غير كافية';
+  }
+}
+
+export interface SinglePlayerImpactResult {
+  attDelta: number;
+  defDelta: number;
+  formulaNote: string;
+}
+
+export function computePlayerHypotheticalMultipliers(p: {
+  impactRole: VerifiedPlayerStatus['impactRole'];
+  seasonAttackShare: number | null;
+  seasonDefenseMinuteShare: number | null;
+  recentMatchesAnalyzed: number;
+  recentStartsInLast5: number;
+}): SinglePlayerImpactResult {
+  const ATTACK_UNREPLACED_RATIO = 0.5;
+  const DEFENSE_UNREPLACED_RATIO = 0.35;
+
+  let attDelta = 0;
+  let defDelta = 0;
+  const formulaParts: string[] = [];
+
+  if (p.impactRole === 'attack' || p.impactRole === 'both') {
+    if (p.seasonAttackShare !== null && p.seasonAttackShare > 0) {
+      attDelta = p.seasonAttackShare * ATTACK_UNREPLACED_RATIO;
+      formulaParts.push(
+        `هجوم: حصة فعلية ${(p.seasonAttackShare * 100).toFixed(1)}% × 0.50 (فجوة البديل) = -${(attDelta * 100).toFixed(1)}%`
+      );
+    } else if (p.recentMatchesAnalyzed > 0 && p.recentStartsInLast5 > 0) {
+      const startRate = p.recentStartsInLast5 / p.recentMatchesAnalyzed;
+      const posWeight = p.impactRole === 'attack' ? 0.22 : 0.12;
+      attDelta = startRate * posWeight * ATTACK_UNREPLACED_RATIO;
+      formulaParts.push(
+        `هجوم: مشاركة أساسية (${p.recentStartsInLast5}/${p.recentMatchesAnalyzed}) × وزن المركز (${(posWeight * 100).toFixed(0)}%) × 0.50 = -${(attDelta * 100).toFixed(1)}%`
+      );
+    }
+  }
+
+  if (p.impactRole === 'defense' || p.impactRole === 'both') {
+    if (p.seasonDefenseMinuteShare !== null && p.seasonDefenseMinuteShare > 0) {
+      const roleScale = p.impactRole === 'defense' ? 1.0 : 0.45;
+      defDelta = p.seasonDefenseMinuteShare * roleScale * DEFENSE_UNREPLACED_RATIO;
+      formulaParts.push(
+        `دفاع: حصة دقائق ${(p.seasonDefenseMinuteShare * 100).toFixed(1)}%${roleScale < 1 ? ' × 0.45 (وسط)' : ''} × 0.35 (فجوة البديل) = +${(defDelta * 100).toFixed(1)}%`
+      );
+    } else if (p.recentMatchesAnalyzed > 0 && p.recentStartsInLast5 > 0) {
+      const startRate = p.recentStartsInLast5 / p.recentMatchesAnalyzed;
+      const posWeight = p.impactRole === 'defense' ? 0.2 : 0.1;
+      defDelta = startRate * posWeight * DEFENSE_UNREPLACED_RATIO;
+      formulaParts.push(
+        `دفاع: مشاركة أساسية (${p.recentStartsInLast5}/${p.recentMatchesAnalyzed}) × وزن المركز (${(posWeight * 100).toFixed(0)}%) × 0.35 = +${(defDelta * 100).toFixed(1)}%`
+      );
+    }
+  }
+
+  attDelta = Math.min(0.12, attDelta);
+  defDelta = Math.min(0.12, defDelta);
+
+  return {
+    attDelta,
+    defDelta,
+    formulaNote:
+      formulaParts.join(' | ') ||
+      'مساهمة اللاعب في دقائق/إحصاءات الموسم محدودة جداً أو غير متوفرة رقمياً، لذا بقي الأثر الرياضي محايداً (0%).',
+  };
+}
+
+export function computeAbsenceImpact(params: {
+  verified: boolean;
+  verificationStatusText: string;
+  verifiedPlayers: VerifiedPlayerStatus[];
+  historicalAndReturnedPlayers?: VerifiedPlayerStatus[];
+  officialLineup: LineupVerification;
+}): AbsenceImpactSummary {
+  const {
+    verified,
+    verificationStatusText,
+    verifiedPlayers,
+    historicalAndReturnedPlayers = [],
+    officialLineup,
+  } = params;
+
+  const calculationMethodTitle =
+    'منهجية الحساب الرياضي لتأثير الغيابات على الهجوم والدفاع';
+
+  let oldInjuryUnknownCount = 0;
+  let returnedToPlayCount = 0;
+  for (const hp of historicalAndReturnedPlayers) {
+    if (hp.finalStatus === 'old_injury_unknown') oldInjuryUnknownCount++;
+    else if (hp.finalStatus === 'returned_to_play') returnedToPlayCount++;
+  }
+
+  if (!verified) {
+    return {
+      verified: false,
+      verificationStatusText,
+      confirmedOutCount: 0,
+      suspendedCount: 0,
+      doubtfulCount: 0,
+      insufficientDataCount: 0,
+      oldInjuryUnknownCount,
+      returnedToPlayCount,
+      conflictCount: 0,
+      attackMultiplier: 1.0,
+      defenseMultiplier: 1.0,
+      summaryText:
+        'بيانات غير كافية — لم تتوفر أخبار حديثة أو نتائج فعلية كافية على مستوى الفريق والموسم الحالي، لذلك لم يُعدّل نموذج Poisson.',
+      calculationMethodTitle,
+      calculationMethodology: [
+        'لم تُطبّق أي نسب تعديل على الهجوم (×1.000) أو الدفاع (×1.000) لعدم توفر نتائج فعلية مسترجعة حديثاً.',
+      ],
+      keyAbsencesImpactNotes: [],
+    };
+  }
+
+  let confirmedOutCount = 0;
+  let suspendedCount = 0;
+  let doubtfulCount = 0;
+  let insufficientDataCount = 0;
+  let conflictCount = 0;
+
+  let attackFactorProduct = 1.0;
+  let defenseFactorProduct = 1.0;
+  const notes: string[] = [];
+  const methodology: string[] = [
+    'التعديل الهجومي: يساوي حصة اللاعب الفعلية من خطورة الفريق الهجومية (xG + xA أو الأهداف والتمريرات أو نسبة المشاركة أساسياً × وزن المركز الهجومي) مضروبةً في معامل عدم التعويض الكامل للبديل (0.50).',
+    'التعديل الدفاعي: يساوي حصة اللاعب الفعلية من دقائق خط الدفاع وحراسة المرمى (أو نسبة مشاركته أساسياً في مركز دفاعي) مضروبةً في معامل الفجوة الدفاعية للبديل (0.35).',
+    'شروط التطبيق الصارمة: لا يُعدّل نموذج Poisson إلا للاعب المؤثر (أساسي أو صاحب دقائق مؤثرة) المسجل في قائمة الموسم الحالي، وبوجود خبر حديث موثق من مصدرين مستقلين على الأقل دون أي تعارض أو عودة للتدريبات.',
+  ];
+
+  // Replacement attenuation constants (non-zero substitute coverage):
+  // Attack replacement misses ~50% of absent starter's marginal threat; defense replacement covers ~65% (35% net gap).
+  const ATTACK_UNREPLACED_RATIO = 0.5;
+  const DEFENSE_UNREPLACED_RATIO = 0.35;
+
+  const mathematicallyPenalizedNames: string[] = [];
+
+  for (const p of verifiedPlayers) {
+    if (p.hasConflict) conflictCount++;
+    if (p.finalStatus === 'confirmed_injury') confirmedOutCount++;
+    else if (p.finalStatus === 'suspended') suspendedCount++;
+    else if (p.finalStatus === 'doubtful') doubtfulCount++;
+    else if (p.finalStatus === 'insufficient_data') insufficientDataCount++;
+    else if (p.finalStatus === 'old_injury_unknown') oldInjuryUnknownCount++;
+    else if (p.finalStatus === 'returned_to_play') returnedToPlayCount++;
+
+    p.attackDeltaPct = 0;
+    p.defenseDeltaPct = 0;
+    p.impactFormulaNote = null;
+
+    const eligibleForMath =
+      !p.hasConflict &&
+      p.corroboratedByMultipleSources &&
+      p.isKeyPlayer &&
+      p.rosterVerified &&
+      p.isRecentForMatch &&
+      (p.finalStatus === 'confirmed_injury' || p.finalStatus === 'suspended');
+
+    if (!eligibleForMath) {
+      if (p.finalStatus === 'old_injury_unknown') {
+        p.impactFormulaNote =
+          'إصابة قديمة غير معروفة الحالة — استُبعدت من الغيابات الحالية ومن حسابات نموذج بواسون.';
+      } else if (p.finalStatus === 'returned_to_play') {
+        p.impactFormulaNote =
+          'لاعب عاد للمشاركة أو للتشكيلة بعد تاريخ الخبر — استُبعد من الغيابات الحالية.';
+      } else if (p.hasConflict) {
+        p.impactFormulaNote =
+          'لم يُعدّل نموذج بواسون لوجود تعارض أو شكوك بين المصادر.';
+      } else if (
+        (p.finalStatus === 'confirmed_injury' || p.finalStatus === 'suspended') &&
+        !p.corroboratedByMultipleSources
+      ) {
+        p.impactFormulaNote =
+          'لم يُعدّل نموذج بواسون لأن الغياب مرصود من مصدر واحد فقط دون تأكيد ثانٍ مستقل.';
+      } else if (
+        (p.finalStatus === 'confirmed_injury' || p.finalStatus === 'suspended') &&
+        !p.isKeyPlayer
+      ) {
+        p.impactFormulaNote =
+          'اللاعب غير مؤثر إحصائياً في التشكيلة الأساسية (دقائق محدودة جداً) — بقي أثر بواسون محايداً.';
+      } else if (p.finalStatus === 'doubtful' || p.finalStatus === 'insufficient_data') {
+        p.impactFormulaNote =
+          'لم يُحسب له أي تأثير في نموذج بواسون لعدم وجود أدلة حديثة مؤكدة من مصدرين مستقلين.';
+      }
+      continue;
+    }
+
+    const singleImpact = computePlayerHypotheticalMultipliers(p);
+
+    if (singleImpact.attDelta > 0.002 || singleImpact.defDelta > 0.002) {
+      p.attackDeltaPct = Number((-singleImpact.attDelta * 100).toFixed(1));
+      p.defenseDeltaPct = Number((singleImpact.defDelta * 100).toFixed(1));
+      p.impactFormulaNote = singleImpact.formulaNote;
+
+      attackFactorProduct *= 1 - singleImpact.attDelta;
+      defenseFactorProduct *= 1 + singleImpact.defDelta;
+      mathematicallyPenalizedNames.push(p.playerName.toLowerCase());
+      notes.push(`${p.playerName} (${p.finalStatusLabel}): ${singleImpact.formulaNote}`);
+    } else {
+      p.impactFormulaNote =
+        'مساهمة اللاعب في دقائق/إحصاءات الموسم محدودة جداً أو غير متوفرة رقمياً، لذا بقي الأثر الرياضي محايداً (0%).';
+    }
+  }
+
+  // Official upcoming lineup vs previous match starters (only when official upcoming XI is confirmed!)
+  // Exclude any player already mathematically penalized above so no player's absence is deducted twice.
+  if (
+    officialLineup.officialConfirmed &&
+    officialLineup.missingPreviousStarters.length > 0 &&
+    officialLineup.starters.length >= 11
+  ) {
+    const normalizeP = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const penalizedNorms = mathematicallyPenalizedNames.map(normalizeP);
+    const unpenalizedMissing = officialLineup.missingPreviousStarters.filter((name) => {
+      const n = normalizeP(name);
+      return !penalizedNorms.some((pn) => pn === n || (pn.length >= 4 && n.includes(pn)) || (n.length >= 4 && pn.includes(n)));
+    });
+    if (unpenalizedMissing.length > 0) {
+      const ratioMissing = Math.min(3, unpenalizedMissing.length) / 11;
+      const lineupAttShift = ratioMissing * 0.18;
+      attackFactorProduct *= 1 - lineupAttShift;
+      notes.push(
+        `التشكيلة الرسمية المؤكدة: غياب ${unpenalizedMissing.length}/11 من أساسيي آخر مباراة (${unpenalizedMissing.slice(0, 3).join('، ')}) ← تعديل تماسك هجومي (-${(lineupAttShift * 100).toFixed(1)}% محسوب من نسبة التغيير ${unpenalizedMissing.length}/11 × 0.18)`
+      );
+    }
+  }
+
+  const attackMultiplier = Number(Math.max(0.82, Math.min(1.0, attackFactorProduct)).toFixed(3));
+  const defenseMultiplier = Number(Math.max(1.0, Math.min(1.2, defenseFactorProduct)).toFixed(3));
+
+  const hasMathChange = attackMultiplier !== 1.0 || defenseMultiplier !== 1.0;
+
+  let summaryText =
+    'لم تثبت غيابات حديثة مؤثرة تعدّل القوة الهجومية أو الدفاعية — لم يُعدّل نموذج Poisson.';
+  if (hasMathChange) {
+    summaryText = `تعديل رياضي مبرر: معامل الهجوم ×${attackMultiplier.toFixed(3)} · معامل استقبال الأهداف ×${defenseMultiplier.toFixed(3)}`;
+  } else if (insufficientDataCount > 0 || conflictCount > 0 || doubtfulCount > 0) {
+    summaryText =
+      'لا توجد غيابات مؤكدة من مصدرين مستقلين — الحالات المرصودة إما قيد الشك أو ذات بيانات غير كافية، لذا لم يُعدّل نموذج Poisson.';
+  }
+
+  return {
+    verified: true,
+    verificationStatusText,
+    confirmedOutCount,
+    suspendedCount,
+    doubtfulCount,
+    insufficientDataCount,
+    oldInjuryUnknownCount,
+    returnedToPlayCount,
+    conflictCount,
+    attackMultiplier,
+    defenseMultiplier,
+    summaryText,
+    calculationMethodTitle,
+    calculationMethodology: methodology,
+    keyAbsencesImpactNotes: notes,
+  };
+}
+
+export function computeSplitStats(matches: MatchRecord[]): SplitStats {
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  let goalsFor = 0;
+  let goalsAgainst = 0;
+  let cleanSheets = 0;
+
+  for (const m of matches) {
+    if (m.result === 'W') wins++;
+    else if (m.result === 'D') draws++;
+    else losses++;
+    goalsFor += m.goalsFor;
+    goalsAgainst += m.goalsAgainst;
+    if (m.goalsAgainst === 0) cleanSheets++;
+  }
+
+  const played = matches.length;
+  return {
+    played,
+    wins,
+    draws,
+    losses,
+    goalsFor,
+    goalsAgainst,
+    avgGoalsFor: played > 0 ? Number((goalsFor / played).toFixed(2)) : null,
+    avgGoalsAgainst: played > 0 ? Number((goalsAgainst / played).toFixed(2)) : null,
+    cleanSheets,
+  };
+}
+
+export interface StrengthInput {
+  last5Matches: MatchRecord[];
+  venueMatchesLast5: MatchRecord[];
+  seasonVenueSplit: SplitStats | null;
+  leagueAvgScoredForVenue: number;
+  leagueAvgConcededForVenue: number;
+  congestionPenaltyFactor: number;
+}
+
+export function computeTeamStrengths(input: StrengthInput): {
+  attackStrength: number;
+  defenseStrength: number;
+  opponentQualityScore: number | null;
+  opponentQualityLabel: string;
+} {
+  const {
+    last5Matches,
+    venueMatchesLast5,
+    seasonVenueSplit,
+    leagueAvgScoredForVenue,
+    leagueAvgConcededForVenue,
+    congestionPenaltyFactor,
+  } = input;
+
+  let weightSum = 0;
+  let weightedGF = 0;
+  let weightedGA = 0;
+  let oppPpgSum = 0;
+  let oppPpgCount = 0;
+
+  const recencyBase = [0.75, 0.85, 0.95, 1.1, 1.25];
+  const n = last5Matches.length;
+
+  last5Matches.forEach((m, idx) => {
+    const recencyW = n <= 5 ? recencyBase[Math.max(0, 5 - n + idx)] : 1;
+    let oppFactorAttack = 1.0;
+    let oppFactorDefense = 1.0;
+    if (m.opponentPPG !== null && Number.isFinite(m.opponentPPG)) {
+      oppPpgSum += m.opponentPPG;
+      oppPpgCount++;
+      const normalized = Math.max(0.75, Math.min(1.25, m.opponentPPG / 1.35));
+      oppFactorAttack = 0.85 + 0.15 * normalized;
+      oppFactorDefense = 1.15 - 0.15 * normalized;
+    }
+
+    weightedGF += m.goalsFor * recencyW * oppFactorAttack;
+    weightedGA += m.goalsAgainst * recencyW * oppFactorDefense;
+    weightSum += recencyW;
+  });
+
+  const recentAvgGF = weightSum > 0 ? weightedGF / weightSum : leagueAvgScoredForVenue;
+  const recentAvgGA = weightSum > 0 ? weightedGA / weightSum : leagueAvgConcededForVenue;
+
+  let venueAvgGF = recentAvgGF;
+  let venueAvgGA = recentAvgGA;
+
+  const recentVenuePlayed = venueMatchesLast5.length;
+  const recentVenueGF =
+    recentVenuePlayed > 0
+      ? venueMatchesLast5.reduce((s, m) => s + m.goalsFor, 0) / recentVenuePlayed
+      : null;
+  const recentVenueGA =
+    recentVenuePlayed > 0
+      ? venueMatchesLast5.reduce((s, m) => s + m.goalsAgainst, 0) / recentVenuePlayed
+      : null;
+
+  if (
+    seasonVenueSplit &&
+    seasonVenueSplit.played >= 3 &&
+    seasonVenueSplit.avgGoalsFor !== null &&
+    seasonVenueSplit.avgGoalsAgainst !== null
+  ) {
+    if (recentVenueGF !== null && recentVenueGA !== null) {
+      venueAvgGF = 0.65 * seasonVenueSplit.avgGoalsFor + 0.35 * recentVenueGF;
+      venueAvgGA = 0.65 * seasonVenueSplit.avgGoalsAgainst + 0.35 * recentVenueGA;
+    } else {
+      venueAvgGF = seasonVenueSplit.avgGoalsFor;
+      venueAvgGA = seasonVenueSplit.avgGoalsAgainst;
+    }
+  } else if (recentVenueGF !== null && recentVenueGA !== null) {
+    venueAvgGF = recentVenueGF;
+    venueAvgGA = recentVenueGA;
+  }
+
+  const blendedGF = 0.55 * recentAvgGF + 0.45 * venueAvgGF;
+  const blendedGA = 0.55 * recentAvgGA + 0.45 * venueAvgGA;
+
+  const baseScored = Math.max(0.6, leagueAvgScoredForVenue);
+  const baseConceded = Math.max(0.6, leagueAvgConcededForVenue);
+
+  const rawAttack = (blendedGF / baseScored) * congestionPenaltyFactor;
+  const rawDefense = (blendedGA / baseConceded) / Math.max(0.9, congestionPenaltyFactor);
+
+  const attackStrength = Number(Math.max(0.45, Math.min(2.15, 0.85 * rawAttack + 0.15)).toFixed(3));
+  const defenseStrength = Number(Math.max(0.45, Math.min(2.15, 0.85 * rawDefense + 0.15)).toFixed(3));
+
+  const opponentQualityScore = oppPpgCount > 0 ? Number((oppPpgSum / oppPpgCount).toFixed(2)) : null;
+  let opponentQualityLabel = 'غير متاح';
+  if (opponentQualityScore !== null) {
+    if (opponentQualityScore >= 1.75) opponentQualityLabel = 'منافسون أقوياء جداً';
+    else if (opponentQualityScore >= 1.35) opponentQualityLabel = 'منافسون متوسطون إلى أقوياء';
+    else if (opponentQualityScore >= 1.0) opponentQualityLabel = 'منافسون متوسطون';
+    else opponentQualityLabel = 'منافسون من النصف السفلي';
+  }
+
+  return {
+    attackStrength,
+    defenseStrength,
+    opponentQualityScore,
+    opponentQualityLabel,
+  };
+}
+
+export function buildUnifiedPoissonMatrix(
+  lambdaHome: number,
+  lambdaAway: number,
+  maxGoals = 14
+): {
+  markets: FullTimeMatrixProbs;
+  topCorrectScores: CorrectScorePrediction[];
+} {
+  let homeWin = 0;
+  let draw = 0;
+  let awayWin = 0;
+  let over15 = 0;
+  let over25 = 0;
+  let over35 = 0;
+  let homeScore1Plus = 0;
+  let awayScore1Plus = 0;
+  let homeZeroGoals = 0;
+  let awayZeroGoals = 0;
+  let bttsYes = 0;
+  let homeOver15 = 0;
+  let awayOver15 = 0;
+  let totalMass = 0;
+  let expectedGoalsSum = 0;
+
+  const scoreProbs: CorrectScorePrediction[] = [];
+
+  for (let h = 0; h <= maxGoals; h++) {
+    const ph = poissonPmf(h, lambdaHome);
+    for (let a = 0; a <= maxGoals; a++) {
+      const pa = poissonPmf(a, lambdaAway);
+      const p = ph * pa;
+      totalMass += p;
+      expectedGoalsSum += (h + a) * p;
+
+      if (h > a) homeWin += p;
+      else if (h === a) draw += p;
+      else awayWin += p;
+
+      const totalGoals = h + a;
+      if (totalGoals >= 2) over15 += p;
+      if (totalGoals >= 3) over25 += p;
+      if (totalGoals >= 4) over35 += p;
+
+      if (h === 0) homeZeroGoals += p;
+      if (a === 0) awayZeroGoals += p;
+      if (h >= 1) homeScore1Plus += p;
+      if (a >= 1) awayScore1Plus += p;
+      if (h >= 1 && a >= 1) bttsYes += p;
+      if (h >= 2) homeOver15 += p;
+      if (a >= 2) awayOver15 += p;
+
+      scoreProbs.push({ homeGoals: h, awayGoals: a, probability: p });
+    }
+  }
+
+  const norm = totalMass > 0 ? totalMass : 1;
+  const toPct = (val: number) => Number(((val / norm) * 100).toFixed(1));
+
+  const homeWinProb = toPct(homeWin);
+  const drawProb = toPct(draw);
+  const awayWinProb = Number(Math.max(0, 100 - homeWinProb - drawProb).toFixed(1));
+
+  const over15Prob = toPct(over15);
+  const under15Prob = Number(Math.max(0, 100 - over15Prob).toFixed(1));
+
+  const over25Prob = toPct(over25);
+  const under25Prob = Number(Math.max(0, 100 - over25Prob).toFixed(1));
+
+  const over35Prob = toPct(over35);
+  const under35Prob = Number(Math.max(0, 100 - over35Prob).toFixed(1));
+
+  const bttsYesProb = toPct(bttsYes);
+  const bttsNoProb = Number(Math.max(0, 100 - bttsYesProb).toFixed(1));
+
+  const homeScore1PlusProb = toPct(homeScore1Plus);
+  const awayScore1PlusProb = toPct(awayScore1Plus);
+  const homeZeroGoalsProb = toPct(homeZeroGoals);
+  const awayZeroGoalsProb = toPct(awayZeroGoals);
+
+  const homeOver15Prob = toPct(homeOver15);
+  const homeUnder15Prob = Number(Math.max(0, 100 - homeOver15Prob).toFixed(1));
+
+  const awayOver15Prob = toPct(awayOver15);
+  const awayUnder15Prob = Number(Math.max(0, 100 - awayOver15Prob).toFixed(1));
+
+  scoreProbs.sort((x, y) => y.probability - x.probability);
+  const topCorrectScores = scoreProbs.slice(0, 5).map((s) => ({
+    homeGoals: s.homeGoals,
+    awayGoals: s.awayGoals,
+    probability: Number(((s.probability / norm) * 100).toFixed(1)),
+  }));
+  const top5CorrectScoresSumPct = Number(
+    topCorrectScores.reduce((sum, s) => sum + s.probability, 0).toFixed(1)
+  );
+
+  const rawMatrixMassPct = Number((Math.min(1, totalMass) * 100).toFixed(2));
+  const truncationResidualPct = Number(Math.max(0, 100 - rawMatrixMassPct).toFixed(2));
+  const expectedTotalGoals = Number((expectedGoalsSum / norm).toFixed(2));
+
+  return {
+    markets: {
+      maxGoalsGrid: maxGoals,
+      rawMatrixMassPct,
+      truncationResidualPct,
+      homeWinProb,
+      drawProb,
+      awayWinProb,
+      over15Prob,
+      under15Prob,
+      over25Prob,
+      under25Prob,
+      over35Prob,
+      under35Prob,
+      bttsYesProb,
+      bttsNoProb,
+      homeScore1PlusProb,
+      awayScore1PlusProb,
+      homeOver15Prob,
+      homeUnder15Prob,
+      awayOver15Prob,
+      awayUnder15Prob,
+      top5CorrectScoresSumPct,
+      expectedTotalGoals,
+      homeZeroGoalsProb,
+      awayZeroGoalsProb,
+    },
+    topCorrectScores,
+  };
+}
+
+export function calculatePoissonPrediction(params: {
+  homeAttackStrength: number;
+  homeDefenseStrength: number;
+  awayAttackStrength: number;
+  awayDefenseStrength: number;
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+}): PoissonPrediction {
+  const {
+    homeAttackStrength,
+    homeDefenseStrength,
+    awayAttackStrength,
+    awayDefenseStrength,
+    leagueAvgHomeGoals,
+    leagueAvgAwayGoals,
+    usedLeagueBaselineFallback,
+  } = params;
+
+  const rawLambdaHome = homeAttackStrength * awayDefenseStrength * leagueAvgHomeGoals;
+  const rawLambdaAway = awayAttackStrength * homeDefenseStrength * leagueAvgAwayGoals;
+
+  const lambdaHome = Number(Math.max(0.25, Math.min(4.2, rawLambdaHome)).toFixed(2));
+  const lambdaAway = Number(Math.max(0.25, Math.min(4.2, rawLambdaAway)).toFixed(2));
+
+  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
+
+  return {
+    lambdaHome,
+    lambdaAway,
+    homeWinProb: markets.homeWinProb,
+    drawProb: markets.drawProb,
+    awayWinProb: markets.awayWinProb,
+    over15Prob: markets.over15Prob,
+    over25Prob: markets.over25Prob,
+    under35Prob: markets.under35Prob,
+    bttsYesProb: markets.bttsYesProb,
+    bttsNoProb: markets.bttsNoProb,
+    topCorrectScores,
+    leagueAvgHomeGoals: Number(leagueAvgHomeGoals.toFixed(2)),
+    leagueAvgAwayGoals: Number(leagueAvgAwayGoals.toFixed(2)),
+    usedLeagueBaselineFallback,
+    unifiedMarkets: markets,
+  };
+}
+
+const HT_FT_ORDER: HtFtCode[] = [
+  '1/1',
+  '1/X',
+  '1/2',
+  'X/1',
+  'X/X',
+  'X/2',
+  '2/1',
+  '2/X',
+  '2/2',
+];
+
+function getHtFtLabels(
+  code: HtFtCode,
+  homeNameAr: string,
+  awayNameAr: string
+): { labelAr: string; descriptionAr: string } {
+  switch (code) {
+    case '1/1':
+      return {
+        labelAr: `${homeNameAr} / ${homeNameAr}`,
+        descriptionAr: `فوز ${homeNameAr} في الشوط الأول ونهاية المباراة`,
+      };
+    case '1/X':
+      return {
+        labelAr: `${homeNameAr} / تعادل`,
+        descriptionAr: `تقدم ${homeNameAr} في الشوط الأول ثم تعادل في النهاية`,
+      };
+    case '1/2':
+      return {
+        labelAr: `${homeNameAr} / ${awayNameAr}`,
+        descriptionAr: `تقدم ${homeNameAr} في الشوط الأول ثم ريمونتادا وفوز ${awayNameAr}`,
+      };
+    case 'X/1':
+      return {
+        labelAr: `تعادل / ${homeNameAr}`,
+        descriptionAr: `تعادل في الشوط الأول ثم فوز ${homeNameAr} في النهاية`,
+      };
+    case 'X/X':
+      return {
+        labelAr: 'تعادل / تعادل',
+        descriptionAr: 'تعادل في الشوط الأول وتعادل في نهاية المباراة',
+      };
+    case 'X/2':
+      return {
+        labelAr: `تعادل / ${awayNameAr}`,
+        descriptionAr: `تعادل في الشوط الأول ثم فوز ${awayNameAr} في النهاية`,
+      };
+    case '2/1':
+      return {
+        labelAr: `${awayNameAr} / ${homeNameAr}`,
+        descriptionAr: `تقدم ${awayNameAr} في الشوط الأول ثم ريمونتادا وفوز ${homeNameAr}`,
+      };
+    case '2/X':
+      return {
+        labelAr: `${awayNameAr} / تعادل`,
+        descriptionAr: `تقدم ${awayNameAr} في الشوط الأول ثم تعادل في النهاية`,
+      };
+    case '2/2':
+      return {
+        labelAr: `${awayNameAr} / ${awayNameAr}`,
+        descriptionAr: `فوز ${awayNameAr} في الشوط الأول ونهاية المباراة`,
+      };
+  }
+}
+
+function normalizeProbabilitiesTo100(rawValues: number[]): number[] {
+  const sumRaw = rawValues.reduce((acc, v) => acc + v, 0);
+  const norm = sumRaw > 0 ? sumRaw : 1;
+  const pcts = rawValues.map((v) => Number(((v / norm) * 100).toFixed(1)));
+  const currentSum = pcts.reduce((acc, v) => acc + v, 0);
+  const diff = Number((100 - currentSum).toFixed(1));
+  if (diff !== 0 && pcts.length > 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < pcts.length; i++) {
+      if (pcts[i] > pcts[maxIdx]) maxIdx = i;
+    }
+    pcts[maxIdx] = Number(Math.max(0, pcts[maxIdx] + diff).toFixed(1));
+  }
+  return pcts;
+}
+
+export function buildHtFtPoissonMatrix(params: {
+  lambdaHome1H: number;
+  lambdaAway1H: number;
+  lambdaHome2H: number;
+  lambdaAway2H: number;
+  homeNameAr: string;
+  awayNameAr: string;
+  maxHalfGoals?: number;
+}): HtFtMatrixSummary {
+  if (
+    !Number.isFinite(params.lambdaHome1H) ||
+    !Number.isFinite(params.lambdaAway1H) ||
+    !Number.isFinite(params.lambdaHome2H) ||
+    !Number.isFinite(params.lambdaAway2H)
+  ) {
+    throw new Error(
+      'قيم الأهداف المتوقعة للشوطين الأول والثاني غير صالحة (NaN/Infinity) لحساب مصفوفة بواسون.'
+    );
+  }
+
+  const maxG = params.maxHalfGoals ?? 8;
+  const lH1 = Number(Math.max(0.08, Math.min(2.6, params.lambdaHome1H)).toFixed(2));
+  const lA1 = Number(Math.max(0.08, Math.min(2.6, params.lambdaAway1H)).toFixed(2));
+  const lH2 = Number(Math.max(0.08, Math.min(2.8, params.lambdaHome2H)).toFixed(2));
+  const lA2 = Number(Math.max(0.08, Math.min(2.8, params.lambdaAway2H)).toFixed(2));
+
+  const ph1 = Array.from({ length: maxG + 1 }, (_, k) => poissonPmf(k, lH1));
+  const pa1 = Array.from({ length: maxG + 1 }, (_, k) => poissonPmf(k, lA1));
+  const ph2 = Array.from({ length: maxG + 1 }, (_, k) => poissonPmf(k, lH2));
+  const pa2 = Array.from({ length: maxG + 1 }, (_, k) => poissonPmf(k, lA2));
+
+  const counts: Record<HtFtCode, number> = {
+    '1/1': 0,
+    '1/X': 0,
+    '1/2': 0,
+    'X/1': 0,
+    'X/X': 0,
+    'X/2': 0,
+    '2/1': 0,
+    '2/X': 0,
+    '2/2': 0,
+  };
+
+  for (let h1 = 0; h1 <= maxG; h1++) {
+    for (let a1 = 0; a1 <= maxG; a1++) {
+      const p1H = ph1[h1] * pa1[a1];
+      if (p1H < 1e-12) continue;
+      const htSym: HtFtOutcomeSymbol = h1 > a1 ? '1' : h1 === a1 ? 'X' : '2';
+
+      for (let h2 = 0; h2 <= maxG; h2++) {
+        for (let a2 = 0; a2 <= maxG; a2++) {
+          const p = p1H * ph2[h2] * pa2[a2];
+          const ftH = h1 + h2;
+          const ftA = a1 + a2;
+          const ftSym: HtFtOutcomeSymbol = ftH > ftA ? '1' : ftH === ftA ? 'X' : '2';
+          const code = `${htSym}/${ftSym}` as HtFtCode;
+          counts[code] += p;
+        }
+      }
+    }
+  }
+
+  const rawArray = HT_FT_ORDER.map((c) => counts[c]);
+  const normalizedArray = normalizeProbabilitiesTo100(rawArray);
+
+  const combinations: HtFtCombinationProb[] = HT_FT_ORDER.map((code, idx) => {
+    const [htResult, ftResult] = code.split('/') as [HtFtOutcomeSymbol, HtFtOutcomeSymbol];
+    const { labelAr, descriptionAr } = getHtFtLabels(
+      code,
+      params.homeNameAr,
+      params.awayNameAr
+    );
+    return {
+      code,
+      htResult,
+      ftResult,
+      labelAr,
+      descriptionAr,
+      probabilityPct: normalizedArray[idx],
+    };
+  });
+
+  const htHome = Number(
+    (
+      combinations[0].probabilityPct +
+      combinations[1].probabilityPct +
+      combinations[2].probabilityPct
+    ).toFixed(1)
+  );
+  const htDraw = Number(
+    (
+      combinations[3].probabilityPct +
+      combinations[4].probabilityPct +
+      combinations[5].probabilityPct
+    ).toFixed(1)
+  );
+  const htAway = Number(
+    (
+      combinations[6].probabilityPct +
+      combinations[7].probabilityPct +
+      combinations[8].probabilityPct
+    ).toFixed(1)
+  );
+
+  const ftHome = Number(
+    (
+      combinations[0].probabilityPct +
+      combinations[3].probabilityPct +
+      combinations[6].probabilityPct
+    ).toFixed(1)
+  );
+  const ftDraw = Number(
+    (
+      combinations[1].probabilityPct +
+      combinations[4].probabilityPct +
+      combinations[7].probabilityPct
+    ).toFixed(1)
+  );
+  const ftAway = Number(
+    (
+      combinations[2].probabilityPct +
+      combinations[5].probabilityPct +
+      combinations[8].probabilityPct
+    ).toFixed(1)
+  );
+
+  return {
+    lambdaHome1H: lH1,
+    lambdaAway1H: lA1,
+    lambdaHome2H: lH2,
+    lambdaAway2H: lA2,
+    lambdaHomeTotal: Number((lH1 + lH2).toFixed(2)),
+    lambdaAwayTotal: Number((lA1 + lA2).toFixed(2)),
+    htProbs: {
+      homeWin: htHome,
+      draw: htDraw,
+      awayWin: htAway,
+    },
+    ftProbs: {
+      homeWin: ftHome,
+      draw: ftDraw,
+      awayWin: ftAway,
+    },
+    combinations,
+  };
+}
+
+function computeShrunkHalfShare(
+  firstHalfAvg: number | null | undefined,
+  secondHalfAvg: number | null | undefined,
+  sampleMatches: number,
+  priorShare = 0.44
+): number {
+  if (
+    firstHalfAvg === null ||
+    firstHalfAvg === undefined ||
+    secondHalfAvg === null ||
+    secondHalfAvg === undefined ||
+    !Number.isFinite(firstHalfAvg) ||
+    !Number.isFinite(secondHalfAvg)
+  ) {
+    return priorShare;
+  }
+  const total = firstHalfAvg + secondHalfAvg;
+  if (total <= 0) {
+    return priorShare;
+  }
+  const empiricalShare = firstHalfAvg / total;
+  const weight = sampleMatches > 0 ? sampleMatches / (sampleMatches + 4) : 0;
+  return weight * empiricalShare + (1 - weight) * priorShare;
+}
+
+export function calculateHtFtPoissonPrediction(params: {
+  lambdaHomeFullTime: number;
+  lambdaAwayFullTime: number;
+  homeHalfTimeStats?: HalfTimeTeamStats | null;
+  awayHalfTimeStats?: HalfTimeTeamStats | null;
+  homeNameAr: string;
+  awayNameAr: string;
+}): HtFtMatrixSummary {
+  const {
+    lambdaHomeFullTime,
+    lambdaAwayFullTime,
+    homeHalfTimeStats,
+    awayHalfTimeStats,
+    homeNameAr,
+    awayNameAr,
+  } = params;
+
+  if (
+    !Number.isFinite(lambdaHomeFullTime) ||
+    !Number.isFinite(lambdaAwayFullTime) ||
+    lambdaHomeFullTime <= 0 ||
+    lambdaAwayFullTime <= 0
+  ) {
+    throw new Error(
+      'الأهداف المتوقعة الأساسية للمباراة غير متوفرة أو غير صالحة لحساب الشوط الأول والنتيجة النهائية.'
+    );
+  }
+
+  const PRIOR_1H_SHARE = 0.44;
+  const homeSamples = homeHalfTimeStats?.matchesWithHalfData ?? 0;
+  const awaySamples = awayHalfTimeStats?.matchesWithHalfData ?? 0;
+
+  const homeAttack1HShare = computeShrunkHalfShare(
+    homeHalfTimeStats?.avg1HGoalsFor,
+    homeHalfTimeStats?.avg2HGoalsFor,
+    homeSamples,
+    PRIOR_1H_SHARE
+  );
+  const awayConcede1HShare = computeShrunkHalfShare(
+    awayHalfTimeStats?.avg1HGoalsAgainst,
+    awayHalfTimeStats?.avg2HGoalsAgainst,
+    awaySamples,
+    PRIOR_1H_SHARE
+  );
+  const blendedHome1HShare = Math.max(
+    0.24,
+    Math.min(0.64, 0.65 * homeAttack1HShare + 0.35 * awayConcede1HShare)
+  );
+
+  const awayAttack1HShare = computeShrunkHalfShare(
+    awayHalfTimeStats?.avg1HGoalsFor,
+    awayHalfTimeStats?.avg2HGoalsFor,
+    awaySamples,
+    PRIOR_1H_SHARE
+  );
+  const homeConcede1HShare = computeShrunkHalfShare(
+    homeHalfTimeStats?.avg1HGoalsAgainst,
+    homeHalfTimeStats?.avg2HGoalsAgainst,
+    homeSamples,
+    PRIOR_1H_SHARE
+  );
+  const blendedAway1HShare = Math.max(
+    0.24,
+    Math.min(0.64, 0.65 * awayAttack1HShare + 0.35 * homeConcede1HShare)
+  );
+
+  const lambdaHome1H = Number(
+    Math.max(0.08, lambdaHomeFullTime * blendedHome1HShare).toFixed(2)
+  );
+  const lambdaHome2H = Number(
+    Math.max(0.08, lambdaHomeFullTime - lambdaHome1H).toFixed(2)
+  );
+
+  const lambdaAway1H = Number(
+    Math.max(0.08, lambdaAwayFullTime * blendedAway1HShare).toFixed(2)
+  );
+  const lambdaAway2H = Number(
+    Math.max(0.08, lambdaAwayFullTime - lambdaAway1H).toFixed(2)
+  );
+
+  return buildHtFtPoissonMatrix({
+    lambdaHome1H,
+    lambdaAway1H,
+    lambdaHome2H,
+    lambdaAway2H,
+    homeNameAr,
+    awayNameAr,
+    maxHalfGoals: 8,
+  });
+}

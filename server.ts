@@ -1,0 +1,348 @@
+import 'dotenv/config';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { SUPPORTED_LEAGUES } from './src/shared/arabicNames.ts';
+import {
+  analyzeMatchHtFtPrediction,
+  analyzeMatchPrediction,
+  generateBettingSlipReport,
+  generateDailyTop4Report,
+  getBacktestReport,
+  getDailyMatchesByDate,
+  getLeagueTeamsAndFixtures,
+  isValidLeagueSlug,
+  isValidNumericId,
+  runHistoricalWalkForwardBacktest,
+  syncCompletedBacktestResults,
+} from './server/footballData.ts';
+import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const DATE_FILTER_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseBacktestFilters(query: Record<string, unknown>) {
+  const rawLeague = typeof query.league === 'string' ? query.league.trim() : 'all';
+  const league = rawLeague === 'all' || isValidLeagueSlug(rawLeague) ? rawLeague : 'all';
+
+  const rawFrom = typeof query.from === 'string' ? query.from.trim() : '';
+  const from = DATE_FILTER_REGEX.test(rawFrom) ? rawFrom : undefined;
+
+  const rawTo = typeof query.to === 'string' ? query.to.trim() : '';
+  const to = DATE_FILTER_REGEX.test(rawTo) ? rawTo : undefined;
+
+  const rawOrigin = typeof query.origin === 'string' ? query.origin.trim() : 'all';
+  const origin: 'all' | 'pre_kickoff_saved' | 'historical_walk_forward' =
+    rawOrigin === 'pre_kickoff_saved' || rawOrigin === 'historical_walk_forward'
+      ? rawOrigin
+      : 'all';
+
+  const onlyAdjusted = query.onlyAdjusted === 'true';
+
+  return { league, from, to, origin, onlyAdjusted };
+}
+
+async function startServer() {
+  const app = express();
+  const PORT = Number(process.env.PORT) || 3000;
+
+  app.use(express.json());
+
+  // Health check
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  // Server-side Gemini API connectivity check (never exposes GEMINI_API_KEY)
+  app.get('/api/gemini-status', async (req, res) => {
+    const bypassCache = req.query.refresh === 'true';
+    const status = await verifyGeminiConnection({ bypassCache });
+    res.json(status);
+  });
+
+  // List supported leagues
+  app.get('/api/leagues', (_req, res) => {
+    res.json({ leagues: SUPPORTED_LEAGUES });
+  });
+
+  // Fetch all global matches & auto-discovered competitions for a given date (YYYY-MM-DD)
+  app.get('/api/matches', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    try {
+      const data = await getDailyMatchesByDate(rawDate || undefined);
+      res.json(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر الاتصال بمصدر المباريات';
+      console.error('[GET /api/matches] Failed:', { date: rawDate || 'today', message: msg, err });
+      res.status(500).json({ error: `فشل جلب مباريات اليوم: ${msg}` });
+    }
+  });
+
+  // Scan ALL matches for a date across ALL competitions and select strictly 0..4 highest-quality matches
+  app.get('/api/daily-top4', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+    const bypassCache = req.query.refresh === 'true';
+
+    try {
+      const report = await generateDailyTop4Report(rawDate || undefined, bypassCache);
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر إجراء الفحص اليومي الشامل';
+      console.error('[GET /api/daily-top4] Failed:', { date: rawDate || 'today', message: msg, err });
+      res.status(500).json({ error: `فشل فحص Daily Top 4: ${msg}` });
+    }
+  });
+
+  // Generate 6-match betting slip from real matches across 3 markets (Home Win, BTTS, Over 2.5)
+  app.get('/api/betting-slip', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+    const bypassCache = req.query.refresh === 'true';
+
+    try {
+      const report = await generateBettingSlipReport(rawDate || undefined, bypassCache);
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر توليد ورقة الرهانات';
+      console.error('[GET /api/betting-slip] Failed:', { date: rawDate || 'today', message: msg, err });
+      res.status(500).json({ error: `فشل توليد ورقة الرهانات: ${msg}` });
+    }
+  });
+
+  // Get teams & upcoming fixtures for a league
+  app.get('/api/leagues/:slug/teams', async (req, res) => {
+    const { slug } = req.params;
+    if (!isValidLeagueSlug(slug)) {
+      res.status(400).json({ error: 'الدوري المطلوب غير مدعوم' });
+      return;
+    }
+
+    try {
+      const data = await getLeagueTeamsAndFixtures(slug);
+      res.json(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر الاتصال بمصدر البيانات';
+      console.error('[GET /api/leagues/:slug/teams] Failed:', { slug, message: msg, err });
+      res.status(500).json({ error: `فشل جلب الفرق: ${msg}` });
+    }
+  });
+
+  // Run match analysis & Poisson prediction
+  app.get('/api/predict', async (req, res) => {
+    const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
+    const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
+    const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
+
+    if (!isValidLeagueSlug(league)) {
+      res.status(400).json({ error: 'يرجى اختيار دوري صحيح' });
+      return;
+    }
+    if (!isValidNumericId(homeId) || !isValidNumericId(awayId)) {
+      res.status(400).json({ error: 'يرجى اختيار الفريق المضيف والفريق الضيف بشكل صحيح' });
+      return;
+    }
+    if (homeId === awayId) {
+      res.status(400).json({ error: 'يجب اختيار فريقين مختلفين لإجراء التحليل' });
+      return;
+    }
+
+    const eventId =
+      typeof req.query.eventId === 'string' && isValidNumericId(req.query.eventId.trim())
+        ? req.query.eventId.trim()
+        : undefined;
+    const matchDate =
+      typeof req.query.matchDate === 'string' && req.query.matchDate.trim().length >= 10
+        ? req.query.matchDate.trim()
+        : undefined;
+
+    try {
+      const prediction = await analyzeMatchPrediction(league, homeId, awayId, {
+        knownUpcomingMatchId: eventId,
+        knownUpcomingMatchDate: matchDate,
+      });
+      res.json(prediction);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
+      console.error('[GET /api/predict] Failed:', { league, homeId, awayId, eventId, message: msg, err });
+      res.status(500).json({ error: `تعذر إكمال التحليل: ${msg}` });
+    }
+  });
+
+  // Independent Half-Time / Full-Time (HT/FT) prediction endpoint
+  app.get('/api/htft-predict', async (req, res) => {
+    const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
+    const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
+    const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
+
+    if (!isValidLeagueSlug(league)) {
+      res.status(400).json({ error: 'يرجى اختيار دوري صحيح' });
+      return;
+    }
+    if (!isValidNumericId(homeId) || !isValidNumericId(awayId)) {
+      res.status(400).json({ error: 'يرجى اختيار الفريق المضيف والفريق الضيف بشكل صحيح' });
+      return;
+    }
+    if (homeId === awayId) {
+      res.status(400).json({ error: 'يجب اختيار فريقين مختلفين لإجراء تحليل الشوط الأول والنهاية' });
+      return;
+    }
+
+    const eventId =
+      typeof req.query.eventId === 'string' && isValidNumericId(req.query.eventId.trim())
+        ? req.query.eventId.trim()
+        : undefined;
+    const matchDate =
+      typeof req.query.matchDate === 'string' && req.query.matchDate.trim().length >= 10
+        ? req.query.matchDate.trim()
+        : undefined;
+
+    try {
+      const htft = await analyzeMatchHtFtPrediction(league, homeId, awayId, {
+        knownUpcomingMatchId: eventId,
+        knownUpcomingMatchDate: matchDate,
+      });
+      res.json(htft);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
+      console.error('[GET /api/htft-predict] Failed:', {
+        league,
+        homeId,
+        awayId,
+        eventId,
+        matchDate,
+        message: msg,
+        err,
+      });
+      res.status(500).json({ error: `تعذر إكمال توقع الشوط الأول والنتيجة النهائية: ${msg}` });
+    }
+  });
+
+  // Get backtesting & accuracy tracker report
+  app.get('/api/backtest', async (req, res) => {
+    try {
+      if (req.query.sync === 'true') {
+        await syncCompletedBacktestResults();
+      }
+      const filters = parseBacktestFilters(req.query as Record<string, unknown>);
+      const report = getBacktestReport(filters);
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر تحميل سجل اختبار الدقة';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Fetch real final scores for pending/incomplete saved pre-kickoff predictions
+  app.post('/api/backtest/sync', async (req, res) => {
+    try {
+      const syncResult = await syncCompletedBacktestResults();
+      const filters = parseBacktestFilters(
+        (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>
+      );
+      const report = getBacktestReport(filters);
+      res.json({ syncResult, report });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر مزامنة النتائج الحقيقية';
+      console.error('[POST /api/backtest/sync] Failed:', { message: msg, err });
+      res.status(500).json({ error: `فشل تحديث النتائج الحقيقية: ${msg}` });
+    }
+  });
+
+  // Run authentic walk-forward backtest on finished real league fixtures
+  app.post('/api/backtest/historical', async (req, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const league = typeof body.league === 'string' ? body.league.trim() : '';
+    const countRaw = typeof body.count === 'number' ? body.count : Number(body.count ?? 8);
+
+    if (!isValidLeagueSlug(league)) {
+      res.status(400).json({ error: 'يرجى اختيار دوري مدعوم لإجراء الاختبار الرجعي' });
+      return;
+    }
+
+    const safeCount = Number.isFinite(countRaw)
+      ? Math.max(1, Math.min(15, Math.floor(countRaw)))
+      : 8;
+
+    try {
+      const runResult = await runHistoricalWalkForwardBacktest(league, safeCount);
+      const filters = parseBacktestFilters(body);
+      const report = getBacktestReport(filters);
+      res.json({ runResult, report });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر تشغيل الاختبار الرجعي';
+      console.error('[POST /api/backtest/historical] Failed:', { league, safeCount, message: msg, err });
+      res.status(500).json({ error: `فشل الاختبار الرجعي الحقيقي: ${msg}` });
+    }
+  });
+
+  // Guarantee ALL unknown /api/* routes return JSON 404 and NEVER fall through to Vite/SPA HTML fallback
+  app.use('/api', (req, res) => {
+    console.warn('[API 404]', req.method, req.originalUrl);
+    res.status(404).json({
+      error: `مسار API غير موجود: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
+  // Guarantee ANY unhandled synchronous/middleware errors under /api return JSON and NEVER HTML
+  app.use('/api', (err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const msg = err instanceof Error ? err.message : 'خطأ داخلي غير متوقع في الخادم';
+    console.error('[API Unhandled Error]', { method: req.method, url: req.originalUrl, message: msg, err });
+    if (res.headersSent) return;
+    res.status(500).json({ error: msg });
+  });
+
+  // Mount Vite middleware in development or serve static build in production
+  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(path.join(__dirname, 'dist', 'index.html'));
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`FOOTBALL PREDICTOR AI listening on http://0.0.0.0:${PORT}`);
+    void verifyGeminiConnection({ bypassCache: true })
+      .then((status) => {
+        if (status.connected) {
+          console.log(`[Gemini Startup Check] Connected (${status.model}) via server GEMINI_API_KEY secret.`);
+        } else {
+          console.warn(
+            `[Gemini Startup Check] Unavailable (${status.errorCode ?? 'UNKNOWN'}): ${status.errorMessage ?? ''}`
+          );
+        }
+      })
+      .catch((err) => {
+        console.error('[Gemini Startup Check] Verification error:', err);
+      });
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

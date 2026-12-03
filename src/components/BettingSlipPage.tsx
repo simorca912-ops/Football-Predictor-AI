@@ -1,0 +1,368 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpLeft,
+  Calendar,
+  FileText,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import { formatKickoffTimeAr, getIsoDateOffset } from '../shared/favoritesAndPrefs.ts';
+import { safeFetchJson } from '../shared/safeFetchJson.ts';
+import type { BettingSlipReport, DailyMatchItem } from '../shared/types.ts';
+import { TeamLogo } from './TeamLogo.tsx';
+
+interface BettingSlipPageProps {
+  initialDate: string;
+  onOpenMatchAnalysis: (match: DailyMatchItem) => void;
+  showEnglishNames: boolean;
+}
+
+export function BettingSlipPage({
+  initialDate,
+  onOpenMatchAnalysis,
+  showEnglishNames,
+}: BettingSlipPageProps) {
+  const todayIso = useMemo(() => getIsoDateOffset(0), []);
+  const tomorrowIso = useMemo(() => getIsoDateOffset(1), []);
+
+  const [slipDate, setSlipDate] = useState<string>(initialDate || todayIso);
+  const [report, setReport] = useState<BettingSlipReport | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleGenerateSlip = async (refresh = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ date: slipDate });
+      if (refresh) params.set('refresh', 'true');
+      const data = await safeFetchJson<BettingSlipReport>(
+        `/api/betting-slip?${params.toString()}`,
+        undefined,
+        'تعذر توليد ورقة الرهانات'
+      );
+      setReport(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'حدث خطأ أثناء الاتصال بالخادم لتوليد الورقة'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Date Selection + Generate & Regenerate Controls */}
+      <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-50 flex items-center gap-2">
+              <FileText className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>ورقة الرهانات التلقائية</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400">
+              يحلل النظام مباريات التاريخ المختار تلقائياً ويختار أفضل 6 رهانات مختلفة من بين الفائز (دون التعادل) أو أكثر من 2.5 هدف أو كلا الفريقين يسجل.
+            </p>
+          </div>
+
+          {/* Date Selection: Today, Tomorrow, Custom Date */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="اختيار تاريخ ورقة الرهانات"
+              className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSlipDate(todayIso);
+                  setReport(null);
+                  setError(null);
+                }}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  slipDate === todayIso
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSlipDate(tomorrowIso);
+                  setReport(null);
+                  setError(null);
+                }}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  slipDate === tomorrowIso
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                غداً
+              </button>
+            </div>
+
+            <label className="relative flex items-center">
+              <span className="sr-only">اختر تاريخاً مخصصاً</span>
+              <Calendar
+                className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="date"
+                aria-label="تاريخ ورقة الرهانات"
+                value={slipDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setSlipDate(e.target.value);
+                    setReport(null);
+                    setError(null);
+                  }
+                }}
+                className="min-h-[44px] bg-[#090D16] border border-slate-700/90 focus:border-emerald-400 focus:outline-none rounded-xl pr-9 pl-3 text-xs sm:text-sm text-slate-100 font-num cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Generate & Regenerate Controls + Selected Date & Completed Count */}
+        <div className="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleGenerateSlip(false)}
+              className="min-h-[48px] px-6 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2.5 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  <span>جاري تحليل المباريات وإعداد الورقة...</span>
+                </>
+              ) : (
+                <span>صاوب ليا ورقة من 6 رهانات</span>
+              )}
+            </button>
+
+            {report && !loading && (
+              <button
+                type="button"
+                onClick={() => void handleGenerateSlip(true)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                <span>إعادة توليد الورقة</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300 font-num">
+            <span>التاريخ: {report?.date ?? slipDate}</span>
+            {report && (
+              <>
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span className="font-bold text-emerald-400">
+                  الاختيارات المكتملة: {report.selectedCount} / 6
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Error State */}
+      {error && (
+        <section
+          role="alert"
+          className="bg-red-950/30 border border-red-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-sm font-bold text-red-300">تعذر توليد ورقة الرهانات</p>
+            <p className="text-xs text-red-200/80 mt-0.5">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleGenerateSlip(true)}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </section>
+      )}
+
+      {/* Initial Ready State */}
+      {!report && !loading && !error && (
+        <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-2">
+          <p className="text-base font-bold text-slate-100">ورقة الرهانات جاهزة للتوليد</p>
+          <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
+            اضغط على «صاوب ليا ورقة من 6 رهانات» ليقوم النظام تلقائياً بتحليل مباريات {slipDate} وعرض التوقعات النهائية الجاهزة مباشرة دون الحاجة لفتح كل مباراة يدوياً.
+          </p>
+        </section>
+      )}
+
+      {/* COMPLETED BETTING SLIP DISPLAY */}
+      {report && !loading && (
+        <div className="space-y-4">
+          {/* Status / Completeness Header */}
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {report.selectedCount === 6 ? (
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0" aria-hidden="true" />
+                )}
+                <p className="text-sm font-bold text-slate-100">{report.statusMessage}</p>
+              </div>
+              <span className="text-sm font-bold font-num text-emerald-400">
+                {report.selectedCount} / 6 رهانات
+              </span>
+            </div>
+
+            {report.aiStatus && !report.aiStatus.available && (
+              <div
+                role="status"
+                className="bg-amber-950/25 border border-amber-700/50 rounded-xl px-3.5 py-2.5 text-xs text-amber-200 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">
+                    التحليل النصي عبر Gemini غير متاح حالياً — تم توليد الورقة عبر محرك Poisson الرياضي
+                  </p>
+                  {report.aiStatus.errorMessage && (
+                    <p className="text-[11px] text-amber-200/80 mt-0.5">
+                      {report.aiStatus.errorMessage}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {report.selectedCount < 6 && report.exclusionReasonsSummary.length > 0 && (
+              <div className="pt-3 border-t border-slate-800/80 space-y-1.5 text-xs">
+                <p className="font-semibold text-amber-300">
+                  سبب عدم اكتمال 6 مباريات (دون فرض توقعات ضعيفة):
+                </p>
+                <ul className="space-y-1 text-slate-300 pr-4 list-disc">
+                  {report.exclusionReasonsSummary.slice(0, 4).map((item) => (
+                    <li key={item.reason}>
+                      {item.reason} (<span className="font-num font-semibold">{item.count}</span>)
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {/* Direct Final Predictions Slip */}
+          {report.selections.length > 0 && (
+            <section
+              aria-label="الورقة النهائية للرهانات"
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
+              {report.selections.map((sel) => (
+                <article
+                  key={sel.eventId}
+                  className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
+                >
+                  {/* Top Meta: Rank, League, Kickoff */}
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800/80 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-num font-bold text-emerald-400 shrink-0">
+                        #{sel.rank}
+                      </span>
+                      <span className="font-semibold text-slate-200 truncate">
+                        {sel.competitionNameAr}
+                      </span>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <span className="text-slate-400 shrink-0">{sel.countryAr}</span>
+                    </div>
+                    <span className="font-num font-semibold text-slate-300 shrink-0">
+                      {formatKickoffTimeAr(sel.date)}
+                    </span>
+                  </div>
+
+                  {/* Match Name + Logos */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-2 min-w-0 flex-1">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TeamLogo logo={sel.homeLogo} name={sel.homeTeamNameAr} size="sm" />
+                        <span className="text-sm sm:text-base font-bold text-slate-50 truncate">
+                          {sel.homeTeamNameAr}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TeamLogo logo={sel.awayLogo} name={sel.awayTeamNameAr} size="sm" />
+                        <span className="text-sm sm:text-base font-bold text-slate-50 truncate">
+                          {sel.awayTeamNameAr}
+                        </span>
+                      </div>
+                      {showEnglishNames &&
+                        (sel.homeTeamNameAr !== sel.homeTeamNameEn ||
+                          sel.awayTeamNameAr !== sel.awayTeamNameEn) && (
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {sel.homeTeamNameEn} vs {sel.awayTeamNameEn}
+                          </p>
+                        )}
+                    </div>
+
+                    {/* Selected Market + Model Probability */}
+                    <div className="bg-[#090D16] border border-emerald-500/35 rounded-xl px-3.5 py-2.5 text-left shrink-0 space-y-0.5">
+                      <p className="text-[11px] text-slate-400">التوقع</p>
+                      <p className="text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap">
+                        {sel.marketLabelAr}
+                      </p>
+                      <p className="text-lg sm:text-xl font-bold text-slate-50 font-num">
+                        {sel.poissonProbPct}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Short AI Explanation + Data Confidence + Link to Detailed Analysis */}
+                  <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {sel.shortExplanationAr}
+                    </p>
+                    <div className="flex items-center justify-between gap-3 text-[11px]">
+                      <span className="text-slate-400 font-num">
+                        ثقة البيانات:{' '}
+                        <span
+                          className={`font-semibold ${
+                            (sel.dataConfidenceScore ?? sel.dataQualityScore) >= 72
+                              ? 'text-emerald-400'
+                              : (sel.dataConfidenceScore ?? sel.dataQualityScore) >= 48
+                                ? 'text-amber-300'
+                                : 'text-red-400'
+                          }`}
+                        >
+                          {sel.dataConfidenceLabel ?? 'متوسطة'} ({sel.dataConfidenceScore ?? sel.dataQualityScore}%)
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenMatchAnalysis(sel.rawDailyMatch)}
+                        className="font-semibold text-slate-300 hover:text-emerald-400 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <span>التحليل</span>
+                        <ArrowUpLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+
+          <p className="text-[11px] text-slate-500 text-center px-2">
+            {report.methodologyNote}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

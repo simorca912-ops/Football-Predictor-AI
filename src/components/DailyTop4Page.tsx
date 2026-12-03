@@ -1,0 +1,782 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Database,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Target,
+  XCircle,
+} from 'lucide-react';
+import { safeFetchJson } from '../shared/safeFetchJson.ts';
+import type {
+  DailyMatchItem,
+  DailyTop4ExcludedMatch,
+  DailyTop4Report,
+  DailyTop4ScoreBreakdown,
+  DailyTop4SelectedMatch,
+  DailyTop4TeamAbsenceSummary,
+} from '../shared/types.ts';
+import { TeamLogo } from './TeamLogo.tsx';
+
+interface DailyTop4PageProps {
+  initialDate: string;
+  onOpenMatchAnalysis: (match: DailyMatchItem) => void;
+}
+
+type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
+
+function formatKickoffAr(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 16);
+  }
+}
+
+function formatTimestampAr(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 16);
+  }
+}
+
+function qualityColorClass(score: number): string {
+  if (score >= 82) return 'text-emerald-400';
+  if (score >= 70) return 'text-sky-400';
+  if (score >= 65) return 'text-amber-300';
+  return 'text-rose-400';
+}
+
+const BREAKDOWN_LABELS: Array<{
+  key: keyof DailyTop4ScoreBreakdown;
+  label: string;
+  max: number;
+}> = [
+  { key: 'statsAvailability25', label: 'جودة الإحصائيات وتوفرها', max: 25 },
+  { key: 'recentFormAndOpponents15', label: 'وضوح آخر 5 مباريات والخصوم', max: 15 },
+  { key: 'attackDefenseClarity15', label: 'وضوح الهجوم والدفاع', max: 15 },
+  { key: 'injuriesAndLineups15', label: 'الغيابات والتشكيلات', max: 15 },
+  { key: 'homeAwayClarity10', label: 'الأداء داخل وخارج الأرض', max: 10 },
+  { key: 'modelStabilityAndPoisson10', label: 'استقرار نموذج Poisson', max: 10 },
+  { key: 'sourceConsistency10', label: 'تحقق المصادر وعدم التناقض', max: 10 },
+];
+
+export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4PageProps) {
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
+  const [report, setReport] = useState<DailyTop4Report | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
+
+  const loadReport = useCallback(async (dateStr: string, forceRefresh = false) => {
+    if (forceRefresh) setRefreshing(true);
+    else setLoading(true);
+    setErrorMsg(null);
+    try {
+      const qs = new URLSearchParams({ date: dateStr });
+      if (forceRefresh) qs.set('refresh', 'true');
+      const data = await safeFetchJson<DailyTop4Report>(
+        `/api/daily-top4?${qs.toString()}`,
+        undefined,
+        'تعذر إجراء الفحص اليومي للمباريات'
+      );
+      setReport(data);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadReport(selectedDate, false);
+  }, [selectedDate, loadReport]);
+
+  const handleOpenFull = (m: DailyTop4SelectedMatch) => {
+    const item: DailyMatchItem = {
+      eventId: m.eventId,
+      date: m.date,
+      competitionSlug: m.competitionSlug,
+      competitionNameEn: m.competitionNameEn,
+      competitionNameAr: m.competitionNameAr,
+      category: m.category,
+      categoryLabelAr: m.categoryLabelAr,
+      homeTeamId: m.homeTeamId,
+      homeTeamNameEn: m.homeTeamNameEn,
+      homeTeamNameAr: m.homeTeamNameAr,
+      homeLogo: m.homeLogo,
+      homeScore: null,
+      awayTeamId: m.awayTeamId,
+      awayTeamNameEn: m.awayTeamNameEn,
+      awayTeamNameAr: m.awayTeamNameAr,
+      awayLogo: m.awayLogo,
+      awayScore: null,
+      statusState: 'pre',
+      statusText: formatKickoffAr(m.date),
+      verifiedTeamsData: true,
+    };
+    onOpenMatchAnalysis(item);
+  };
+
+  const getTabRows = (rep: DailyTop4Report): DailyTop4ExcludedMatch[] => {
+    switch (activeTab) {
+      case 'runners_up':
+        return rep.closestExcludedRunnersUp;
+      case 'excluded_inspected':
+        return rep.allExcludedMatches.filter((m) => m.exclusionCategory === 'failed_inspection');
+      case 'failed_fetch':
+        return rep.failedFetchMatches;
+      case 'finished_live':
+        return rep.finishedOrLiveMatches;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header & Controls */}
+      <section className="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
+              <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>DAILY TOP 4 BEST ANALYZED MATCHES</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-50">
+              أقوى أربع مباريات من حيث جودة التحليل اليوم
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
+              يفحص النظام جميع مباريات اليوم القادمة عبر كافة البطولات، ويتحقق من مصفوفة بواسون الموحدة وتطابق المصادر والغيابات قبل ترتيب أعلى 4 مباريات جودةً — دون أي تدخل للكوط أو شهرة الفرق.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <label className="flex items-center gap-2 bg-[#0B111D] border border-slate-800 rounded-xl px-3 min-h-[44px]">
+              <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
+              <span className="sr-only">تاريخ الفحص</span>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                className="bg-transparent text-xs sm:text-sm text-slate-100 tabular-nums focus:outline-none"
+                dir="ltr"
+              />
+            </label>
+
+            <button
+              type="button"
+              disabled={loading || refreshing}
+              onClick={() => loadReport(selectedDate, true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{refreshing ? 'جارٍ إعادة الفحص...' : 'إعادة فحص اليوم'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mutually Exclusive KPI Counter Strip */}
+        {report && !loading && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
+            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+              <p className="text-xs text-slate-400">إجمالي مباريات اليوم</p>
+              <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
+                {report.totalMatchesFound}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                قادمة: {report.upcomingMatchesCount} · منتهية: {report.finishedMatchesCount} · جارية: {report.liveMatchesCount}
+                {report.unverifiedPreMatchCount > 0 ? ` · غير مكتملة: ${report.unverifiedPreMatchCount}` : ''}
+              </p>
+            </div>
+            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+              <p className="text-xs text-slate-400">فُحصت بعمق / فشل جلبها</p>
+              <p className="text-xl font-bold tabular-nums mt-1">
+                <span className="text-sky-400">{report.deeplyInspectedCount}</span>
+                <span className="text-slate-600 mx-1.5">/</span>
+                <span className={report.failedFetchCount > 0 ? 'text-rose-400' : 'text-slate-400'}>
+                  {report.failedFetchCount}
+                </span>
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                المجموع = {report.upcomingMatchesCount} مباراة قادمة
+              </p>
+            </div>
+            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+              <p className="text-xs text-slate-400">المؤهلة + المستبعدة</p>
+              <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
+                <span className="text-emerald-400">{report.qualifiedCount}</span>
+                <span className="text-slate-600 mx-1.5">+</span>
+                <span className="text-amber-300">{report.excludedCount}</span>
+                <span className="text-slate-500 text-sm mx-1.5">= {report.deeplyInspectedCount}</span>
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                خارج أفضل 4 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
+              </p>
+            </div>
+            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+              <p className="text-xs text-slate-400">المختارة في القائمة (0–4)</p>
+              <p className="text-xl font-bold text-emerald-400 tabular-nums mt-1">
+                {report.selectedCount} / 4
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                آخر تحديث: {formatKickoffAr(report.generatedAt)}
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Loading State */}
+      {loading && (
+        <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
+          <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mx-auto" aria-hidden="true" />
+          <h2 className="text-base font-bold text-slate-100">
+            جارٍ فحص جميع مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
+            يتم جلب المباريات من كافة البطولات، وفحص نموذج Poisson، ومراجعة الإصابات والأخبار والتشكيلات لكل فريق بشكل مستقل قبل اختيار أعلى 4 مباريات جودةً.
+          </p>
+        </section>
+      )}
+
+      {/* Error State */}
+      {!loading && errorMsg && (
+        <section role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-red-300">تعذر إتمام الفحص اليومي الشامل</h2>
+            <p className="text-xs text-red-200/80 mt-1">{errorMsg}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadReport(selectedDate, true)}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </section>
+      )}
+
+      {/* Populated / Empty Top 4 Results */}
+      {!loading && !errorMsg && report && (
+        <>
+          {report.selectedMatches.length === 0 ? (
+            <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
+              <ShieldAlert className="w-9 h-9 text-amber-300 mx-auto" aria-hidden="true" />
+              <h2 className="text-lg font-bold text-slate-100">
+                {report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 4.
+              </p>
+            </section>
+          ) : (
+            <div className="space-y-5">
+              {report.selectedMatches.length < 4 && (
+                <div className="bg-amber-950/20 border border-amber-800/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>
+                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 4.
+                  </span>
+                </div>
+              )}
+
+              {report.selectedMatches.map((m) => (
+                <article
+                  key={m.eventId}
+                  className="bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden"
+                >
+                  {/* Card Top Bar */}
+                  <div className="px-5 py-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0B111D]/70">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-bold text-base tabular-nums shrink-0">
+                        #{m.rank}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                          <span className="font-medium text-slate-200">{m.competitionNameAr}</span>
+                          <span>·</span>
+                          <span>{m.categoryLabelAr}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                            {formatKickoffAr(m.date)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <div className="flex items-center gap-2">
+                            <TeamLogo logo={m.homeLogo} name={m.homeTeamNameAr} size="sm" />
+                            <span className="text-sm sm:text-base font-bold text-slate-50">
+                              {m.homeTeamNameAr}
+                            </span>
+                          </div>
+                          <span className="text-xs text-slate-500 font-semibold">ضد</span>
+                          <div className="flex items-center gap-2">
+                            <TeamLogo logo={m.awayLogo} name={m.awayTeamNameAr} size="sm" />
+                            <span className="text-sm sm:text-base font-bold text-slate-50">
+                              {m.awayTeamNameAr}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenFull(m)}
+                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <span>فتح التحليل التفصيلي</span>
+                        <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Strictly Separated 3 Core Metrics Strip */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-800 border-b border-slate-800">
+                    {/* Metric 1: Selected Best Market + Exact Poisson Probability */}
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        السوق المختار (Best Bet AI) واحتمال Poisson
+                      </div>
+                      <div className="text-base font-bold text-emerald-400">
+                        {m.selectedMarketLabel}
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-3 text-xs">
+                        <span className="text-slate-200 font-bold tabular-nums">
+                          احتمال Poisson: <span className="text-emerald-300 text-sm">{m.poissonProbPct}%</span>
+                        </span>
+                        {m.empiricalProbPct !== null && (
+                          <span className="text-slate-400 tabular-nums">
+                            الفعلي (آخر 5): {m.empiricalProbPct}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 tabular-nums">
+                        توافق النموذج والنتائج: {m.modelFormAlignmentPct}% · ({m.selectedCategoryLabel})
+                      </div>
+                    </div>
+
+                    {/* Metric 2: Data & Analysis Quality Score (/100) */}
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        درجة جودة البيانات والتحليل (مستقلة عن الاحتمال)
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className={`text-2xl font-bold tabular-nums ${qualityColorClass(m.qualityScore)}`}>
+                          {m.qualityScore}
+                          <span className="text-sm text-slate-500"> / 100</span>
+                        </span>
+                        <span className="text-xs font-semibold text-slate-200">
+                          ({m.qualityTier})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        تقيس توفر الإحصائيات ومصادر الغيابات والتشكيلة وتناسق المصادر — ولا تمثل نسبة نجاح الرهان.
+                      </p>
+                    </div>
+
+                    {/* Metric 3: Historical Market Backtest Rate */}
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        معدل النجاح التاريخي للسوق (Backtest)
+                      </div>
+                      {m.historicalSampleSize >= 10 && m.historicalHitRatePct !== null ? (
+                        <>
+                          <div className="text-xl font-bold text-sky-400 tabular-nums">
+                            {m.historicalHitRatePct}%
+                          </div>
+                          <p className="text-[11px] text-slate-400 leading-relaxed tabular-nums">
+                            {m.historicalSampleNote}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-sm font-semibold text-slate-300 tabular-nums">
+                            عينة غير كافية ({m.historicalSampleSize} / 10)
+                          </div>
+                          <p className="text-[11px] text-slate-400 leading-relaxed">
+                            لا يُعرض معدل نجاح تاريخي قبل اكتمال 10 مباريات على الأقل لهذا السوق في سجل الاختبارات.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Unified Poisson Audit Bar */}
+                  <div className="px-5 py-3 bg-[#0B111D]/50 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] tabular-nums">
+                    <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>مصفوفة بواسون الموحدة متطابقة (فحص ذاتي ناجح)</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
+                      <span>1X2: {m.poissonAudit.homeWinProb}% / {m.poissonAudit.drawProb}% / {m.poissonAudit.awayWinProb}%</span>
+                      <span>O/U 2.5: {m.poissonAudit.over25Prob}% / {m.poissonAudit.under25Prob}%</span>
+                      <span>BTTS: {m.poissonAudit.bttsYesProb}% / {m.poissonAudit.bttsNoProb}%</span>
+                      <span>تسجيل 1+: {m.poissonAudit.homeScore1PlusProb}% / {m.poissonAudit.awayScore1PlusProb}%</span>
+                      <span>متوقع الأهداف: {m.poissonAudit.expectedTotalGoalsMatrix} (λ={m.poissonAudit.expectedTotalGoalsLambdaSum})</span>
+                    </div>
+                  </div>
+
+                  {/* Body Grid: Breakdown, Rationale, Stats, Separated Team Absences, Risks */}
+                  <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    {/* Left Column (7 cols): 7-Factor Breakdown + Reasons + Stats */}
+                    <div className="lg:col-span-7 space-y-5">
+                      <div className="space-y-2.5">
+                        <h3 className="text-xs font-bold text-slate-300">
+                          تفصيل نقاط جودة التحليل (100 نقطة)
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {BREAKDOWN_LABELS.map((item) => {
+                            const val = m.scoreBreakdown[item.key];
+                            const pct = Math.round((val / item.max) * 100);
+                            return (
+                              <div
+                                key={item.key}
+                                className="bg-[#0B111D] border border-slate-800/80 rounded-lg px-3 py-2 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-slate-300">{item.label}</span>
+                                  <span className="font-bold text-slate-100 tabular-nums">
+                                    {val}/{item.max}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 bg-slate-800 rounded-sm overflow-hidden">
+                                  <div
+                                    className="h-full bg-emerald-400/80"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Selection Reasons */}
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-bold text-slate-300">
+                          سبب اختيار المباراة والسوق
+                        </h3>
+                        <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+                          {m.selectionReasons.map((r, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                              <span>{r}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Supporting Key Stats */}
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-bold text-slate-300">
+                          أهم الإحصائيات الداعمة
+                        </h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                          <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
+                            <div className="text-[11px] text-slate-400">متوسط أهداف بواسون</div>
+                            <div className="font-bold text-slate-100 tabular-nums mt-0.5">
+                              {m.lambdaHome} — {m.lambdaAway}
+                            </div>
+                          </div>
+                          <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
+                            <div className="text-[11px] text-slate-400">أهداف آخر 5 (له/عليه)</div>
+                            <div className="font-bold text-slate-100 tabular-nums mt-0.5">
+                              {m.supportingStats.homeLast5GoalsFor}:{m.supportingStats.homeLast5GoalsAgainst} | {m.supportingStats.awayLast5GoalsFor}:{m.supportingStats.awayLast5GoalsAgainst}
+                            </div>
+                          </div>
+                          <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
+                            <div className="text-[11px] text-slate-400">قوة الهجوم (مضيف/ضيف)</div>
+                            <div className="font-bold text-slate-100 tabular-nums mt-0.5">
+                              {m.supportingStats.homeAttackStrength} / {m.supportingStats.awayAttackStrength}
+                            </div>
+                          </div>
+                          <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
+                            <div className="text-[11px] text-slate-400">xG (المصدر المجاني)</div>
+                            <div className="font-semibold text-slate-200 tabular-nums mt-0.5">
+                              {m.supportingStats.homeXG !== null && m.supportingStats.awayXG !== null
+                                ? `${m.supportingStats.homeXG} / ${m.supportingStats.awayXG}`
+                                : 'غير متوفر'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-xs text-slate-400 space-y-1 pt-1">
+                          <p>
+                            <strong className="text-slate-300">الدافع التنافسي:</strong> {m.supportingStats.motivationNote}
+                          </p>
+                          <p>
+                            <strong className="text-slate-300">ضغط المباريات والراحة:</strong> {m.supportingStats.fatigueNote}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Column (5 cols): Independent Per-Team Absences & Lineups + Risks + Sources */}
+                    <div className="lg:col-span-5 space-y-4">
+                      {/* Injuries & Lineups Transparency Box */}
+                      <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+                            <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                            <span>الغيابات والتشكيلات (مستقلة لكل فريق)</span>
+                          </div>
+                          <span className="text-[11px] text-slate-400 tabular-nums">
+                            {m.injuryAndLineupSummary.articlesRetrievedCount} مقال · {m.injuryAndLineupSummary.independentInjurySourcesCount} مصدر إصابات
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-xs">
+                          <p className={m.injuryAndLineupSummary.hasReliableInjurySource ? 'text-emerald-300' : 'text-amber-300'}>
+                            • {m.injuryAndLineupSummary.injuryNewsStatus}
+                          </p>
+                          <p className={m.injuryAndLineupSummary.hasOfficialLineups ? 'text-emerald-300' : 'text-amber-300'}>
+                            • {m.injuryAndLineupSummary.lineupStatus}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 pt-1">
+                          <TeamAbsenceBox label="المضيف" data={m.injuryAndLineupSummary.homeAbsences} />
+                          <TeamAbsenceBox label="الضيف" data={m.injuryAndLineupSummary.awayAbsences} />
+                        </div>
+
+                        {m.injuryAndLineupSummary.keyAbsencesNotes.length > 0 && (
+                          <p className="text-[11px] text-slate-300 pt-2 border-t border-slate-800 leading-relaxed">
+                            {m.injuryAndLineupSummary.keyAbsencesNotes.join(' · ')}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Risks & Weaknesses */}
+                      <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-4 space-y-2">
+                        <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>المخاطر ونقاط الضعف</span>
+                        </div>
+                        {m.risksAndWeaknesses.length === 0 ? (
+                          <p className="text-xs text-slate-400">لا توجد مخاطر جوهرية مرصودة في بيانات هذه المباراة.</p>
+                        ) : (
+                          <ul className="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+                            {m.risksAndWeaknesses.map((rk, i) => (
+                              <li key={i}>• {rk}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      {/* Sources & Last Updated */}
+                      <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-4 space-y-1.5 text-xs">
+                        <div className="flex items-center gap-2 font-bold text-slate-300">
+                          <Database className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                          <span>المصادر المستخدمة وآخر تحديث</span>
+                        </div>
+                        <p className="text-slate-400 leading-relaxed">
+                          {m.sourcesUsed.join(' · ')}
+                        </p>
+                        <p className="text-[11px] text-slate-500 tabular-nums">
+                          وقت التحليل والتحديث: {formatTimestampAr(m.lastUpdatedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {/* Mutually Exclusive Transparency Section */}
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-100">
+                  التدقيق الكامل لجميع مباريات اليوم ({report.totalMatchesFound})
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                  المفحوصة بعمق ({report.deeplyInspectedCount}) = المؤهلة ({report.qualifiedCount}) + المستبعدة ({report.excludedCount}) · فشل جلبها ({report.failedFetchCount}) · المنتهية/الجارية ({report.finishedMatchesCount + report.liveMatchesCount})
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    {
+                      id: 'runners_up',
+                      label: `أقرب المنافسين (${report.closestExcludedRunnersUp.length})`,
+                    },
+                    {
+                      id: 'excluded_inspected',
+                      label: `المستبعدة بعد الفحص (${report.excludedCount})`,
+                    },
+                    {
+                      id: 'failed_fetch',
+                      label: `فشل الجلب (${report.failedFetchCount})`,
+                    },
+                    {
+                      id: 'finished_live',
+                      label: `منتهية/جارية (${report.finishedOrLiveMatches.length})`,
+                    },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
+                      activeTab === t.id
+                        ? 'bg-emerald-400 text-slate-950 border-emerald-400'
+                        : 'bg-[#0B111D] text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {activeTab === 'excluded_inspected' && report.excludedSummaryByReason.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {report.excludedSummaryByReason.slice(0, 6).map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#0B111D] border border-slate-800/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <span className="text-slate-300 leading-snug">{item.reason}</span>
+                    <span className="font-bold text-amber-300 tabular-nums shrink-0">
+                      {item.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <ExcludedMatchesTable
+              rows={getTabRows(report)}
+              emptyText="لا توجد مباريات في هذا القسم."
+            />
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TeamAbsenceBox({
+  label,
+  data,
+}: {
+  label: string;
+  data: DailyTop4TeamAbsenceSummary;
+}) {
+  return (
+    <div className="bg-[#111827] border border-slate-800 rounded-lg p-3 space-y-1.5 text-[11px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-bold text-slate-200">
+          {label}: {data.teamNameAr}
+        </span>
+        <span className="text-slate-400 tabular-nums">
+          هجوم ×{data.attackMultiplier.toFixed(3)} · دفاع ×{data.defenseMultiplier.toFixed(3)}
+        </span>
+      </div>
+      <div className="text-slate-400 tabular-nums">
+        التشكيلة الرسمية: {data.officialLineupConfirmed ? `مؤكدة (${data.startersCount} لاعباً)` : 'غير صادرة بعد'} · {data.fetchedNewsArticlesCount} مقال · {data.independentInjurySourcesCount} مصدر إصابات
+      </div>
+      <div className="text-slate-300 tabular-nums">
+        إصابات مؤكدة ({data.confirmedOutCount}): {data.confirmedOutNames.length > 0 ? data.confirmedOutNames.join('، ') : 'لا يوجد'}
+      </div>
+      <div className="text-slate-300 tabular-nums">
+        إيقافات ({data.suspendedCount}): {data.suspendedNames.length > 0 ? data.suspendedNames.join('، ') : 'لا يوجد'}
+      </div>
+      {data.doubtfulOrConflictCount > 0 && (
+        <div className="text-amber-300 tabular-nums">
+          شكوك/تعارض ({data.doubtfulOrConflictCount}): {data.doubtfulOrConflictNames.join('، ')}
+        </div>
+      )}
+      {data.missedLastMatchNotInjuredCount > 0 && (
+        <div className="text-slate-400 tabular-nums">
+          غابوا عن آخر مباراة دون إثبات إصابة: {data.missedLastMatchNotInjuredCount} (غير محتسبين كإصابات)
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExcludedMatchesTable({
+  rows,
+  emptyText,
+}: {
+  rows: DailyTop4ExcludedMatch[];
+  emptyText: string;
+}) {
+  if (rows.length === 0) {
+    return <p className="text-xs text-slate-500 py-2">{emptyText}</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto border border-slate-800/80 rounded-xl">
+      <table className="w-full text-right text-xs">
+        <thead className="bg-[#0B111D] text-slate-400 border-b border-slate-800">
+          <tr>
+            <th className="py-2.5 px-3 font-semibold">المباراة</th>
+            <th className="py-2.5 px-3 font-semibold">المسابقة</th>
+            <th className="py-2.5 px-3 font-semibold">الجودة / 100</th>
+            <th className="py-2.5 px-3 font-semibold">أقرب سوق</th>
+            <th className="py-2.5 px-3 font-semibold">الحالة / السبب</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-800/70">
+          {rows.map((row) => (
+            <tr key={`${row.eventId}-${row.exclusionCategory}`} className="hover:bg-slate-800/25">
+              <td className="py-2.5 px-3 font-semibold text-slate-200 whitespace-nowrap">
+                {row.matchTitleAr}
+              </td>
+              <td className="py-2.5 px-3 text-slate-400 whitespace-nowrap">
+                {row.competitionNameAr}
+              </td>
+              <td className="py-2.5 px-3 font-bold tabular-nums whitespace-nowrap">
+                {row.qualityScore !== null ? (
+                  <span className={qualityColorClass(row.qualityScore)}>
+                    {row.qualityScore} / 100
+                  </span>
+                ) : (
+                  <span className="text-slate-500">—</span>
+                )}
+              </td>
+              <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap tabular-nums">
+                {row.bestMarketAttempted
+                  ? `${row.bestMarketAttempted}${row.poissonProbPct !== null ? ` (${row.poissonProbPct}%)` : ''}`
+                  : '—'}
+              </td>
+              <td className="py-2.5 px-3 text-slate-300">
+                <div className="flex items-start gap-1.5">
+                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{row.exclusionReasons.join(' · ')}</span>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FOOTBALL PREDICTOR AI",
+  "description": "محلل وتوقعات مباريات كرة القدم بالاعتماد على نموذج بواسون والإحصائيات الحية من المصادر الرسمية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

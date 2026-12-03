@@ -1,0 +1,483 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { BacktestTrackerPage } from './components/BacktestTrackerPage.tsx';
+import { BettingAnalysisPage } from './components/BettingAnalysisPage.tsx';
+import { BettingSlipPage } from './components/BettingSlipPage.tsx';
+import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
+import { DailyTop4Page } from './components/DailyTop4Page.tsx';
+import { FavoritesPage } from './components/FavoritesPage.tsx';
+import { Header } from './components/Header.tsx';
+import { HomeMatchesPage } from './components/HomeMatchesPage.tsx';
+import { HtFtPredictionPage } from './components/HtFtPredictionPage.tsx';
+import { LeaguesPage } from './components/LeaguesPage.tsx';
+import {
+  MatchSelectionPage,
+  type SelectedMatchContext,
+} from './components/MatchSelectionPage.tsx';
+import { PredictionResults } from './components/PredictionResults.tsx';
+import { SettingsPage } from './components/SettingsPage.tsx';
+import { buildCompetitionMeta, SUPPORTED_LEAGUES } from './shared/arabicNames.ts';
+import { safeFetchJson } from './shared/safeFetchJson.ts';
+import {
+  getIsoDateOffset,
+  loadFavoriteLeagues,
+  loadFavoriteMatches,
+  loadUserPreferences,
+  saveFavoriteLeagues,
+  saveFavoriteMatches,
+  saveUserPreferences,
+  type FavoriteLeagueItem,
+  type UserPreferences,
+} from './shared/favoritesAndPrefs.ts';
+import type {
+  DailyMatchesResponse,
+  DailyMatchItem,
+  LeagueInfo,
+  PredictionResponse,
+  TeamSummary,
+  UpcomingFixture,
+} from './shared/types.ts';
+
+type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'daily-top4' | 'backtest';
+
+export default function App() {
+  const [preferences, setPreferences] = useState<UserPreferences>(() => loadUserPreferences());
+  const [activeTab, setActiveTab] = useState<BottomNavTab>('home');
+  const [subView, setSubView] = useState<SubView>('none');
+  const [activeLeagueSlug, setActiveLeagueSlug] = useState<string | null>(null);
+
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    loadUserPreferences().defaultDateMode === 'tomorrow'
+      ? getIsoDateOffset(1)
+      : getIsoDateOffset(0)
+  );
+  const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
+  const [dailyLoading, setDailyLoading] = useState<boolean>(true);
+  const [dailyError, setDailyError] = useState<string | null>(null);
+
+  const [selectedMatch, setSelectedMatch] = useState<SelectedMatchContext | null>(null);
+  const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
+  const [predictLoading, setPredictLoading] = useState<boolean>(false);
+  const [predictError, setPredictError] = useState<string | null>(null);
+
+  const [favoriteMatches, setFavoriteMatches] = useState<DailyMatchItem[]>(() =>
+    loadFavoriteMatches()
+  );
+  const [favoriteLeagues, setFavoriteLeagues] = useState<FavoriteLeagueItem[]>(() =>
+    loadFavoriteLeagues()
+  );
+
+  const favoriteMatchIds = useMemo(
+    () => new Set(favoriteMatches.map((m) => m.eventId)),
+    [favoriteMatches]
+  );
+  const favoriteLeagueSlugs = useMemo(
+    () => new Set(favoriteLeagues.map((l) => l.slug)),
+    [favoriteLeagues]
+  );
+
+  const backtestLeagues = useMemo<LeagueInfo[]>(() => {
+    const map = new Map<string, LeagueInfo>();
+    for (const l of SUPPORTED_LEAGUES) {
+      map.set(l.slug, l);
+    }
+    for (const c of dailyMatches?.competitions ?? []) {
+      if (!map.has(c.slug)) {
+        map.set(c.slug, {
+          slug: c.slug,
+          nameAr: c.nameAr,
+          nameEn: c.nameEn,
+          countryAr: c.countryAr,
+          category: c.category,
+          categoryLabelAr: c.categoryLabelAr,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [dailyMatches]);
+
+  const loadDailyMatches = useCallback(async (dateStr: string, signal?: AbortSignal) => {
+    setDailyLoading(true);
+    setDailyError(null);
+    try {
+      const data = await safeFetchJson<DailyMatchesResponse>(
+        `/api/matches?date=${encodeURIComponent(dateStr)}`,
+        { signal },
+        `تعذر تحميل مباريات يوم ${dateStr}`
+      );
+      if (!signal?.aborted) {
+        setDailyMatches(data);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setDailyMatches(null);
+      setDailyError(
+        err instanceof Error ? err.message : 'حدث خطأ في الشبكة أثناء جلب المباريات'
+      );
+    } finally {
+      if (!signal?.aborted) {
+        setDailyLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadDailyMatches(selectedDate, controller.signal);
+    return () => controller.abort();
+  }, [selectedDate, loadDailyMatches]);
+
+  const runPredictionForMatch = useCallback(
+    async (ctx: SelectedMatchContext) => {
+      if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
+      setPredictLoading(true);
+      setPredictError(null);
+      setPrediction(null);
+
+      try {
+        const params = new URLSearchParams({
+          league: ctx.leagueSlug,
+          homeId: ctx.homeTeamId,
+          awayId: ctx.awayTeamId,
+        });
+        if (ctx.eventId && /^\d+$/.test(ctx.eventId)) {
+          params.set('eventId', ctx.eventId);
+        }
+        if (ctx.date) {
+          params.set('matchDate', ctx.date);
+        }
+
+        const data = await safeFetchJson<PredictionResponse>(
+          `/api/predict?${params.toString()}`,
+          undefined,
+          'تعذر إتمام تحليل المباراة'
+        );
+        setPrediction(data);
+      } catch (err) {
+        setPredictError(
+          err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
+        );
+      } finally {
+        setPredictLoading(false);
+      }
+    },
+    []
+  );
+
+  const openMatchContext = useCallback(
+    (ctx: SelectedMatchContext) => {
+      setSelectedMatch(ctx);
+      setSubView('match-analysis');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      void runPredictionForMatch(ctx);
+    },
+    [runPredictionForMatch]
+  );
+
+  const handleSelectDailyMatch = useCallback(
+    (match: DailyMatchItem) => {
+      const compMeta = dailyMatches?.competitions.find((c) => c.slug === match.competitionSlug);
+      const fallbackMeta = buildCompetitionMeta(match.competitionSlug, match.competitionNameEn);
+      openMatchContext({
+        eventId: match.eventId,
+        leagueSlug: match.competitionSlug,
+        leagueNameAr: match.competitionNameAr,
+        leagueNameEn: match.competitionNameEn,
+        countryAr: compMeta?.countryAr ?? fallbackMeta.countryAr,
+        date: match.date,
+        homeTeamId: match.homeTeamId,
+        homeTeamNameAr: match.homeTeamNameAr,
+        homeTeamNameEn: match.homeTeamNameEn,
+        homeLogo: match.homeLogo,
+        awayTeamId: match.awayTeamId,
+        awayTeamNameAr: match.awayTeamNameAr,
+        awayTeamNameEn: match.awayTeamNameEn,
+        awayLogo: match.awayLogo,
+        statusState: match.statusState,
+        statusText: match.statusText,
+        rawDailyMatch: match,
+      });
+    },
+    [dailyMatches, openMatchContext]
+  );
+
+  const handleSelectManualTeams = useCallback(
+    (
+      league: LeagueInfo,
+      home: TeamSummary,
+      away: TeamSummary,
+      fixture?: UpcomingFixture
+    ) => {
+      openMatchContext({
+        eventId: fixture?.id ?? '',
+        leagueSlug: league.slug,
+        leagueNameAr: league.nameAr,
+        leagueNameEn: league.nameEn,
+        countryAr: league.countryAr,
+        date: fixture?.date ?? null,
+        homeTeamId: home.id,
+        homeTeamNameAr: home.nameAr,
+        homeTeamNameEn: home.nameEn,
+        homeLogo: home.logo,
+        awayTeamId: away.id,
+        awayTeamNameAr: away.nameAr,
+        awayTeamNameEn: away.nameEn,
+        awayLogo: away.logo,
+      });
+    },
+    [openMatchContext]
+  );
+
+  const handleSwapMatchTeams = useCallback(() => {
+    if (!selectedMatch) return;
+    const swapped: SelectedMatchContext = {
+      ...selectedMatch,
+      homeTeamId: selectedMatch.awayTeamId,
+      homeTeamNameAr: selectedMatch.awayTeamNameAr,
+      homeTeamNameEn: selectedMatch.awayTeamNameEn,
+      homeLogo: selectedMatch.awayLogo,
+      awayTeamId: selectedMatch.homeTeamId,
+      awayTeamNameAr: selectedMatch.homeTeamNameAr,
+      awayTeamNameEn: selectedMatch.homeTeamNameEn,
+      awayLogo: selectedMatch.homeLogo,
+      rawDailyMatch: undefined,
+    };
+    setSelectedMatch(swapped);
+    void runPredictionForMatch(swapped);
+  }, [selectedMatch, runPredictionForMatch]);
+
+  const handleToggleFavoriteMatch = useCallback((match: DailyMatchItem) => {
+    setFavoriteMatches((prev) => {
+      const exists = prev.some((m) => m.eventId === match.eventId);
+      const next = exists
+        ? prev.filter((m) => m.eventId !== match.eventId)
+        : [...prev, match];
+      saveFavoriteMatches(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleFavoriteLeague = useCallback((league: FavoriteLeagueItem) => {
+    setFavoriteLeagues((prev) => {
+      const exists = prev.some((l) => l.slug === league.slug);
+      const next = exists
+        ? prev.filter((l) => l.slug !== league.slug)
+        : [...prev, league];
+      saveFavoriteLeagues(next);
+      return next;
+    });
+  }, []);
+
+  const handleUpdatePreferences = useCallback((next: UserPreferences) => {
+    setPreferences(next);
+    saveUserPreferences(next);
+  }, []);
+
+  const handleSelectTab = useCallback((tab: BottomNavTab) => {
+    setActiveTab(tab);
+    setSubView('none');
+    if (tab !== 'leagues') {
+      setActiveLeagueSlug(null);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenFavoriteLeague = useCallback((slug: string) => {
+    setActiveTab('leagues');
+    setActiveLeagueSlug(slug);
+    setSubView('none');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const totalFavoritesCount = favoriteMatches.length + favoriteLeagues.length;
+
+  return (
+    <div id="top" className="min-h-screen flex flex-col bg-[#090D16] text-slate-100">
+      <Header
+        activeTab={activeTab}
+        isSubView={subView !== 'none'}
+        onSelectTab={handleSelectTab}
+        onOpenDailyTop4={() => {
+          setSubView('daily-top4');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 pb-24 space-y-5">
+        {subView === 'daily-top4' ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setSubView('none')}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>العودة</span>
+            </button>
+            <DailyTop4Page
+              initialDate={selectedDate}
+              onOpenMatchAnalysis={handleSelectDailyMatch}
+            />
+          </div>
+        ) : subView === 'backtest' ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setSubView('none')}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>العودة</span>
+            </button>
+            <BacktestTrackerPage leagues={backtestLeagues} defaultLeague="eng.1" />
+          </div>
+        ) : subView === 'deep-audit' && prediction ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setSubView('match-analysis')}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <span>العودة إلى تحليل الرهان المختصر</span>
+            </button>
+            <PredictionResults
+              data={prediction}
+              onOpenBacktest={() => setSubView('backtest')}
+            />
+          </div>
+        ) : subView === 'match-analysis' && selectedMatch ? (
+          <div className="space-y-5">
+            {/* PAGE 3: MATCH SELECTION (Only the two selected teams & match info) */}
+            <MatchSelectionPage
+              match={selectedMatch}
+              loading={predictLoading}
+              error={predictError}
+              hasPrediction={Boolean(prediction)}
+              isFavorite={favoriteMatchIds.has(selectedMatch.eventId)}
+              onToggleFavorite={() => {
+                if (selectedMatch.rawDailyMatch) {
+                  handleToggleFavoriteMatch(selectedMatch.rawDailyMatch);
+                }
+              }}
+              onBack={() => setSubView('none')}
+              onSwapTeams={handleSwapMatchTeams}
+              onRunAnalysis={() => void runPredictionForMatch(selectedMatch)}
+              showEnglishNames={preferences.showEnglishNames}
+            />
+
+            {/* PAGE 4: BETTING ANALYSIS & FINAL PREDICTION DISPLAY */}
+            {prediction && !predictLoading && (
+              <BettingAnalysisPage
+                data={prediction}
+                showDeepAuditLink={preferences.showDeepAuditLink}
+                onOpenDeepAudit={() => {
+                  setSubView('deep-audit');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+          </div>
+        ) : activeTab === 'betting-slip' ? (
+          /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
+          <BettingSlipPage
+            initialDate={selectedDate}
+            onOpenMatchAnalysis={handleSelectDailyMatch}
+            showEnglishNames={preferences.showEnglishNames}
+          />
+        ) : activeTab === 'htft' ? (
+          /* INDEPENDENT PAGE: HT/FT PREDICTION ("توقع الشوط الأول والنتيجة النهائية") */
+          <HtFtPredictionPage
+            initialDate={selectedDate}
+            initialDailyMatches={dailyMatches}
+            showEnglishNames={preferences.showEnglishNames}
+          />
+        ) : activeTab === 'leagues' ? (
+          /* PAGE 2: LEAGUES */
+          <LeaguesPage
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
+            dailyMatches={dailyMatches}
+            dailyLoading={dailyLoading}
+            onRetryDaily={() => void loadDailyMatches(selectedDate)}
+            activeLeagueSlug={activeLeagueSlug}
+            onSelectLeagueSlug={setActiveLeagueSlug}
+            onSelectMatch={handleSelectDailyMatch}
+            onSelectManualTeams={handleSelectManualTeams}
+            favoriteLeagueSlugs={favoriteLeagueSlugs}
+            onToggleFavoriteLeague={handleToggleFavoriteLeague}
+            favoriteMatchIds={favoriteMatchIds}
+            onToggleFavoriteMatch={handleToggleFavoriteMatch}
+            showEnglishNames={preferences.showEnglishNames}
+          />
+        ) : activeTab === 'favorites' ? (
+          /* FAVORITES TAB */
+          <FavoritesPage
+            favoriteMatches={favoriteMatches}
+            favoriteLeagues={favoriteLeagues}
+            onSelectMatch={handleSelectDailyMatch}
+            onRemoveMatch={(eventId) => {
+              setFavoriteMatches((prev) => {
+                const next = prev.filter((m) => m.eventId !== eventId);
+                saveFavoriteMatches(next);
+                return next;
+              });
+            }}
+            onSelectLeague={handleOpenFavoriteLeague}
+            onRemoveLeague={(slug) => {
+              setFavoriteLeagues((prev) => {
+                const next = prev.filter((l) => l.slug !== slug);
+                saveFavoriteLeagues(next);
+                return next;
+              });
+            }}
+            onGoHome={() => handleSelectTab('home')}
+            onGoLeagues={() => handleSelectTab('leagues')}
+            showEnglishNames={preferences.showEnglishNames}
+          />
+        ) : activeTab === 'settings' ? (
+          /* SETTINGS TAB */
+          <SettingsPage
+            preferences={preferences}
+            onUpdatePreferences={handleUpdatePreferences}
+            favoritesCount={totalFavoritesCount}
+            onClearFavorites={() => {
+              setFavoriteMatches([]);
+              setFavoriteLeagues([]);
+              saveFavoriteMatches([]);
+              saveFavoriteLeagues([]);
+            }}
+            onOpenDailyTop4={() => {
+              setSubView('daily-top4');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenBacktest={() => {
+              setSubView('backtest');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        ) : (
+          /* PAGE 1: HOME / MATCHES */
+          <HomeMatchesPage
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
+            dailyMatches={dailyMatches}
+            loading={dailyLoading}
+            error={dailyError}
+            onRetry={() => void loadDailyMatches(selectedDate)}
+            onSelectMatch={handleSelectDailyMatch}
+            favoriteMatchIds={favoriteMatchIds}
+            onToggleFavoriteMatch={handleToggleFavoriteMatch}
+            showEnglishNames={preferences.showEnglishNames}
+          />
+        )}
+      </main>
+
+      <BottomNav
+        activeTab={activeTab}
+        favoritesCount={totalFavoritesCount}
+        onSelectTab={handleSelectTab}
+      />
+    </div>
+  );
+}
