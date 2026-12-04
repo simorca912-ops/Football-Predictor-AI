@@ -39,7 +39,7 @@ function nextCalendarDate(date: string): string {
 
 /** Returns the exact start of the next calendar day in Morocco, including DST changes. */
 export function getMoroccoDayExpiry(date: string): number {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Invalid betting slip date');
   }
   const nextDate = nextCalendarDate(date);
@@ -97,7 +97,7 @@ export function saveBettingSlipReport(
   storePath = STORE_PATH
 ): void {
   const date = report.date;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Cannot save a betting slip without a valid report date');
   }
   const state = readState(storePath);
