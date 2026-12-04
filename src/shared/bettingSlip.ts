@@ -304,32 +304,8 @@ export function buildBettingSlipReport(params: {
       continue;
     }
 
-    // 6. When AI pipeline is active, every selected slip match MUST have completed full AI analysis
-    if ((requireAi || hasAnyAiAnalyzedMatch) && !aiAnalysis) {
-      const reason = 'لم تدخل ضمن قائمة المرشحين الأعلى اكتمالاً لتحليل الذكاء الاصطناعي';
-      recordExclusion(reason);
-      pushDiagnostic({
-        eventId: match.eventId,
-        matchLabel,
-        competitionSlug: match.competitionSlug,
-        status: 'excluded',
-        lambdaHome: poisson.lambdaHome,
-        lambdaAway: poisson.lambdaAway,
-        allThreeMarketsEvaluated: true,
-        homeWinProbPct,
-        awayWinProbPct,
-        drawProbPct,
-        bestWinnerMarketKey,
-        bestWinnerProbPct,
-        over25ProbPct,
-        bttsYesProbPct,
-        selectedMarketKey: null,
-        selectedMarketLabelAr: null,
-        selectedProbPct: null,
-        selectionReason: `Excluded: ${reason}`,
-      });
-      continue;
-    }
+    // Matches outside the small AI batch remain eligible for a transparent Poisson-only pick.
+    // This allows the second slip to use distinct fixtures without pretending they received AI analysis.
 
     // Genuinely evaluate ALL THREE independent betting markets symmetrically before selection:
     // 1. Best Winner (Home Win or Away Win, excluding Draw)
@@ -713,7 +689,7 @@ export function buildBettingSlipReport(params: {
     statusMessage,
     exclusionReasonsSummary,
     methodologyNote: hasAnyAiAnalyzedMatch
-      ? 'تم تحليل البيانات الخام عبر الذكاء الاصطناعي ثم حساب احتمالات مصفوفة بواسون ومقارنة الأسواق الثلاثة المسموحة (الفائز دون التعادل، أكثر من 2.5 هدف، BTTS Yes) لاختيار الرهان الأنسب دون أي كوط مراهنات.'
+      ? 'تم تحليل المباريات المرشحة عبر الذكاء الاصطناعي عند توفره، بينما بقيت المباريات خارج دفعة AI على تقييم Poisson فقط وبشكل معلن. تم تقييم الأسواق الثلاثة المسموحة لكل مباراة واختيار السوق الأنسب إحصائياً دون استخدام الكوط.'
       : 'تم تقييم الأسواق الثلاثة المسموحة لكل مباراة (الفائز دون التعادل، أكثر من 2.5 هدف، BTTS Yes) واختيار الرهان الأعلى دعماً إحصائياً عبر نموذج بواسون دون أي كوط مراهنات.',
     generatedAt: new Date().toISOString(),
     internalDiagnostics,
