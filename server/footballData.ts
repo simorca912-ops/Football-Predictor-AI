@@ -870,8 +870,8 @@ function parseBoxStat(stats: Array<{ name: string; displayValue: string }> | und
 
 type PitchApiMatchSummary = {
   id: string;
-  home_team?: { name?: string };
-  away_team?: { name?: string };
+  home_team?: { id?: string; name?: string };
+  away_team?: { id?: string; name?: string };
   score_home?: number | null;
   score_away?: number | null;
   status?: string | null;
@@ -934,7 +934,7 @@ async function fetchPitchApiXgForEvents(
     })
   );
 
-  const matched: Array<{ eventId: string; pitchMatchId: string }> = [];
+  const matched: Array<{ eventId: string; pitchMatchId: string; pitchHomeTeamId: string; pitchAwayTeamId: string }> = [];
   for (const { dateEvents, matches } of dateResults) {
     for (const event of dateEvents) {
       const comp = event.competitions?.[0];
@@ -955,12 +955,20 @@ async function fetchPitchApiXgForEvents(
       );
       // Ambiguous same-day rematches are deliberately skipped instead of guessed.
       if (candidates.length !== 1) continue;
-      matched.push({ eventId: String(event.id), pitchMatchId: candidates[0].id });
+      const pitchHomeTeamId = candidates[0].home_team?.id;
+      const pitchAwayTeamId = candidates[0].away_team?.id;
+      if (!pitchHomeTeamId || !pitchAwayTeamId) continue;
+      matched.push({
+        eventId: String(event.id),
+        pitchMatchId: candidates[0].id,
+        pitchHomeTeamId,
+        pitchAwayTeamId,
+      });
     }
   }
 
   const shotResults = await Promise.all(
-    matched.map(async ({ eventId, pitchMatchId }) => {
+    matched.map(async ({ eventId, pitchMatchId, pitchHomeTeamId, pitchAwayTeamId }) => {
       try {
         const response = await fetchJsonCached<{
           data?: { periods?: Array<{ shots?: PitchApiShot[] }> };
@@ -980,18 +988,9 @@ async function fetchPitchApiXgForEvents(
         }
         if (totals.size < 1) return null;
 
-        // Shot data uses PitchAPI team IDs, so retrieve the match summary to map home/away.
-        const summaryResponse = await fetchJsonCached<{
-          data?: {
-            home_team?: { id?: string };
-            away_team?: { id?: string };
-          };
-        }>(`https://api.pitchapi.dev/v1/matches/${encodeURIComponent(pitchMatchId)}`, headers);
-        const pitchHomeId = summaryResponse.data.data?.home_team?.id;
-        const pitchAwayId = summaryResponse.data.data?.away_team?.id;
-        if (!pitchHomeId || !pitchAwayId) return null;
-        const homeXG = totals.get(pitchHomeId);
-        const awayXG = totals.get(pitchAwayId);
+        // Team IDs are already supplied by the matched date fixture.
+        const homeXG = totals.get(pitchHomeTeamId);
+        const awayXG = totals.get(pitchAwayTeamId);
         if (homeXG === undefined || awayXG === undefined) return null;
         return { eventId, values: { homeXG, awayXG } as PitchApiXgBySide };
       } catch (error) {
