@@ -1895,39 +1895,40 @@ function summarizeTeamForBatch(team: TeamDetailedAnalysis, venue: 'home' | 'away
   const confirmedAbsences = team.verifiedPlayers
     .filter((p) => p.finalStatus === 'confirmed_injury' || p.finalStatus === 'suspended')
     .map((p) => ({
-      name: p.playerName,
-      position: p.position,
-      status: p.finalStatus === 'suspended' ? 'suspended' : 'confirmed_injury',
-      isKeyPlayer: p.isKeyPlayer,
+      n: p.playerName,
+      p: p.position,
+      s: p.finalStatus === 'suspended' ? 'suspended' : 'confirmed_injury',
+      k: p.isKeyPlayer,
     }));
 
+  // Compact transport format avoids repeating long JSON keys across every match.
+  // The five most recent match records retain venue, opponent quality, score and xG data.
   return {
-    teamNameAr: team.team.nameAr,
-    teamNameEn: team.team.nameEn,
-    venue,
-    leagueRank: team.leagueRank,
-    leaguePoints: team.leaguePoints,
-    last5Summary: team.last5Overall,
-    homeSplit: team.last5Home,
-    awaySplit: team.last5Away,
-    seasonHomeSplit: team.seasonHome,
-    seasonAwaySplit: team.seasonAway,
-    avgXG: team.avgXG,
-    avgXGA: team.avgXGA,
-    attackStrength: team.attackStrength,
-    defenseStrength: team.defenseStrength,
-    opponentQualityAvgPPG: team.opponentQualityScore,
-    opponentQualityLabel: team.opponentQualityLabel,
-    confirmedAbsencesCount: confirmedAbsences.length,
-    confirmedAbsences,
-    last5Matches: team.last5Matches.map((m) => ({
-      venue: m.isHome ? 'H' : 'A',
-      opp: m.opponentNameEn,
-      oppRank: m.opponentRank,
-      oppPPG: m.opponentPPG,
+    n: team.team.nameAr,
+    en: team.team.nameEn,
+    v: venue,
+    rk: team.leagueRank,
+    pts: team.leaguePoints,
+    form: team.recentFormSequence,
+    formPts: team.recentFormPoints,
+    season: { h: team.seasonHome, a: team.seasonAway },
+    xg: team.avgXG,
+    xga: team.avgXGA,
+    atk: team.attackStrength,
+    def: team.defenseStrength,
+    oppQ: team.opponentQualityScore,
+    oppQL: team.opponentQualityLabel,
+    abs: confirmedAbsences,
+    m: team.last5Matches.slice(0, 5).map((m) => ({
+      v: m.isHome ? 'H' : 'A',
+      o: m.opponentNameEn,
+      rk: m.opponentRank,
+      ppg: m.opponentPPG,
       gf: m.goalsFor,
       ga: m.goalsAgainst,
-      res: m.result,
+      r: m.result,
+      xg: m.xG,
+      xga: m.xGA,
     })),
   };
 }
@@ -2048,7 +2049,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
   }));
 
   const batchSystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
-ستتلقى قائمة مباريات مجدولة في طلب جماعي واحد (Batch)، لكل مباراة معرف فريد (eventId).
+ستتلقى قائمة مباريات مجدولة في طلب جماعي واحد (Batch)، لكل مباراة معرف فريد (eventId). تنسيق بيانات الفريق مختصر: n الاسم، en الاسم الإنجليزي، v المضيف/الضيف، rk الترتيب، pts النقاط، form آخر النتائج، formPts نقاط الفورمة، season إحصائيات الموسم h على الأرض وa خارجها، xg/xga متوسط الأهداف المتوقعة، atk/def قوة الهجوم والدفاع، oppQ جودة الخصوم، abs الغيابات المؤكدة، m آخر خمس مباريات (v الملعب، o الخصم، rk ترتيبه، ppg نقاطه، gf/ga الأهداف، r النتيجة، xg/xga).
 
 القواعد الصارمة:
 1. الاستقلال التام: حلل كل مباراة بالاعتماد على إحصائياتها المربوطة بمعرفها (eventId) فقط، دون أي خلط بين المباريات.
