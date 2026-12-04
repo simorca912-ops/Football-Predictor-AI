@@ -28,12 +28,14 @@ import {
 } from './server/dailyHomeStore.ts';
 
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
+let lastDailyHomePrecomputeStartedAt = 0;
 
 async function precomputeDailyHomeReport(date: string) {
   const stored = loadDailyHomeReport(date);
   if (stored) return stored;
   if (activeDailyHomePrecompute?.date === date) return activeDailyHomePrecompute.promise;
 
+  lastDailyHomePrecomputeStartedAt = Date.now();
   const promise = (async () => {
     console.info('[Daily Home Precompute] Starting background preparation', { date });
     const report = await generateDailyTop4Report(date, true);
@@ -73,13 +75,26 @@ function startDailyHomeBackgroundScheduler() {
 
   const dailyRolloverTimer = setInterval(() => {
     const currentDate = getMoroccoDateKey();
-    if (currentDate === observedDate) return;
+    if (currentDate !== observedDate) {
+      observedDate = currentDate;
+      lastDailyHomePrecomputeStartedAt = 0;
+      clearDailyHomeReport();
+      void precomputeDailyHomeReport(currentDate).catch((error) => {
+        console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
+      });
+      return;
+    }
 
-    observedDate = currentDate;
-    clearDailyHomeReport();
-    void precomputeDailyHomeReport(currentDate).catch((error) => {
-      console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
-    });
+    // Retry transient upstream failures in the background, never because a user opened the page.
+    if (
+      !activeDailyHomePrecompute &&
+      !loadDailyHomeReport(currentDate) &&
+      Date.now() - lastDailyHomePrecomputeStartedAt >= 10 * 60 * 1000
+    ) {
+      void precomputeDailyHomeReport(currentDate).catch((error) => {
+        console.error('[Daily Home Precompute] Scheduled retry failed:', error);
+      });
+    }
   }, 30_000);
   dailyRolloverTimer.unref?.();
 }
