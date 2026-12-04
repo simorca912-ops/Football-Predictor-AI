@@ -661,8 +661,11 @@ function isRetryableError(err: unknown): boolean {
   if (status !== null && status >= 500) {
     return true;
   }
+  // A timed-out/aborted Gemini request should hand off to Groq immediately.
+  // Retrying the same long request can consume several minutes before fallback,
+  // defeating the purpose of the secondary provider.
   if (isAbortOrTimeoutError(err)) {
-    return true;
+    return false;
   }
   return /500|502|503|504|UNAVAILABLE|high demand|overloaded|network|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|استجابة فارغة/i.test(
     msg
