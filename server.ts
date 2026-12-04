@@ -27,6 +27,7 @@ import {
   saveDailyHomeReport,
 } from './server/dailyHomeStore.ts';
 import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
+import { loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
@@ -286,11 +287,28 @@ async function startServer() {
         ? req.query.matchDate.trim()
         : undefined;
 
+    const analysisDate = getMoroccoDateKey();
+    const matchKey = eventId
+      ? `prediction:event:${eventId}`
+      : `prediction:teams:${league}:${homeId}:${awayId}:${matchDate?.slice(0, 10) ?? 'undated'}`;
+    const bypassCache = req.query.refresh === 'true';
+
     try {
+      if (!bypassCache) {
+        const saved = loadMatchAnalysis(analysisDate, matchKey);
+        if (saved) {
+          res.setHeader('X-Match-Analysis-Cache', 'persistent');
+          res.json(saved);
+          return;
+        }
+      }
+
       const prediction = await analyzeMatchPrediction(league, homeId, awayId, {
         knownUpcomingMatchId: eventId,
         knownUpcomingMatchDate: matchDate,
       });
+      saveMatchAnalysis(analysisDate, matchKey, prediction);
+      res.setHeader('X-Match-Analysis-Cache', bypassCache ? 'refreshed' : 'saved');
       res.json(prediction);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
@@ -327,11 +345,28 @@ async function startServer() {
         ? req.query.matchDate.trim()
         : undefined;
 
+    const analysisDate = getMoroccoDateKey();
+    const matchKey = eventId
+      ? `htft:event:${eventId}`
+      : `htft:teams:${league}:${homeId}:${awayId}:${matchDate?.slice(0, 10) ?? 'undated'}`;
+    const bypassCache = req.query.refresh === 'true';
+
     try {
+      if (!bypassCache) {
+        const saved = loadMatchAnalysis(analysisDate, matchKey);
+        if (saved) {
+          res.setHeader('X-Match-Analysis-Cache', 'persistent');
+          res.json(saved);
+          return;
+        }
+      }
+
       const htft = await analyzeMatchHtFtPrediction(league, homeId, awayId, {
         knownUpcomingMatchId: eventId,
         knownUpcomingMatchDate: matchDate,
       });
+      saveMatchAnalysis(analysisDate, matchKey, htft);
+      res.setHeader('X-Match-Analysis-Cache', bypassCache ? 'refreshed' : 'saved');
       res.json(htft);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
