@@ -27,6 +27,8 @@ import {
   computeSplitStats,
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
+import { saveMatchAnalysis } from './matchAnalysisStore.ts';
+import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import {
   filterBacktestRecords,
   insertHistoricalWalkForwardRecords,
@@ -3807,6 +3809,15 @@ export async function generateBettingSlipReport(
       () => rawWorker()
     );
     await Promise.all(rawWorkers);
+
+    // Persist every successful daily-slip match analysis in the shared Morocco-day cache.
+    // This lets the regular match-analysis page reuse the exact same full prediction
+    // instead of collecting the same data and running the analysis again.
+    if (cleanDate === getMoroccoDateKey()) {
+      for (const { match, prediction } of rawCollectedMatches) {
+        saveMatchAnalysis(cleanDate, `prediction:event:${match.eventId}`, prediction);
+      }
+    }
 
     // Pre-screen and rank eligible matches before analyzing each selected match independently.
     const candidatePool: Array<{
