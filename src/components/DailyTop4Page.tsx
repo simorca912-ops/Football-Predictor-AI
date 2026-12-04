@@ -31,6 +31,23 @@ interface DailyTop4PageProps {
 
 type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
 
+function getTodayInMorocco(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Casablanca',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  return year && month && day ? `${year}-${month}-${day}` : isoFallbackDate();
+}
+
+function isoFallbackDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function formatKickoffAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
@@ -87,6 +104,17 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
+
+  // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
+  useEffect(() => {
+    const syncMoroccoDate = () => {
+      const today = getTodayInMorocco();
+      setSelectedDate((current) => (current === today ? current : today));
+    };
+    syncMoroccoDate();
+    const timer = window.setInterval(syncMoroccoDate, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadReport = useCallback(async (dateStr: string) => {
     setLoading(true);
