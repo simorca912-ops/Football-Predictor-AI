@@ -26,6 +26,7 @@ import {
   loadDailyHomeReport,
   saveDailyHomeReport,
 } from './server/dailyHomeStore.ts';
+import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
@@ -216,13 +217,25 @@ async function startServer() {
       return;
     }
     const bypassCache = req.query.refresh === 'true';
+    const requestedDate = rawDate || getMoroccoDateKey();
 
     try {
-      const report = await generateBettingSlipReport(rawDate || undefined, bypassCache);
+      if (!bypassCache) {
+        const savedReport = loadBettingSlipReport(requestedDate);
+        if (savedReport) {
+          res.setHeader('X-Betting-Slip-Cache', 'persistent');
+          res.json(savedReport);
+          return;
+        }
+      }
+
+      const report = await generateBettingSlipReport(requestedDate, bypassCache);
+      saveBettingSlipReport(report);
+      res.setHeader('X-Betting-Slip-Cache', bypassCache ? 'refreshed' : 'generated');
       res.json(report);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر توليد ورقة الرهانات';
-      console.error('[GET /api/betting-slip] Failed:', { date: rawDate || 'today', message: msg, err });
+      console.error('[GET /api/betting-slip] Failed:', { date: requestedDate, message: msg, err });
       res.status(500).json({ error: `فشل توليد ورقة الرهانات: ${msg}` });
     }
   });
