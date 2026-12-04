@@ -2298,10 +2298,11 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
   }
 
   const aiProviderUsed: BettingSlipGeminiUsage['aiProviderUsed'] =
-    usedProviders.has('sambanova') ? 'sambanova'
-      : usedProviders.has('groq') ? 'groq'
-        : usedProviders.has('gemini') ? 'gemini'
-          : successCount === 0 ? 'poisson' : 'cache';
+    usedProviders.size > 1 ? 'mixed'
+      : usedProviders.has('sambanova') ? 'sambanova'
+        : usedProviders.has('groq') ? 'groq'
+          : usedProviders.has('gemini') ? 'gemini'
+            : successCount === 0 ? 'poisson' : 'cache';
   const modelUsed = usedModels.size === 1 ? Array.from(usedModels)[0] : usedModels.size > 1 ? 'متعدد حسب توفر المحركات' : null;
   const summary = `تم تحليل ${successCount} من أصل ${pending.length} مباراة بطلب مستقل لكل مباراة، دون إرسال مباريات الورقة في طلب جماعي واحد.${cacheHitsCount ? ` وتم استرجاع ${cacheHitsCount} مباراة من الذاكرة دون استهلاك API.` : ''}${fallbackReason ? ` سبب التحويل: ${fallbackReason}` : ''}`;
   const usage: BettingSlipGeminiUsage = {
