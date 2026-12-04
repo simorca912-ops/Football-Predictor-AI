@@ -2,7 +2,7 @@ import type { GeminiCallKind, GroqConnectionCheck } from '../src/shared/types.ts
 import { GroqAnalystError, type GroqCallTelemetry } from './groqAnalyst.ts';
 
 export const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4/accounts';
-export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+export const DEFAULT_CLOUDFLARE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const DEFAULT_TIMEOUT_MS = 90_000;
 const MIN_TIMEOUT_MS = 20_000;
 const MAX_TIMEOUT_MS = 180_000;
@@ -43,7 +43,7 @@ function classifyError(err: unknown, status: number | null): GroqAnalystError {
 }
 
 function endpoint(accountId: string, model: string): string {
-  return `${CLOUDFLARE_API_BASE}/${encodeURIComponent(accountId)}/ai/run/${encodeURIComponent(model)}`;
+  return `${CLOUDFLARE_API_BASE}/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
 }
 
 async function runCloudflarePrompt(params: {
@@ -61,7 +61,7 @@ async function runCloudflarePrompt(params: {
     const response = await params.fetchImpl(endpoint(params.accountId, params.model), {
       method: 'POST',
       headers: { Authorization: `Bearer ${params.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: params.messages, max_tokens: params.maxTokens, temperature: 0.2 }),
+      body: JSON.stringify({ model: params.model, messages: params.messages, max_tokens: params.maxTokens, temperature: 0.2 }),
       signal: controller.signal,
     });
     const bodyText = await response.text();
@@ -71,7 +71,7 @@ async function runCloudflarePrompt(params: {
       const message = body?.errors?.[0]?.message || body?.error?.message || bodyText.slice(0, 300) || `HTTP ${response.status}`;
       throw classifyError(new Error(message), response.status);
     }
-    const content = body?.result?.response;
+    const content = body?.choices?.[0]?.message?.content ?? body?.result?.response;
     if (typeof content !== 'string' || !content.trim()) {
       throw new Error('استجابة فارغة من Cloudflare Workers AI');
     }
