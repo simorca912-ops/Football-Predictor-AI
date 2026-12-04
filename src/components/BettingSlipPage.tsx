@@ -301,7 +301,7 @@ export function BettingSlipPage({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 text-[11px]">
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">المحرك المستخدم</span>
+                    <span className="text-slate-400 block">المحرك / المحركات المستخدمة</span>
                     <span className="font-num font-bold text-slate-100">
                       {report.geminiUsage.aiProviderUsed === 'sambanova'
                         ? 'SambaNova (المحرك الثالث)'
@@ -309,9 +309,11 @@ export function BettingSlipPage({
                           ? 'Groq (احتياطي)'
                         : report.geminiUsage.aiProviderUsed === 'gemini'
                           ? 'Gemini (أساسي)'
-                          : report.geminiUsage.aiProviderUsed === 'cache'
-                            ? 'الكاش المحفوظ'
-                            : 'Poisson فقط'}
+                          : report.geminiUsage.aiProviderUsed === 'mixed'
+                            ? 'محركات متعددة حسب الحصة'
+                            : report.geminiUsage.aiProviderUsed === 'cache'
+                              ? 'الكاش المحفوظ'
+                              : 'Poisson فقط'}
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
