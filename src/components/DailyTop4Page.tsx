@@ -104,6 +104,8 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
 
   // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
   useEffect(() => {
@@ -137,6 +139,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   useEffect(() => {
     loadReport(selectedDate);
   }, [selectedDate, loadReport]);
+
+  const filteredMatches = report?.selectedMatches.filter((m) => {
+    const q = searchTerm.trim().toLocaleLowerCase();
+    if (!q) return true;
+    return [m.homeTeamNameAr, m.awayTeamNameAr, m.homeTeamNameEn, m.awayTeamNameEn, m.competitionNameAr, m.competitionNameEn]
+      .some((value) => value?.toLocaleLowerCase().includes(q));
+  }) ?? [];
 
   const handleOpenFull = (m: DailyTop4SelectedMatch) => {
     const item: DailyMatchItem = {
@@ -319,6 +328,22 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             </section>
           ) : (
             <div className="space-y-5">
+              <section className="rounded-3xl border border-slate-700/70 bg-gradient-to-r from-[#101d31] via-[#12243a] to-[#0d1828] p-4 sm:p-5 shadow-xl shadow-black/20">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-emerald-300 text-[11px] font-bold tracking-wider"><Target className="w-4 h-4" /> DAILY MATCH CENTER</div>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-white mt-1">المباريات المختارة اليوم</h2>
+                    <p className="text-xs text-slate-400 mt-1">مرتبة حسب جودة البيانات والتحليل، وليس حسب قوة الترشيح أو انخفاض الأودز.</p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
+                    <div className="text-right"><p className="text-[10px] text-slate-400">مباريات مؤهلة</p><p className="text-2xl font-black text-emerald-300 tabular-nums">{report.selectedMatches.length}<span className="text-sm text-slate-500"> / 30</span></p></div>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 flex items-center justify-center"><Target className="w-5 h-5 text-emerald-300" /></div>
+                  </div>
+                </div>
+                <div className="mt-4 relative">
+                  <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="بحث باسم الفريق أو الدوري..." className="w-full min-h-[46px] rounded-2xl border border-slate-700 bg-[#091321]/90 px-4 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-400/70" />
+                </div>
+              </section>
               {report.selectedMatches.length < 30 && (
                 <div className="bg-[#302713]/70 border border-amber-500/30 rounded-2xl px-4 py-3.5 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
@@ -328,7 +353,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 </div>
               )}
 
-              {report.selectedMatches.map((m) => (
+              {filteredMatches.map((m) => (
                 <article
                   key={m.eventId}
                   className="bg-gradient-to-br from-[#17243a] to-[#101827] border border-slate-700/80 rounded-3xl overflow-hidden shadow-lg shadow-black/20 hover:border-emerald-400/50 transition-all"
@@ -368,7 +393,14 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedMatchId((current) => current === m.eventId ? null : m.eventId)}
+                        className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/70 text-xs font-bold text-slate-100 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {expandedMatchId === m.eventId ? 'إخفاء التفاصيل' : 'تفاصيل الجودة'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleOpenFull(m)}
@@ -380,6 +412,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-4 bg-[#0b1525]/70 border-b border-slate-700/70">
+                    <div className="rounded-2xl bg-[#091321] border border-emerald-400/20 p-3"><p className="text-[10px] text-slate-500">السوق المختار</p><p className="text-sm font-extrabold text-emerald-300 mt-1">{m.selectedMarketLabel}</p><p className="text-[11px] text-slate-400 mt-1">Poisson: <span className="text-emerald-200 font-bold">{m.poissonProbPct}%</span></p></div>
+                    <div className="rounded-2xl bg-[#091321] border border-sky-400/20 p-3"><p className="text-[10px] text-slate-500">جودة التحليل والبيانات</p><p className={`text-2xl font-black mt-1 tabular-nums ${qualityColorClass(m.qualityScore)}`}>{m.qualityScore}<span className="text-xs text-slate-500"> / 100</span></p><div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div className="h-full rounded-full bg-emerald-400" style={{width:`${Math.max(0,Math.min(100,m.qualityScore))}%`}} /></div></div>
+                    <div className="rounded-2xl bg-[#091321] border border-violet-400/20 p-3"><p className="text-[10px] text-slate-500">السجل التاريخي للسوق</p><p className="text-sm font-bold text-sky-300 mt-1">{m.historicalSampleSize >= 10 && m.historicalHitRatePct !== null ? `${m.historicalHitRatePct}%` : `عينة ${m.historicalSampleSize}/10`}</p><p className="text-[10px] text-slate-500 mt-1">{m.historicalSampleSize >= 10 ? m.historicalSampleNote : 'لا نعرض نسبة قبل اكتمال العينة'}</p></div>
+                  </div>
+                  {expandedMatchId === m.eventId && (
+                  <>
                   {/* Strictly Separated 3 Core Metrics Strip */}
                   <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-700/70 border-b border-slate-700/70">
                     {/* Metric 1: Selected Best Market + Exact Poisson Probability */}
@@ -654,6 +693,8 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                       </div>
                     </div>
                   </div>
+                  </>
+                  )}
                 </article>
               ))}
             </div>
