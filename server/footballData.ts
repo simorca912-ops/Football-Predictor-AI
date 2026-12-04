@@ -4056,6 +4056,7 @@ export async function analyzeMatchHtFtPrediction(
   options?: {
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
+    skipAiAnalysis?: boolean;
   }
 ): Promise<HtFtPredictionResponse> {
   if (!isValidLeagueSlug(slug)) {
@@ -4116,8 +4117,9 @@ export async function analyzeMatchHtFtPrediction(
   };
   const sourcesUsed = [...basePrediction.sourcesUsed];
 
-  try {
-    const aiResult = await analyzeHtFtWithGeminiAI({
+  if (!options?.skipAiAnalysis) {
+    try {
+      const aiResult = await analyzeHtFtWithGeminiAI({
       league: basePrediction.league,
       home: basePrediction.home,
       away: basePrediction.away,
@@ -4162,14 +4164,15 @@ export async function analyzeMatchHtFtPrediction(
       code: geminiErr.code,
       message: geminiErr.message,
     });
-    aiStatus = {
-      available: false,
-      provider: 'poisson',
-      modelName: null,
-      fallbackOccurred: true,
-      errorCode: geminiErr.code,
-      errorMessage: geminiErr.message,
-    };
+      aiStatus = {
+        available: false,
+        provider: 'poisson',
+        modelName: null,
+        fallbackOccurred: true,
+        errorCode: geminiErr.code,
+        errorMessage: geminiErr.message,
+      };
+    }
   }
 
   return {
