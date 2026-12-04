@@ -868,6 +868,147 @@ function parseBoxStat(stats: Array<{ name: string; displayValue: string }> | und
   return Number.isFinite(val) ? val : null;
 }
 
+type PitchApiMatchSummary = {
+  id: string;
+  home_team?: { id?: string; name?: string };
+  away_team?: { id?: string; name?: string };
+  score_home?: number | null;
+  score_away?: number | null;
+  status?: string | null;
+};
+
+type PitchApiShot = { team_id?: string; expected_goals?: number };
+type PitchApiXgBySide = { homeXG: number; awayXG: number };
+
+function normalizePitchApiTeamName(value: string | undefined): string {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/\b(fc|cf|sc|afc|club)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * PitchAPI is used only as a strict-match fallback for missing ESPN xG.
+ * A fixture must match the UTC date, both home/away names and the final score.
+ * We never infer xG from another match or from a team-level season average.
+ */
+async function fetchPitchApiXgForEvents(
+  events: EspnScheduleEvent[]
+): Promise<Map<string, PitchApiXgBySide>> {
+  const result = new Map<string, PitchApiXgBySide>();
+  const apiKey = process.env.PITCHAPI_API_KEY?.trim();
+  if (!apiKey || events.length === 0) return result;
+
+  const headers = { 'X-API-KEY': apiKey };
+  const eventsByDate = new Map<string, EspnScheduleEvent[]>();
+  for (const event of events) {
+    const dateValue = event.date ? new Date(event.date) : null;
+    if (!dateValue || !Number.isFinite(dateValue.getTime())) continue;
+    const utcDate = dateValue.toISOString().slice(0, 10);
+    const bucket = eventsByDate.get(utcDate) ?? [];
+    bucket.push(event);
+    eventsByDate.set(utcDate, bucket);
+  }
+
+  const dateResults = await Promise.all(
+    Array.from(eventsByDate.entries()).map(async ([date, dateEvents]) => {
+      try {
+        const response = await fetchJsonCached<{ data?: { matches?: PitchApiMatchSummary[] } }>(
+          `https://api.pitchapi.dev/v1/date/${date}`,
+          headers
+        );
+        const matches = response.data.data?.matches ?? [];
+        return { dateEvents, matches };
+      } catch (error) {
+        console.warn('[PitchAPI xG] Date lookup unavailable', {
+          date,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return { dateEvents, matches: [] as PitchApiMatchSummary[] };
+      }
+    })
+  );
+
+  const matched: Array<{ eventId: string; pitchMatchId: string; pitchHomeTeamId: string; pitchAwayTeamId: string }> = [];
+  for (const { dateEvents, matches } of dateResults) {
+    for (const event of dateEvents) {
+      const comp = event.competitions?.[0];
+      const home = comp?.competitors?.find((item) => item.homeAway === 'home');
+      const away = comp?.competitors?.find((item) => item.homeAway === 'away');
+      if (!home?.team?.displayName || !away?.team?.displayName) continue;
+      const homeGoals = Number(home.score?.value ?? home.score?.displayValue ?? NaN);
+      const awayGoals = Number(away.score?.value ?? away.score?.displayValue ?? NaN);
+      if (!Number.isFinite(homeGoals) || !Number.isFinite(awayGoals)) continue;
+
+      const homeName = normalizePitchApiTeamName(home.team.displayName);
+      const awayName = normalizePitchApiTeamName(away.team.displayName);
+      const candidates = matches.filter((match) =>
+        normalizePitchApiTeamName(match.home_team?.name) === homeName &&
+        normalizePitchApiTeamName(match.away_team?.name) === awayName &&
+        match.score_home === homeGoals &&
+        match.score_away === awayGoals
+      );
+      // Ambiguous same-day rematches are deliberately skipped instead of guessed.
+      if (candidates.length !== 1) continue;
+      const pitchHomeTeamId = candidates[0].home_team?.id;
+      const pitchAwayTeamId = candidates[0].away_team?.id;
+      if (!pitchHomeTeamId || !pitchAwayTeamId) continue;
+      matched.push({
+        eventId: String(event.id),
+        pitchMatchId: candidates[0].id,
+        pitchHomeTeamId,
+        pitchAwayTeamId,
+      });
+    }
+  }
+
+  const shotResults = await Promise.all(
+    matched.map(async ({ eventId, pitchMatchId, pitchHomeTeamId, pitchAwayTeamId }) => {
+      try {
+        const response = await fetchJsonCached<{
+          data?: { periods?: Array<{ shots?: PitchApiShot[] }> };
+        }>(`https://api.pitchapi.dev/v1/matches/${encodeURIComponent(pitchMatchId)}/shots`, headers);
+        const periods = response.data.data?.periods;
+        if (!Array.isArray(periods) || periods.length === 0 || periods.some((period) => !Array.isArray(period.shots))) {
+          return null;
+        }
+        const shots = periods.flatMap((period) => period.shots ?? []);
+        if (shots.length === 0) return null;
+        const totals = new Map<string, number>();
+        for (const shot of shots) {
+          const teamId = String(shot.team_id ?? '');
+          const xg = Number(shot.expected_goals);
+          if (!teamId || !Number.isFinite(xg) || xg < 0 || xg > 1) continue;
+          totals.set(teamId, (totals.get(teamId) ?? 0) + xg);
+        }
+        if (totals.size < 1) return null;
+
+        // Team IDs are already supplied by the matched date fixture.
+        const homeXG = totals.get(pitchHomeTeamId);
+        const awayXG = totals.get(pitchAwayTeamId);
+        if (homeXG === undefined || awayXG === undefined) return null;
+        return { eventId, values: { homeXG, awayXG } as PitchApiXgBySide };
+      } catch (error) {
+        console.warn('[PitchAPI xG] Shot lookup unavailable', {
+          eventId,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      }
+    })
+  );
+
+  for (const item of shotResults) {
+    if (item) result.set(item.eventId, item.values);
+  }
+  return result;
+}
+
 function extractHalfTimeGoalsFromSummary(
   summary: EspnSummaryResponse | null,
   teamId: string,
@@ -1256,6 +1397,7 @@ async function collectTeamData(params: {
         .catch(() => null)
     )
   );
+  const pitchApiXgByEventId = await fetchPitchApiXgForEvents(last5Events);
 
   let boxscoreFetchedCount = 0;
   let hasAnyXG = false;
@@ -1315,9 +1457,17 @@ async function collectTeamData(params: {
       if (oppBox?.statistics) {
         xGA = parseBoxStat(oppBox.statistics, 'expectedGoals');
       }
-      if (xG !== null || xGA !== null) {
-        hasAnyXG = true;
-      }
+    }
+
+    const pitchXg = pitchApiXgByEventId.get(String(ev.id));
+    if (pitchXg) {
+      const pitchTeamXG = isHome ? pitchXg.homeXG : pitchXg.awayXG;
+      const pitchOpponentXG = isHome ? pitchXg.awayXG : pitchXg.homeXG;
+      if (xG === null) xG = pitchTeamXG;
+      if (xGA === null) xGA = pitchOpponentXG;
+    }
+    if (xG !== null || xGA !== null) {
+      hasAnyXG = true;
     }
 
     if (summary?.rosters) {
@@ -2362,8 +2512,8 @@ export async function analyzeMatchPrediction(
       available: homeCollected.hasAnyXG || awayCollected.hasAnyXG,
       detail:
         homeCollected.hasAnyXG || awayCollected.hasAnyXG
-          ? 'متوفرة من خلاصة المباريات'
-          : 'غير متوفرة في المصدر المجاني (يُستخدم نموذج بواسون من الأهداف والتسديدات)',
+          ? 'متوفرة من ESPN أو PitchAPI بعد مطابقة المباراة والنتيجة'
+          : 'غير متوفرة من المصادر المتصلة لهذه المباريات (يُستخدم نموذج بواسون من الأهداف الفعلية دون اختلاق xG)',
     },
   ];
 
@@ -2408,9 +2558,9 @@ export async function analyzeMatchPrediction(
   if (!homeCollected.hasAnyXG && !awayCollected.hasAnyXG) {
     warnings.push({
       code: 'NO_XG',
-      title: 'بيانات xG / xGA غير متوفرة من المصدر المجاني',
+      title: 'بيانات xG / xGA غير متوفرة من ESPN أو PitchAPI',
       message:
-        'واجهة البيانات المجانية لا توفّر قيم الأهداف المتوقعة (xG / xGA) لهذه المباريات، لذلك لم يتم اختلاق أي أرقام بديلة. يعتمد نموذج بواسون على الأهداف الفعلية المسجلة والمستقبلة وقوة الخصوم.',
+        'لم تتوفر قيم xG / xGA مطابقة لهذه المباريات من ESPN أو PitchAPI. لم يتم اختلاق أي أرقام بديلة؛ يستمر نموذج بواسون بالاعتماد على الأهداف الفعلية وقوة الخصوم.',
       severity: 'warning',
     });
   }
