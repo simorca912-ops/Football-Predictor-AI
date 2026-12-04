@@ -92,17 +92,17 @@ export function SettingsPage({
       const status = await safeFetchJson<GroqConnectionCheck>(
         url,
         undefined,
-        'تعذر التحقق من اتصال محرك cloudflare'
+        'تعذر التحقق من اتصال محرك Cloudflare Workers AI'
       );
       setcloudflareStatus(status);
     } catch (err) {
       setcloudflareStatus({
         configured: false,
         connected: false,
-        model: 'cloudflare/free',
+        model: '@cf/meta/llama-3.1-8b-instruct',
         quotaBlocked: false,
         latencyMs: null,
-        errorMessage: err instanceof Error ? err.message : 'تعذر فحص اتصال cloudflare',
+        errorMessage: err instanceof Error ? err.message : 'تعذر فحص اتصال Cloudflare Workers AI',
         checkedAt: new Date().toISOString(),
       });
     } finally {
@@ -502,7 +502,7 @@ export function SettingsPage({
           <div className={`rounded-xl border p-3 text-xs ${cloudflareStatus.connected ? 'bg-violet-950/20 border-violet-500/40' : 'bg-amber-950/20 border-amber-600/50'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className={cloudflareStatus.connected ? 'text-violet-300' : 'text-amber-300'}>
-                {cloudflareStatus.connected ? 'cloudflare متصل وجاهز كمحرك ثالث' : 'cloudflare غير متصل أو المفتاح غير مضبوط'}
+                {cloudflareStatus.connected ? 'Cloudflare Workers AI متصل وجاهز كمحرك ثالث' : 'Cloudflare Workers AI غير متصل أو المفتاح غير مضبوط'}
               </strong>
               <span dir="ltr" className="font-num text-slate-300">configured: {String(cloudflareStatus.configured)}</span>
             </div>
