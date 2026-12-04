@@ -12,7 +12,7 @@ import {
   callGroqJson,
   resolveGroqConfig,
 } from './groqAnalyst.ts';
-import { callcloudflareJson, resolvecloudflareConfig } from './cloudflareAnalyst.ts';
+import { callCloudflareJson, resolveCloudflareConfig } from './cloudflareAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -220,7 +220,7 @@ function recordGeminiCall(entry: {
   const provider: AiProvider = entry.provider ?? 'gemini';
   const { sourceEnvVar } = resolveGeminiApiKey();
   const groqConfig = resolveGroqConfig();
-  const cloudflareConfig = resolvecloudflareConfig();
+  const cloudflareConfig = resolveCloudflareConfig();
 
   if (provider === 'cloudflare') {
     if (entry.outcome === 'skipped_daily_quota') {
@@ -268,7 +268,7 @@ function recordGeminiCall(entry: {
     context: entry.context,
     matchCount: entry.matchCount,
     model: entry.model ?? (provider === 'cloudflare' ? cloudflareConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
-    keySource: provider === 'cloudflare' ? (cloudflareConfig.configured ? 'cloudflare_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    keySource: provider === 'cloudflare' ? (cloudflareConfig.configured ? 'CLOUDFLARE_API_TOKEN' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
     outcome: entry.outcome,
     httpStatus: entry.httpStatus,
     errorCode: entry.errorCode,
@@ -282,9 +282,9 @@ function recordGeminiCall(entry: {
   }
 }
 
-function getActivecloudflareQuotaBlock() {
+function getActiveCloudflareQuotaBlock() {
   if (!cloudflareQuotaBlock) return null;
-  const { apiKey } = resolvecloudflareConfig();
+  const { apiKey } = resolveCloudflareConfig();
   if (
     !apiKey ||
     cloudflareQuotaBlock.keyLength !== apiKey.length ||
@@ -297,8 +297,8 @@ function getActivecloudflareQuotaBlock() {
   return cloudflareQuotaBlock;
 }
 
-function markcloudflareQuotaBlocked(errorMessage: string): void {
-  const { apiKey } = resolvecloudflareConfig();
+function markCloudflareQuotaBlocked(errorMessage: string): void {
+  const { apiKey } = resolveCloudflareConfig();
   const now = Date.now();
   // Avoid spending another request on every remaining match after a 429.
   // Re-check automatically after 24 hours or when the API key changes.
@@ -313,8 +313,8 @@ function markcloudflareQuotaBlocked(errorMessage: string): void {
 export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
-  const cloudflareConfig = resolvecloudflareConfig();
-  const cloudflareBlock = getActivecloudflareQuotaBlock();
+  const cloudflareConfig = resolveCloudflareConfig();
+  const cloudflareBlock = getActiveCloudflareQuotaBlock();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
     totalApiCalls: totalApiCallsCounter,
@@ -1597,15 +1597,15 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             groqRawErr instanceof Error ? groqRawErr.message : String(groqRawErr),
             'UPSTREAM_ERROR'
           );
-    const cloudflareFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى cloudflare`;
-    console.warn('[AI Fallback] Switching from Groq to cloudflare:', {
+    const cloudflareFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى Cloudflare Workers AI`;
+    console.warn('[AI Fallback] Switching from Groq to Cloudflare Workers AI:', {
       context: params.contextLabel,
       callKind: params.callKind,
       groqErrorCode: groqErr.code,
     });
 
     try {
-      const activecloudflareBlock = getActivecloudflareQuotaBlock();
+      const activecloudflareBlock = getActiveCloudflareQuotaBlock();
       if (activecloudflareBlock) {
         recordGeminiCall({
           provider: 'cloudflare',
@@ -1622,7 +1622,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         });
         throw new GroqAnalystError(activecloudflareBlock.errorMessage, 'RATE_LIMITED', 429, true);
       }
-      const { data, modelUsed } = await callcloudflareJson<T>({
+      const { data, modelUsed } = await callCloudflareJson<T>({
         callKind: params.callKind,
         matchCount: params.matchCount,
         contextLabel: params.contextLabel,
@@ -1633,7 +1633,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         fetchOverride: params.cloudflareFetchOverride,
         onTelemetry: (telemetry) => {
           if (telemetry.errorCode !== 'MISSING_API_KEY' && telemetry.outcome !== 'skipped_daily_quota') cloudflareCalls += 1;
-          if (telemetry.httpStatus === 429) markcloudflareQuotaBlocked(telemetry.errorMessage || 'تم بلوغ حد cloudflare؛ تم إيقاف المحاولات لباقي اليوم لتجنب استهلاك الطلبات.');
+          if (telemetry.httpStatus === 429) markCloudflareQuotaBlocked(telemetry.errorMessage || 'تم بلوغ حد cloudflare؛ تم إيقاف المحاولات لباقي اليوم لتجنب استهلاك الطلبات.');
           recordGeminiCall({
             provider: 'cloudflare',
             model: telemetry.model,
@@ -1669,7 +1669,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
               cloudflareRawErr instanceof Error ? cloudflareRawErr.message : String(cloudflareRawErr),
               'UPSTREAM_ERROR'
             );
-      const combinedMsg = `${cloudflareFallbackReason}. كما تعذر إتمام التحليل عبر cloudflare: ${cloudflareErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+      const combinedMsg = `${cloudflareFallbackReason}. كما تعذر إتمام التحليل عبر Cloudflare Workers AI: ${cloudflareErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
       throw new OrchestratedAiFailure({
         message: combinedMsg,
         geminiError: geminiErr,
