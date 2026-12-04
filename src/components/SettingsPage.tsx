@@ -99,7 +99,7 @@ export function SettingsPage({
       setcloudflareStatus({
         configured: false,
         connected: false,
-        model: '@cf/meta/llama-3.1-8b-instruct',
+        model: '@cf/google/gemma-4-26b-a4b-it',
         quotaBlocked: false,
         latencyMs: null,
         errorMessage: err instanceof Error ? err.message : 'تعذر فحص اتصال Cloudflare Workers AI',
