@@ -64,7 +64,7 @@ export function Header({
             onClick={onOpenDailyTop4}
             className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            أفضل 4 اليوم
+            مباريات اليوم
           </button>
         </div>
       </div>

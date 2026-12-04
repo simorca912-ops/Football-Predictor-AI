@@ -24,12 +24,17 @@ const FAV_LEAGUES_KEY = 'fp_ai_favorite_leagues_v1';
 const PREFS_KEY = 'fp_ai_user_prefs_v1';
 
 export function getIsoDateOffset(daysOffset: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + daysOffset);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Casablanca',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  const date = new Date(Date.UTC(year, month - 1, day + daysOffset));
+  return date.toISOString().slice(0, 10);
 }
 
 export function formatKickoffTimeAr(iso: string): string {

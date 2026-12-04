@@ -7,7 +7,6 @@ import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
 import { DailyTop4Page } from './components/DailyTop4Page.tsx';
 import { FavoritesPage } from './components/FavoritesPage.tsx';
 import { Header } from './components/Header.tsx';
-import { HomeMatchesPage } from './components/HomeMatchesPage.tsx';
 import { HtFtPredictionPage } from './components/HtFtPredictionPage.tsx';
 import { LeaguesPage } from './components/LeaguesPage.tsx';
 import {
@@ -122,10 +121,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // The prepared homepage fetches its own filtered daily report.
+    // Load the broad fixture list only when a page that needs it is opened.
+    if (activeTab !== 'leagues' && activeTab !== 'htft') return;
     const controller = new AbortController();
     void loadDailyMatches(selectedDate, controller.signal);
     return () => controller.abort();
-  }, [selectedDate, loadDailyMatches]);
+  }, [activeTab, selectedDate, loadDailyMatches]);
 
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext) => {
@@ -457,18 +459,10 @@ export default function App() {
             }}
           />
         ) : (
-          /* PAGE 1: HOME / MATCHES */
-          <HomeMatchesPage
-            selectedDate={selectedDate}
-            onChangeDate={setSelectedDate}
-            dailyMatches={dailyMatches}
-            loading={dailyLoading}
-            error={dailyError}
-            onRetry={() => void loadDailyMatches(selectedDate)}
-            onSelectMatch={handleSelectDailyMatch}
-            favoriteMatchIds={favoriteMatchIds}
-            onToggleFavoriteMatch={handleToggleFavoriteMatch}
-            showEnglishNames={preferences.showEnglishNames}
+          /* HOME: DAILY PREPARED MATCHES */
+          <DailyTop4Page
+            initialDate={selectedDate}
+            onOpenMatchAnalysis={handleSelectDailyMatch}
           />
         )}
       </main>

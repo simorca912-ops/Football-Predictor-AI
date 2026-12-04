@@ -808,14 +808,14 @@ export function buildDailyTop4Report(params: {
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
-  // Select up to 4 matches strictly using each match's OWN unchanged BestBet market
+  // Select up to 30 matches strictly using each match's OWN unchanged BestBet market
   // Only promote an equally strong diverse match (within <= 2 quality points) without ever mutating its market!
   const remaining = [...qualifiedPool];
   const picked: DailyTop4QualifiedCandidate[] = [];
   const usedMarketKeys = new Set<BestBetMarketKey>();
   const usedMarketFamilies = new Set<string>();
 
-  while (picked.length < 4 && remaining.length > 0) {
+  while (picked.length < 30 && remaining.length > 0) {
     const topScore = remaining[0].qualityScore;
     let chosenIdx = 0;
 
@@ -847,8 +847,8 @@ export function buildDailyTop4Report(params: {
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
-  // Runners-up are QUALIFIED matches outside Top 4 — tracked separately so they are NEVER double-counted in excludedCount
-  const fourthScore = picked[picked.length - 1]?.qualityScore ?? 0;
+  // Runners-up are QUALIFIED matches outside Top 30 — tracked separately so they are NEVER double-counted in excludedCount
+  const cutoffScore = picked[picked.length - 1]?.qualityScore ?? 0;
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
     date: runnerUp.match.date,
@@ -863,7 +863,7 @@ export function buildDailyTop4Report(params: {
     bestMarketAttempted: runnerUp.chosenMarket.marketLabel,
     poissonProbPct: runnerUp.chosenMarket.poissonProbPct,
     exclusionReasons: [
-      `مؤهلة (${runnerUp.qualityScore}/100) لكنها حلت خارج أفضل 4 مراكز (المركز الرابع: ${fourthScore}/100).`,
+      `مؤهلة (${runnerUp.qualityScore}/100) لكنها حلت خارج أفضل 30 مركزاً (حد الجودة الأخير: ${cutoffScore}/100).`,
     ],
   }));
 

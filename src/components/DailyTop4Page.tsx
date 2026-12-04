@@ -34,6 +34,7 @@ type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'f
 function formatKickoffAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
+      timeZone: 'Africa/Casablanca',
       hour: '2-digit',
       minute: '2-digit',
       day: 'numeric',
@@ -47,6 +48,7 @@ function formatKickoffAr(iso: string): string {
 function formatTimestampAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
+      timeZone: 'Africa/Casablanca',
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -159,13 +161,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
               <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>DAILY TOP 4 BEST ANALYZED MATCHES</span>
+              <span>DAILY TOP 30 PREPARED MATCHES</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-50">
-              أقوى أربع مباريات من حيث جودة التحليل اليوم
+              مباريات اليوم المحللة مسبقاً
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              يفحص النظام جميع مباريات اليوم القادمة عبر كافة البطولات، ويتحقق من مصفوفة بواسون الموحدة وتطابق المصادر والغيابات قبل ترتيب أعلى 4 مباريات جودةً — دون أي تدخل للكوط أو شهرة الفرق.
+              يعرض حتى 30 مباراة موثقة تنطلق بين 11:00 و21:30 بتوقيت المغرب. تُصفّى المباريات قبل جمع التحليل التفصيلي، ثم تُرتّب حسب جودة البيانات والتحليل، ولا نكمل العدد بمباريات ضعيفة.
             </p>
           </div>
 
@@ -231,13 +233,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <span className="text-slate-500 text-sm mx-1.5">= {report.deeplyInspectedCount}</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                خارج أفضل 4 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
+                خارج أفضل 30 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
               </p>
             </div>
             <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
-              <p className="text-xs text-slate-400">المختارة في القائمة (0–4)</p>
+              <p className="text-xs text-slate-400">المختارة في القائمة (0–30)</p>
               <p className="text-xl font-bold text-emerald-400 tabular-nums mt-1">
-                {report.selectedCount} / 4
+                {report.selectedCount} / 30
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                 آخر تحديث: {formatKickoffAr(report.generatedAt)}
@@ -252,10 +254,10 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
           <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mx-auto" aria-hidden="true" />
           <h2 className="text-base font-bold text-slate-100">
-            جارٍ فحص جميع مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
+            جارٍ تصفية وتحليل مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            يتم جلب المباريات من كافة البطولات، وفحص نموذج Poisson، ومراجعة الإصابات والأخبار والتشكيلات لكل فريق بشكل مستقل قبل اختيار أعلى 4 مباريات جودةً.
+            تُستبعد أولاً المباريات خارج توقيت 11:00 إلى 21:30 بتوقيت المغرب، ثم تُفحص حتى 30 مباراة موثقة فقط. لا يتم تحليل باقي مباريات اليوم تفصيلياً.
           </p>
         </section>
       )}
@@ -277,7 +279,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         </section>
       )}
 
-      {/* Populated / Empty Top 4 Results */}
+      {/* Populated / Empty Daily Prepared Matches */}
       {!loading && !errorMsg && report && (
         <>
           {report.selectedMatches.length === 0 ? (
@@ -287,12 +289,12 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 {report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 4.
+                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 30.
               </p>
             </section>
           ) : (
             <div className="space-y-5">
-              {report.selectedMatches.length < 4 && (
+              {report.selectedMatches.length < 30 && (
                 <div className="bg-amber-950/20 border border-amber-800/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
