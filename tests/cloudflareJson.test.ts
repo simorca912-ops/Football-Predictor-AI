@@ -24,7 +24,7 @@ test('Cloudflare Gemma request disables thinking and returns final JSON content'
   const previousAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
   process.env.CLOUDFLARE_API_TOKEN = 'test-token';
   process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account';
-  let sentBody: Record<string, unknown> | null = null;
+  const sentBodies: Record<string, unknown>[] = [];
   try {
     const result = await callCloudflareJson<{ ok: boolean }>({
       callKind: 'single_stage2',
@@ -34,13 +34,13 @@ test('Cloudflare Gemma request disables thinking and returns final JSON content'
       schemaContractInstruction: '{"ok": boolean}',
       contents: '{"input": true}',
       fetchOverride: async (_url, init) => {
-        sentBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        sentBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
         return new Response(JSON.stringify({
           choices: [{ message: { content: '{"ok":true}', reasoning_content: 'internal reasoning is not the answer' } }],
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       },
     });
-    assert.deepEqual((sentBody?.chat_template_kwargs as Record<string, unknown>)?.enable_thinking, false);
+    assert.deepEqual((sentBodies[0]?.chat_template_kwargs as Record<string, unknown>)?.enable_thinking, false);
     assert.equal(result.data.ok, true);
   } finally {
     if (previousToken === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
