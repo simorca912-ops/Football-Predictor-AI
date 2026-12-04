@@ -295,7 +295,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <div className="bg-amber-950/20 border border-amber-800/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
-                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 4.
+                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 30.
                   </span>
                 </div>
               )}
@@ -471,6 +471,33 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                             );
                           })}
                         </div>
+                      </div>
+
+                      {/* Persisted AI analysis from the background daily job */}
+                      <div className="rounded-xl border border-slate-800 bg-[#0B111D] p-4 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xs font-bold text-slate-200">خلاصة التحليل الذكي المحفوظ</h3>
+                          <span className={`text-[11px] font-semibold ${m.aiPowered ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            {m.aiPowered
+                              ? `محرك: ${m.aiProvider === 'gemini' ? 'Gemini' : m.aiProvider === 'groq' ? 'Groq' : 'SambaNova'} · ${m.aiModelName ?? ''}`
+                              : 'Poisson فقط · المحركات غير متاحة'}
+                          </span>
+                        </div>
+                        {m.aiShortExplanationAr ? (
+                          <p className="text-xs text-slate-300 leading-relaxed">{m.aiShortExplanationAr}</p>
+                        ) : (
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            لم تتوفر خلاصة من محرك الذكاء الاصطناعي لهذه المباراة؛ تم الاحتفاظ بالتحليل الإحصائي فقط.
+                          </p>
+                        )}
+                        {m.aiDetailedReasoningAr && (
+                          <p className="text-xs text-slate-400 leading-relaxed">{m.aiDetailedReasoningAr}</p>
+                        )}
+                        {m.aiDataConfidenceScore !== null && (
+                          <p className="text-[11px] text-slate-500 tabular-nums">
+                            ثقة بيانات المحرك: {m.aiDataConfidenceScore}/100
+                          </p>
+                        )}
                       </div>
 
                       {/* Selection Reasons */}
