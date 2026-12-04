@@ -12,7 +12,7 @@ import {
   callGroqJson,
   resolveGroqConfig,
 } from './groqAnalyst.ts';
-import { callSambaNovaJson, resolveSambaNovaConfig } from './sambanovaAnalyst.ts';
+import { callcloudflareJson, resolvecloudflareConfig } from './cloudflareAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -93,12 +93,12 @@ let groqSuccessfulCallsCounter = 0;
 let groqFailedCallsCounter = 0;
 let groqSkippedDueToQuotaCounter = 0;
 let groqFallbackCountCounter = 0;
-let sambaNovaTotalApiCallsCounter = 0;
-let sambaNovaSuccessfulCallsCounter = 0;
-let sambaNovaFailedCallsCounter = 0;
-let sambaNovaSkippedDueToQuotaCounter = 0;
-let sambaNovaFallbackCountCounter = 0;
-let sambaNovaQuotaBlock: { keyTail: string; keyLength: number; blockedUntilIso: string; errorMessage: string } | null = null;
+let cloudflareTotalApiCallsCounter = 0;
+let cloudflareSuccessfulCallsCounter = 0;
+let cloudflareFailedCallsCounter = 0;
+let cloudflareSkippedDueToQuotaCounter = 0;
+let cloudflareFallbackCountCounter = 0;
+let cloudflareQuotaBlock: { keyTail: string; keyLength: number; blockedUntilIso: string; errorMessage: string } | null = null;
 let lastFallbackReasonState: string | null = null;
 
 const recentGeminiCalls: GeminiCallLogEntry[] = [];
@@ -122,12 +122,12 @@ export function resetAiRuntimeStateForTesting(): void {
   groqFailedCallsCounter = 0;
   groqSkippedDueToQuotaCounter = 0;
   groqFallbackCountCounter = 0;
-  sambaNovaTotalApiCallsCounter = 0;
-  sambaNovaSuccessfulCallsCounter = 0;
-  sambaNovaFailedCallsCounter = 0;
-  sambaNovaSkippedDueToQuotaCounter = 0;
-  sambaNovaFallbackCountCounter = 0;
-  sambaNovaQuotaBlock = null;
+  cloudflareTotalApiCallsCounter = 0;
+  cloudflareSuccessfulCallsCounter = 0;
+  cloudflareFailedCallsCounter = 0;
+  cloudflareSkippedDueToQuotaCounter = 0;
+  cloudflareFallbackCountCounter = 0;
+  cloudflareQuotaBlock = null;
   lastFallbackReasonState = null;
   recentGeminiCalls.length = 0;
 }
@@ -220,17 +220,17 @@ function recordGeminiCall(entry: {
   const provider: AiProvider = entry.provider ?? 'gemini';
   const { sourceEnvVar } = resolveGeminiApiKey();
   const groqConfig = resolveGroqConfig();
-  const sambaNovaConfig = resolveSambaNovaConfig();
+  const cloudflareConfig = resolvecloudflareConfig();
 
-  if (provider === 'sambanova') {
+  if (provider === 'cloudflare') {
     if (entry.outcome === 'skipped_daily_quota') {
-      sambaNovaSkippedDueToQuotaCounter += 1;
+      cloudflareSkippedDueToQuotaCounter += 1;
     } else if (entry.errorCode !== 'MISSING_API_KEY') {
-      sambaNovaTotalApiCallsCounter += 1;
-      if (entry.outcome === 'success') sambaNovaSuccessfulCallsCounter += 1;
-      else sambaNovaFailedCallsCounter += 1;
+      cloudflareTotalApiCallsCounter += 1;
+      if (entry.outcome === 'success') cloudflareSuccessfulCallsCounter += 1;
+      else cloudflareFailedCallsCounter += 1;
     }
-    if (entry.fallbackReason) sambaNovaFallbackCountCounter += 1;
+    if (entry.fallbackReason) cloudflareFallbackCountCounter += 1;
     if (entry.fallbackReason) lastFallbackReasonState = entry.fallbackReason;
   } else if (provider === 'groq') {
     if (entry.outcome === 'skipped_daily_quota') {
@@ -267,8 +267,8 @@ function recordGeminiCall(entry: {
     kind: entry.kind,
     context: entry.context,
     matchCount: entry.matchCount,
-    model: entry.model ?? (provider === 'sambanova' ? sambaNovaConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
-    keySource: provider === 'sambanova' ? (sambaNovaConfig.configured ? 'SAMBANOVA_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    model: entry.model ?? (provider === 'cloudflare' ? cloudflareConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
+    keySource: provider === 'cloudflare' ? (cloudflareConfig.configured ? 'cloudflare_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
     outcome: entry.outcome,
     httpStatus: entry.httpStatus,
     errorCode: entry.errorCode,
@@ -282,27 +282,27 @@ function recordGeminiCall(entry: {
   }
 }
 
-function getActiveSambaNovaQuotaBlock() {
-  if (!sambaNovaQuotaBlock) return null;
-  const { apiKey } = resolveSambaNovaConfig();
+function getActivecloudflareQuotaBlock() {
+  if (!cloudflareQuotaBlock) return null;
+  const { apiKey } = resolvecloudflareConfig();
   if (
     !apiKey ||
-    sambaNovaQuotaBlock.keyLength !== apiKey.length ||
-    sambaNovaQuotaBlock.keyTail !== apiKey.slice(-4) ||
-    Date.now() >= Date.parse(sambaNovaQuotaBlock.blockedUntilIso)
+    cloudflareQuotaBlock.keyLength !== apiKey.length ||
+    cloudflareQuotaBlock.keyTail !== apiKey.slice(-4) ||
+    Date.now() >= Date.parse(cloudflareQuotaBlock.blockedUntilIso)
   ) {
-    sambaNovaQuotaBlock = null;
+    cloudflareQuotaBlock = null;
     return null;
   }
-  return sambaNovaQuotaBlock;
+  return cloudflareQuotaBlock;
 }
 
-function markSambaNovaQuotaBlocked(errorMessage: string): void {
-  const { apiKey } = resolveSambaNovaConfig();
+function markcloudflareQuotaBlocked(errorMessage: string): void {
+  const { apiKey } = resolvecloudflareConfig();
   const now = Date.now();
   // Avoid spending another request on every remaining match after a 429.
   // Re-check automatically after 24 hours or when the API key changes.
-  sambaNovaQuotaBlock = {
+  cloudflareQuotaBlock = {
     keyTail: apiKey.slice(-4),
     keyLength: apiKey.length,
     blockedUntilIso: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
@@ -313,8 +313,8 @@ function markSambaNovaQuotaBlocked(errorMessage: string): void {
 export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
-  const sambaNovaConfig = resolveSambaNovaConfig();
-  const sambaNovaBlock = getActiveSambaNovaQuotaBlock();
+  const cloudflareConfig = resolvecloudflareConfig();
+  const cloudflareBlock = getActivecloudflareQuotaBlock();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
     totalApiCalls: totalApiCallsCounter,
@@ -335,16 +335,16 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     groqQuotaBlockedUntil: groqBlock ? groqBlock.blockedUntilIso : null,
     groqQuotaErrorMessage: groqBlock ? groqBlock.errorMessage : null,
     groqFallbackCount: groqFallbackCountCounter,
-    sambanovaConfigured: sambaNovaConfig.configured,
-    sambanovaModel: sambaNovaConfig.model,
-    sambanovaTotalApiCalls: sambaNovaTotalApiCallsCounter,
-    sambanovaSuccessfulCalls: sambaNovaSuccessfulCallsCounter,
-    sambanovaFailedCalls: sambaNovaFailedCallsCounter,
-    sambanovaSkippedDueToQuota: sambaNovaSkippedDueToQuotaCounter,
-    sambanovaFallbackCount: sambaNovaFallbackCountCounter,
-    sambanovaQuotaBlocked: Boolean(sambaNovaBlock),
-    sambanovaQuotaBlockedUntil: sambaNovaBlock?.blockedUntilIso ?? null,
-    sambanovaQuotaErrorMessage: sambaNovaBlock?.errorMessage ?? null,
+    cloudflareConfigured: cloudflareConfig.configured,
+    cloudflareModel: cloudflareConfig.model,
+    cloudflareTotalApiCalls: cloudflareTotalApiCallsCounter,
+    cloudflareSuccessfulCalls: cloudflareSuccessfulCallsCounter,
+    cloudflareFailedCalls: cloudflareFailedCallsCounter,
+    cloudflareSkippedDueToQuota: cloudflareSkippedDueToQuotaCounter,
+    cloudflareFallbackCount: cloudflareFallbackCountCounter,
+    cloudflareQuotaBlocked: Boolean(cloudflareBlock),
+    cloudflareQuotaBlockedUntil: cloudflareBlock?.blockedUntilIso ?? null,
+    cloudflareQuotaErrorMessage: cloudflareBlock?.errorMessage ?? null,
     lastFallbackReason: lastFallbackReasonState,
     recentCalls: [...recentGeminiCalls],
   };
@@ -1409,7 +1409,7 @@ class OrchestratedAiFailure extends Error {
   public readonly groqError: GroqAnalystError;
   public readonly geminiCalls: number;
   public readonly groqCalls: number;
-  public readonly sambaNovaCalls: number;
+  public readonly cloudflareCalls: number;
   public readonly fallbackReason: string;
   public readonly skippedGeminiQuota: boolean;
   public readonly skippedGroqQuota: boolean;
@@ -1420,7 +1420,7 @@ class OrchestratedAiFailure extends Error {
     groqError: GroqAnalystError;
     geminiCalls: number;
     groqCalls: number;
-    sambaNovaCalls: number;
+    cloudflareCalls: number;
     fallbackReason: string;
     skippedGeminiQuota: boolean;
     skippedGroqQuota: boolean;
@@ -1431,7 +1431,7 @@ class OrchestratedAiFailure extends Error {
     this.groqError = params.groqError;
     this.geminiCalls = params.geminiCalls;
     this.groqCalls = params.groqCalls;
-    this.sambaNovaCalls = params.sambaNovaCalls;
+    this.cloudflareCalls = params.cloudflareCalls;
     this.fallbackReason = params.fallbackReason;
     this.skippedGeminiQuota = params.skippedGeminiQuota;
     this.skippedGroqQuota = params.skippedGroqQuota;
@@ -1464,7 +1464,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   cacheHitsSaved?: number;
   clientOverride?: GoogleGenAI;
   groqFetchOverride?: typeof fetch;
-  sambaNovaFetchOverride?: typeof fetch;
+  cloudflareFetchOverride?: typeof fetch;
   validateResult?: (data: T) => void;
 }): Promise<{
   data: T;
@@ -1472,7 +1472,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   modelUsed: string;
   geminiCalls: number;
   groqCalls: number;
-  sambaNovaCalls: number;
+  cloudflareCalls: number;
   fallbackOccurred: boolean;
   fallbackReason: string | null;
 }> {
@@ -1525,7 +1525,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         modelUsed,
         geminiCalls: geminiTracker.count,
         groqCalls: 0,
-        sambaNovaCalls: 0,
+        cloudflareCalls: 0,
         fallbackOccurred: false,
         fallbackReason: null,
       };
@@ -1543,7 +1543,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   });
 
   let groqCalls = 0;
-  let sambaNovaCalls = 0;
+  let cloudflareCalls = 0;
   let skippedGroqQuota = false;
 
   try {
@@ -1585,7 +1585,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       modelUsed,
       geminiCalls: geminiTracker.count,
       groqCalls,
-      sambaNovaCalls: 0,
+      cloudflareCalls: 0,
       fallbackOccurred: true,
       fallbackReason,
     };
@@ -1597,32 +1597,32 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             groqRawErr instanceof Error ? groqRawErr.message : String(groqRawErr),
             'UPSTREAM_ERROR'
           );
-    const sambaNovaFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى SambaNova`;
-    console.warn('[AI Fallback] Switching from Groq to SambaNova:', {
+    const cloudflareFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى cloudflare`;
+    console.warn('[AI Fallback] Switching from Groq to cloudflare:', {
       context: params.contextLabel,
       callKind: params.callKind,
       groqErrorCode: groqErr.code,
     });
 
     try {
-      const activeSambaNovaBlock = getActiveSambaNovaQuotaBlock();
-      if (activeSambaNovaBlock) {
+      const activecloudflareBlock = getActivecloudflareQuotaBlock();
+      if (activecloudflareBlock) {
         recordGeminiCall({
-          provider: 'sambanova',
+          provider: 'cloudflare',
           kind: params.callKind,
           context: params.contextLabel,
           matchCount: params.matchCount,
           outcome: 'skipped_daily_quota',
           httpStatus: 429,
           errorCode: 'RATE_LIMITED',
-          errorMessage: activeSambaNovaBlock.errorMessage,
-          fallbackReason: sambaNovaFallbackReason,
+          errorMessage: activecloudflareBlock.errorMessage,
+          fallbackReason: cloudflareFallbackReason,
           latencyMs: 0,
           cacheHitsSaved: params.cacheHitsSaved,
         });
-        throw new GroqAnalystError(activeSambaNovaBlock.errorMessage, 'RATE_LIMITED', 429, true);
+        throw new GroqAnalystError(activecloudflareBlock.errorMessage, 'RATE_LIMITED', 429, true);
       }
-      const { data, modelUsed } = await callSambaNovaJson<T>({
+      const { data, modelUsed } = await callcloudflareJson<T>({
         callKind: params.callKind,
         matchCount: params.matchCount,
         contextLabel: params.contextLabel,
@@ -1630,12 +1630,12 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         schemaContractInstruction: params.schemaContractInstruction,
         contents: params.contents,
         timeoutMs: params.timeoutMs,
-        fetchOverride: params.sambaNovaFetchOverride,
+        fetchOverride: params.cloudflareFetchOverride,
         onTelemetry: (telemetry) => {
-          if (telemetry.errorCode !== 'MISSING_API_KEY' && telemetry.outcome !== 'skipped_daily_quota') sambaNovaCalls += 1;
-          if (telemetry.httpStatus === 429) markSambaNovaQuotaBlocked(telemetry.errorMessage || 'تم بلوغ حد SambaNova؛ تم إيقاف المحاولات لباقي اليوم لتجنب استهلاك الطلبات.');
+          if (telemetry.errorCode !== 'MISSING_API_KEY' && telemetry.outcome !== 'skipped_daily_quota') cloudflareCalls += 1;
+          if (telemetry.httpStatus === 429) markcloudflareQuotaBlocked(telemetry.errorMessage || 'تم بلوغ حد cloudflare؛ تم إيقاف المحاولات لباقي اليوم لتجنب استهلاك الطلبات.');
           recordGeminiCall({
-            provider: 'sambanova',
+            provider: 'cloudflare',
             model: telemetry.model,
             kind: params.callKind,
             context: params.contextLabel,
@@ -1644,7 +1644,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             httpStatus: telemetry.httpStatus,
             errorCode: telemetry.errorCode,
             errorMessage: telemetry.errorMessage,
-            fallbackReason: sambaNovaFallbackReason,
+            fallbackReason: cloudflareFallbackReason,
             latencyMs: telemetry.latencyMs,
             cacheHitsSaved: params.cacheHitsSaved,
           });
@@ -1653,31 +1653,31 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       params.validateResult?.(data);
       return {
         data,
-        provider: 'sambanova',
+        provider: 'cloudflare',
         modelUsed,
         geminiCalls: geminiTracker.count,
         groqCalls,
-        sambaNovaCalls,
+        cloudflareCalls,
         fallbackOccurred: true,
-        fallbackReason: sambaNovaFallbackReason,
+        fallbackReason: cloudflareFallbackReason,
       };
-    } catch (sambaNovaRawErr) {
-      const sambaNovaErr =
-        sambaNovaRawErr instanceof GroqAnalystError
-          ? sambaNovaRawErr
+    } catch (cloudflareRawErr) {
+      const cloudflareErr =
+        cloudflareRawErr instanceof GroqAnalystError
+          ? cloudflareRawErr
           : new GroqAnalystError(
-              sambaNovaRawErr instanceof Error ? sambaNovaRawErr.message : String(sambaNovaRawErr),
+              cloudflareRawErr instanceof Error ? cloudflareRawErr.message : String(cloudflareRawErr),
               'UPSTREAM_ERROR'
             );
-      const combinedMsg = `${sambaNovaFallbackReason}. كما تعذر إتمام التحليل عبر SambaNova: ${sambaNovaErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+      const combinedMsg = `${cloudflareFallbackReason}. كما تعذر إتمام التحليل عبر cloudflare: ${cloudflareErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
       throw new OrchestratedAiFailure({
         message: combinedMsg,
         geminiError: geminiErr,
-        groqError: sambaNovaErr,
+        groqError: cloudflareErr,
         geminiCalls: geminiTracker.count,
         groqCalls,
-        sambaNovaCalls,
-        fallbackReason: sambaNovaFallbackReason,
+        cloudflareCalls,
+        fallbackReason: cloudflareFallbackReason,
         skippedGeminiQuota,
         skippedGroqQuota,
       });
@@ -1765,7 +1765,7 @@ const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي�
 
 export async function analyzeMatchWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
 ): Promise<AiBettingAnalysisReport> {
   const cacheKey = makeMatchAiCacheKey(input);
   const rawFactualPayload = buildMatchRawFactualPayload(input);
@@ -1811,7 +1811,7 @@ export async function analyzeMatchWithGeminiAI(
         contextLabel: `stage1:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
-        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
+        cloudflareFetchOverride: options?.cloudflareFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -1917,7 +1917,7 @@ export async function analyzeMatchWithGeminiAI(
         contextLabel: `stage2:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
-        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
+        cloudflareFetchOverride: options?.cloudflareFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -1927,7 +1927,7 @@ export async function analyzeMatchWithGeminiAI(
     }
 
     const finalProvider: AiProvider =
-      stage1Res.provider === 'sambanova' || stage2Res.provider === 'sambanova' ? 'sambanova'
+      stage1Res.provider === 'cloudflare' || stage2Res.provider === 'cloudflare' ? 'cloudflare'
         : stage1Res.provider === 'groq' || stage2Res.provider === 'groq' ? 'groq' : 'gemini';
     const finalModelUsed = stage2Res.modelUsed || stage1Res.modelUsed || GEMINI_MODEL;
     const finalFallbackReason = stage2Res.fallbackReason || stage1Res.fallbackReason || null;
@@ -2091,7 +2091,7 @@ export interface AnalyzeBettingSlipBatchResult {
 
 export async function analyzeBettingSlipBatchWithGeminiAI(
   inputs: AnalyzeMatchWithGeminiInput[],
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
 ): Promise<AnalyzeBettingSlipBatchResult> {
   const reportsByEventId = new Map<string, AiBettingAnalysisReport>();
   const pending: Array<{
@@ -2127,7 +2127,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     sentInBatchCount: 0,
     geminiApiCallsMade: 0,
     groqApiCallsMade: 0,
-    sambaNovaApiCallsMade: 0,
+    cloudflareApiCallsMade: 0,
     aiProviderUsed: provider,
     modelUsed: cachedModels.size === 1 ? Array.from(cachedModels)[0] : null,
     fallbackOccurred: false,
@@ -2166,7 +2166,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
 
   let geminiCalls = 0;
   let groqCalls = 0;
-  let sambaNovaCalls = 0;
+  let cloudflareCalls = 0;
   let successCount = 0;
   let fallbackOccurred = false;
   let fallbackReason: string | null = null;
@@ -2217,7 +2217,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
         cacheHitsSaved: cacheHitsCount,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
-        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
+        cloudflareFetchOverride: options?.cloudflareFetchOverride,
         validateResult: (result) => {
           const list = Array.isArray(result?.matches) ? result.matches : [];
           if (!list.some((entry) => entry && String(entry.eventId).trim() === item.eventId.trim())) {
@@ -2228,7 +2228,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
 
       geminiCalls += orchestrated.geminiCalls;
       groqCalls += orchestrated.groqCalls;
-      sambaNovaCalls += orchestrated.sambaNovaCalls;
+      cloudflareCalls += orchestrated.cloudflareCalls;
       fallbackOccurred ||= orchestrated.fallbackOccurred;
       if (orchestrated.fallbackReason) fallbackReason = orchestrated.fallbackReason;
       usedProviders.add(orchestrated.provider);
@@ -2279,7 +2279,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
       if (err instanceof OrchestratedAiFailure) {
         geminiCalls += err.geminiCalls;
         groqCalls += err.groqCalls;
-        sambaNovaCalls += err.sambaNovaCalls;
+        cloudflareCalls += err.cloudflareCalls;
         fallbackOccurred = true;
         fallbackReason = err.fallbackReason;
         lastErrorCode = err.groqError.code;
@@ -2299,7 +2299,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
 
   const aiProviderUsed: BettingSlipGeminiUsage['aiProviderUsed'] =
     usedProviders.size > 1 ? 'mixed'
-      : usedProviders.has('sambanova') ? 'sambanova'
+      : usedProviders.has('cloudflare') ? 'cloudflare'
         : usedProviders.has('groq') ? 'groq'
           : usedProviders.has('gemini') ? 'gemini'
             : successCount === 0 ? 'poisson' : 'cache';
@@ -2311,7 +2311,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     sentInBatchCount: pending.length,
     geminiApiCallsMade: geminiCalls,
     groqApiCallsMade: groqCalls,
-    sambaNovaApiCallsMade: sambaNovaCalls,
+    cloudflareApiCallsMade: cloudflareCalls,
     aiProviderUsed,
     modelUsed,
     fallbackOccurred,
@@ -2492,7 +2492,7 @@ function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'awa
 
 export async function analyzeHtFtWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
 ): Promise<{ htFtMatrix: HtFtMatrixSummary; aiAnalysis: HtFtAiAnalysis }> {
   const cacheKey = `HTFT::${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
 
@@ -2594,7 +2594,7 @@ export async function analyzeHtFtWithGeminiAI(
         contextLabel: `htft:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
-        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
+        cloudflareFetchOverride: options?.cloudflareFetchOverride,
       });
 
       const aiOut = orchestrated.data;
