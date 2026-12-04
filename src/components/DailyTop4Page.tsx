@@ -268,13 +268,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <span className="text-slate-500 text-sm mx-1.5">= {report.deeplyInspectedCount}</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                خارج أفضل 30 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
+                خارج أفضل 15 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
               </p>
             </div>
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
-              <p className="text-xs text-slate-400">المختارة في القائمة (0–30)</p>
+              <p className="text-xs text-slate-400">المختارة في القائمة (0–15)</p>
               <p className="text-xl font-bold text-emerald-400 tabular-nums mt-1">
-                {report.selectedCount} / 30
+                {report.selectedCount} / 15
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                 آخر تحديث: {formatKickoffAr(report.generatedAt)}
@@ -292,7 +292,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             جارٍ تصفية وتحليل مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            تُستبعد أولاً المباريات خارج توقيت 11:00 إلى 21:30 بتوقيت المغرب، ثم تُفحص حتى 30 مباراة موثقة فقط. لا يتم تحليل باقي مباريات اليوم تفصيلياً.
+            تُستبعد أولاً المباريات خارج توقيت 11:00 إلى 21:30 بتوقيت المغرب، ثم تُفحص حتى 15 مباراة موثقة فقط. لا يتم تحليل باقي مباريات اليوم تفصيلياً.
           </p>
         </section>
       )}
@@ -324,7 +324,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 {report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 30.
+                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 15.
               </p>
             </section>
           ) : (
@@ -337,7 +337,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     <p className="text-xs text-slate-400 mt-1">مرتبة حسب جودة البيانات والتحليل، وليس حسب قوة الترشيح أو انخفاض الأودز.</p>
                   </div>
                   <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
-                    <div className="text-right"><p className="text-[10px] text-slate-400">مباريات مؤهلة</p><p className="text-2xl font-black text-emerald-300 tabular-nums">{report.selectedMatches.length}<span className="text-sm text-slate-500"> / 30</span></p></div>
+                    <div className="text-right"><p className="text-[10px] text-slate-400">مباريات مؤهلة</p><p className="text-2xl font-black text-emerald-300 tabular-nums">{report.selectedMatches.length}<span className="text-sm text-slate-500"> / 15</span></p></div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-400/15 flex items-center justify-center"><Target className="w-5 h-5 text-emerald-300" /></div>
                   </div>
                 </div>
@@ -345,11 +345,11 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="بحث باسم الفريق أو الدوري..." className="w-full min-h-[46px] rounded-2xl border border-slate-700 bg-[#091321]/90 px-4 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-400/70" />
                 </div>
               </section>
-              {report.selectedMatches.length < 30 && (
+              {report.selectedMatches.length < 15 && (
                 <div className="bg-[#302713]/70 border border-amber-500/30 rounded-2xl px-4 py-3.5 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
-                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 30.
+                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 15.
                   </span>
                 </div>
               )}
