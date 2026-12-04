@@ -34,6 +34,7 @@ type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'f
 function formatKickoffAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
+      timeZone: 'Africa/Casablanca',
       hour: '2-digit',
       minute: '2-digit',
       day: 'numeric',
@@ -47,6 +48,7 @@ function formatKickoffAr(iso: string): string {
 function formatTimestampAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
+      timeZone: 'Africa/Casablanca',
       year: 'numeric',
       month: 'short',
       day: 'numeric',
