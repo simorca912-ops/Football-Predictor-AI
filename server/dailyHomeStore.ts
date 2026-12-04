@@ -33,7 +33,12 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
 
   try {
     const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) as DailyTop4Report;
-    if (!parsed || parsed.date !== today || !Array.isArray(parsed.selectedMatches)) {
+    if (
+      !parsed ||
+      parsed.date !== today ||
+      !Array.isArray(parsed.selectedMatches) ||
+      parsed.selectedMatches.some((match) => !match.preparedPrediction)
+    ) {
       clearDailyHomeReport();
       return null;
     }
