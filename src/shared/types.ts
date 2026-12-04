@@ -1485,7 +1485,7 @@ export interface GeminiCallLogEntry {
   context: string;
   matchCount: number;
   model: string;
-  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'cloudflare_API_KEY' | null;
+  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'CLOUDFLARE_API_TOKEN' | null;
   outcome: 'success' | 'failed' | 'skipped_daily_quota';
   httpStatus: number | null;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
