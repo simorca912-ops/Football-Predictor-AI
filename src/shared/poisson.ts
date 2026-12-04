@@ -625,7 +625,7 @@ export function applyLeagueRankAdjustment(input: LeagueRankAdjustmentInput): {
 
   const rankGap = (opponentRank as number) - (teamRank as number);
   const normalizedGap = Math.max(-1, Math.min(1, rankGap / (leagueSize - 1)));
-  const multiplier = Number(Math.max(0.92, Math.min(1.08, 1 + normalizedGap * 0.08)).toFixed(4));
+  const multiplier = Number(Math.exp(normalizedGap * Math.log(1.08)).toFixed(4));
 
   return {
     attackStrength: Number((attackStrength * multiplier).toFixed(3)),
