@@ -121,10 +121,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // The prepared homepage fetches its own filtered daily report.
+    // Load the broad fixture list only when a page that needs it is opened.
+    if (activeTab !== 'leagues' && activeTab !== 'htft') return;
     const controller = new AbortController();
     void loadDailyMatches(selectedDate, controller.signal);
     return () => controller.abort();
-  }, [selectedDate, loadDailyMatches]);
+  }, [activeTab, selectedDate, loadDailyMatches]);
 
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext) => {
