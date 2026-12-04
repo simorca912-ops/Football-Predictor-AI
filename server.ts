@@ -447,13 +447,13 @@ async function startServer() {
     void verifyCloudflareConnection({ bypassCache: false })
       .then((status) => {
         console.log(
-          `[cloudflare Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
+          `[Cloudflare Workers AI Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
             status.errorCode ? ` code=${status.errorCode}` : ''
           }`
         );
       })
       .catch((err) => {
-        console.error('[cloudflare Startup Check] Verification error:', err);
+        console.error('[Cloudflare Workers AI Startup Check] Verification error:', err);
       });
 
     void verifyGroqConnection({ bypassCache: false })
