@@ -19,7 +19,7 @@ import {
 } from './server/footballData.ts';
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
-import { verifycloudflareConnection } from './server/cloudflareAnalyst.ts';
+import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import {
   clearDailyHomeReport,
   getMoroccoDateKey,
@@ -150,10 +150,10 @@ async function startServer() {
     res.json(status);
   });
 
-  // Server-side cloudflare API connectivity check (never exposes cloudflare_API_KEY)
+  // Server-side Cloudflare Workers AI connectivity check (never exposes CLOUDFLARE_API_TOKEN)
   app.get('/api/cloudflare-status', async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
-    const status = await verifycloudflareConnection({ bypassCache });
+    const status = await verifyCloudflareConnection({ bypassCache });
     res.json(status);
   });
 
@@ -444,7 +444,7 @@ async function startServer() {
         console.error('[Gemini Startup Check] Verification error:', err);
       });
 
-    void verifycloudflareConnection({ bypassCache: false })
+    void verifyCloudflareConnection({ bypassCache: false })
       .then((status) => {
         console.log(
           `[cloudflare Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
