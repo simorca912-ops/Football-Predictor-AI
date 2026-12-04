@@ -93,6 +93,31 @@ export function loadMatchAnalysis(
   return entry.analysis ?? null;
 }
 
+/** Removes analyses from earlier Morocco days, including when the app rolls over at midnight. */
+export function clearExpiredMatchAnalyses(now = Date.now(), storePath = STORE_PATH): void {
+  const state = readState(storePath);
+  const currentDate = dateInMorocco(now);
+  let changed = false;
+  for (const [storedDate, entries] of Object.entries(state.days)) {
+    if (storedDate !== currentDate) {
+      delete state.days[storedDate];
+      changed = true;
+      continue;
+    }
+    for (const [key, entry] of Object.entries(entries)) {
+      if (!entry || !Number.isFinite(entry.expiresAt) || entry.expiresAt <= now) {
+        delete entries[key];
+        changed = true;
+      }
+    }
+    if (Object.keys(entries).length === 0) {
+      delete state.days[storedDate];
+      changed = true;
+    }
+  }
+  if (changed) writeState(state, storePath);
+}
+
 /** Saves the complete analysis and removes all expired / previous-day entries. */
 export function saveMatchAnalysis(
   date: string,
