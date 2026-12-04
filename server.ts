@@ -19,7 +19,7 @@ import {
 } from './server/footballData.ts';
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
-import { verifySambaNovaConnection } from './server/sambanovaAnalyst.ts';
+import { verifycloudflareConnection } from './server/cloudflareAnalyst.ts';
 import {
   clearDailyHomeReport,
   getMoroccoDateKey,
@@ -150,10 +150,10 @@ async function startServer() {
     res.json(status);
   });
 
-  // Server-side SambaNova API connectivity check (never exposes SAMBANOVA_API_KEY)
-  app.get('/api/sambanova-status', async (req, res) => {
+  // Server-side cloudflare API connectivity check (never exposes cloudflare_API_KEY)
+  app.get('/api/cloudflare-status', async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
-    const status = await verifySambaNovaConnection({ bypassCache });
+    const status = await verifycloudflareConnection({ bypassCache });
     res.json(status);
   });
 
@@ -444,16 +444,16 @@ async function startServer() {
         console.error('[Gemini Startup Check] Verification error:', err);
       });
 
-    void verifySambaNovaConnection({ bypassCache: false })
+    void verifycloudflareConnection({ bypassCache: false })
       .then((status) => {
         console.log(
-          `[SambaNova Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
+          `[cloudflare Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
             status.errorCode ? ` code=${status.errorCode}` : ''
           }`
         );
       })
       .catch((err) => {
-        console.error('[SambaNova Startup Check] Verification error:', err);
+        console.error('[cloudflare Startup Check] Verification error:', err);
       });
 
     void verifyGroqConnection({ bypassCache: false })
