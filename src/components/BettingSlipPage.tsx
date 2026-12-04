@@ -286,7 +286,7 @@ export function BettingSlipPage({
                         ? 'نجح عبر SambaNova الثالث (طلب مستقل لكل مباراة)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'نجح عبر Groq الاحتياطي (طلب مستقل لكل مباراة)'
-                          : 'طلب Gemini جماعي واحد ناجح'
+                          : 'نجح عبر Gemini بتحليل مستقل لكل مباراة'
                       : report.geminiUsage.callOutcome === 'cached_only'
                         ? 'مسترجع من الذاكرة المؤقتة (0 طلب)'
                         : report.geminiUsage.callOutcome === 'skipped_daily_quota'
@@ -297,7 +297,7 @@ export function BettingSlipPage({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 text-[11px]">
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
                     <span className="text-slate-400 block">المحرك المستخدم</span>
                     <span className="font-num font-bold text-slate-100">
@@ -325,16 +325,22 @@ export function BettingSlipPage({
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">مباريات الكاش / الدفعة</span>
-                    <span className="font-num font-bold text-slate-100">
-                      {report.geminiUsage.cacheHitsCount} كاش · {report.geminiUsage.sentInBatchCount} دفعة
+                    <span className="text-slate-400 block">طلبات SambaNova (الورقة)</span>
+                    <span className="font-num font-bold text-violet-300">
+                      {report.geminiUsage.sambaNovaApiCallsMade ?? 0}
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">جلسة Gemini / Groq</span>
+                    <span className="text-slate-400 block">مباريات الكاش / التحليل المستقل</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.cacheHitsCount} كاش · {report.geminiUsage.sentInBatchCount} مباراة
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">جلسة Gemini / Groq / SambaNova</span>
                     <span className="font-num font-bold text-slate-100">
                       {report.geminiUsage.sessionStats.totalApiCalls} G ·{' '}
-                      {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q
+                      {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q · {report.geminiUsage.sessionStats.sambanovaTotalApiCalls ?? 0} S
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
