@@ -31,6 +31,9 @@ export function BettingSlipPage({
   const [report, setReport] = useState<BettingSlipReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeSlip, setActiveSlip] = useState<1 | 2>(1);
+  const activeSelections = activeSlip === 1 ? (report?.selections ?? []) : (report?.selections2 ?? []);
+  const activeCount = activeSlip === 1 ? (report?.selectedCount ?? 0) : (report?.selectedCount2 ?? 0);
 
   const handleGenerateSlip = async (refresh = false) => {
     setLoading(true);
@@ -167,7 +170,7 @@ export function BettingSlipPage({
               <>
                 <span className="text-slate-600" aria-hidden="true">·</span>
                 <span className="font-bold text-emerald-400">
-                  الاختيارات المكتملة: {report.selectedCount} / 6
+                  الورقة {activeSlip}: {activeCount} / 6
                 </span>
               </>
             )}
@@ -212,7 +215,7 @@ export function BettingSlipPage({
           <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                {report.selectedCount === 6 ? (
+                {activeCount === 6 ? (
                   <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0" aria-hidden="true" />
@@ -220,7 +223,7 @@ export function BettingSlipPage({
                 <p className="text-sm font-bold text-slate-100">{report.statusMessage}</p>
               </div>
               <span className="text-sm font-bold font-num text-emerald-400">
-                {report.selectedCount} / 6 رهانات
+                {activeCount} / 6 رهانات
               </span>
             </div>
 
@@ -350,7 +353,7 @@ export function BettingSlipPage({
               </div>
             )}
 
-            {report.selectedCount < 6 && report.exclusionReasonsSummary.length > 0 && (
+            {activeCount < 6 && report.exclusionReasonsSummary.length > 0 && (
               <div className="pt-3 border-t border-slate-800/80 space-y-1.5 text-xs">
                 <p className="font-semibold text-amber-300">
                   سبب عدم اكتمال 6 مباريات (دون فرض توقعات ضعيفة):
@@ -366,13 +369,39 @@ export function BettingSlipPage({
             )}
           </section>
 
+          <section className="grid grid-cols-2 gap-3" aria-label="اختيار ورقة الرهانات">
+            {[1, 2].map((slipNumber) => {
+              const count = slipNumber === 1 ? report.selectedCount : (report.selectedCount2 ?? 0);
+              const selected = activeSlip === slipNumber;
+              return (
+                <button
+                  key={slipNumber}
+                  type="button"
+                  onClick={() => setActiveSlip(slipNumber as 1 | 2)}
+                  aria-pressed={selected}
+                  className={`min-h-[58px] rounded-xl border px-4 py-3 text-right transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-emerald-400/15 border-emerald-400 text-emerald-300'
+                      : 'bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-600'
+                  }`}
+                >
+                  <span className="block text-sm font-bold">الورقة {slipNumber}</span>
+                  <span className="block text-xs mt-1 font-num">{count} / 6 مباريات</span>
+                </button>
+              );
+            })}
+          </section>
+          <p className="text-[11px] text-slate-400 text-center">
+            كل ورقة تعتمد مباريات مختلفة عن الأخرى. لا يتكرر نفس رهان المباراة بين الورقتين، وقد يتكرر نوع السوق في مباريات مختلفة إذا كان هو الأنسب إحصائياً.
+          </p>
+
           {/* Direct Final Predictions Slip */}
-          {report.selections.length > 0 && (
+          {activeSelections.length > 0 && (
             <section
               aria-label="الورقة النهائية للرهانات"
               className="grid grid-cols-1 md:grid-cols-2 gap-4"
             >
-              {report.selections.map((sel) => (
+              {activeSelections.map((sel) => (
                 <article
                   key={sel.eventId}
                   className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
@@ -468,6 +497,12 @@ export function BettingSlipPage({
                   </div>
                 </article>
               ))}
+            </section>
+          )}
+          {activeSelections.length === 0 && (
+            <section className="bg-[#111827] border border-amber-800/50 rounded-2xl p-6 text-center">
+              <p className="text-sm font-bold text-amber-200">الورقة {activeSlip} غير مكتملة أو لا توجد اختيارات مؤهلة</p>
+              <p className="text-xs text-slate-400 mt-1">لم يفرض النظام رهانات إضافية ضعيفة لإكمال العدد إلى 6.</p>
             </section>
           )}
 
