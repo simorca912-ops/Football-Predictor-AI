@@ -364,7 +364,10 @@ export function computeTeamStrengths(input: StrengthInput): {
   let weightedGA = 0;
   let oppPpgSum = 0;
   let oppPpgCount = 0;
+  let weightedFormPoints = 0;
+  let formWeightSum = 0;
 
+  // last5Matches is assembled oldest-to-newest from the schedule, so newer results receive larger weights.
   const recencyBase = [0.75, 0.85, 0.95, 1.1, 1.25];
   const n = last5Matches.length;
 
@@ -382,6 +385,8 @@ export function computeTeamStrengths(input: StrengthInput): {
 
     weightedGF += m.goalsFor * recencyW * oppFactorAttack;
     weightedGA += m.goalsAgainst * recencyW * oppFactorDefense;
+    weightedFormPoints += (m.result === 'W' ? 3 : m.result === 'D' ? 1 : 0) * recencyW;
+    formWeightSum += recencyW;
     weightSum += recencyW;
   });
 
@@ -428,8 +433,20 @@ export function computeTeamStrengths(input: StrengthInput): {
   const rawAttack = (blendedGF / baseScored) * congestionPenaltyFactor;
   const rawDefense = (blendedGA / baseConceded) / Math.max(0.9, congestionPenaltyFactor);
 
-  const attackStrength = Number(Math.max(0.45, Math.min(2.15, 0.85 * rawAttack + 0.15)).toFixed(3));
-  const defenseStrength = Number(Math.max(0.45, Math.min(2.15, 0.85 * rawDefense + 0.15)).toFixed(3));
+  const baseAttackStrength = 0.85 * rawAttack + 0.15;
+  const baseDefenseStrength = 0.85 * rawDefense + 0.15;
+
+  // Results form is a secondary signal, not a replacement for goals/xG. Keep its influence bounded
+  // so a short winning/losing streak cannot dominate the venue and scoring evidence.
+  const recentFormPpg = formWeightSum > 0 ? weightedFormPoints / formWeightSum : 1.35;
+  const formMultiplier = Math.max(0.92, Math.min(1.08, 1 + (recentFormPpg - 1.35) * 0.05));
+
+  const attackStrength = Number(
+    Math.max(0.45, Math.min(2.15, baseAttackStrength * formMultiplier)).toFixed(3)
+  );
+  const defenseStrength = Number(
+    Math.max(0.45, Math.min(2.15, baseDefenseStrength / formMultiplier)).toFixed(3)
+  );
 
   const opponentQualityScore = oppPpgCount > 0 ? Number((oppPpgSum / oppPpgCount).toFixed(2)) : null;
   let opponentQualityLabel = 'غير متاح';
