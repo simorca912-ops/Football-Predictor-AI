@@ -72,7 +72,14 @@ async function startServer() {
     res.json(status);
   });
 
-  // Server-side OpenRouter API connectivity check (never exposes OPENROUTER_API_KEY)\n  app.get('/api/openrouter-status', async (req, res) => {\n    const bypassCache = req.query.refresh === 'true';\n    const status = await verifyOpenRouterConnection({ bypassCache });\n    res.json(status);\n  });\n\n  // List supported leagues
+  // Server-side OpenRouter API connectivity check (never exposes OPENROUTER_API_KEY)
+  app.get('/api/openrouter-status', async (req, res) => {
+    const bypassCache = req.query.refresh === 'true';
+    const status = await verifyOpenRouterConnection({ bypassCache });
+    res.json(status);
+  });
+
+  // List supported leagues
   app.get('/api/leagues', (_req, res) => {
     res.json({ leagues: SUPPORTED_LEAGUES });
   });
@@ -349,7 +356,17 @@ async function startServer() {
         console.error('[Gemini Startup Check] Verification error:', err);
       });
 
-    void verifyOpenRouterConnection({ bypassCache: false })\n      .then((status) => {\n        console.log(\n          `[OpenRouter Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${\n            status.errorCode ? ` code=${status.errorCode}` : ''\n          }`\n        );\n      })\n      .catch((err) => {\n        console.error('[OpenRouter Startup Check] Verification error:', err);\n      });\n\n    void verifyGroqConnection({ bypassCache: false })
+    void verifyOpenRouterConnection({ bypassCache: false })
+      .then((status) => {
+        console.log(
+          `[OpenRouter Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
+            status.errorCode ? ` code=${status.errorCode}` : ''
+          }`
+        );
+      })
+      .catch((err) => {
+        console.error('[OpenRouter Startup Check] Verification error:', err);
+      });\n\n    void verifyGroqConnection({ bypassCache: false })
       .then((status) => {
         console.log(
           `[Groq Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
