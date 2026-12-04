@@ -1324,7 +1324,7 @@ export interface BettingSlipGeminiUsage {
   geminiApiCallsMade: number;
   groqApiCallsMade?: number;
   sambaNovaApiCallsMade?: number;
-  aiProviderUsed?: 'gemini' | 'groq' | 'sambanova' | 'cache' | 'poisson';
+  aiProviderUsed?: 'gemini' | 'groq' | 'sambanova' | 'mixed' | 'cache' | 'poisson';
   modelUsed?: string | null;
   fallbackOccurred?: boolean;
   fallbackReason?: string | null;
