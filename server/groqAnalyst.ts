@@ -289,8 +289,10 @@ export async function callGroqJson<T>(params: {
           // The previous implicit default caused otherwise valid batch prompts to reserve ~9k tokens.
           max_completion_tokens: params.callKind === 'batch_slip' ? 1000 : 1800,
           response_format: { type: 'json_object' },
-          // GPT-OSS requires an explicit reasoning format when JSON mode is enabled.
-          reasoning_format: 'hidden',
+          // GPT-OSS supports include_reasoning, not reasoning_format. Keep reasoning out of
+          // the response payload and use a low reasoning budget for reliable JSON generation.
+          include_reasoning: false,
+          reasoning_effort: 'low',
           messages: [
             {
               role: 'system',
@@ -316,9 +318,16 @@ export async function callGroqJson<T>(params: {
       }
 
       if (!response.ok) {
-        const apiErrMsg =
-          (parsedBody as { error?: { message?: string } } | null)?.error?.message ??
-          (bodyText ? bodyText.slice(0, 300) : `HTTP ${response.status}`);
+        const errorPayload = (parsedBody as {
+          error?: { message?: string; failed_generation?: unknown };
+        } | null)?.error;
+        const failedGeneration = typeof errorPayload?.failed_generation === 'string'
+          ? errorPayload.failed_generation.slice(0, 500)
+          : '';
+        const apiErrMsg = [
+          errorPayload?.message ?? (bodyText ? bodyText.slice(0, 300) : `HTTP ${response.status}`),
+          failedGeneration ? `failed_generation=${failedGeneration}` : '',
+        ].filter(Boolean).join(' | ');
         const err = new Error(`Groq HTTP ${response.status}: ${apiErrMsg}`);
         throw err;
       }
