@@ -85,33 +85,29 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [report, setReport] = useState<DailyTop4Report | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
 
-  const loadReport = useCallback(async (dateStr: string, forceRefresh = false) => {
-    if (forceRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadReport = useCallback(async (dateStr: string) => {
+    setLoading(true);
     setErrorMsg(null);
     try {
       const qs = new URLSearchParams({ date: dateStr });
-      if (forceRefresh) qs.set('refresh', 'true');
       const data = await safeFetchJson<DailyTop4Report>(
         `/api/daily-top4?${qs.toString()}`,
         undefined,
-        'تعذر إجراء الفحص اليومي للمباريات'
+        'تعذر قراءة التحليل اليومي المحفوظ'
       );
       setReport(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadReport(selectedDate, false);
+    loadReport(selectedDate);
   }, [selectedDate, loadReport]);
 
   const handleOpenFull = (m: DailyTop4SelectedMatch) => {
@@ -167,7 +163,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               مباريات اليوم المحللة مسبقاً
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              يعرض حتى 30 مباراة موثقة تنطلق بين 11:00 و21:30 بتوقيت المغرب. تُصفّى المباريات قبل جمع التحليل التفصيلي، ثم تُرتّب حسب جودة البيانات والتحليل، ولا نكمل العدد بمباريات ضعيفة.
+              يعرض حتى 30 مباراة من جميع مباريات اليوم بين 11:00 و21:30 بتوقيت المغرب، بعد تصفيتها حسب جودة البيانات واحتمال نجاح السوق المختار. التحليل يُجهّز مرة واحدة في الخلفية ويُحفظ، والصفحة تقرأ النسخة الجاهزة فقط.
             </p>
           </div>
 
@@ -177,6 +173,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               <span className="sr-only">تاريخ الفحص</span>
               <input
                 type="date"
+                disabled
                 value={selectedDate}
                 onChange={(e) => {
                   if (e.target.value) setSelectedDate(e.target.value);
@@ -188,12 +185,12 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
             <button
               type="button"
-              disabled={loading || refreshing}
-              onClick={() => loadReport(selectedDate, true)}
+              disabled={loading}
+              onClick={() => loadReport(selectedDate)}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>{refreshing ? 'جارٍ إعادة الفحص...' : 'إعادة فحص اليوم'}</span>
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{loading ? 'جارٍ تحميل القائمة...' : 'تحديث القائمة'}</span>
             </button>
           </div>
         </div>
