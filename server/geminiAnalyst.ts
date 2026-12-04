@@ -96,6 +96,7 @@ let groqFallbackCountCounter = 0;
 let sambaNovaTotalApiCallsCounter = 0;
 let sambaNovaSuccessfulCallsCounter = 0;
 let sambaNovaFailedCallsCounter = 0;
+let sambaNovaSkippedDueToQuotaCounter = 0;
 let sambaNovaFallbackCountCounter = 0;
 let sambaNovaQuotaBlock: { keyTail: string; keyLength: number; blockedUntilIso: string; errorMessage: string } | null = null;
 let lastFallbackReasonState: string | null = null;
@@ -124,6 +125,7 @@ export function resetAiRuntimeStateForTesting(): void {
   sambaNovaTotalApiCallsCounter = 0;
   sambaNovaSuccessfulCallsCounter = 0;
   sambaNovaFailedCallsCounter = 0;
+  sambaNovaSkippedDueToQuotaCounter = 0;
   sambaNovaFallbackCountCounter = 0;
   sambaNovaQuotaBlock = null;
   lastFallbackReasonState = null;
@@ -221,7 +223,9 @@ function recordGeminiCall(entry: {
   const sambaNovaConfig = resolveSambaNovaConfig();
 
   if (provider === 'sambanova') {
-    if (entry.errorCode !== 'MISSING_API_KEY') {
+    if (entry.outcome === 'skipped_daily_quota') {
+      sambaNovaSkippedDueToQuotaCounter += 1;
+    } else if (entry.errorCode !== 'MISSING_API_KEY') {
       sambaNovaTotalApiCallsCounter += 1;
       if (entry.outcome === 'success') sambaNovaSuccessfulCallsCounter += 1;
       else sambaNovaFailedCallsCounter += 1;
@@ -336,6 +340,7 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     sambanovaTotalApiCalls: sambaNovaTotalApiCallsCounter,
     sambanovaSuccessfulCalls: sambaNovaSuccessfulCallsCounter,
     sambanovaFailedCalls: sambaNovaFailedCallsCounter,
+    sambanovaSkippedDueToQuota: sambaNovaSkippedDueToQuotaCounter,
     sambanovaFallbackCount: sambaNovaFallbackCountCounter,
     sambanovaQuotaBlocked: Boolean(sambaNovaBlock),
     sambanovaQuotaBlockedUntil: sambaNovaBlock?.blockedUntilIso ?? null,
