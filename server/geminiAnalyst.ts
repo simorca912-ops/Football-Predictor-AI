@@ -12,7 +12,7 @@ import {
   callGroqJson,
   resolveGroqConfig,
 } from './groqAnalyst.ts';
-import { callOpenRouterJson, resolveOpenRouterConfig } from './openrouterAnalyst.ts';
+import { callSambaNovaJson, resolveSambaNovaConfig } from './sambanovaAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -93,10 +93,10 @@ let groqSuccessfulCallsCounter = 0;
 let groqFailedCallsCounter = 0;
 let groqSkippedDueToQuotaCounter = 0;
 let groqFallbackCountCounter = 0;
-let openRouterTotalApiCallsCounter = 0;
-let openRouterSuccessfulCallsCounter = 0;
-let openRouterFailedCallsCounter = 0;
-let openRouterFallbackCountCounter = 0;
+let sambaNovaTotalApiCallsCounter = 0;
+let sambaNovaSuccessfulCallsCounter = 0;
+let sambaNovaFailedCallsCounter = 0;
+let sambaNovaFallbackCountCounter = 0;
 let lastFallbackReasonState: string | null = null;
 
 const recentGeminiCalls: GeminiCallLogEntry[] = [];
@@ -120,10 +120,10 @@ export function resetAiRuntimeStateForTesting(): void {
   groqFailedCallsCounter = 0;
   groqSkippedDueToQuotaCounter = 0;
   groqFallbackCountCounter = 0;
-  openRouterTotalApiCallsCounter = 0;
-  openRouterSuccessfulCallsCounter = 0;
-  openRouterFailedCallsCounter = 0;
-  openRouterFallbackCountCounter = 0;
+  sambaNovaTotalApiCallsCounter = 0;
+  sambaNovaSuccessfulCallsCounter = 0;
+  sambaNovaFailedCallsCounter = 0;
+  sambaNovaFallbackCountCounter = 0;
   lastFallbackReasonState = null;
   recentGeminiCalls.length = 0;
 }
@@ -216,15 +216,15 @@ function recordGeminiCall(entry: {
   const provider: AiProvider = entry.provider ?? 'gemini';
   const { sourceEnvVar } = resolveGeminiApiKey();
   const groqConfig = resolveGroqConfig();
-  const openRouterConfig = resolveOpenRouterConfig();
+  const sambaNovaConfig = resolveSambaNovaConfig();
 
-  if (provider === 'openrouter') {
+  if (provider === 'sambanova') {
     if (entry.errorCode !== 'MISSING_API_KEY') {
-      openRouterTotalApiCallsCounter += 1;
-      if (entry.outcome === 'success') openRouterSuccessfulCallsCounter += 1;
-      else openRouterFailedCallsCounter += 1;
+      sambaNovaTotalApiCallsCounter += 1;
+      if (entry.outcome === 'success') sambaNovaSuccessfulCallsCounter += 1;
+      else sambaNovaFailedCallsCounter += 1;
     }
-    if (entry.fallbackReason) openRouterFallbackCountCounter += 1;
+    if (entry.fallbackReason) sambaNovaFallbackCountCounter += 1;
     if (entry.fallbackReason) lastFallbackReasonState = entry.fallbackReason;
   } else if (provider === 'groq') {
     if (entry.outcome === 'skipped_daily_quota') {
@@ -261,8 +261,8 @@ function recordGeminiCall(entry: {
     kind: entry.kind,
     context: entry.context,
     matchCount: entry.matchCount,
-    model: entry.model ?? (provider === 'openrouter' ? openRouterConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
-    keySource: provider === 'openrouter' ? (openRouterConfig.configured ? 'OPENROUTER_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    model: entry.model ?? (provider === 'sambanova' ? sambaNovaConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
+    keySource: provider === 'sambanova' ? (sambaNovaConfig.configured ? 'SAMBANOVA_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
     outcome: entry.outcome,
     httpStatus: entry.httpStatus,
     errorCode: entry.errorCode,
@@ -279,7 +279,7 @@ function recordGeminiCall(entry: {
 export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
-  const openRouterConfig = resolveOpenRouterConfig();
+  const sambaNovaConfig = resolveSambaNovaConfig();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
     totalApiCalls: totalApiCallsCounter,
@@ -300,12 +300,12 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     groqQuotaBlockedUntil: groqBlock ? groqBlock.blockedUntilIso : null,
     groqQuotaErrorMessage: groqBlock ? groqBlock.errorMessage : null,
     groqFallbackCount: groqFallbackCountCounter,
-    openrouterConfigured: openRouterConfig.configured,
-    openrouterModel: openRouterConfig.model,
-    openrouterTotalApiCalls: openRouterTotalApiCallsCounter,
-    openrouterSuccessfulCalls: openRouterSuccessfulCallsCounter,
-    openrouterFailedCalls: openRouterFailedCallsCounter,
-    openrouterFallbackCount: openRouterFallbackCountCounter,
+    sambanovaConfigured: sambaNovaConfig.configured,
+    sambanovaModel: sambaNovaConfig.model,
+    sambanovaTotalApiCalls: sambaNovaTotalApiCallsCounter,
+    sambanovaSuccessfulCalls: sambaNovaSuccessfulCallsCounter,
+    sambanovaFailedCalls: sambaNovaFailedCallsCounter,
+    sambanovaFallbackCount: sambaNovaFallbackCountCounter,
     lastFallbackReason: lastFallbackReasonState,
     recentCalls: [...recentGeminiCalls],
   };
@@ -1422,7 +1422,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   cacheHitsSaved?: number;
   clientOverride?: GoogleGenAI;
   groqFetchOverride?: typeof fetch;
-  openRouterFetchOverride?: typeof fetch;
+  sambaNovaFetchOverride?: typeof fetch;
   validateResult?: (data: T) => void;
 }): Promise<{
   data: T;
@@ -1551,15 +1551,15 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             groqRawErr instanceof Error ? groqRawErr.message : String(groqRawErr),
             'UPSTREAM_ERROR'
           );
-    const openRouterFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى OpenRouter`;
-    console.warn('[AI Fallback] Switching from Groq to OpenRouter:', {
+    const sambaNovaFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى SambaNova`;
+    console.warn('[AI Fallback] Switching from Groq to SambaNova:', {
       context: params.contextLabel,
       callKind: params.callKind,
       groqErrorCode: groqErr.code,
     });
 
     try {
-      const { data, modelUsed } = await callOpenRouterJson<T>({
+      const { data, modelUsed } = await callSambaNovaJson<T>({
         callKind: params.callKind,
         matchCount: params.matchCount,
         contextLabel: params.contextLabel,
@@ -1567,10 +1567,10 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         schemaContractInstruction: params.schemaContractInstruction,
         contents: params.contents,
         timeoutMs: params.timeoutMs,
-        fetchOverride: params.openRouterFetchOverride,
+        fetchOverride: params.sambaNovaFetchOverride,
         onTelemetry: (telemetry) => {
           recordGeminiCall({
-            provider: 'openrouter',
+            provider: 'sambanova',
             model: telemetry.model,
             kind: params.callKind,
             context: params.contextLabel,
@@ -1579,7 +1579,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             httpStatus: telemetry.httpStatus,
             errorCode: telemetry.errorCode,
             errorMessage: telemetry.errorMessage,
-            fallbackReason: openRouterFallbackReason,
+            fallbackReason: sambaNovaFallbackReason,
             latencyMs: telemetry.latencyMs,
             cacheHitsSaved: params.cacheHitsSaved,
           });
@@ -1588,29 +1588,29 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       params.validateResult?.(data);
       return {
         data,
-        provider: 'openrouter',
+        provider: 'sambanova',
         modelUsed,
         geminiCalls: geminiTracker.count,
         groqCalls,
         fallbackOccurred: true,
-        fallbackReason: openRouterFallbackReason,
+        fallbackReason: sambaNovaFallbackReason,
       };
-    } catch (openRouterRawErr) {
-      const openRouterErr =
-        openRouterRawErr instanceof GroqAnalystError
-          ? openRouterRawErr
+    } catch (sambaNovaRawErr) {
+      const sambaNovaErr =
+        sambaNovaRawErr instanceof GroqAnalystError
+          ? sambaNovaRawErr
           : new GroqAnalystError(
-              openRouterRawErr instanceof Error ? openRouterRawErr.message : String(openRouterRawErr),
+              sambaNovaRawErr instanceof Error ? sambaNovaRawErr.message : String(sambaNovaRawErr),
               'UPSTREAM_ERROR'
             );
-      const combinedMsg = `${openRouterFallbackReason}. كما تعذر إتمام التحليل عبر OpenRouter: ${openRouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+      const combinedMsg = `${sambaNovaFallbackReason}. كما تعذر إتمام التحليل عبر SambaNova: ${sambaNovaErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
       throw new OrchestratedAiFailure({
         message: combinedMsg,
         geminiError: geminiErr,
-        groqError: openRouterErr,
+        groqError: sambaNovaErr,
         geminiCalls: geminiTracker.count,
         groqCalls,
-        fallbackReason: openRouterFallbackReason,
+        fallbackReason: sambaNovaFallbackReason,
         skippedGeminiQuota,
         skippedGroqQuota,
       });
