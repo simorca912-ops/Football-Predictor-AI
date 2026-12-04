@@ -1,7 +1,7 @@
 {
-  "name": "FOOTBALL PREDICTOR AI",
-  "short_name": "Predictor AI",
-  "description": "محلل وتوقعات مباريات كرة القدم بنموذج بواسون والإحصائيات الحية",
+  "name": "سيمو كورة",
+  "short_name": "سيمو كورة",
+  "description": "سيمو كورة، تحليل وتوقعات مباريات كرة القدم بنموذج بواسون والإحصائيات الحية",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090D16",
