@@ -279,6 +279,9 @@ export async function callGroqJson<T>(params: {
         body: JSON.stringify({
           model,
           temperature: 0.2,
+          // Keep the reserved completion budget below the 8k TPM ceiling.
+          // The previous implicit default caused otherwise valid batch prompts to reserve ~9k tokens.
+          max_completion_tokens: params.callKind === 'batch_slip' ? 2200 : 1800,
           response_format: { type: 'json_object' },
           messages: [
             {
