@@ -2021,7 +2021,7 @@ export interface AnalyzeBettingSlipBatchResult {
 
 export async function analyzeBettingSlipBatchWithGeminiAI(
   inputs: AnalyzeMatchWithGeminiInput[],
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
 ): Promise<AnalyzeBettingSlipBatchResult> {
   const reportsByEventId = new Map<string, AiBettingAnalysisReport>();
   const pending: Array<{
@@ -2030,7 +2030,6 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     cacheKey: string;
     statsSignature: string;
   }> = [];
-
   let cacheHitsCount = 0;
   const cachedProviders = new Set<AiProvider>();
   const cachedModels = new Set<string>();
@@ -2039,9 +2038,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
   for (const input of inputs) {
     const eventId = String(input.eventId ?? `${input.home.team.id}-${input.away.team.id}`);
     const cacheKey = makeMatchAiCacheKey(input);
-    const rawPayload = buildMatchRawFactualPayload(input);
-    const statsSignature = computeStatsSignature(rawPayload);
-
+    const statsSignature = computeStatsSignature(buildMatchRawFactualPayload(input));
     const cached = aiAnalysisCache.get(cacheKey);
     if (cached && cached.expiresAt > nowMs && cached.statsSignature === statsSignature) {
       reportsByEventId.set(eventId, cached.report);
@@ -2054,143 +2051,123 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     }
   }
 
+  const emptyUsage = (provider: BettingSlipGeminiUsage['aiProviderUsed'], outcome: BettingSlipGeminiUsage['callOutcome'], message: string): BettingSlipGeminiUsage => ({
+    totalCandidateMatches: inputs.length,
+    cacheHitsCount,
+    sentInBatchCount: 0,
+    geminiApiCallsMade: 0,
+    groqApiCallsMade: 0,
+    sambaNovaApiCallsMade: 0,
+    aiProviderUsed: provider,
+    modelUsed: cachedModels.size === 1 ? Array.from(cachedModels)[0] : null,
+    fallbackOccurred: false,
+    fallbackReason: null,
+    callOutcome: outcome,
+    callMessage: message,
+    sessionStats: getGeminiUsageSnapshot(),
+  });
+
   if (inputs.length === 0) {
     return {
       reportsByEventId,
-      usage: {
-        totalCandidateMatches: 0,
-        cacheHitsCount: 0,
-        sentInBatchCount: 0,
-        geminiApiCallsMade: 0,
-        groqApiCallsMade: 0,
-        aiProviderUsed: 'poisson',
-        modelUsed: null,
-        fallbackOccurred: false,
-        fallbackReason: null,
-        callOutcome: 'not_needed',
-        callMessage: 'لا توجد مباريات مرشحة تستدعي إرسال طلب إلى محرك التحليل الذكي.',
-        sessionStats: getGeminiUsageSnapshot(),
-      },
+      usage: emptyUsage('poisson', 'not_needed', 'لا توجد مباريات مرشحة تستدعي التحليل الذكي.'),
       errorMessage: null,
     };
   }
 
   if (pending.length === 0) {
-    const cachedProviderSummary =
-      cachedProviders.size === 1 ? Array.from(cachedProviders)[0] : 'cache';
-    const cachedModelSummary = cachedModels.size === 1 ? Array.from(cachedModels)[0] : null;
-    const providerNote =
-      cachedProviderSummary === 'groq'
-        ? 'محفوظة من Groq الاحتياطي'
-        : cachedProviderSummary === 'gemini'
-          ? 'محفوظة من Gemini'
-          : 'محفوظة من الذاكرة المؤقتة';
     return {
       reportsByEventId,
-      usage: {
-        totalCandidateMatches: inputs.length,
-        cacheHitsCount,
-        sentInBatchCount: 0,
-        geminiApiCallsMade: 0,
-        groqApiCallsMade: 0,
-        aiProviderUsed: 'cache',
-        modelUsed: cachedModelSummary,
-        fallbackOccurred: false,
-        fallbackReason: null,
-        callOutcome: 'cached_only',
-        callMessage: `تم استخدام التحليل المحفوظ (${providerNote}) لـ ${cacheHitsCount} مباراة دون تغيير الإحصائيات (0 طلبات Gemini / 0 طلبات Groq).`,
-        sessionStats: getGeminiUsageSnapshot(),
-      },
+      usage: emptyUsage('cache', 'cached_only', `تم استخدام التحليلات المحفوظة لـ ${cacheHitsCount} مباراة دون استهلاك أي طلب API.`),
       errorMessage: null,
     };
   }
 
-  const batchPayload = pending.map(({ input, eventId }) => ({
-    eventId,
-    league: input.league.nameAr,
-    leagueAvgHomeGoals: input.leagueAvgHomeGoals,
-    leagueAvgAwayGoals: input.leagueAvgAwayGoals,
-    matchDate: input.matchDate ?? null,
-    homeTeam: summarizeTeamForBatch(input.home, 'home'),
-    awayTeam: summarizeTeamForBatch(input.away, 'away'),
-    headToHeadCount: input.headToHead?.matchesCount ?? 0,
-    poissonHelperReference: input.baselinePoisson
-      ? {
-          lambdaHome: input.baselinePoisson.lambdaHome,
-          lambdaAway: input.baselinePoisson.lambdaAway,
-          homeWinProbPct: input.baselinePoisson.homeWinProb,
-          drawProbPct: input.baselinePoisson.drawProb,
-          awayWinProbPct: input.baselinePoisson.awayWinProb,
-          over25ProbPct: input.baselinePoisson.over25Prob,
-          bttsYesProbPct: input.baselinePoisson.bttsYesProb,
-        }
-      : null,
-  }));
-
   const batchSystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
-ستتلقى قائمة مباريات مجدولة في طلب جماعي واحد (Batch)، لكل مباراة معرف فريد (eventId). تنسيق بيانات الفريق مختصر: n الاسم، en الاسم الإنجليزي، v المضيف/الضيف، rk الترتيب، pts النقاط، form آخر النتائج، formPts نقاط الفورمة، season إحصائيات الموسم h على الأرض وa خارجها، xg/xga متوسط الأهداف المتوقعة، atk/def قوة الهجوم والدفاع، oppQ جودة الخصوم، abs الغيابات المؤكدة، m آخر خمس مباريات (v الملعب، o الخصم، rk ترتيبه، ppg نقاطه، gf/ga الأهداف، r النتيجة، xg/xga).
+ستتلقى مباراة واحدة فقط في كل طلب. حلل هذه المباراة وحدها دون افتراض أو خلط أي بيانات من مباريات أخرى.
+لكل مباراة، حلل وفق البيانات المتاحة فقط:
+- نتائج آخر 5 مباريات للفريقين وقوة الخصوم.
+- قوة الهجوم والدفاع.
+- أداء الأرض مقابل خارج الأرض.
+- الغيابات المؤكدة فقط.
+قدّر الأهداف المتوقعة home وaway استناداً للمعطيات ومرجع بواسون المساعد.
+اختر سوقاً واحداً من الأسواق المسموحة: home_win أو away_win أو over_25 أو btts_yes أو none إذا كانت البيانات ضعيفة.
+أعد مصفوفة matches تحتوي عنصراً واحداً فقط مع eventId نفسه تماماً. أعد JSON صالحاً فقط.`;
 
-القواعد الصارمة:
-1. الاستقلال التام: حلل كل مباراة بالاعتماد على إحصائياتها المربوطة بمعرفها (eventId) فقط، دون أي خلط بين المباريات.
-2. لكل مباراة على حدة، حلل بإيجاز ووضوح وفق البيانات المتاحة فقط:
-   - نتائج آخر 5 مباريات للفريقين وقوة الخصوم.
-   - قوة الهجوم والدفاع.
-   - أداء الأرض مقابل خارج الأرض.
-   - الغيابات المؤكدة فقط (دون اختراع أي إصابة غير موجودة).
-3. قدّر الأهداف المتوقعة (estimatedLambdaHome وestimatedLambdaAway) استناداً للمعطيات ومرجع بواسون المساعد (poissonHelperReference).
-4. اختر لكل مباراة سوقاً واحداً من الأسواق الثلاثة المسموحة فقط: home_win أو away_win (دون التعادل ودون اختيار الطرف الأقل احتمالاً)، أو over_25، أو btts_yes، أو none إذا كانت البيانات ضعيفة.
-5. أعد مصفوفة matches تحتوي تحليلاً مستقلاً لكل eventId بنفس المعرف بالضبط وباللغة العربية الموجزة دون ذكر كوط مراهنات.`;
+  let geminiCalls = 0;
+  let groqCalls = 0;
+  let sambaNovaCalls = 0;
+  let successCount = 0;
+  let fallbackOccurred = false;
+  let fallbackReason: string | null = null;
+  let lastErrorCode: AnalyzeBettingSlipBatchResult['errorCode'];
+  let lastErrorMessage: string | null = null;
+  const usedProviders = new Set<AiProvider>();
+  const usedModels = new Set<string>();
 
-  const pendingIdSet = new Set(pending.map((p) => p.eventId.trim()));
+  // Deliberately sequential: one isolated AI request per match. A quota-limited
+  // provider is blocked by the shared orchestrator before the next match starts.
+  for (const item of pending) {
+    const input = item.input;
+    const singleMatchPayload = [{
+      eventId: item.eventId,
+      league: input.league.nameAr,
+      leagueAvgHomeGoals: input.leagueAvgHomeGoals,
+      leagueAvgAwayGoals: input.leagueAvgAwayGoals,
+      matchDate: input.matchDate ?? null,
+      homeTeam: summarizeTeamForBatch(input.home, 'home'),
+      awayTeam: summarizeTeamForBatch(input.away, 'away'),
+      headToHeadCount: input.headToHead?.matchesCount ?? 0,
+      poissonHelperReference: input.baselinePoisson
+        ? {
+            lambdaHome: input.baselinePoisson.lambdaHome,
+            lambdaAway: input.baselinePoisson.lambdaAway,
+            homeWinProbPct: input.baselinePoisson.homeWinProb,
+            drawProbPct: input.baselinePoisson.drawProb,
+            awayWinProbPct: input.baselinePoisson.awayWinProb,
+            over25ProbPct: input.baselinePoisson.over25Prob,
+            bttsYesProbPct: input.baselinePoisson.bttsYesProb,
+          }
+        : null,
+    }];
 
-  try {
-    const orchestrated = await callPrimaryGeminiOrFallbackGroq<{
-      matches: BatchSlipCompactMatchOutput[];
-    }>({
-      callKind: 'batch_slip',
-      matchCount: pending.length,
-      contextLabel: `batch-slip:${pending.length}-matches`,
-      systemInstruction: batchSystemInstruction,
-      schemaContractInstruction: BATCH_SLIP_SCHEMA_CONTRACT_AR,
-      contents: `حلل كل مباراة من المباريات الـ ${pending.length} التالية بشكل مستقل وفق eventId الخاص بها وأعد التقييم الكروي والقرار النهائي:\n${JSON.stringify(batchPayload)}`,
-      responseSchema: BATCH_SLIP_SCHEMA,
-      timeoutMs: MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
-      maxAttempts: 1,
-      cacheHitsSaved: cacheHitsCount,
-      clientOverride: options?.clientOverride,
-      groqFetchOverride: options?.groqFetchOverride,
-      validateResult: (batchResult) => {
-        const list = Array.isArray(batchResult?.matches) ? batchResult.matches : [];
-        const hasValidMatch = list.some(
-          (entry) => entry && entry.eventId != null && pendingIdSet.has(String(entry.eventId).trim())
-        );
-        if (!hasValidMatch) {
-          throw new Error(
-            'أعاد نموذج الذكاء الاصطناعي استجابة لا تطابق معرفات المباريات المطلوبة في الطلب الجماعي'
-          );
-        }
-      },
-    });
+    try {
+      const orchestrated = await callPrimaryGeminiOrFallbackGroq<{
+        matches: BatchSlipCompactMatchOutput[];
+      }>({
+        callKind: 'batch_slip',
+        matchCount: 1,
+        contextLabel: `slip-match:${item.eventId}`,
+        systemInstruction: batchSystemInstruction,
+        schemaContractInstruction: BATCH_SLIP_SCHEMA_CONTRACT_AR,
+        contents: `حلل المباراة الوحيدة التالية بشكل مستقل وأعد eventId نفسه: ${JSON.stringify(singleMatchPayload)}`,
+        responseSchema: BATCH_SLIP_SCHEMA,
+        timeoutMs: MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
+        maxAttempts: 1,
+        cacheHitsSaved: cacheHitsCount,
+        clientOverride: options?.clientOverride,
+        groqFetchOverride: options?.groqFetchOverride,
+        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
+        validateResult: (result) => {
+          const list = Array.isArray(result?.matches) ? result.matches : [];
+          if (!list.some((entry) => entry && String(entry.eventId).trim() === item.eventId.trim())) {
+            throw new Error('لم يُرجع المحرك eventId المطابق للمباراة المطلوبة.');
+          }
+        },
+      });
 
-    const returnedList = Array.isArray(orchestrated.data?.matches) ? orchestrated.data.matches : [];
-    const byEventId = new Map<string, BatchSlipCompactMatchOutput>();
-    for (const entry of returnedList) {
-      if (entry && entry.eventId != null) {
-        byEventId.set(String(entry.eventId).trim(), entry);
-      }
-    }
+      geminiCalls += orchestrated.geminiCalls;
+      groqCalls += orchestrated.groqCalls;
+      sambaNovaCalls += orchestrated.sambaNovaCalls;
+      fallbackOccurred ||= orchestrated.fallbackOccurred;
+      if (orchestrated.fallbackReason) fallbackReason = orchestrated.fallbackReason;
+      usedProviders.add(orchestrated.provider);
+      usedModels.add(orchestrated.modelUsed);
 
-    let matchedCount = 0;
-    for (const item of pending) {
-      const output = byEventId.get(item.eventId.trim());
-      if (!output) {
-        console.warn('[BatchSlipAI] Missing eventId in batch response:', {
-          provider: orchestrated.provider,
-          eventId: item.eventId,
-          match: `${item.input.home.team.nameEn} vs ${item.input.away.team.nameEn}`,
-        });
-        continue;
-      }
+      const output = orchestrated.data.matches.find(
+        (entry) => entry && String(entry.eventId).trim() === item.eventId.trim()
+      );
+      if (!output) continue;
 
       const stage1Expanded: Stage1GeminiOutput = {
         homeAttackEvaluation: output.attackAndDefenseStrengthAr || '',
@@ -2200,8 +2177,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
         formAndOpponentQualityAnalysis: output.last5FormAndOpponentAnalysisAr || '',
         scoringAndConcedingPatterns: output.homeAwayPerformanceAr || '',
         absenceImpactAssessment: output.absencesImpactAr || '',
-        misleadingResultsAndGaps:
-          item.input.warnings.map((w) => w.message).join(' · ') || 'البيانات الإحصائية متوفرة.',
+        misleadingResultsAndGaps: input.warnings.map((w) => w.message).join(' · ') || 'البيانات الإحصائية متوفرة.',
         strongerAttackComparisonAr: output.attackAndDefenseStrengthAr || '',
         strongerDefenseComparisonAr: output.attackAndDefenseStrengthAr || '',
         venuePerformanceComparisonAr: output.homeAwayPerformanceAr || '',
@@ -2214,9 +2190,8 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
         dataConfidenceLabel: output.dataConfidenceLabel,
         sufficientData: output.sufficientData,
       };
-
       const report = finalizeAiMatchReport(
-        item.input,
+        input,
         stage1Expanded,
         output,
         orchestrated.modelUsed,
@@ -2229,85 +2204,57 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
         report,
       });
       reportsByEventId.set(item.eventId, report);
-      matchedCount += 1;
+      successCount += 1;
+    } catch (err) {
+      if (err instanceof OrchestratedAiFailure) {
+        geminiCalls += err.geminiCalls;
+        groqCalls += err.groqCalls;
+        sambaNovaCalls += err.sambaNovaCalls;
+        fallbackOccurred = true;
+        fallbackReason = err.fallbackReason;
+        lastErrorCode = err.groqError.code;
+        lastErrorMessage = err.message;
+      } else {
+        const wrapped = classifyAndWrapGeminiError(err);
+        lastErrorCode = wrapped.code;
+        lastErrorMessage = wrapped.message;
+      }
+      console.warn('[BettingSlip AI] Independent match analysis failed; continuing with next match:', {
+        eventId: item.eventId,
+        errorCode: lastErrorCode,
+        errorMessage: lastErrorMessage,
+      });
     }
-
-    const engineLabel =
-      orchestrated.provider === 'groq'
-        ? `Groq الاحتياطي (${orchestrated.modelUsed})`
-        : `Gemini (${orchestrated.modelUsed})`;
-    const successMsg = `تم تحليل ${matchedCount} مباراة في طلب جماعي واحد عبر ${engineLabel}${
-      cacheHitsCount > 0 ? ` + ${cacheHitsCount} من الذاكرة المؤقتة` : ''
-    }${orchestrated.fallbackOccurred && orchestrated.fallbackReason ? ` · ${orchestrated.fallbackReason}` : ''}.`;
-
-    return {
-      reportsByEventId,
-      errorMessage: null,
-      usage: {
-        totalCandidateMatches: inputs.length,
-        cacheHitsCount,
-        sentInBatchCount: pending.length,
-        geminiApiCallsMade: orchestrated.geminiCalls,
-        groqApiCallsMade: orchestrated.groqCalls,
-        aiProviderUsed: orchestrated.provider,
-        modelUsed: orchestrated.modelUsed,
-        fallbackOccurred: orchestrated.fallbackOccurred,
-        fallbackReason: orchestrated.fallbackReason,
-        callOutcome: 'success',
-        callMessage: successMsg,
-        sessionStats: getGeminiUsageSnapshot(),
-      },
-    };
-  } catch (err) {
-    if (err instanceof OrchestratedAiFailure) {
-      return {
-        reportsByEventId,
-        errorCode: err.groqError.code === 'MISSING_API_KEY' ? err.geminiError.code : err.groqError.code,
-        errorMessage: err.message,
-        usage: {
-          totalCandidateMatches: inputs.length,
-          cacheHitsCount,
-          sentInBatchCount: pending.length,
-          geminiApiCallsMade: err.geminiCalls,
-          groqApiCallsMade: err.groqCalls,
-          aiProviderUsed: 'poisson',
-          modelUsed: null,
-          fallbackOccurred: true,
-          fallbackReason: err.fallbackReason,
-          callOutcome:
-            err.geminiCalls === 0 &&
-            err.groqCalls === 0 &&
-            (err.skippedGeminiQuota || err.skippedGroqQuota)
-              ? 'skipped_daily_quota'
-              : 'failed',
-          callMessage: err.message,
-          sessionStats: getGeminiUsageSnapshot(),
-        },
-      };
-    }
-
-    const wrapped = classifyAndWrapGeminiError(err);
-    const activeAfter = getActiveDailyQuotaBlock();
-    return {
-      reportsByEventId,
-      errorCode: wrapped.code,
-      errorMessage: wrapped.message,
-      usage: {
-        totalCandidateMatches: inputs.length,
-        cacheHitsCount,
-        sentInBatchCount: pending.length,
-        geminiApiCallsMade: 0,
-        groqApiCallsMade: 0,
-        aiProviderUsed: 'poisson',
-        modelUsed: null,
-        fallbackOccurred: false,
-        fallbackReason: null,
-        callOutcome: wrapped.code === 'RATE_LIMITED' && activeAfter ? 'skipped_daily_quota' : 'failed',
-        callMessage: wrapped.message,
-        sessionStats: getGeminiUsageSnapshot(),
-      },
-    };
   }
+
+  const aiProviderUsed: BettingSlipGeminiUsage['aiProviderUsed'] =
+    usedProviders.has('sambanova') ? 'sambanova'
+      : usedProviders.has('groq') ? 'groq'
+        : usedProviders.has('gemini') ? 'gemini'
+          : successCount === 0 ? 'poisson' : 'cache';
+  const modelUsed = usedModels.size === 1 ? Array.from(usedModels)[0] : usedModels.size > 1 ? 'متعدد حسب توفر المحركات' : null;
+  const summary = `تم تحليل ${successCount} من أصل ${pending.length} مباراة بطلب مستقل لكل مباراة، دون إرسال مباريات الورقة في طلب جماعي واحد.${cacheHitsCount ? ` وتم استرجاع ${cacheHitsCount} مباراة من الذاكرة دون استهلاك API.` : ''}${fallbackReason ? ` سبب التحويل: ${fallbackReason}` : ''}`;
+  const usage: BettingSlipGeminiUsage = {
+    totalCandidateMatches: inputs.length,
+    cacheHitsCount,
+    sentInBatchCount: pending.length,
+    geminiApiCallsMade: geminiCalls,
+    groqApiCallsMade: groqCalls,
+    sambaNovaApiCallsMade: sambaNovaCalls,
+    aiProviderUsed,
+    modelUsed,
+    fallbackOccurred,
+    fallbackReason,
+    callOutcome: successCount > 0 ? 'success' : lastErrorCode === 'RATE_LIMITED' ? 'skipped_daily_quota' : 'failed',
+    callMessage: summary,
+    sessionStats: getGeminiUsageSnapshot(),
+  };
+  return {
+    reportsByEventId,
+    usage,
+    errorCode: successCount === 0 ? lastErrorCode : undefined,
+    errorMessage: successCount === 0 ? lastErrorMessage : null,
+  };
 }
 
 export interface HtFtAiCacheEntry {
