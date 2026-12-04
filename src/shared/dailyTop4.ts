@@ -819,7 +819,7 @@ export function buildDailyTop4Report(params: {
   });
 
   // Runners-up are QUALIFIED matches outside Top 30 — tracked separately so they are NEVER double-counted in excludedCount
-  const cutoffScore = picked[picked.length - 1]?.qualityScore ?? 0;
+  const cutoffProbability = picked[picked.length - 1]?.chosenMarket.poissonProbPct ?? 0;
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
     date: runnerUp.match.date,
