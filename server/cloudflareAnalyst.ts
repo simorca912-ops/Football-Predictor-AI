@@ -88,7 +88,15 @@ async function runCloudflarePrompt(params: {
     const response = await params.fetchImpl(endpoint(params.accountId), {
       method: 'POST',
       headers: { Authorization: `Bearer ${params.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: params.model, messages: params.messages, max_tokens: params.maxTokens, temperature: 0.2 }),
+      body: JSON.stringify({
+        model: params.model,
+        messages: params.messages,
+        max_tokens: params.maxTokens,
+        temperature: 0.2,
+        // Gemma 4 otherwise spends the completion budget in reasoning_content and may
+        // return an empty message.content. Disable thinking because this API needs final JSON.
+        chat_template_kwargs: { enable_thinking: false },
+      }),
       signal: controller.signal,
     });
     const bodyText = await response.text();
@@ -143,7 +151,7 @@ export async function callCloudflareJson<T>(params: {
         { role: 'system', content: `${params.systemInstruction}\n\n${params.schemaContractInstruction}\nأعد كائن JSON صالحاً فقط دون أي نص إضافي خارج JSON.` },
         { role: 'user', content: params.contents },
       ],
-      maxTokens: params.callKind === 'batch_slip' ? 2200 : 1800,
+      maxTokens: params.callKind === 'batch_slip' ? 3000 : 2400,
       timeoutMs: getTimeoutMs(params.timeoutMs),
       fetchImpl: params.fetchOverride ?? fetch,
     });
