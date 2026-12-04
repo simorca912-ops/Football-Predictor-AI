@@ -97,6 +97,7 @@ let sambaNovaTotalApiCallsCounter = 0;
 let sambaNovaSuccessfulCallsCounter = 0;
 let sambaNovaFailedCallsCounter = 0;
 let sambaNovaFallbackCountCounter = 0;
+let sambaNovaQuotaBlock: { keyTail: string; keyLength: number; blockedUntilIso: string; errorMessage: string } | null = null;
 let lastFallbackReasonState: string | null = null;
 
 const recentGeminiCalls: GeminiCallLogEntry[] = [];
@@ -124,6 +125,7 @@ export function resetAiRuntimeStateForTesting(): void {
   sambaNovaSuccessfulCallsCounter = 0;
   sambaNovaFailedCallsCounter = 0;
   sambaNovaFallbackCountCounter = 0;
+  sambaNovaQuotaBlock = null;
   lastFallbackReasonState = null;
   recentGeminiCalls.length = 0;
 }
@@ -276,10 +278,39 @@ function recordGeminiCall(entry: {
   }
 }
 
+function getActiveSambaNovaQuotaBlock() {
+  if (!sambaNovaQuotaBlock) return null;
+  const { apiKey } = resolveSambaNovaConfig();
+  if (
+    !apiKey ||
+    sambaNovaQuotaBlock.keyLength !== apiKey.length ||
+    sambaNovaQuotaBlock.keyTail !== apiKey.slice(-4) ||
+    Date.now() >= Date.parse(sambaNovaQuotaBlock.blockedUntilIso)
+  ) {
+    sambaNovaQuotaBlock = null;
+    return null;
+  }
+  return sambaNovaQuotaBlock;
+}
+
+function markSambaNovaQuotaBlocked(errorMessage: string): void {
+  const { apiKey } = resolveSambaNovaConfig();
+  const now = Date.now();
+  // Avoid spending another request on every remaining match after a 429.
+  // Re-check automatically after 24 hours or when the API key changes.
+  sambaNovaQuotaBlock = {
+    keyTail: apiKey.slice(-4),
+    keyLength: apiKey.length,
+    blockedUntilIso: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+    errorMessage,
+  };
+}
+
 export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
   const sambaNovaConfig = resolveSambaNovaConfig();
+  const sambaNovaBlock = getActiveSambaNovaQuotaBlock();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
     totalApiCalls: totalApiCallsCounter,
@@ -306,6 +337,9 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     sambanovaSuccessfulCalls: sambaNovaSuccessfulCallsCounter,
     sambanovaFailedCalls: sambaNovaFailedCallsCounter,
     sambanovaFallbackCount: sambaNovaFallbackCountCounter,
+    sambanovaQuotaBlocked: Boolean(sambaNovaBlock),
+    sambanovaQuotaBlockedUntil: sambaNovaBlock?.blockedUntilIso ?? null,
+    sambanovaQuotaErrorMessage: sambaNovaBlock?.errorMessage ?? null,
     lastFallbackReason: lastFallbackReasonState,
     recentCalls: [...recentGeminiCalls],
   };
@@ -1370,6 +1404,7 @@ class OrchestratedAiFailure extends Error {
   public readonly groqError: GroqAnalystError;
   public readonly geminiCalls: number;
   public readonly groqCalls: number;
+  public readonly sambaNovaCalls: number;
   public readonly fallbackReason: string;
   public readonly skippedGeminiQuota: boolean;
   public readonly skippedGroqQuota: boolean;
@@ -1380,6 +1415,7 @@ class OrchestratedAiFailure extends Error {
     groqError: GroqAnalystError;
     geminiCalls: number;
     groqCalls: number;
+    sambaNovaCalls: number;
     fallbackReason: string;
     skippedGeminiQuota: boolean;
     skippedGroqQuota: boolean;
@@ -1390,6 +1426,7 @@ class OrchestratedAiFailure extends Error {
     this.groqError = params.groqError;
     this.geminiCalls = params.geminiCalls;
     this.groqCalls = params.groqCalls;
+    this.sambaNovaCalls = params.sambaNovaCalls;
     this.fallbackReason = params.fallbackReason;
     this.skippedGeminiQuota = params.skippedGeminiQuota;
     this.skippedGroqQuota = params.skippedGroqQuota;
@@ -1430,6 +1467,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   modelUsed: string;
   geminiCalls: number;
   groqCalls: number;
+  sambaNovaCalls: number;
   fallbackOccurred: boolean;
   fallbackReason: string | null;
 }> {
@@ -1482,6 +1520,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         modelUsed,
         geminiCalls: geminiTracker.count,
         groqCalls: 0,
+        sambaNovaCalls: 0,
         fallbackOccurred: false,
         fallbackReason: null,
       };
@@ -1499,6 +1538,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   });
 
   let groqCalls = 0;
+  let sambaNovaCalls = 0;
   let skippedGroqQuota = false;
 
   try {
@@ -1540,6 +1580,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       modelUsed,
       geminiCalls: geminiTracker.count,
       groqCalls,
+      sambaNovaCalls: 0,
       fallbackOccurred: true,
       fallbackReason,
     };
@@ -1559,6 +1600,23 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
     });
 
     try {
+      const activeSambaNovaBlock = getActiveSambaNovaQuotaBlock();
+      if (activeSambaNovaBlock) {
+        recordGeminiCall({
+          provider: 'sambanova',
+          kind: params.callKind,
+          context: params.contextLabel,
+          matchCount: params.matchCount,
+          outcome: 'skipped_daily_quota',
+          httpStatus: 429,
+          errorCode: 'RATE_LIMITED',
+          errorMessage: activeSambaNovaBlock.errorMessage,
+          fallbackReason: sambaNovaFallbackReason,
+          latencyMs: 0,
+          cacheHitsSaved: params.cacheHitsSaved,
+        });
+        throw new GroqAnalystError(activeSambaNovaBlock.errorMessage, 'RATE_LIMITED', 429, true);
+      }
       const { data, modelUsed } = await callSambaNovaJson<T>({
         callKind: params.callKind,
         matchCount: params.matchCount,
@@ -1569,6 +1627,8 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         timeoutMs: params.timeoutMs,
         fetchOverride: params.sambaNovaFetchOverride,
         onTelemetry: (telemetry) => {
+          if (telemetry.errorCode !== 'MISSING_API_KEY' && telemetry.outcome !== 'skipped_daily_quota') sambaNovaCalls += 1;
+          if (telemetry.httpStatus === 429) markSambaNovaQuotaBlocked(telemetry.errorMessage || 'تم بلوغ حد SambaNova؛ تم إيقاف المحاولات لباقي اليوم لتجنب استهلاك الطلبات.');
           recordGeminiCall({
             provider: 'sambanova',
             model: telemetry.model,
@@ -1592,6 +1652,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         modelUsed,
         geminiCalls: geminiTracker.count,
         groqCalls,
+        sambaNovaCalls,
         fallbackOccurred: true,
         fallbackReason: sambaNovaFallbackReason,
       };
@@ -1610,6 +1671,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         groqError: sambaNovaErr,
         geminiCalls: geminiTracker.count,
         groqCalls,
+        sambaNovaCalls,
         fallbackReason: sambaNovaFallbackReason,
         skippedGeminiQuota,
         skippedGroqQuota,
@@ -1858,7 +1920,8 @@ export async function analyzeMatchWithGeminiAI(
     }
 
     const finalProvider: AiProvider =
-      stage1Res.provider === 'groq' || stage2Res.provider === 'groq' ? 'groq' : 'gemini';
+      stage1Res.provider === 'sambanova' || stage2Res.provider === 'sambanova' ? 'sambanova'
+        : stage1Res.provider === 'groq' || stage2Res.provider === 'groq' ? 'groq' : 'gemini';
     const finalModelUsed = stage2Res.modelUsed || stage1Res.modelUsed || GEMINI_MODEL;
     const finalFallbackReason = stage2Res.fallbackReason || stage1Res.fallbackReason || null;
 
