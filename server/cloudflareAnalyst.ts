@@ -25,10 +25,37 @@ function getTimeoutMs(overrideMs?: number): number {
     : DEFAULT_TIMEOUT_MS;
 }
 
-function extractJsonObject(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  return fenced?.[1]?.trim() || trimmed;
+export function extractJsonObject(raw: string): string {
+  // Models may wrap JSON in Markdown fences, prepend prose, or omit the closing fence.
+  const unfenced = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/^\s*```(?:json)?\s*/i, '')
+    .replace(/\s*```\s*$/i, '')
+    .trim();
+
+  const start = unfenced.indexOf('{');
+  if (start < 0) throw new Error('لم يُرجع Cloudflare كائن JSON صالحاً.');
+
+  // Extract one balanced object while respecting braces inside quoted strings.
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < unfenced.length; i += 1) {
+    const char = unfenced[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return unfenced.slice(start, i + 1);
+    }
+  }
+  throw new Error('استجابة Cloudflare تحتوي على JSON غير مكتمل أو بدون قوس إغلاق.');
 }
 
 function classifyError(err: unknown, status: number | null): GroqAnalystError {
