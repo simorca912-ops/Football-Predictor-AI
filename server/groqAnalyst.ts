@@ -289,6 +289,8 @@ export async function callGroqJson<T>(params: {
           // The previous implicit default caused otherwise valid batch prompts to reserve ~9k tokens.
           max_completion_tokens: params.callKind === 'batch_slip' ? 1000 : 1800,
           response_format: { type: 'json_object' },
+          // GPT-OSS requires an explicit reasoning format when JSON mode is enabled.
+          reasoning_format: 'hidden',
           messages: [
             {
               role: 'system',

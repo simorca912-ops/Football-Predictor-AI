@@ -100,7 +100,12 @@ async function runCloudflarePrompt(params: {
     }
     const content = body?.choices?.[0]?.message?.content ?? body?.result?.response;
     if (typeof content !== 'string' || !content.trim()) {
-      throw new Error('استجابة فارغة من Cloudflare Workers AI');
+      const contentType = response.headers.get('content-type') || 'unknown';
+      const bodyPreview = bodyText ? bodyText.slice(0, 400) : '[empty response body]';
+      throw classifyError(
+        new Error(`استجابة فارغة من Cloudflare Workers AI؛ content-type=${contentType}؛ body=${bodyPreview}`),
+        response.status
+      );
     }
     return { response: content, status: response.status };
   } finally {
