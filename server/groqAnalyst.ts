@@ -3,6 +3,15 @@ import type { GeminiCallKind, GroqConnectionCheck } from '../src/shared/types.ts
 export const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 export const GROQ_MODELS_ENDPOINT = 'https://api.groq.com/openai/v1/models';
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
+export const DEPRECATED_GROQ_MODELS = new Set(['llama-3.3-70b-versatile']);
+
+export function normalizeGroqModelName(configuredModel?: string | null): string {
+  const normalized = (configuredModel ?? '').trim().replace(/^models\//i, '');
+  if (!normalized || DEPRECATED_GROQ_MODELS.has(normalized.toLowerCase())) {
+    return DEFAULT_GROQ_MODEL;
+  }
+  return normalized;
+}
 const DEFAULT_GROQ_PING_TIMEOUT_MS = 20_000;
 const GROQ_CONN_CACHE_TTL_MS = 60_000;
 const DEFAULT_GROQ_TIMEOUT_MS = 90_000;
@@ -43,11 +52,8 @@ export function resolveGroqConfig(): {
   configured: boolean;
 } {
   const apiKey = process.env.GROQ_API_KEY?.trim() ?? '';
-  const configuredModel = process.env.GROQ_MODEL?.trim();
-  // Normalize the retired legacy model so an old Secret cannot override the supported default.
-  const model = !configuredModel || configuredModel === 'llama-3.3-70b-versatile'
-    ? DEFAULT_GROQ_MODEL
-    : configuredModel;
+  const configuredModel = process.env.GROQ_MODEL;
+  const model = normalizeGroqModelName(configuredModel);
   return {
     apiKey,
     model,
