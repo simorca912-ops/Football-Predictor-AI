@@ -17,6 +17,7 @@ import type {
 export const MIN_DAILY_TOP4_QUALITY_SCORE = 65;
 export const MIN_POISSON_PROB_FOR_TOP4 = 54;
 export const MIN_ALIGNMENT_FOR_TOP4 = 60;
+export const MAX_DAILY_SELECTED_MATCHES = 15;
 
 export interface DailyTop4EvaluatedInput {
   match: DailyMatchItem;
@@ -808,8 +809,8 @@ export function buildDailyTop4Report(params: {
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
-  const picked = qualifiedPool.slice(0, 30);
-  const remaining = qualifiedPool.slice(30);
+  const picked = qualifiedPool.slice(0, MAX_DAILY_SELECTED_MATCHES);
+  const remaining = qualifiedPool.slice(MAX_DAILY_SELECTED_MATCHES);
 
   picked.sort((a, b) => {
     const probabilityGap = (b.chosenMarket.poissonProbPct ?? 0) - (a.chosenMarket.poissonProbPct ?? 0);
@@ -818,7 +819,7 @@ export function buildDailyTop4Report(params: {
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
-  // Runners-up are QUALIFIED matches outside Top 30 — tracked separately so they are NEVER double-counted in excludedCount
+  // Runners-up are QUALIFIED matches outside Top 15 — tracked separately so they are NEVER double-counted in excludedCount
   const cutoffProbability = picked[picked.length - 1]?.chosenMarket.poissonProbPct ?? 0;
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
@@ -834,7 +835,7 @@ export function buildDailyTop4Report(params: {
     bestMarketAttempted: runnerUp.chosenMarket.marketLabel,
     poissonProbPct: runnerUp.chosenMarket.poissonProbPct,
     exclusionReasons: [
-      `مؤهلة من ناحية جودة البيانات (${runnerUp.qualityScore}/100)، لكن احتمال السوق المختار (${runnerUp.chosenMarket.poissonProbPct}%) أقل من حد أفضل 30 (${cutoffProbability}%).`,
+      `مؤهلة من ناحية جودة البيانات (${runnerUp.qualityScore}/100)، لكن احتمال السوق المختار (${runnerUp.chosenMarket.poissonProbPct}%) أقل من حد أفضل 15 (${cutoffProbability}%).`,
     ],
   }));
 
