@@ -358,7 +358,11 @@ export function LeaguesPage({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onSelectMatch(m)}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onSelectMatch(m);
+                      }}
                       className="w-full p-4 text-right space-y-2.5 cursor-pointer hover:bg-slate-900/40 rounded-b-2xl transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -444,7 +448,11 @@ export function LeaguesPage({
                   <button
                     key={fix.id}
                     type="button"
-                    onClick={() => onSelectManualTeams(activeLeague, homeT, awayT, fix)}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onSelectManualTeams(activeLeague, homeT, awayT, fix);
+                    }}
                     className="bg-[#111827] border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-4 text-right space-y-2.5 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between text-xs text-slate-400 font-num">
