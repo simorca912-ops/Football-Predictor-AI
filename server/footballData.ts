@@ -428,10 +428,17 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
 }
 
 export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMatchesResponse> {
+  const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: DAILY_HOME_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const todayInMorocco = `${moroccoDateParts.find((part) => part.type === 'year')?.value}-${moroccoDateParts.find((part) => part.type === 'month')?.value}-${moroccoDateParts.find((part) => part.type === 'day')?.value}`;
   const cleanDate =
     dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
       ? dateInput
-      : new Date().toISOString().slice(0, 10);
+      : todayInMorocco;
   const yyyymmdd = cleanDate.replace(/-/g, '');
 
   let scorepanelErr: string | null = null;
