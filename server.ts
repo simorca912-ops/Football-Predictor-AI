@@ -18,6 +18,7 @@ import {
   syncCompletedBacktestResults,
 } from './server/footballData.ts';
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
+import { verifyGroqConnection } from './server/groqAnalyst.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,10 +57,17 @@ async function startServer() {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
-  // Server-side Gemini API connectivity check (never exposes GEMINI_API_KEY)
+  // Server-side Gemini API connectivity check (never exposes GEMINI_KEY / GEMINI_API_KEY)
   app.get('/api/gemini-status', async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyGeminiConnection({ bypassCache });
+    res.json(status);
+  });
+
+  // Server-side Groq API connectivity check (never exposes GROQ_API_KEY)
+  app.get('/api/groq-status', async (req, res) => {
+    const bypassCache = req.query.refresh === 'true';
+    const status = await verifyGroqConnection({ bypassCache });
     res.json(status);
   });
 
@@ -326,10 +334,10 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FOOTBALL PREDICTOR AI listening on http://0.0.0.0:${PORT}`);
-    void verifyGeminiConnection({ bypassCache: true })
+    void verifyGeminiConnection({ bypassCache: false })
       .then((status) => {
         if (status.connected) {
-          console.log(`[Gemini Startup Check] Connected (${status.model}) via server GEMINI_API_KEY secret.`);
+          console.log(`[Gemini Startup Check] Connected (${status.model}) via server ${status.keySource ?? 'GEMINI_KEY'} secret.`);
         } else {
           console.warn(
             `[Gemini Startup Check] Unavailable (${status.errorCode ?? 'UNKNOWN'}): ${status.errorMessage ?? ''}`
@@ -338,6 +346,18 @@ async function startServer() {
       })
       .catch((err) => {
         console.error('[Gemini Startup Check] Verification error:', err);
+      });
+
+    void verifyGroqConnection({ bypassCache: false })
+      .then((status) => {
+        console.log(
+          `[Groq Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
+            status.errorCode ? ` code=${status.errorCode}` : ''
+          }`
+        );
+      })
+      .catch((err) => {
+        console.error('[Groq Startup Check] Verification error:', err);
       });
   });
 }

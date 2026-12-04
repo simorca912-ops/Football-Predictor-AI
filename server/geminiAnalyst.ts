@@ -1,12 +1,27 @@
+import { createHash } from 'crypto';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   buildUnifiedPoissonMatrix,
   calculateHtFtPoissonPrediction,
 } from '../src/shared/poisson.ts';
+import {
+  clearGroqQuotaBlock,
+  DEFAULT_GROQ_MODEL,
+  getActiveGroqQuotaBlock,
+  GroqAnalystError,
+  callGroqJson,
+  resolveGroqConfig,
+} from './groqAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
+  AiProvider,
+  BettingSlipGeminiUsage,
   BettingSlipMarketKey,
+  GeminiCallKind,
+  GeminiCallLogEntry,
+  GeminiConnectionCheck,
+  GeminiUsageSnapshot,
   HeadToHeadSummary,
   HtFtAiAnalysis,
   HtFtCode,
@@ -18,15 +33,91 @@ import type {
 } from '../src/shared/types.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
-const AI_CACHE_TTL_MS = 10 * 60 * 1000;
+const AI_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_GEMINI_TIMEOUT_MS = 90_000;
+const MIN_GEMINI_TIMEOUT_MS = 30_000;
+const MAX_EXTENDABLE_GEMINI_TIMEOUT_MS = 180_000;
+const DEFAULT_GEMINI_PING_TIMEOUT_MS = 45_000;
+const MAX_GEMINI_RETRY_ATTEMPTS = 3;
+const RETRY_BACKOFF_DELAYS_MS = [0, 1500, 3500];
+const MAX_RECENT_CALL_LOGS = 30;
+const DAILY_QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+export function getGeminiRequestTimeoutMs(overrideMs?: number): number {
+  if (typeof overrideMs === 'number' && Number.isFinite(overrideMs)) {
+    return Math.max(
+      MIN_GEMINI_TIMEOUT_MS,
+      Math.min(MAX_EXTENDABLE_GEMINI_TIMEOUT_MS, Math.round(overrideMs))
+    );
+  }
+  const rawEnv =
+    process.env.GEMINI_REQUEST_TIMEOUT_MS ?? process.env.GEMINI_TIMEOUT_MS ?? '';
+  const parsed = Number(rawEnv);
+  if (rawEnv.trim() && Number.isFinite(parsed) && parsed > 0) {
+    return Math.max(
+      MIN_GEMINI_TIMEOUT_MS,
+      Math.min(MAX_EXTENDABLE_GEMINI_TIMEOUT_MS, Math.round(parsed))
+    );
+  }
+  return DEFAULT_GEMINI_TIMEOUT_MS;
+}
 
 interface AiCacheEntry {
   expiresAt: number;
+  statsSignature: string;
   report: AiBettingAnalysisReport;
 }
 
 const aiAnalysisCache = new Map<string, AiCacheEntry>();
 const aiInFlight = new Map<string, Promise<AiBettingAnalysisReport>>();
+
+interface DailyQuotaBlockedState {
+  keyTail: string;
+  keyLength: number;
+  sourceEnvVar: 'GEMINI_KEY' | 'GEMINI_API_KEY' | null;
+  blockedAtMs: number;
+  blockedUntilIso: string;
+  errorMessage: string;
+}
+
+let dailyQuotaState: DailyQuotaBlockedState | null = null;
+let totalApiCallsCounter = 0;
+let successfulCallsCounter = 0;
+let failedCallsCounter = 0;
+let skippedDueToDailyQuotaCounter = 0;
+let cacheHitsSavedCounter = 0;
+
+let groqTotalApiCallsCounter = 0;
+let groqSuccessfulCallsCounter = 0;
+let groqFailedCallsCounter = 0;
+let groqSkippedDueToQuotaCounter = 0;
+let groqFallbackCountCounter = 0;
+let lastFallbackReasonState: string | null = null;
+
+const recentGeminiCalls: GeminiCallLogEntry[] = [];
+
+export function resetAiRuntimeStateForTesting(): void {
+  aiAnalysisCache.clear();
+  aiInFlight.clear();
+  htFtAiCache.clear();
+  htFtAiInFlight.clear();
+  dailyQuotaState = null;
+  cachedGeminiConn = null;
+  inFlightGeminiConn = null;
+  clearGroqQuotaBlock();
+  totalApiCallsCounter = 0;
+  successfulCallsCounter = 0;
+  failedCallsCounter = 0;
+  skippedDueToDailyQuotaCounter = 0;
+  cacheHitsSavedCounter = 0;
+  groqTotalApiCallsCounter = 0;
+  groqSuccessfulCallsCounter = 0;
+  groqFailedCallsCounter = 0;
+  groqSkippedDueToQuotaCounter = 0;
+  groqFallbackCountCounter = 0;
+  lastFallbackReasonState = null;
+  recentGeminiCalls.length = 0;
+}
 
 export class GeminiAnalystError extends Error {
   public readonly code: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
@@ -41,18 +132,174 @@ export class GeminiAnalystError extends Error {
   }
 }
 
+function resolveGeminiApiKey(): {
+  apiKey: string;
+  sourceEnvVar: 'GEMINI_KEY' | 'GEMINI_API_KEY' | null;
+} {
+  const primary = process.env.GEMINI_KEY?.trim();
+  if (primary) {
+    return { apiKey: primary, sourceEnvVar: 'GEMINI_KEY' };
+  }
+  const fallback = process.env.GEMINI_API_KEY?.trim();
+  if (fallback) {
+    return { apiKey: fallback, sourceEnvVar: 'GEMINI_API_KEY' };
+  }
+  return { apiKey: '', sourceEnvVar: null };
+}
+
+function isDailyQuota429Error(err: unknown): boolean {
+  const status = extractHttpStatus(err);
+  const msg = err instanceof Error ? err.message : String(err);
+  if (status !== 429 && !/RESOURCE_EXHAUSTED|quota/i.test(msg)) {
+    return false;
+  }
+  return /PerDay|GenerateRequestsPerDay|per day limit|RequestsPerDay/i.test(msg);
+}
+
+function getActiveDailyQuotaBlock(): DailyQuotaBlockedState | null {
+  if (!dailyQuotaState) return null;
+  const { apiKey, sourceEnvVar } = resolveGeminiApiKey();
+  const keyTail = apiKey.slice(-4);
+  if (
+    !apiKey ||
+    dailyQuotaState.sourceEnvVar !== sourceEnvVar ||
+    dailyQuotaState.keyLength !== apiKey.length ||
+    dailyQuotaState.keyTail !== keyTail ||
+    Date.now() > Date.parse(dailyQuotaState.blockedUntilIso)
+  ) {
+    dailyQuotaState = null;
+    return null;
+  }
+  return dailyQuotaState;
+}
+
+function markDailyQuotaBlocked(errorMessage: string): void {
+  const { apiKey, sourceEnvVar } = resolveGeminiApiKey();
+  const nowMs = Date.now();
+  dailyQuotaState = {
+    keyTail: apiKey.slice(-4),
+    keyLength: apiKey.length,
+    sourceEnvVar,
+    blockedAtMs: nowMs,
+    blockedUntilIso: new Date(nowMs + DAILY_QUOTA_COOLDOWN_MS).toISOString(),
+    errorMessage,
+  };
+}
+
+function clearDailyQuotaBlock(): void {
+  dailyQuotaState = null;
+}
+
+function recordGeminiCall(entry: {
+  provider?: AiProvider;
+  model?: string;
+  kind: GeminiCallKind;
+  context: string;
+  matchCount: number;
+  outcome: 'success' | 'failed' | 'skipped_daily_quota';
+  httpStatus: number | null;
+  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
+  errorMessage: string | null;
+  fallbackReason?: string | null;
+  latencyMs: number;
+  cacheHitsSaved?: number;
+}): void {
+  const provider: AiProvider = entry.provider ?? 'gemini';
+  const { sourceEnvVar } = resolveGeminiApiKey();
+  const groqConfig = resolveGroqConfig();
+
+  if (provider === 'groq') {
+    if (entry.outcome === 'skipped_daily_quota') {
+      groqSkippedDueToQuotaCounter += 1;
+    } else if (entry.errorCode !== 'MISSING_API_KEY') {
+      groqTotalApiCallsCounter += 1;
+      if (entry.outcome === 'success') {
+        groqSuccessfulCallsCounter += 1;
+      } else {
+        groqFailedCallsCounter += 1;
+      }
+    }
+    if (entry.fallbackReason) {
+      groqFallbackCountCounter += 1;
+      lastFallbackReasonState = entry.fallbackReason;
+    }
+  } else {
+    if (entry.outcome === 'skipped_daily_quota') {
+      skippedDueToDailyQuotaCounter += 1;
+    } else if (entry.errorCode !== 'MISSING_API_KEY') {
+      totalApiCallsCounter += 1;
+      if (entry.outcome === 'success') {
+        successfulCallsCounter += 1;
+      } else {
+        failedCallsCounter += 1;
+      }
+    }
+  }
+
+  recentGeminiCalls.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp: new Date().toISOString(),
+    provider,
+    kind: entry.kind,
+    context: entry.context,
+    matchCount: entry.matchCount,
+    model: entry.model ?? (provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
+    keySource: provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    outcome: entry.outcome,
+    httpStatus: entry.httpStatus,
+    errorCode: entry.errorCode,
+    errorMessage: entry.errorMessage,
+    fallbackReason: entry.fallbackReason ?? null,
+    latencyMs: Math.max(0, Math.round(entry.latencyMs)),
+    cacheHitsSaved: entry.cacheHitsSaved,
+  });
+  if (recentGeminiCalls.length > MAX_RECENT_CALL_LOGS) {
+    recentGeminiCalls.length = MAX_RECENT_CALL_LOGS;
+  }
+}
+
+export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
+  const activeBlock = getActiveDailyQuotaBlock();
+  const groqConfig = resolveGroqConfig();
+  const groqBlock = getActiveGroqQuotaBlock();
+  return {
+    totalApiCalls: totalApiCallsCounter,
+    successfulCalls: successfulCallsCounter,
+    failedCalls: failedCallsCounter,
+    skippedDueToDailyQuota: skippedDueToDailyQuotaCounter,
+    cacheHitsSaved: cacheHitsSavedCounter,
+    dailyQuotaBlocked: Boolean(activeBlock),
+    dailyQuotaBlockedUntil: activeBlock ? activeBlock.blockedUntilIso : null,
+    dailyQuotaErrorMessage: activeBlock ? activeBlock.errorMessage : null,
+    groqConfigured: groqConfig.configured,
+    groqModel: groqConfig.model,
+    groqTotalApiCalls: groqTotalApiCallsCounter,
+    groqSuccessfulCalls: groqSuccessfulCallsCounter,
+    groqFailedCalls: groqFailedCallsCounter,
+    groqSkippedDueToQuota: groqSkippedDueToQuotaCounter,
+    groqQuotaBlocked: Boolean(groqBlock),
+    groqQuotaBlockedUntil: groqBlock ? groqBlock.blockedUntilIso : null,
+    groqQuotaErrorMessage: groqBlock ? groqBlock.errorMessage : null,
+    groqFallbackCount: groqFallbackCountCounter,
+    lastFallbackReason: lastFallbackReasonState,
+    recentCalls: [...recentGeminiCalls],
+  };
+}
+
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const { apiKey } = resolveGeminiApiKey();
   if (!apiKey) {
     throw new GeminiAnalystError(
-      'مفتاح Gemini API (GEMINI_API_KEY) غير مضبوط في إعدادات الخادم (Settings > Secrets). يرجى إضافته لتشغيل محرك التحليل الذكي.',
+      'مفتاح Gemini API غير مضبوط في إعدادات الخادم (Secrets: GEMINI_KEY). يرجى التحقق من ضبط GEMINI_KEY لتشغيل محرك التحليل الذكي.',
       'MISSING_API_KEY'
     );
   }
+  // Set httpOptions.timeout to the max extendable ceiling so the SDK never aborts
+  // prematurely before our per-request AbortController (90s default, extendable to 180s).
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 22000,
+      timeout: MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -60,16 +307,68 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-export interface GeminiConnectionCheck {
-  connected: boolean;
-  configured: boolean;
-  model: string;
-  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
-  errorMessage: string | null;
-  checkedAt: string;
+function extractHttpStatus(err: unknown): number | null {
+  if (!err || typeof err !== 'object') return null;
+  const candidate = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    response?: { status?: unknown };
+    cause?: unknown;
+    message?: unknown;
+  };
+  if (typeof candidate.status === 'number') return candidate.status;
+  if (typeof candidate.statusCode === 'number') return candidate.statusCode;
+  if (candidate.response && typeof candidate.response.status === 'number') {
+    return candidate.response.status;
+  }
+  if (candidate.cause && typeof candidate.cause === 'object') {
+    const causeStatus = extractHttpStatus(candidate.cause);
+    if (causeStatus !== null) return causeStatus;
+  }
+  const msg = typeof candidate.message === 'string' ? candidate.message : '';
+  const match = msg.match(/\b(400|401|403|404|405|429|500|502|503|504)\b/);
+  return match ? Number(match[1]) : null;
+}
+
+function isAbortOrTimeoutError(err: unknown): boolean {
+  if (!err) return false;
+  const name = err instanceof Error ? err.name : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  if (name === 'AbortError' || name === 'TimeoutError') return true;
+  return /operation was aborted|aborted|abort|timed?\s*out|ETIMEDOUT|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT/i.test(
+    msg
+  );
+}
+
+async function runWithAbortTimeout<T>(
+  timeoutMs: number,
+  fn: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error(`Gemini request timed out after ${timeoutMs}ms`));
+  }, timeoutMs);
+
+  try {
+    return await fn(controller.signal);
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error(
+        `Gemini request timed out after ${Math.round(timeoutMs / 1000)}s`
+      );
+      timeoutErr.name = 'TimeoutError';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 interface CachedConnectionEntry {
+  sourceEnvVar: 'GEMINI_KEY' | 'GEMINI_API_KEY' | null;
   keyLength: number;
   keyTail: string;
   expiresAt: number;
@@ -82,18 +381,48 @@ let inFlightGeminiConn: Promise<GeminiConnectionCheck> | null = null;
 export async function verifyGeminiConnection(options?: {
   bypassCache?: boolean;
 }): Promise<GeminiConnectionCheck> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const { apiKey, sourceEnvVar } = resolveGeminiApiKey();
   const checkedAt = new Date().toISOString();
+  const configuredTimeoutMs = getGeminiRequestTimeoutMs();
+
+  const groqConfig = resolveGroqConfig();
+  const groqBlock = getActiveGroqQuotaBlock();
 
   if (!apiKey) {
     return {
       connected: false,
       configured: false,
+      keySource: null,
       model: GEMINI_MODEL,
+      groqConfigured: groqConfig.configured,
+      groqModel: groqConfig.model,
+      groqQuotaBlocked: Boolean(groqBlock),
+      latencyMs: null,
+      timeoutMs: configuredTimeoutMs,
       errorCode: 'MISSING_API_KEY',
       errorMessage:
-        'مفتاح Gemini API (GEMINI_API_KEY) غير مضبوط في إعدادات الخادم (Settings > Secrets). يرجى إضافته لتشغيل محرك التحليل الذكي.',
+        'مفتاح Gemini API غير مضبوط في إعدادات الخادم (Secrets: GEMINI_KEY). يرجى التحقق من ضبط GEMINI_KEY لتشغيل محرك التحليل الذكي.',
       checkedAt,
+      usage: getGeminiUsageSnapshot(),
+    };
+  }
+
+  const activeBlock = getActiveDailyQuotaBlock();
+  if (!options?.bypassCache && activeBlock) {
+    return {
+      connected: false,
+      configured: true,
+      keySource: sourceEnvVar,
+      model: GEMINI_MODEL,
+      groqConfigured: groqConfig.configured,
+      groqModel: groqConfig.model,
+      groqQuotaBlocked: Boolean(groqBlock),
+      latencyMs: 0,
+      timeoutMs: configuredTimeoutMs,
+      errorCode: 'RATE_LIMITED',
+      errorMessage: activeBlock.errorMessage,
+      checkedAt,
+      usage: getGeminiUsageSnapshot(),
     };
   }
 
@@ -101,11 +430,15 @@ export async function verifyGeminiConnection(options?: {
   if (
     !options?.bypassCache &&
     cachedGeminiConn &&
+    cachedGeminiConn.sourceEnvVar === sourceEnvVar &&
     cachedGeminiConn.keyLength === apiKey.length &&
     cachedGeminiConn.keyTail === keyTail &&
     cachedGeminiConn.expiresAt > Date.now()
   ) {
-    return cachedGeminiConn.result;
+    return {
+      ...cachedGeminiConn.result,
+      usage: getGeminiUsageSnapshot(),
+    };
   }
 
   if (!options?.bypassCache && inFlightGeminiConn) {
@@ -113,70 +446,144 @@ export async function verifyGeminiConnection(options?: {
   }
 
   const job = (async (): Promise<GeminiConnectionCheck> => {
-    try {
-      const ai = getGeminiClient();
-      try {
-        await ai.models.get({
-          model: GEMINI_MODEL,
-          config: { abortSignal: AbortSignal.timeout(8000) },
-        });
-      } catch (getErr) {
-        const status =
-          typeof (getErr as { status?: unknown })?.status === 'number'
-            ? (getErr as { status: number }).status
-            : null;
-        // Fallback lightweight check if proxy only routes generateContent
-        if (status === 404 || status === 405) {
-          await ai.models.generateContent({
-            model: GEMINI_MODEL,
-            contents: 'ping',
-            config: {
-              maxOutputTokens: 1,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              abortSignal: AbortSignal.timeout(8000),
-            },
-          });
-        } else {
-          throw getErr;
-        }
+    const startMs = Date.now();
+    const maxAttempts = options?.bypassCache ? MAX_GEMINI_RETRY_ATTEMPTS : 2;
+    let lastErr: unknown = null;
+
+    for (let attemptIdx = 0; attemptIdx < maxAttempts; attemptIdx++) {
+      const delayMs = RETRY_BACKOFF_DELAYS_MS[attemptIdx] ?? 1500;
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
 
-      const okResult: GeminiConnectionCheck = {
-        connected: true,
-        configured: true,
-        model: GEMINI_MODEL,
-        errorMessage: null,
-        checkedAt: new Date().toISOString(),
-      };
-      cachedGeminiConn = {
-        keyLength: apiKey.length,
-        keyTail,
-        expiresAt: Date.now() + 60_000,
-        result: okResult,
-      };
-      return okResult;
-    } catch (err) {
-      const wrapped = classifyAndWrapGeminiError(err);
-      console.error('[GeminiConnection] Verification failed:', {
-        code: wrapped.code,
-        message: wrapped.message,
-      });
-      const failResult: GeminiConnectionCheck = {
-        connected: false,
-        configured: true,
-        model: GEMINI_MODEL,
-        errorCode: wrapped.code,
-        errorMessage: wrapped.message,
-        checkedAt: new Date().toISOString(),
-      };
-      cachedGeminiConn = {
-        keyLength: apiKey.length,
-        keyTail,
-        expiresAt: Date.now() + 10_000,
-        result: failResult,
-      };
-      return failResult;
+      try {
+        const ai = getGeminiClient();
+        await runWithAbortTimeout(DEFAULT_GEMINI_PING_TIMEOUT_MS, async (signal) => {
+          try {
+            await ai.models.get({
+              model: GEMINI_MODEL,
+              config: { abortSignal: signal },
+            });
+          } catch (getErr) {
+            const status = extractHttpStatus(getErr);
+            if (status === 404 || status === 405) {
+              await ai.models.generateContent({
+                model: GEMINI_MODEL,
+                contents: 'Reply with OK',
+                config: {
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                  abortSignal: signal,
+                },
+              });
+            } else {
+              throw getErr;
+            }
+          }
+
+          if (options?.bypassCache) {
+            await ai.models.generateContent({
+              model: GEMINI_MODEL,
+              contents: 'Reply with OK',
+              config: {
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal: signal,
+              },
+            });
+          }
+        });
+
+        clearDailyQuotaBlock();
+        const latencyMs = Date.now() - startMs;
+        recordGeminiCall({
+          kind: 'connection_ping',
+          context: options?.bypassCache ? 'manual-connection-test' : 'startup-connection-check',
+          matchCount: 0,
+          outcome: 'success',
+          httpStatus: 200,
+          errorMessage: null,
+          latencyMs,
+        });
+
+        const okResult: GeminiConnectionCheck = {
+          connected: true,
+          configured: true,
+          keySource: sourceEnvVar,
+          model: GEMINI_MODEL,
+          groqConfigured: groqConfig.configured,
+          groqModel: groqConfig.model,
+          groqQuotaBlocked: Boolean(getActiveGroqQuotaBlock()),
+          latencyMs,
+          timeoutMs: configuredTimeoutMs,
+          errorMessage: null,
+          checkedAt: new Date().toISOString(),
+          usage: getGeminiUsageSnapshot(),
+        };
+        cachedGeminiConn = {
+          sourceEnvVar,
+          keyLength: apiKey.length,
+          keyTail,
+          expiresAt: Date.now() + 60_000,
+          result: okResult,
+        };
+        return okResult;
+      } catch (err) {
+        lastErr = err;
+        const status = extractHttpStatus(err);
+        console.error('[GeminiConnection] Verification attempt failed:', {
+          attempt: attemptIdx + 1,
+          maxAttempts,
+          keySource: sourceEnvVar,
+          model: GEMINI_MODEL,
+          status,
+          errorName: err instanceof Error ? err.name : typeof err,
+          rawMessage: err instanceof Error ? err.message : String(err),
+        });
+        if (!isRetryableError(err) || attemptIdx === maxAttempts - 1) {
+          break;
+        }
+      }
     }
+
+    const wrapped = classifyAndWrapGeminiError(lastErr);
+    const status = extractHttpStatus(lastErr);
+    const latencyMs = Date.now() - startMs;
+    if (isDailyQuota429Error(lastErr)) {
+      markDailyQuotaBlocked(wrapped.message);
+    }
+    recordGeminiCall({
+      kind: 'connection_ping',
+      context: options?.bypassCache ? 'manual-connection-test' : 'connection-check',
+      matchCount: 0,
+      outcome: 'failed',
+      httpStatus: status,
+      errorCode: wrapped.code,
+      errorMessage: wrapped.message,
+      latencyMs,
+    });
+
+    const failResult: GeminiConnectionCheck = {
+      connected: false,
+      configured: true,
+      keySource: sourceEnvVar,
+      model: GEMINI_MODEL,
+      groqConfigured: groqConfig.configured,
+      groqModel: groqConfig.model,
+      groqQuotaBlocked: Boolean(getActiveGroqQuotaBlock()),
+      latencyMs,
+      timeoutMs: configuredTimeoutMs,
+      errorCode: wrapped.code,
+      errorMessage: wrapped.message,
+      checkedAt: new Date().toISOString(),
+      usage: getGeminiUsageSnapshot(),
+    };
+    cachedGeminiConn = {
+      sourceEnvVar,
+      keyLength: apiKey.length,
+      keyTail,
+      expiresAt: Date.now() + 10_000,
+      result: failResult,
+    };
+    return failResult;
   })();
 
   inFlightGeminiConn = job;
@@ -190,10 +597,7 @@ export async function verifyGeminiConnection(options?: {
 function classifyAndWrapGeminiError(err: unknown): GeminiAnalystError {
   if (err instanceof GeminiAnalystError) return err;
   const msg = err instanceof Error ? err.message : String(err);
-  const status =
-    typeof (err as { status?: unknown })?.status === 'number'
-      ? ((err as { status: number }).status)
-      : null;
+  const status = extractHttpStatus(err);
 
   if (
     status === 400 ||
@@ -202,21 +606,38 @@ function classifyAndWrapGeminiError(err: unknown): GeminiAnalystError {
     /API_KEY_INVALID|PERMISSION_DENIED|API key not valid/i.test(msg)
   ) {
     return new GeminiAnalystError(
-      'مفتاح Gemini API غير صالح أو يفتقد الصلاحيات المطلوبة. يرجى التحقق من GEMINI_API_KEY في لوحة Settings > Secrets.',
+      `مفتاح Gemini API غير صالح أو يفتقد الصلاحيات المطلوبة (${status ?? 'AUTH_ERROR'}). يرجى التحقق من GEMINI_KEY في إعدادات الخادم (Secrets).`,
       'INVALID_API_KEY'
     );
   }
 
   if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)) {
+    const isDailyQuota = /PerDay|GenerateRequestsPerDay|per day limit/i.test(msg);
     return new GeminiAnalystError(
-      'تم تجاوز حد الطلبات المؤقت لمحرك التحليل الذكي. يرجى المحاولة مرة أخرى بعد قليل.',
+      isDailyQuota
+        ? 'تم بلوغ الحد اليومي لطلبات Gemini API (رمز 429). يعرض النظام نتائج محرك Poisson الرياضي حتى تتجدد الحصة أو يُستخدم مفتاح بخطة أعلى.'
+        : 'تم تجاوز حد الطلبات المؤقت لـ Gemini API (رمز 429). يرجى إعادة المحاولة بعد لحظات.',
       'RATE_LIMITED'
     );
   }
 
   if (status === 503 || /UNAVAILABLE|high demand|overloaded/i.test(msg)) {
     return new GeminiAnalystError(
-      'خدمة نموذج Gemini تشهد ضغطاً مؤقتاً حالياً (503). يرجى إعادة المحاولة بعد لحظات.',
+      'خادم نموذج Gemini مزدحم أو غير متاح مؤقتاً (رمز 503). يرجى إعادة المحاولة بعد قليل.',
+      'UPSTREAM_ERROR'
+    );
+  }
+
+  if (status === 500 || status === 502 || status === 504 || /\bINTERNAL\b/i.test(msg)) {
+    return new GeminiAnalystError(
+      `حدث خطأ داخلي مؤقت في خادم Gemini API (رمز ${status ?? 500}). يرجى إعادة المحاولة.`,
+      'UPSTREAM_ERROR'
+    );
+  }
+
+  if (isAbortOrTimeoutError(err)) {
+    return new GeminiAnalystError(
+      `انتهت مهلة انتظار استجابة نموذج Gemini (${msg}). يمكنك إعادة المحاولة أو تمديد مهلة الطلب.`,
       'UPSTREAM_ERROR'
     );
   }
@@ -228,60 +649,153 @@ function classifyAndWrapGeminiError(err: unknown): GeminiAnalystError {
 }
 
 function isRetryableError(err: unknown): boolean {
-  const status =
-    typeof (err as { status?: unknown })?.status === 'number'
-      ? ((err as { status: number }).status)
-      : null;
+  const status = extractHttpStatus(err);
+  const msg = err instanceof Error ? err.message : String(err);
   if (status === 400 || status === 401 || status === 403 || status === 404) {
     return false;
   }
-  if (status === 429 || (status !== null && status >= 500)) {
+  // Never retry 429 rate-limit/quota errors on Gemini (hand off to Groq fallback immediately)
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)) {
+    return false;
+  }
+  if (status !== null && status >= 500) {
     return true;
   }
-  const msg = err instanceof Error ? err.message : String(err);
-  return /429|500|502|503|504|UNAVAILABLE|high demand|timeout|network|ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg);
+  if (isAbortOrTimeoutError(err)) {
+    return true;
+  }
+  return /500|502|503|504|UNAVAILABLE|high demand|overloaded|network|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|استجابة فارغة/i.test(
+    msg
+  );
 }
 
 async function callGeminiJsonWithRetry<T>(
   ai: GoogleGenAI,
   params: {
+    callKind: GeminiCallKind;
+    matchCount?: number;
     systemInstruction: string;
     contents: string;
     responseSchema: Record<string, unknown>;
+    contextLabel?: string;
+    timeoutMs?: number;
+    maxAttempts?: number;
+    cacheHitsSaved?: number;
+    callTracker?: { count: number };
   }
 ): Promise<{ data: T; modelUsed: string }> {
-  const attempts: Array<{ model: string; delayMs: number }> = [
-    { model: GEMINI_MODEL, delayMs: 0 },
-    { model: 'gemini-3.1-flash-lite', delayMs: 600 },
-  ];
+  const activeBlock = getActiveDailyQuotaBlock();
+  const contextLabel = params.contextLabel ?? 'match-analysis';
+  const matchCount = params.matchCount ?? 1;
+
+  if (activeBlock) {
+    recordGeminiCall({
+      kind: params.callKind,
+      context: contextLabel,
+      matchCount,
+      outcome: 'skipped_daily_quota',
+      httpStatus: 429,
+      errorCode: 'RATE_LIMITED',
+      errorMessage: activeBlock.errorMessage,
+      latencyMs: 0,
+      cacheHitsSaved: params.cacheHitsSaved,
+    });
+    throw new GeminiAnalystError(activeBlock.errorMessage, 'RATE_LIMITED');
+  }
+
+  const baseTimeoutMs = getGeminiRequestTimeoutMs(params.timeoutMs);
+  const attemptsLimit = Math.max(1, params.maxAttempts ?? MAX_GEMINI_RETRY_ATTEMPTS);
   let lastErr: unknown = null;
 
-  for (let i = 0; i < attempts.length; i++) {
-    const { model, delayMs } = attempts[i];
+  for (let attemptIdx = 0; attemptIdx < attemptsLimit; attemptIdx++) {
+    const delayMs = RETRY_BACKOFF_DELAYS_MS[attemptIdx] ?? 3500;
     if (delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
+
+    const attemptTimeoutMs = Math.min(
+      MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
+      baseTimeoutMs + attemptIdx * 30_000
+    );
+    const attemptStartMs = Date.now();
+    if (params.callTracker) {
+      params.callTracker.count += 1;
+    }
+
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: params.contents,
-        config: {
-          systemInstruction: params.systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: params.responseSchema,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          abortSignal: AbortSignal.timeout(22000),
-        },
-      });
+      const response = await runWithAbortTimeout(attemptTimeoutMs, (signal) =>
+        ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: params.responseSchema,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: signal,
+          },
+        })
+      );
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
         throw new Error('استجابة فارغة من نموذج Gemini');
       }
-      return { data: JSON.parse(rawText) as T, modelUsed: model };
+      const parsed = JSON.parse(rawText) as T;
+      clearDailyQuotaBlock();
+      recordGeminiCall({
+        kind: params.callKind,
+        context: contextLabel,
+        matchCount,
+        outcome: 'success',
+        httpStatus: 200,
+        errorMessage: null,
+        latencyMs: Date.now() - attemptStartMs,
+        cacheHitsSaved: params.cacheHitsSaved,
+      });
+      return { data: parsed, modelUsed: GEMINI_MODEL };
     } catch (err) {
       lastErr = err;
-      if (!isRetryableError(err) || i === attempts.length - 1) {
-        throw classifyAndWrapGeminiError(err);
+      const status = extractHttpStatus(err);
+      const isDaily = isDailyQuota429Error(err);
+      const retryable = !isDaily && isRetryableError(err);
+      console.error('[GeminiAPI] Request attempt failed:', {
+        context: contextLabel,
+        callKind: params.callKind,
+        matchCount,
+        attempt: attemptIdx + 1,
+        maxAttempts: attemptsLimit,
+        model: GEMINI_MODEL,
+        status,
+        isDailyQuota429: isDaily,
+        retryable,
+        attemptTimeoutMs,
+        errorName: err instanceof Error ? err.name : typeof err,
+        rawMessage: err instanceof Error ? err.message : String(err),
+      });
+
+      if (!retryable || attemptIdx === attemptsLimit - 1) {
+        const wrapped = classifyAndWrapGeminiError(err);
+        if (isDaily) {
+          markDailyQuotaBlocked(wrapped.message);
+        }
+        recordGeminiCall({
+          kind: params.callKind,
+          context: contextLabel,
+          matchCount,
+          outcome: 'failed',
+          httpStatus: status,
+          errorCode: wrapped.code,
+          errorMessage: wrapped.message,
+          latencyMs: Date.now() - attemptStartMs,
+          cacheHitsSaved: params.cacheHitsSaved,
+        });
+        console.error('[GeminiAPI] Request failed permanently:', {
+          context: contextLabel,
+          model: GEMINI_MODEL,
+          finalCode: wrapped.code,
+          finalMessage: wrapped.message,
+        });
+        throw wrapped;
       }
     }
   }
@@ -583,121 +1097,603 @@ export interface AnalyzeMatchWithGeminiInput {
   baselineHtFtMatrix?: HtFtMatrixSummary;
 }
 
+function makeMatchAiCacheKey(input: AnalyzeMatchWithGeminiInput): string {
+  return `${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
+}
+
+function buildMatchRawFactualPayload(input: AnalyzeMatchWithGeminiInput) {
+  return {
+    competition: {
+      slug: input.league.slug,
+      nameAr: input.league.nameAr,
+      nameEn: input.league.nameEn,
+      countryAr: input.league.countryAr,
+      leagueAvgHomeGoalsPerMatch: input.leagueAvgHomeGoals,
+      leagueAvgAwayGoalsPerMatch: input.leagueAvgAwayGoals,
+      usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+    },
+    matchDate: input.matchDate ?? null,
+    homeTeam: summarizeTeamRawFacts(input.home, 'home'),
+    awayTeam: summarizeTeamRawFacts(input.away, 'away'),
+    headToHead: input.headToHead ?? {
+      matchesCount: 0,
+      homeWins: 0,
+      draws: 0,
+      awayWins: 0,
+      avgTotalGoals: null,
+      bttsCount: 0,
+      matches: [],
+      note: 'لا توجد مواجهات مباشرة مسجلة حديثاً بين الفريقين.',
+    },
+    explicitMissingDataWarnings: input.warnings.map((w) => w.message),
+    poissonHelperReference: input.baselinePoisson
+      ? {
+          lambdaHome: input.baselinePoisson.lambdaHome,
+          lambdaAway: input.baselinePoisson.lambdaAway,
+          homeWinProbPct: input.baselinePoisson.homeWinProb,
+          drawProbPct: input.baselinePoisson.drawProb,
+          awayWinProbPct: input.baselinePoisson.awayWinProb,
+          over25ProbPct: input.baselinePoisson.over25Prob,
+          bttsYesProbPct: input.baselinePoisson.bttsYesProb,
+        }
+      : null,
+  };
+}
+
+function computeStatsSignature(payload: unknown): string {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+function finalizeAiMatchReport(
+  input: AnalyzeMatchWithGeminiInput,
+  stage1: Stage1GeminiOutput,
+  stage2: Stage2GeminiOutput,
+  modelUsed: string,
+  provider: AiProvider = 'gemini',
+  fallbackReason: string | null = null
+): AiBettingAnalysisReport {
+  const lambdaHome = Number(
+    Math.max(
+      0.25,
+      Math.min(4.2, Number(stage1.estimatedLambdaHome) || input.leagueAvgHomeGoals)
+    ).toFixed(2)
+  );
+  const lambdaAway = Number(
+    Math.max(
+      0.25,
+      Math.min(4.2, Number(stage1.estimatedLambdaAway) || input.leagueAvgAwayGoals)
+    ).toFixed(2)
+  );
+  const dataConfidenceScore = Math.max(
+    0,
+    Math.min(100, Math.round(Number(stage1.dataConfidenceScore) || 50))
+  );
+  const dataConfidenceLabel = normalizeConfidenceLabel(
+    stage1.dataConfidenceLabel || '',
+    dataConfidenceScore
+  );
+  const minCompletedMatches = Math.min(
+    input.home.last5Matches.length,
+    input.away.last5Matches.length
+  );
+  const sufficientData = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
+
+  // Independent mathematical Poisson matrix computed from lambdas (Poisson engine untouched)
+  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
+
+  const aiPoisson: PoissonPrediction = {
+    lambdaHome,
+    lambdaAway,
+    homeWinProb: markets.homeWinProb,
+    drawProb: markets.drawProb,
+    awayWinProb: markets.awayWinProb,
+    over15Prob: markets.over15Prob,
+    over25Prob: markets.over25Prob,
+    under35Prob: markets.under35Prob,
+    bttsYesProb: markets.bttsYesProb,
+    bttsNoProb: markets.bttsNoProb,
+    topCorrectScores,
+    leagueAvgHomeGoals: Number(input.leagueAvgHomeGoals.toFixed(2)),
+    leagueAvgAwayGoals: Number(input.leagueAvgAwayGoals.toFixed(2)),
+    usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+    unifiedMarkets: markets,
+  };
+
+  const bestWinnerKey: 'home_win' | 'away_win' =
+    markets.homeWinProb > markets.awayWinProb
+      ? 'home_win'
+      : markets.awayWinProb > markets.homeWinProb
+        ? 'away_win'
+        : lambdaHome >= lambdaAway
+          ? 'home_win'
+          : 'away_win';
+  const bestWinnerProb =
+    bestWinnerKey === 'home_win' ? markets.homeWinProb : markets.awayWinProb;
+
+  const validMarkets: Array<Stage2GeminiOutput['selectedMarket']> = [
+    'home_win',
+    'away_win',
+    'over_25',
+    'btts_yes',
+    'none',
+  ];
+  let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = validMarkets.includes(
+    stage2.selectedMarket
+  )
+    ? stage2.selectedMarket
+    : 'none';
+
+  if (!sufficientData || dataConfidenceScore < 45) {
+    normalizedSelected = 'none';
+  } else if (normalizedSelected === 'home_win' && markets.awayWinProb > markets.homeWinProb) {
+    normalizedSelected = 'none';
+  } else if (normalizedSelected === 'away_win' && markets.homeWinProb > markets.awayWinProb) {
+    normalizedSelected = 'none';
+  }
+
+  const probMap: Record<BettingSlipMarketKey, number> = {
+    home_win: markets.homeWinProb,
+    away_win: markets.awayWinProb,
+    over_25: markets.over25Prob,
+    btts_yes: markets.bttsYesProb,
+  };
+
+  const selectedCandidateKey: BettingSlipMarketKey | null =
+    normalizedSelected !== 'none' ? (normalizedSelected as BettingSlipMarketKey) : null;
+  const candidateProbPct = selectedCandidateKey ? probMap[selectedCandidateKey] : null;
+
+  if (selectedCandidateKey && candidateProbPct !== null && candidateProbPct < 45) {
+    normalizedSelected = 'none';
+  }
+
+  const finalHasRec = normalizedSelected !== 'none';
+  const finalMarketKey: BettingSlipMarketKey | null = finalHasRec
+    ? (normalizedSelected as BettingSlipMarketKey)
+    : null;
+  const finalProbPct = finalMarketKey ? probMap[finalMarketKey] : null;
+  const finalMarketLabelAr = finalMarketKey
+    ? formatMarketLabelAr(finalMarketKey, input.home.team.nameAr, input.away.team.nameAr)
+    : null;
+
+  const evaluatedThreeMarkets: AiMarketEvaluation[] = [
+    {
+      marketKey: bestWinnerKey,
+      marketLabelAr: formatMarketLabelAr(
+        bestWinnerKey,
+        input.home.team.nameAr,
+        input.away.team.nameAr
+      ),
+      poissonProbPct: bestWinnerProb,
+      aiSupportNote: stage2.homeOrAwayWinNoteAr || '',
+    },
+    {
+      marketKey: 'over_25',
+      marketLabelAr: formatMarketLabelAr(
+        'over_25',
+        input.home.team.nameAr,
+        input.away.team.nameAr
+      ),
+      poissonProbPct: markets.over25Prob,
+      aiSupportNote: stage2.over25NoteAr || '',
+    },
+    {
+      marketKey: 'btts_yes',
+      marketLabelAr: formatMarketLabelAr(
+        'btts_yes',
+        input.home.team.nameAr,
+        input.away.team.nameAr
+      ),
+      poissonProbPct: markets.bttsYesProb,
+      aiSupportNote: stage2.bttsYesNoteAr || '',
+    },
+  ];
+
+  return {
+    provider,
+    modelName: modelUsed || (provider === 'groq' ? DEFAULT_GROQ_MODEL : GEMINI_MODEL),
+    fallbackReason: provider === 'groq' ? fallbackReason : null,
+    generatedAt: new Date().toISOString(),
+    stage1RawAnalysis: {
+      homeAttackEvaluation: stage1.homeAttackEvaluation || '',
+      homeDefenseEvaluation: stage1.homeDefenseEvaluation || '',
+      awayAttackEvaluation: stage1.awayAttackEvaluation || '',
+      awayDefenseEvaluation: stage1.awayDefenseEvaluation || '',
+      formAndOpponentQualityAnalysis: stage1.formAndOpponentQualityAnalysis || '',
+      scoringAndConcedingPatterns: stage1.scoringAndConcedingPatterns || '',
+      absenceImpactAssessment: stage1.absenceImpactAssessment || '',
+      misleadingResultsAndGaps: stage1.misleadingResultsAndGaps || '',
+      teamComparison: {
+        strongerAttackAr: stage1.strongerAttackComparisonAr || '',
+        strongerDefenseAr: stage1.strongerDefenseComparisonAr || '',
+        venuePerformanceEdgeAr: stage1.venuePerformanceComparisonAr || '',
+        opponentStrengthComparisonAr: stage1.opponentStrengthComparisonAr || '',
+        moreLikelyWinnerAr: stage1.moreLikelyWinnerComparisonAr || '',
+        expectedGoalsOutlookAr: stage1.expectedGoalsOutlookAr || '',
+      },
+      estimatedLambdaHome: lambdaHome,
+      estimatedLambdaAway: lambdaAway,
+      dataConfidenceScore,
+      dataConfidenceLabel,
+      sufficientData,
+    },
+    aiPoisson,
+    stage2Decision: {
+      hasRecommendation: finalHasRec,
+      selectedMarketKey: finalMarketKey,
+      selectedMarketLabelAr: finalMarketLabelAr,
+      aiEstimatedProbPct: finalProbPct,
+      shortExplanationAr:
+        stage2.shortExplanationAr ||
+        (finalHasRec
+          ? 'تم ترشيح السوق استناداً إلى تقييم الذكاء الاصطناعي للمعطيات وحسابات بواسون.'
+          : 'البيانات الحالية لا تدعم ترشيح رهان واضح ومستقر لهذه المباراة.'),
+      detailedReasoningAr: stage2.detailedReasoningAr || stage2.shortExplanationAr || '',
+      noBetReasonAr: finalHasRec
+        ? null
+        : stage2.noBetReasonAr ||
+          'لم تتوفر أفضلية إحصائية أو بيانات كافية لإصدار ترشيح موثوق.',
+      evaluatedThreeMarkets,
+    },
+  };
+}
+
+class OrchestratedAiFailure extends Error {
+  public readonly geminiError: GeminiAnalystError;
+  public readonly groqError: GroqAnalystError;
+  public readonly geminiCalls: number;
+  public readonly groqCalls: number;
+  public readonly fallbackReason: string;
+  public readonly skippedGeminiQuota: boolean;
+  public readonly skippedGroqQuota: boolean;
+
+  constructor(params: {
+    message: string;
+    geminiError: GeminiAnalystError;
+    groqError: GroqAnalystError;
+    geminiCalls: number;
+    groqCalls: number;
+    fallbackReason: string;
+    skippedGeminiQuota: boolean;
+    skippedGroqQuota: boolean;
+  }) {
+    super(params.message);
+    this.name = 'OrchestratedAiFailure';
+    this.geminiError = params.geminiError;
+    this.groqError = params.groqError;
+    this.geminiCalls = params.geminiCalls;
+    this.groqCalls = params.groqCalls;
+    this.fallbackReason = params.fallbackReason;
+    this.skippedGeminiQuota = params.skippedGeminiQuota;
+    this.skippedGroqQuota = params.skippedGroqQuota;
+  }
+}
+
+function buildFallbackReasonMessage(err: GeminiAnalystError): string {
+  switch (err.code) {
+    case 'MISSING_API_KEY':
+      return 'مفتاح Gemini API غير مضبوط في Secrets — تم التحويل تلقائياً إلى محرك Groq الاحتياطي';
+    case 'INVALID_API_KEY':
+      return 'مفتاح Gemini API غير صالح — تم التحويل تلقائياً إلى محرك Groq الاحتياطي';
+    case 'RATE_LIMITED':
+      return 'تجاوز حد استخدام Gemini (429) — تم التحويل تلقائياً إلى محرك Groq الاحتياطي';
+    default:
+      return `تعذر إتمام الطلب عبر Gemini (${err.message}) — تم التحويل تلقائياً إلى محرك Groq الاحتياطي`;
+  }
+}
+
+async function callPrimaryGeminiOrFallbackGroq<T>(params: {
+  callKind: GeminiCallKind;
+  matchCount: number;
+  contextLabel: string;
+  systemInstruction: string;
+  schemaContractInstruction: string;
+  contents: string;
+  responseSchema: Record<string, unknown>;
+  timeoutMs?: number;
+  maxAttempts?: number;
+  cacheHitsSaved?: number;
+  clientOverride?: GoogleGenAI;
+  groqFetchOverride?: typeof fetch;
+  validateResult?: (data: T) => void;
+}): Promise<{
+  data: T;
+  provider: AiProvider;
+  modelUsed: string;
+  geminiCalls: number;
+  groqCalls: number;
+  fallbackOccurred: boolean;
+  fallbackReason: string | null;
+}> {
+  const geminiTracker = { count: 0 };
+  let geminiErr: GeminiAnalystError | null = null;
+  let skippedGeminiQuota = false;
+
+  const { apiKey: geminiKey } = resolveGeminiApiKey();
+  const geminiBlocked = !params.clientOverride ? getActiveDailyQuotaBlock() : null;
+
+  if (!params.clientOverride && !geminiKey) {
+    geminiErr = new GeminiAnalystError(
+      'مفتاح Gemini API غير مضبوط في إعدادات الخادم (Secrets: GEMINI_KEY).',
+      'MISSING_API_KEY'
+    );
+  } else if (geminiBlocked) {
+    skippedGeminiQuota = true;
+    recordGeminiCall({
+      provider: 'gemini',
+      kind: params.callKind,
+      context: params.contextLabel,
+      matchCount: params.matchCount,
+      outcome: 'skipped_daily_quota',
+      httpStatus: 429,
+      errorCode: 'RATE_LIMITED',
+      errorMessage: geminiBlocked.errorMessage,
+      latencyMs: 0,
+      cacheHitsSaved: params.cacheHitsSaved,
+    });
+    geminiErr = new GeminiAnalystError(geminiBlocked.errorMessage, 'RATE_LIMITED');
+  } else {
+    try {
+      const ai = params.clientOverride ?? getGeminiClient();
+      const { data, modelUsed } = await callGeminiJsonWithRetry<T>(ai, {
+        callKind: params.callKind,
+        matchCount: params.matchCount,
+        systemInstruction: params.systemInstruction,
+        contents: params.contents,
+        responseSchema: params.responseSchema,
+        contextLabel: params.contextLabel,
+        timeoutMs: params.timeoutMs,
+        maxAttempts: params.maxAttempts,
+        cacheHitsSaved: params.cacheHitsSaved,
+        callTracker: geminiTracker,
+      });
+      params.validateResult?.(data);
+      return {
+        data,
+        provider: 'gemini',
+        modelUsed,
+        geminiCalls: geminiTracker.count,
+        groqCalls: 0,
+        fallbackOccurred: false,
+        fallbackReason: null,
+      };
+    } catch (err) {
+      geminiErr = classifyAndWrapGeminiError(err);
+    }
+  }
+
+  const fallbackReason = buildFallbackReasonMessage(geminiErr);
+  console.warn('[AI Fallback] Switching from Gemini to Groq:', {
+    context: params.contextLabel,
+    callKind: params.callKind,
+    geminiErrorCode: geminiErr.code,
+    fallbackReason,
+  });
+
+  let groqCalls = 0;
+  let skippedGroqQuota = false;
+
+  try {
+    const { data, modelUsed } = await callGroqJson<T>({
+      callKind: params.callKind,
+      matchCount: params.matchCount,
+      contextLabel: params.contextLabel,
+      systemInstruction: params.systemInstruction,
+      schemaContractInstruction: params.schemaContractInstruction,
+      contents: params.contents,
+      timeoutMs: params.timeoutMs,
+      fetchOverride: params.groqFetchOverride,
+      onTelemetry: (telemetry) => {
+        if (telemetry.outcome === 'skipped_daily_quota') {
+          skippedGroqQuota = true;
+        } else if (telemetry.errorCode !== 'MISSING_API_KEY') {
+          groqCalls += 1;
+        }
+        recordGeminiCall({
+          provider: 'groq',
+          model: telemetry.model,
+          kind: params.callKind,
+          context: params.contextLabel,
+          matchCount: params.matchCount,
+          outcome: telemetry.outcome,
+          httpStatus: telemetry.httpStatus,
+          errorCode: telemetry.errorCode,
+          errorMessage: telemetry.errorMessage,
+          fallbackReason,
+          latencyMs: telemetry.latencyMs,
+          cacheHitsSaved: params.cacheHitsSaved,
+        });
+      },
+    });
+    params.validateResult?.(data);
+    return {
+      data,
+      provider: 'groq',
+      modelUsed,
+      geminiCalls: geminiTracker.count,
+      groqCalls,
+      fallbackOccurred: true,
+      fallbackReason,
+    };
+  } catch (groqRawErr) {
+    const groqErr =
+      groqRawErr instanceof GroqAnalystError
+        ? groqRawErr
+        : new GroqAnalystError(
+            groqRawErr instanceof Error ? groqRawErr.message : String(groqRawErr),
+            'UPSTREAM_ERROR'
+          );
+    const combinedMsg = `${fallbackReason}. كما تعذر إتمام التحليل عبر Groq: ${groqErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+    throw new OrchestratedAiFailure({
+      message: combinedMsg,
+      geminiError: geminiErr,
+      groqError: groqErr,
+      geminiCalls: geminiTracker.count,
+      groqCalls,
+      fallbackReason,
+      skippedGeminiQuota,
+      skippedGroqQuota,
+    });
+  }
+}
+
+const STAGE1_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جميع المفاتيح التالية بدقة:
+{
+  "homeAttackEvaluation": string,
+  "homeDefenseEvaluation": string,
+  "awayAttackEvaluation": string,
+  "awayDefenseEvaluation": string,
+  "formAndOpponentQualityAnalysis": string,
+  "scoringAndConcedingPatterns": string,
+  "absenceImpactAssessment": string,
+  "misleadingResultsAndGaps": string,
+  "strongerAttackComparisonAr": string,
+  "strongerDefenseComparisonAr": string,
+  "venuePerformanceComparisonAr": string,
+  "opponentStrengthComparisonAr": string,
+  "moreLikelyWinnerComparisonAr": string,
+  "expectedGoalsOutlookAr": string,
+  "estimatedLambdaHome": number (0.25..4.20),
+  "estimatedLambdaAway": number (0.25..4.20),
+  "dataConfidenceScore": integer (0..100),
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "sufficientData": boolean
+}`;
+
+const STAGE2_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جميع المفاتيح التالية بدقة:
+{
+  "selectedMarket": "home_win" | "away_win" | "over_25" | "btts_yes" | "none",
+  "shortExplanationAr": string,
+  "detailedReasoningAr": string,
+  "noBetReasonAr": string,
+  "homeOrAwayWinNoteAr": string,
+  "over25NoteAr": string,
+  "bttsYesNoteAr": string
+}`;
+
+const BATCH_SLIP_SCHEMA_CONTRACT_AR = `أعد كائن JSON بالصيغة التالية بالضبط:
+{
+  "matches": [
+    {
+      "eventId": string (نفس المعرف الدقيق الوارد في المدخلات),
+      "last5FormAndOpponentAnalysisAr": string,
+      "attackAndDefenseStrengthAr": string,
+      "homeAwayPerformanceAr": string,
+      "absencesImpactAr": string,
+      "estimatedLambdaHome": number (0.25..4.20),
+      "estimatedLambdaAway": number (0.25..4.20),
+      "dataConfidenceScore": integer (0..100),
+      "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+      "sufficientData": boolean,
+      "selectedMarket": "home_win" | "away_win" | "over_25" | "btts_yes" | "none",
+      "shortExplanationAr": string,
+      "detailedReasoningAr": string,
+      "noBetReasonAr": string,
+      "homeOrAwayWinNoteAr": string,
+      "over25NoteAr": string,
+      "bttsYesNoteAr": string
+    }
+  ]
+}`;
+
+const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جميع المفاتيح التالية بدقة:
+{
+  "teamStrengthEvaluationAr": string,
+  "firstHalfTempoAnalysisAr": string,
+  "secondHalfDynamicsAnalysisAr": string,
+  "homeHalfProfileAr": string,
+  "awayHalfProfileAr": string,
+  "combinationsAnalysisAr": string,
+  "absenceAndCongestionNoteAr": string,
+  "dataGapsAr": string,
+  "dataConfidenceScore": integer (0..100),
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "sufficientData": boolean,
+  "strongestCode": "1/1" | "1/X" | "1/2" | "X/1" | "X/X" | "X/2" | "2/1" | "2/X" | "2/2" | "none",
+  "shortSummaryAr": string,
+  "reasoningAr": string,
+  "noPickReasonAr": string
+}`;
+
 export async function analyzeMatchWithGeminiAI(
-  input: AnalyzeMatchWithGeminiInput
+  input: AnalyzeMatchWithGeminiInput,
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
 ): Promise<AiBettingAnalysisReport> {
-  const cacheKey = `${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
+  const cacheKey = makeMatchAiCacheKey(input);
+  const rawFactualPayload = buildMatchRawFactualPayload(input);
+  const statsSignature = computeStatsSignature(rawFactualPayload);
+
   const cached = aiAnalysisCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
+  if (cached && cached.expiresAt > Date.now() && cached.statsSignature === statsSignature) {
+    cacheHitsSavedCounter += 1;
     return cached.report;
   }
-  const existing = aiInFlight.get(cacheKey);
+
+  const inFlightKey = `${cacheKey}::${statsSignature}`;
+  const existing = aiInFlight.get(inFlightKey);
   if (existing) {
     return existing;
   }
 
   const job = (async (): Promise<AiBettingAnalysisReport> => {
-    const conn = await verifyGeminiConnection();
-    if (!conn.connected) {
-      throw new GeminiAnalystError(
-        conn.errorMessage || 'تعذر التحقق من الاتصال بمحرك Gemini API.',
-        conn.errorCode || 'UPSTREAM_ERROR'
-      );
-    }
-    const ai = getGeminiClient();
-
-    // STRICTLY RAW FACTUAL FOOTBALL DATA ONLY — ZERO odds, ZERO pre-computed Poisson predictions, ZERO external betting tips
-    const rawFactualPayload = {
-      competition: {
-        slug: input.league.slug,
-        nameAr: input.league.nameAr,
-        nameEn: input.league.nameEn,
-        countryAr: input.league.countryAr,
-        leagueAvgHomeGoalsPerMatch: input.leagueAvgHomeGoals,
-        leagueAvgAwayGoalsPerMatch: input.leagueAvgAwayGoals,
-        usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
-      },
-      matchDate: input.matchDate ?? null,
-      homeTeam: summarizeTeamRawFacts(input.home, 'home'),
-      awayTeam: summarizeTeamRawFacts(input.away, 'away'),
-      headToHead: input.headToHead ?? {
-        matchesCount: 0,
-        homeWins: 0,
-        draws: 0,
-        awayWins: 0,
-        avgTotalGoals: null,
-        bttsCount: 0,
-        matches: [],
-        note: 'لا توجد مواجهات مباشرة مسجلة حديثاً بين الفريقين.',
-      },
-      explicitMissingDataWarnings: input.warnings.map((w) => w.message),
-    };
-
     const stage1SystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
 القواعد الصارمة:
-1. ستتلقى بيانات إحصائية خام وحقيقية فقط (نتائج آخر 5 إلى 10 مباريات، أهداف مسجلة ومستقبلة، أداء الأرض والخارج، قوة الخصوم عبر النقاط والترتيب، xG/xGA إن توفرت أو null إن لم تتوفر، الغيابات المؤكدة، أيام الراحة والضغط، والمواجهات المباشرة).
+1. ستتلقى بيانات إحصائية خام وحقيقية فقط (نتائج آخر 5 إلى 10 مباريات، أهداف مسجلة ومستقبلة، أداء الأرض والخارج، قوة الخصوم عبر النقاط والترتيب، xG/xGA إن توفرت أو null إن لم تتوفر، الغيابات المؤكدة، أيام الراحة والضغط، والمواجهات المباشرة)، مع مرجع بواسون الرياضي المساعد (poissonHelperReference).
 2. لا تفترض أو تخترع أي إحصائيات أو إصابات أو أخبار غير موجودة في JSON. إذا كانت قيمة null أو ناقصة، اعتبرها معلومة غير متاحة (لا تساوي صفراً) واذكرها بوضوح ضمن الفجوات.
 3. قم بتقييم: القوة الهجومية والدفاعية لكل فريق، الفورمة مع وزن جودة الخصوم، فصل الأداء داخل وخارج الديار، أنماط التسجيل والاستقبال، أثر الغيابات المؤكدة فقط، وأي نتائج خادعة (مثل فوز كبير على خصم ضعيف أو نتائج شاذة).
-4. قدّر الأهداف المتوقعة للمضيف (estimatedLambdaHome) وللضيف (estimatedLambdaAway) بدقة وموضوعية استناداً للمعطيات الواقعية ومتوسط أهداف المسابقة.
+4. قدّر الأهداف المتوقعة للمضيف (estimatedLambdaHome) وللضيف (estimatedLambdaAway) بدقة وموضوعية استناداً للمعطيات الواقعية ومتوسط أهداف المسابقة ومرجع بواسون المساعد.
 5. قيّم جودة البيانات المتاحة عبر dataConfidenceScore (0..100) وdataConfidenceLabel ('عالية' أو 'متوسطة' أو 'محدودة') بشكل منفصل تماماً عن احتمال الفوز، واجعل sufficientData = false إذا كانت البيانات ناقصة بشكل يمنع التقدير الموثوق (مثل أقل من 4 مباريات مكتملة لأحد الفريقين).
 6. أعد JSON مطابقاً تماماً للمخطط المطلوب وباللغة العربية الواضحة.`;
 
-    const { data: stage1, modelUsed: stage1Model } =
-      await callGeminiJsonWithRetry<Stage1GeminiOutput>(ai, {
+    let stage1Res: {
+      data: Stage1GeminiOutput;
+      provider: AiProvider;
+      modelUsed: string;
+      fallbackOccurred: boolean;
+      fallbackReason: string | null;
+    };
+    try {
+      stage1Res = await callPrimaryGeminiOrFallbackGroq<Stage1GeminiOutput>({
+        callKind: 'single_stage1',
+        matchCount: 1,
         systemInstruction: stage1SystemInstruction,
+        schemaContractInstruction: STAGE1_SCHEMA_CONTRACT_AR,
         contents: `حلل البيانات التاريخية الخام التالية للمباراة وأنتج التقييم الكروي وتقديرات الأهداف المتوقعة:\n${JSON.stringify(rawFactualPayload)}`,
         responseSchema: STAGE1_SCHEMA,
+        contextLabel: `stage1:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
+        clientOverride: options?.clientOverride,
+        groqFetchOverride: options?.groqFetchOverride,
       });
+    } catch (err) {
+      if (err instanceof OrchestratedAiFailure) {
+        throw new GeminiAnalystError(err.message, err.geminiError.code);
+      }
+      throw classifyAndWrapGeminiError(err);
+    }
 
-    const lambdaHome = Number(
+    const stage1 = stage1Res.data;
+    const previewLambdaHome = Number(
       Math.max(0.25, Math.min(4.2, Number(stage1.estimatedLambdaHome) || input.leagueAvgHomeGoals)).toFixed(2)
     );
-    const lambdaAway = Number(
+    const previewLambdaAway = Number(
       Math.max(0.25, Math.min(4.2, Number(stage1.estimatedLambdaAway) || input.leagueAvgAwayGoals)).toFixed(2)
     );
-    const dataConfidenceScore = Math.max(
+    const previewConfidence = Math.max(
       0,
       Math.min(100, Math.round(Number(stage1.dataConfidenceScore) || 50))
     );
-    const dataConfidenceLabel = normalizeConfidenceLabel(
-      stage1.dataConfidenceLabel || '',
-      dataConfidenceScore
-    );
+    const previewLabel = normalizeConfidenceLabel(stage1.dataConfidenceLabel || '', previewConfidence);
     const minCompletedMatches = Math.min(
       input.home.last5Matches.length,
       input.away.last5Matches.length
     );
-    const sufficientData = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
-
-    // Independent mathematical Poisson matrix computed strictly from AI's estimated lambdas
-    const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
-
-    const aiPoisson: PoissonPrediction = {
-      lambdaHome,
-      lambdaAway,
-      homeWinProb: markets.homeWinProb,
-      drawProb: markets.drawProb,
-      awayWinProb: markets.awayWinProb,
-      over15Prob: markets.over15Prob,
-      over25Prob: markets.over25Prob,
-      under35Prob: markets.under35Prob,
-      bttsYesProb: markets.bttsYesProb,
-      bttsNoProb: markets.bttsNoProb,
-      topCorrectScores,
-      leagueAvgHomeGoals: Number(input.leagueAvgHomeGoals.toFixed(2)),
-      leagueAvgAwayGoals: Number(input.leagueAvgAwayGoals.toFixed(2)),
-      usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
-      unifiedMarkets: markets,
-    };
-
+    const previewSufficient = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
+    const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(
+      previewLambdaHome,
+      previewLambdaAway,
+      14
+    );
     const bestWinnerKey: 'home_win' | 'away_win' =
-      markets.homeWinProb > markets.awayWinProb
-        ? 'home_win'
-        : markets.awayWinProb > markets.homeWinProb
-          ? 'away_win'
-          : lambdaHome >= lambdaAway
-            ? 'home_win'
-            : 'away_win';
+      markets.homeWinProb >= markets.awayWinProb ? 'home_win' : 'away_win';
     const bestWinnerProb =
       bestWinnerKey === 'home_win' ? markets.homeWinProb : markets.awayWinProb;
 
@@ -716,13 +1712,13 @@ export async function analyzeMatchWithGeminiAI(
         scoringAndConcedingPatterns: stage1.scoringAndConcedingPatterns,
         absenceImpactAssessment: stage1.absenceImpactAssessment,
         misleadingResultsAndGaps: stage1.misleadingResultsAndGaps,
-        sufficientData,
-        dataConfidenceScore,
-        dataConfidenceLabel,
+        sufficientData: previewSufficient,
+        dataConfidenceScore: previewConfidence,
+        dataConfidenceLabel: previewLabel,
       },
       poissonCalculationsFromAiLambdas: {
-        lambdaHome,
-        lambdaAway,
+        lambdaHome: previewLambdaHome,
+        lambdaAway: previewLambdaAway,
         expectedTotalGoals: markets.expectedTotalGoals,
         drawProbPct: markets.drawProb,
         allowedMarketsProbabilities: {
@@ -753,159 +1749,487 @@ export async function analyzeMatchWithGeminiAI(
 - في homeOrAwayWinNoteAr وover25NoteAr وbttsYesNoteAr قيّم كل سوق من الأسواق الثلاثة بموضوعية اعتماداً على الأرقام.
 - لا تذكر كوط مراهنات إطلاقاً.`;
 
-    const { data: stage2, modelUsed: stage2Model } =
-      await callGeminiJsonWithRetry<Stage2GeminiOutput>(ai, {
+    let stage2Res: {
+      data: Stage2GeminiOutput;
+      provider: AiProvider;
+      modelUsed: string;
+      fallbackOccurred: boolean;
+      fallbackReason: string | null;
+    };
+    try {
+      stage2Res = await callPrimaryGeminiOrFallbackGroq<Stage2GeminiOutput>({
+        callKind: 'single_stage2',
+        matchCount: 1,
         systemInstruction: stage2SystemInstruction,
+        schemaContractInstruction: STAGE2_SCHEMA_CONTRACT_AR,
         contents: `قارن الأسواق الثلاثة المسموحة واتخذ القرار النهائي للمباراة التالية:\n${JSON.stringify(stage2InputPayload)}`,
         responseSchema: STAGE2_SCHEMA,
+        contextLabel: `stage2:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
+        clientOverride: options?.clientOverride,
+        groqFetchOverride: options?.groqFetchOverride,
       });
-
-    const validMarkets: Array<Stage2GeminiOutput['selectedMarket']> = [
-      'home_win',
-      'away_win',
-      'over_25',
-      'btts_yes',
-      'none',
-    ];
-    let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = validMarkets.includes(
-      stage2.selectedMarket
-    )
-      ? stage2.selectedMarket
-      : 'none';
-
-    // Server-side guardrails: never contradict matrix side or force bets on insufficient data
-    if (!sufficientData || dataConfidenceScore < 45) {
-      normalizedSelected = 'none';
-    } else if (normalizedSelected === 'home_win' && markets.awayWinProb > markets.homeWinProb) {
-      normalizedSelected = 'none';
-    } else if (normalizedSelected === 'away_win' && markets.homeWinProb > markets.awayWinProb) {
-      normalizedSelected = 'none';
+    } catch (err) {
+      if (err instanceof OrchestratedAiFailure) {
+        throw new GeminiAnalystError(err.message, err.geminiError.code);
+      }
+      throw classifyAndWrapGeminiError(err);
     }
 
-    const probMap: Record<BettingSlipMarketKey, number> = {
-      home_win: markets.homeWinProb,
-      away_win: markets.awayWinProb,
-      over_25: markets.over25Prob,
-      btts_yes: markets.bttsYesProb,
-    };
+    const finalProvider: AiProvider =
+      stage1Res.provider === 'groq' || stage2Res.provider === 'groq' ? 'groq' : 'gemini';
+    const finalModelUsed = stage2Res.modelUsed || stage1Res.modelUsed || GEMINI_MODEL;
+    const finalFallbackReason = stage2Res.fallbackReason || stage1Res.fallbackReason || null;
 
-    const hasRecommendation = normalizedSelected !== 'none';
-    const selectedMarketKey: BettingSlipMarketKey | null = hasRecommendation
-      ? (normalizedSelected as BettingSlipMarketKey)
-      : null;
-    const aiEstimatedProbPct = selectedMarketKey ? probMap[selectedMarketKey] : null;
-
-    if (selectedMarketKey && aiEstimatedProbPct !== null && aiEstimatedProbPct < 45) {
-      // Avoid nonsensical <45% single recommendations
-      normalizedSelected = 'none';
-    }
-
-    const finalHasRec = normalizedSelected !== 'none';
-    const finalMarketKey: BettingSlipMarketKey | null = finalHasRec
-      ? (normalizedSelected as BettingSlipMarketKey)
-      : null;
-    const finalProbPct = finalMarketKey ? probMap[finalMarketKey] : null;
-    const finalMarketLabelAr = finalMarketKey
-      ? formatMarketLabelAr(finalMarketKey, input.home.team.nameAr, input.away.team.nameAr)
-      : null;
-
-    const evaluatedThreeMarkets: AiMarketEvaluation[] = [
-      {
-        marketKey: bestWinnerKey,
-        marketLabelAr: formatMarketLabelAr(
-          bestWinnerKey,
-          input.home.team.nameAr,
-          input.away.team.nameAr
-        ),
-        poissonProbPct: bestWinnerProb,
-        aiSupportNote: stage2.homeOrAwayWinNoteAr || '',
-      },
-      {
-        marketKey: 'over_25',
-        marketLabelAr: formatMarketLabelAr(
-          'over_25',
-          input.home.team.nameAr,
-          input.away.team.nameAr
-        ),
-        poissonProbPct: markets.over25Prob,
-        aiSupportNote: stage2.over25NoteAr || '',
-      },
-      {
-        marketKey: 'btts_yes',
-        marketLabelAr: formatMarketLabelAr(
-          'btts_yes',
-          input.home.team.nameAr,
-          input.away.team.nameAr
-        ),
-        poissonProbPct: markets.bttsYesProb,
-        aiSupportNote: stage2.bttsYesNoteAr || '',
-      },
-    ];
-
-    const report: AiBettingAnalysisReport = {
-      modelName: stage2Model || stage1Model || GEMINI_MODEL,
-      generatedAt: new Date().toISOString(),
-      stage1RawAnalysis: {
-        homeAttackEvaluation: stage1.homeAttackEvaluation,
-        homeDefenseEvaluation: stage1.homeDefenseEvaluation,
-        awayAttackEvaluation: stage1.awayAttackEvaluation,
-        awayDefenseEvaluation: stage1.awayDefenseEvaluation,
-        formAndOpponentQualityAnalysis: stage1.formAndOpponentQualityAnalysis,
-        scoringAndConcedingPatterns: stage1.scoringAndConcedingPatterns,
-        absenceImpactAssessment: stage1.absenceImpactAssessment,
-        misleadingResultsAndGaps: stage1.misleadingResultsAndGaps,
-        teamComparison: {
-          strongerAttackAr: stage1.strongerAttackComparisonAr,
-          strongerDefenseAr: stage1.strongerDefenseComparisonAr,
-          venuePerformanceEdgeAr: stage1.venuePerformanceComparisonAr,
-          opponentStrengthComparisonAr: stage1.opponentStrengthComparisonAr,
-          moreLikelyWinnerAr: stage1.moreLikelyWinnerComparisonAr,
-          expectedGoalsOutlookAr: stage1.expectedGoalsOutlookAr,
-        },
-        estimatedLambdaHome: lambdaHome,
-        estimatedLambdaAway: lambdaAway,
-        dataConfidenceScore,
-        dataConfidenceLabel,
-        sufficientData,
-      },
-      aiPoisson,
-      stage2Decision: {
-        hasRecommendation: finalHasRec,
-        selectedMarketKey: finalMarketKey,
-        selectedMarketLabelAr: finalMarketLabelAr,
-        aiEstimatedProbPct: finalProbPct,
-        shortExplanationAr:
-          stage2.shortExplanationAr ||
-          (finalHasRec
-            ? 'تم ترشيح السوق استناداً إلى تقييم الذكاء الاصطناعي للمعطيات وحسابات بواسون.'
-            : 'البيانات الحالية لا تدعم ترشيح رهان واضح ومستقر لهذه المباراة.'),
-        detailedReasoningAr:
-          stage2.detailedReasoningAr || stage2.shortExplanationAr || '',
-        noBetReasonAr: finalHasRec
-          ? null
-          : stage2.noBetReasonAr ||
-            'لم تتوفر أفضلية إحصائية أو بيانات كافية لإصدار ترشيح موثوق.',
-        evaluatedThreeMarkets,
-      },
-    };
+    const report = finalizeAiMatchReport(
+      input,
+      stage1,
+      stage2Res.data,
+      finalModelUsed,
+      finalProvider,
+      finalFallbackReason
+    );
 
     aiAnalysisCache.set(cacheKey, {
       expiresAt: Date.now() + AI_CACHE_TTL_MS,
+      statsSignature,
       report,
     });
     return report;
   })();
 
-  aiInFlight.set(cacheKey, job);
+  aiInFlight.set(inFlightKey, job);
   try {
     return await job;
   } finally {
-    aiInFlight.delete(cacheKey);
+    aiInFlight.delete(inFlightKey);
+  }
+}
+
+interface BatchSlipCompactMatchOutput extends Stage2GeminiOutput {
+  eventId: string;
+  last5FormAndOpponentAnalysisAr: string;
+  attackAndDefenseStrengthAr: string;
+  homeAwayPerformanceAr: string;
+  absencesImpactAr: string;
+  estimatedLambdaHome: number;
+  estimatedLambdaAway: number;
+  dataConfidenceScore: number;
+  dataConfidenceLabel: string;
+  sufficientData: boolean;
+}
+
+const BATCH_SLIP_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    matches: {
+      type: Type.ARRAY,
+      description: 'قائمة التحليلات المستقلة لكل مباراة مطابقة للمعرف eventId.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          eventId: {
+            type: Type.STRING,
+            description: 'المعرف الدقيق للمباراة كما ورد في المدخلات دون تعديل.',
+          },
+          last5FormAndOpponentAnalysisAr: {
+            type: Type.STRING,
+            description: 'تحليل مختصر بالعربية لنتائج آخر 5 مباريات وقوة الخصوم للفريقين.',
+          },
+          attackAndDefenseStrengthAr: {
+            type: Type.STRING,
+            description: 'تحليل مختصر بالعربية لقوة الهجوم والدفاع لكلا الفريقين.',
+          },
+          homeAwayPerformanceAr: {
+            type: Type.STRING,
+            description: 'مقارنة أداء المضيف على أرضه وأداء الضيف خارج أرضه بالعربية.',
+          },
+          absencesImpactAr: {
+            type: Type.STRING,
+            description: 'أثر الغيابات المؤكدة فقط أو التصريح بعدم وجود غيابات مؤثرة بالعربية.',
+          },
+          estimatedLambdaHome: {
+            type: Type.NUMBER,
+            description: 'تقدير الأهداف المتوقعة للمضيف (λ Home) بين 0.25 و 4.20.',
+          },
+          estimatedLambdaAway: {
+            type: Type.NUMBER,
+            description: 'تقدير الأهداف المتوقعة للضيف (λ Away) بين 0.25 و 4.20.',
+          },
+          dataConfidenceScore: {
+            type: Type.INTEGER,
+            description: 'درجة جودة واكتمال البيانات من 0 إلى 100.',
+          },
+          dataConfidenceLabel: {
+            type: Type.STRING,
+            description: 'أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+          },
+          sufficientData: {
+            type: Type.BOOLEAN,
+            description: 'true إذا كانت البيانات كافية وfalse إن كانت ناقصة.',
+          },
+          ...STAGE2_SCHEMA.properties,
+        },
+        required: [
+          'eventId',
+          'last5FormAndOpponentAnalysisAr',
+          'attackAndDefenseStrengthAr',
+          'homeAwayPerformanceAr',
+          'absencesImpactAr',
+          'estimatedLambdaHome',
+          'estimatedLambdaAway',
+          'dataConfidenceScore',
+          'dataConfidenceLabel',
+          'sufficientData',
+          ...STAGE2_SCHEMA.required,
+        ],
+      },
+    },
+  },
+  required: ['matches'],
+};
+
+function summarizeTeamForBatch(team: TeamDetailedAnalysis, venue: 'home' | 'away') {
+  const confirmedAbsences = team.verifiedPlayers
+    .filter((p) => p.finalStatus === 'confirmed_injury' || p.finalStatus === 'suspended')
+    .map((p) => ({
+      name: p.playerName,
+      position: p.position,
+      status: p.finalStatus === 'suspended' ? 'suspended' : 'confirmed_injury',
+      isKeyPlayer: p.isKeyPlayer,
+    }));
+
+  return {
+    teamNameAr: team.team.nameAr,
+    teamNameEn: team.team.nameEn,
+    venue,
+    leagueRank: team.leagueRank,
+    leaguePoints: team.leaguePoints,
+    last5Summary: team.last5Overall,
+    homeSplit: team.last5Home,
+    awaySplit: team.last5Away,
+    seasonHomeSplit: team.seasonHome,
+    seasonAwaySplit: team.seasonAway,
+    avgXG: team.avgXG,
+    avgXGA: team.avgXGA,
+    attackStrength: team.attackStrength,
+    defenseStrength: team.defenseStrength,
+    opponentQualityAvgPPG: team.opponentQualityScore,
+    opponentQualityLabel: team.opponentQualityLabel,
+    confirmedAbsencesCount: confirmedAbsences.length,
+    confirmedAbsences,
+    last5Matches: team.last5Matches.map((m) => ({
+      venue: m.isHome ? 'H' : 'A',
+      opp: m.opponentNameEn,
+      oppRank: m.opponentRank,
+      oppPPG: m.opponentPPG,
+      gf: m.goalsFor,
+      ga: m.goalsAgainst,
+      res: m.result,
+    })),
+  };
+}
+
+export interface AnalyzeBettingSlipBatchResult {
+  reportsByEventId: Map<string, AiBettingAnalysisReport>;
+  usage: BettingSlipGeminiUsage;
+  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
+  errorMessage: string | null;
+}
+
+export async function analyzeBettingSlipBatchWithGeminiAI(
+  inputs: AnalyzeMatchWithGeminiInput[],
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
+): Promise<AnalyzeBettingSlipBatchResult> {
+  const reportsByEventId = new Map<string, AiBettingAnalysisReport>();
+  const pending: Array<{
+    input: AnalyzeMatchWithGeminiInput;
+    eventId: string;
+    cacheKey: string;
+    statsSignature: string;
+  }> = [];
+
+  let cacheHitsCount = 0;
+  const cachedProviders = new Set<AiProvider>();
+  const cachedModels = new Set<string>();
+  const nowMs = Date.now();
+
+  for (const input of inputs) {
+    const eventId = String(input.eventId ?? `${input.home.team.id}-${input.away.team.id}`);
+    const cacheKey = makeMatchAiCacheKey(input);
+    const rawPayload = buildMatchRawFactualPayload(input);
+    const statsSignature = computeStatsSignature(rawPayload);
+
+    const cached = aiAnalysisCache.get(cacheKey);
+    if (cached && cached.expiresAt > nowMs && cached.statsSignature === statsSignature) {
+      reportsByEventId.set(eventId, cached.report);
+      cachedProviders.add(cached.report.provider ?? 'gemini');
+      cachedModels.add(cached.report.modelName);
+      cacheHitsCount += 1;
+      cacheHitsSavedCounter += 1;
+    } else {
+      pending.push({ input, eventId, cacheKey, statsSignature });
+    }
+  }
+
+  if (inputs.length === 0) {
+    return {
+      reportsByEventId,
+      usage: {
+        totalCandidateMatches: 0,
+        cacheHitsCount: 0,
+        sentInBatchCount: 0,
+        geminiApiCallsMade: 0,
+        groqApiCallsMade: 0,
+        aiProviderUsed: 'poisson',
+        modelUsed: null,
+        fallbackOccurred: false,
+        fallbackReason: null,
+        callOutcome: 'not_needed',
+        callMessage: 'لا توجد مباريات مرشحة تستدعي إرسال طلب إلى محرك التحليل الذكي.',
+        sessionStats: getGeminiUsageSnapshot(),
+      },
+      errorMessage: null,
+    };
+  }
+
+  if (pending.length === 0) {
+    const cachedProviderSummary =
+      cachedProviders.size === 1 ? Array.from(cachedProviders)[0] : 'cache';
+    const cachedModelSummary = cachedModels.size === 1 ? Array.from(cachedModels)[0] : null;
+    const providerNote =
+      cachedProviderSummary === 'groq'
+        ? 'محفوظة من Groq الاحتياطي'
+        : cachedProviderSummary === 'gemini'
+          ? 'محفوظة من Gemini'
+          : 'محفوظة من الذاكرة المؤقتة';
+    return {
+      reportsByEventId,
+      usage: {
+        totalCandidateMatches: inputs.length,
+        cacheHitsCount,
+        sentInBatchCount: 0,
+        geminiApiCallsMade: 0,
+        groqApiCallsMade: 0,
+        aiProviderUsed: 'cache',
+        modelUsed: cachedModelSummary,
+        fallbackOccurred: false,
+        fallbackReason: null,
+        callOutcome: 'cached_only',
+        callMessage: `تم استخدام التحليل المحفوظ (${providerNote}) لـ ${cacheHitsCount} مباراة دون تغيير الإحصائيات (0 طلبات Gemini / 0 طلبات Groq).`,
+        sessionStats: getGeminiUsageSnapshot(),
+      },
+      errorMessage: null,
+    };
+  }
+
+  const batchPayload = pending.map(({ input, eventId }) => ({
+    eventId,
+    league: input.league.nameAr,
+    leagueAvgHomeGoals: input.leagueAvgHomeGoals,
+    leagueAvgAwayGoals: input.leagueAvgAwayGoals,
+    matchDate: input.matchDate ?? null,
+    homeTeam: summarizeTeamForBatch(input.home, 'home'),
+    awayTeam: summarizeTeamForBatch(input.away, 'away'),
+    headToHeadCount: input.headToHead?.matchesCount ?? 0,
+    poissonHelperReference: input.baselinePoisson
+      ? {
+          lambdaHome: input.baselinePoisson.lambdaHome,
+          lambdaAway: input.baselinePoisson.lambdaAway,
+          homeWinProbPct: input.baselinePoisson.homeWinProb,
+          drawProbPct: input.baselinePoisson.drawProb,
+          awayWinProbPct: input.baselinePoisson.awayWinProb,
+          over25ProbPct: input.baselinePoisson.over25Prob,
+          bttsYesProbPct: input.baselinePoisson.bttsYesProb,
+        }
+      : null,
+  }));
+
+  const batchSystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
+ستتلقى قائمة مباريات مجدولة في طلب جماعي واحد (Batch)، لكل مباراة معرف فريد (eventId).
+
+القواعد الصارمة:
+1. الاستقلال التام: حلل كل مباراة بالاعتماد على إحصائياتها المربوطة بمعرفها (eventId) فقط، دون أي خلط بين المباريات.
+2. لكل مباراة على حدة، حلل بإيجاز ووضوح وفق البيانات المتاحة فقط:
+   - نتائج آخر 5 مباريات للفريقين وقوة الخصوم.
+   - قوة الهجوم والدفاع.
+   - أداء الأرض مقابل خارج الأرض.
+   - الغيابات المؤكدة فقط (دون اختراع أي إصابة غير موجودة).
+3. قدّر الأهداف المتوقعة (estimatedLambdaHome وestimatedLambdaAway) استناداً للمعطيات ومرجع بواسون المساعد (poissonHelperReference).
+4. اختر لكل مباراة سوقاً واحداً من الأسواق الثلاثة المسموحة فقط: home_win أو away_win (دون التعادل ودون اختيار الطرف الأقل احتمالاً)، أو over_25، أو btts_yes، أو none إذا كانت البيانات ضعيفة.
+5. أعد مصفوفة matches تحتوي تحليلاً مستقلاً لكل eventId بنفس المعرف بالضبط وباللغة العربية الموجزة دون ذكر كوط مراهنات.`;
+
+  const pendingIdSet = new Set(pending.map((p) => p.eventId.trim()));
+
+  try {
+    const orchestrated = await callPrimaryGeminiOrFallbackGroq<{
+      matches: BatchSlipCompactMatchOutput[];
+    }>({
+      callKind: 'batch_slip',
+      matchCount: pending.length,
+      contextLabel: `batch-slip:${pending.length}-matches`,
+      systemInstruction: batchSystemInstruction,
+      schemaContractInstruction: BATCH_SLIP_SCHEMA_CONTRACT_AR,
+      contents: `حلل كل مباراة من المباريات الـ ${pending.length} التالية بشكل مستقل وفق eventId الخاص بها وأعد التقييم الكروي والقرار النهائي:\n${JSON.stringify(batchPayload)}`,
+      responseSchema: BATCH_SLIP_SCHEMA,
+      timeoutMs: MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
+      maxAttempts: 1,
+      cacheHitsSaved: cacheHitsCount,
+      clientOverride: options?.clientOverride,
+      groqFetchOverride: options?.groqFetchOverride,
+      validateResult: (batchResult) => {
+        const list = Array.isArray(batchResult?.matches) ? batchResult.matches : [];
+        const hasValidMatch = list.some(
+          (entry) => entry && entry.eventId != null && pendingIdSet.has(String(entry.eventId).trim())
+        );
+        if (!hasValidMatch) {
+          throw new Error(
+            'أعاد نموذج الذكاء الاصطناعي استجابة لا تطابق معرفات المباريات المطلوبة في الطلب الجماعي'
+          );
+        }
+      },
+    });
+
+    const returnedList = Array.isArray(orchestrated.data?.matches) ? orchestrated.data.matches : [];
+    const byEventId = new Map<string, BatchSlipCompactMatchOutput>();
+    for (const entry of returnedList) {
+      if (entry && entry.eventId != null) {
+        byEventId.set(String(entry.eventId).trim(), entry);
+      }
+    }
+
+    let matchedCount = 0;
+    for (const item of pending) {
+      const output = byEventId.get(item.eventId.trim());
+      if (!output) {
+        console.warn('[BatchSlipAI] Missing eventId in batch response:', {
+          provider: orchestrated.provider,
+          eventId: item.eventId,
+          match: `${item.input.home.team.nameEn} vs ${item.input.away.team.nameEn}`,
+        });
+        continue;
+      }
+
+      const stage1Expanded: Stage1GeminiOutput = {
+        homeAttackEvaluation: output.attackAndDefenseStrengthAr || '',
+        homeDefenseEvaluation: output.attackAndDefenseStrengthAr || '',
+        awayAttackEvaluation: output.attackAndDefenseStrengthAr || '',
+        awayDefenseEvaluation: output.attackAndDefenseStrengthAr || '',
+        formAndOpponentQualityAnalysis: output.last5FormAndOpponentAnalysisAr || '',
+        scoringAndConcedingPatterns: output.homeAwayPerformanceAr || '',
+        absenceImpactAssessment: output.absencesImpactAr || '',
+        misleadingResultsAndGaps:
+          item.input.warnings.map((w) => w.message).join(' · ') || 'البيانات الإحصائية متوفرة.',
+        strongerAttackComparisonAr: output.attackAndDefenseStrengthAr || '',
+        strongerDefenseComparisonAr: output.attackAndDefenseStrengthAr || '',
+        venuePerformanceComparisonAr: output.homeAwayPerformanceAr || '',
+        opponentStrengthComparisonAr: output.last5FormAndOpponentAnalysisAr || '',
+        moreLikelyWinnerComparisonAr: output.shortExplanationAr || '',
+        expectedGoalsOutlookAr: `λ المتوقعة: ${output.estimatedLambdaHome} - ${output.estimatedLambdaAway}`,
+        estimatedLambdaHome: output.estimatedLambdaHome,
+        estimatedLambdaAway: output.estimatedLambdaAway,
+        dataConfidenceScore: output.dataConfidenceScore,
+        dataConfidenceLabel: output.dataConfidenceLabel,
+        sufficientData: output.sufficientData,
+      };
+
+      const report = finalizeAiMatchReport(
+        item.input,
+        stage1Expanded,
+        output,
+        orchestrated.modelUsed,
+        orchestrated.provider,
+        orchestrated.fallbackReason
+      );
+      aiAnalysisCache.set(item.cacheKey, {
+        expiresAt: Date.now() + AI_CACHE_TTL_MS,
+        statsSignature: item.statsSignature,
+        report,
+      });
+      reportsByEventId.set(item.eventId, report);
+      matchedCount += 1;
+    }
+
+    const engineLabel =
+      orchestrated.provider === 'groq'
+        ? `Groq الاحتياطي (${orchestrated.modelUsed})`
+        : `Gemini (${orchestrated.modelUsed})`;
+    const successMsg = `تم تحليل ${matchedCount} مباراة في طلب جماعي واحد عبر ${engineLabel}${
+      cacheHitsCount > 0 ? ` + ${cacheHitsCount} من الذاكرة المؤقتة` : ''
+    }${orchestrated.fallbackOccurred && orchestrated.fallbackReason ? ` · ${orchestrated.fallbackReason}` : ''}.`;
+
+    return {
+      reportsByEventId,
+      errorMessage: null,
+      usage: {
+        totalCandidateMatches: inputs.length,
+        cacheHitsCount,
+        sentInBatchCount: pending.length,
+        geminiApiCallsMade: orchestrated.geminiCalls,
+        groqApiCallsMade: orchestrated.groqCalls,
+        aiProviderUsed: orchestrated.provider,
+        modelUsed: orchestrated.modelUsed,
+        fallbackOccurred: orchestrated.fallbackOccurred,
+        fallbackReason: orchestrated.fallbackReason,
+        callOutcome: 'success',
+        callMessage: successMsg,
+        sessionStats: getGeminiUsageSnapshot(),
+      },
+    };
+  } catch (err) {
+    if (err instanceof OrchestratedAiFailure) {
+      return {
+        reportsByEventId,
+        errorCode: err.groqError.code === 'MISSING_API_KEY' ? err.geminiError.code : err.groqError.code,
+        errorMessage: err.message,
+        usage: {
+          totalCandidateMatches: inputs.length,
+          cacheHitsCount,
+          sentInBatchCount: pending.length,
+          geminiApiCallsMade: err.geminiCalls,
+          groqApiCallsMade: err.groqCalls,
+          aiProviderUsed: 'poisson',
+          modelUsed: null,
+          fallbackOccurred: true,
+          fallbackReason: err.fallbackReason,
+          callOutcome:
+            err.geminiCalls === 0 &&
+            err.groqCalls === 0 &&
+            (err.skippedGeminiQuota || err.skippedGroqQuota)
+              ? 'skipped_daily_quota'
+              : 'failed',
+          callMessage: err.message,
+          sessionStats: getGeminiUsageSnapshot(),
+        },
+      };
+    }
+
+    const wrapped = classifyAndWrapGeminiError(err);
+    const activeAfter = getActiveDailyQuotaBlock();
+    return {
+      reportsByEventId,
+      errorCode: wrapped.code,
+      errorMessage: wrapped.message,
+      usage: {
+        totalCandidateMatches: inputs.length,
+        cacheHitsCount,
+        sentInBatchCount: pending.length,
+        geminiApiCallsMade: 0,
+        groqApiCallsMade: 0,
+        aiProviderUsed: 'poisson',
+        modelUsed: null,
+        fallbackOccurred: false,
+        fallbackReason: null,
+        callOutcome: wrapped.code === 'RATE_LIMITED' && activeAfter ? 'skipped_daily_quota' : 'failed',
+        callMessage: wrapped.message,
+        sessionStats: getGeminiUsageSnapshot(),
+      },
+    };
   }
 }
 
 export interface HtFtAiCacheEntry {
   expiresAt: number;
+  statsSignature: string;
   result: {
     htFtMatrix: HtFtMatrixSummary;
     aiAnalysis: HtFtAiAnalysis;
@@ -1066,14 +2390,76 @@ function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'awa
 }
 
 export async function analyzeHtFtWithGeminiAI(
-  input: AnalyzeMatchWithGeminiInput
+  input: AnalyzeMatchWithGeminiInput,
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
 ): Promise<{ htFtMatrix: HtFtMatrixSummary; aiAnalysis: HtFtAiAnalysis }> {
   const cacheKey = `HTFT::${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
+
+  // Poisson HT/FT matrix is ALWAYS the immutable numerical reference
+  const fixedHtFtMatrix: HtFtMatrixSummary =
+    input.baselineHtFtMatrix ??
+    calculateHtFtPoissonPrediction({
+      lambdaHomeFullTime:
+        input.baselinePoisson?.lambdaHome ?? Math.max(0.4, input.leagueAvgHomeGoals),
+      lambdaAwayFullTime:
+        input.baselinePoisson?.lambdaAway ?? Math.max(0.4, input.leagueAvgAwayGoals),
+      homeHalfTimeStats: input.home.halfTimeStats,
+      awayHalfTimeStats: input.away.halfTimeStats,
+      homeNameAr: input.home.team.nameAr,
+      awayNameAr: input.away.team.nameAr,
+    });
+
+  const homeHalfCount = input.home.halfTimeStats?.matchesWithHalfData ?? 0;
+  const awayHalfCount = input.away.halfTimeStats?.matchesWithHalfData ?? 0;
+  const minCompletedMatches = Math.min(
+    input.home.last5Matches.length,
+    input.away.last5Matches.length
+  );
+  const minHalfDataMatches = Math.min(homeHalfCount, awayHalfCount);
+
+  const groundedMatchPayload = {
+    competition: {
+      slug: input.league.slug,
+      nameAr: input.league.nameAr,
+      nameEn: input.league.nameEn,
+      countryAr: input.league.countryAr,
+      leagueAvgHomeGoalsPerMatch: input.leagueAvgHomeGoals,
+      leagueAvgAwayGoalsPerMatch: input.leagueAvgAwayGoals,
+    },
+    matchDate: input.matchDate ?? null,
+    homeTeam: summarizeTeamHalfFacts(input.home, 'home'),
+    awayTeam: summarizeTeamHalfFacts(input.away, 'away'),
+    headToHead: input.headToHead ?? null,
+    poissonReferenceFullTime: input.baselinePoisson
+      ? {
+          lambdaHome: input.baselinePoisson.lambdaHome,
+          lambdaAway: input.baselinePoisson.lambdaAway,
+          homeWinProbPct: input.baselinePoisson.homeWinProb,
+          drawProbPct: input.baselinePoisson.drawProb,
+          awayWinProbPct: input.baselinePoisson.awayWinProb,
+          over25ProbPct: input.baselinePoisson.over25Prob,
+          bttsYesProbPct: input.baselinePoisson.bttsYesProb,
+        }
+      : null,
+    poissonReferenceHtFtMatrix: fixedHtFtMatrix,
+    explicitMissingDataWarnings: input.warnings.map((w) => w.message),
+    verifiedHalfCoverage: {
+      homeMatchesCompleted: input.home.last5Matches.length,
+      awayMatchesCompleted: input.away.last5Matches.length,
+      homeMatchesWithHalfSplits: homeHalfCount,
+      awayMatchesWithHalfSplits: awayHalfCount,
+    },
+  };
+
+  const statsSignature = computeStatsSignature(groundedMatchPayload);
   const cached = htFtAiCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
+  if (cached && cached.expiresAt > Date.now() && cached.statsSignature === statsSignature) {
+    cacheHitsSavedCounter += 1;
     return cached.result;
   }
-  const existing = htFtAiInFlight.get(cacheKey);
+
+  const inFlightKey = `${cacheKey}::${statsSignature}`;
+  const existing = htFtAiInFlight.get(inFlightKey);
   if (existing) {
     return existing;
   }
@@ -1083,73 +2469,6 @@ export async function analyzeHtFtWithGeminiAI(
     aiAnalysis: HtFtAiAnalysis;
   }> => {
     try {
-      // 1. Pre-flight Gemini connection & secret validation before sending match analysis
-      const conn = await verifyGeminiConnection();
-      if (!conn.connected) {
-        throw new GeminiAnalystError(
-          conn.errorMessage || 'تعذر التحقق من الاتصال بمحرك Gemini API.',
-          conn.errorCode || 'UPSTREAM_ERROR'
-        );
-      }
-
-      const ai = getGeminiClient();
-
-      // 2. Poisson HT/FT matrix is ALWAYS the immutable numerical reference
-      const fixedHtFtMatrix: HtFtMatrixSummary =
-        input.baselineHtFtMatrix ??
-        calculateHtFtPoissonPrediction({
-          lambdaHomeFullTime:
-            input.baselinePoisson?.lambdaHome ?? Math.max(0.4, input.leagueAvgHomeGoals),
-          lambdaAwayFullTime:
-            input.baselinePoisson?.lambdaAway ?? Math.max(0.4, input.leagueAvgAwayGoals),
-          homeHalfTimeStats: input.home.halfTimeStats,
-          awayHalfTimeStats: input.away.halfTimeStats,
-          homeNameAr: input.home.team.nameAr,
-          awayNameAr: input.away.team.nameAr,
-        });
-
-      const homeHalfCount = input.home.halfTimeStats?.matchesWithHalfData ?? 0;
-      const awayHalfCount = input.away.halfTimeStats?.matchesWithHalfData ?? 0;
-      const minCompletedMatches = Math.min(
-        input.home.last5Matches.length,
-        input.away.last5Matches.length
-      );
-      const minHalfDataMatches = Math.min(homeHalfCount, awayHalfCount);
-
-      const groundedMatchPayload = {
-        competition: {
-          slug: input.league.slug,
-          nameAr: input.league.nameAr,
-          nameEn: input.league.nameEn,
-          countryAr: input.league.countryAr,
-          leagueAvgHomeGoalsPerMatch: input.leagueAvgHomeGoals,
-          leagueAvgAwayGoalsPerMatch: input.leagueAvgAwayGoals,
-        },
-        matchDate: input.matchDate ?? null,
-        homeTeam: summarizeTeamHalfFacts(input.home, 'home'),
-        awayTeam: summarizeTeamHalfFacts(input.away, 'away'),
-        headToHead: input.headToHead ?? null,
-        poissonReferenceFullTime: input.baselinePoisson
-          ? {
-              lambdaHome: input.baselinePoisson.lambdaHome,
-              lambdaAway: input.baselinePoisson.lambdaAway,
-              homeWinProbPct: input.baselinePoisson.homeWinProb,
-              drawProbPct: input.baselinePoisson.drawProb,
-              awayWinProbPct: input.baselinePoisson.awayWinProb,
-              over25ProbPct: input.baselinePoisson.over25Prob,
-              bttsYesProbPct: input.baselinePoisson.bttsYesProb,
-            }
-          : null,
-        poissonReferenceHtFtMatrix: fixedHtFtMatrix,
-        explicitMissingDataWarnings: input.warnings.map((w) => w.message),
-        verifiedHalfCoverage: {
-          homeMatchesCompleted: input.home.last5Matches.length,
-          awayMatchesCompleted: input.away.last5Matches.length,
-          homeMatchesWithHalfSplits: homeHalfCount,
-          awayMatchesWithHalfSplits: awayHalfCount,
-        },
-      };
-
       const systemInstruction = `أنت محلل كرة قدم إحصائي متخصص في سوق الشوط الأول والنتيجة النهائية (HT/FT).
 القواعد الصارمة:
 1. ستتلقى بيانات المباراة الحقيقية للفريقين (قوة الهجوم والدفاع، آخر 5-10 مباريات، تفصيل أهداف الشوط الأول والثاني، قوة الخصوم، الأرض/الخارج، الغيابات المؤكدة، وضغط المباريات) بالإضافة إلى النسب الرياضية المحسوبة عبر محرك بواسون الثنائي (poissonReferenceHtFtMatrix).
@@ -1164,13 +2483,19 @@ export async function analyzeHtFtWithGeminiAI(
    - إذا كانت البيانات كافية: اختر التركيبة الأقوى والمدعومة حسابياً دون مناقضة مصفوفة بواسون.
 7. أجب بالعربية الواضحة ووفق JSON المطلوب فقط دون ذكر أي كوط مراهنات.`;
 
-      const { data: aiOut, modelUsed } =
-        await callGeminiJsonWithRetry<HtFtCombinedGeminiOutput>(ai, {
-          systemInstruction,
-          contents: `فسّر بيانات الفريقين، سلوك الشوطين الأول والثاني، ومصفوفة احتمالات بواسون الـ9 التالية وقيّم الاختيار الأفضل في JSON:\n${JSON.stringify(groundedMatchPayload)}`,
-          responseSchema: HT_FT_COMBINED_SCHEMA,
-        });
+      const orchestrated = await callPrimaryGeminiOrFallbackGroq<HtFtCombinedGeminiOutput>({
+        callKind: 'htft',
+        matchCount: 1,
+        systemInstruction,
+        schemaContractInstruction: HT_FT_SCHEMA_CONTRACT_AR,
+        contents: `فسّر بيانات الفريقين، سلوك الشوطين الأول والثاني، ومصفوفة احتمالات بواسون الـ9 التالية وقيّم الاختيار الأفضل في JSON:\n${JSON.stringify(groundedMatchPayload)}`,
+        responseSchema: HT_FT_COMBINED_SCHEMA,
+        contextLabel: `htft:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
+        clientOverride: options?.clientOverride,
+        groqFetchOverride: options?.groqFetchOverride,
+      });
 
+      const aiOut = orchestrated.data;
       const rawConfidenceScore = Math.max(
         0,
         Math.min(
@@ -1230,7 +2555,9 @@ export async function analyzeHtFtWithGeminiAI(
           : 'احتمالات التركيبات متقاربة دون أفضلية إحصائية واضحة تدعم ترشيحاً واحداً مستقراً.';
 
       const aiAnalysis: HtFtAiAnalysis = {
-        modelName: modelUsed || GEMINI_MODEL,
+        provider: orchestrated.provider,
+        modelName: orchestrated.modelUsed,
+        fallbackReason: orchestrated.fallbackReason,
         generatedAt: new Date().toISOString(),
         stage1HalfAnalysis: {
           teamStrengthEvaluationAr: aiOut.teamStrengthEvaluationAr,
@@ -1272,10 +2599,20 @@ export async function analyzeHtFtWithGeminiAI(
       const result = { htFtMatrix: fixedHtFtMatrix, aiAnalysis };
       htFtAiCache.set(cacheKey, {
         expiresAt: Date.now() + AI_CACHE_TTL_MS,
+        statsSignature,
         result,
       });
       return result;
     } catch (err) {
+      if (err instanceof OrchestratedAiFailure) {
+        console.error('[AI HTFT] Both Gemini and Groq failed:', {
+          league: input.league.slug,
+          homeId: input.home.team.id,
+          awayId: input.away.team.id,
+          error: err.message,
+        });
+        throw new GeminiAnalystError(err.message, err.geminiError.code);
+      }
       console.error('[GeminiHTFT] Error analyzing HT/FT match:', {
         league: input.league.slug,
         homeId: input.home.team.id,
@@ -1286,11 +2623,11 @@ export async function analyzeHtFtWithGeminiAI(
     }
   })();
 
-  htFtAiInFlight.set(cacheKey, job);
+  htFtAiInFlight.set(inFlightKey, job);
   try {
     return await job;
   } finally {
-    htFtAiInFlight.delete(cacheKey);
+    htFtAiInFlight.delete(inFlightKey);
   }
 }
 

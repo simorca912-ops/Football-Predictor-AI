@@ -624,6 +624,8 @@ export function buildBettingSlipReport(params: {
       dataConfidenceScore: effectiveConfidenceScore,
       dataConfidenceLabel: effectiveConfidenceLabel,
       aiPowered: Boolean(aiAnalysis),
+      aiProvider: aiAnalysis ? (aiAnalysis.provider ?? 'gemini') : 'poisson',
+      aiModelName: aiAnalysis ? aiAnalysis.modelName : null,
       shortExplanationAr:
         aiAnalysis?.stage2Decision.shortExplanationAr ||
         buildShortSlipExplanationAr(chosen.marketKey, prediction),
@@ -657,9 +659,20 @@ export function buildBettingSlipReport(params: {
 
   const excludedCount = evaluatedMatches.length - qualified.length;
 
+  const hasGeminiUsed = selections.some((s) => s.aiPowered && s.aiProvider !== 'groq');
+  const hasGroqUsed = selections.some((s) => s.aiPowered && s.aiProvider === 'groq');
+  const slipAiLabel =
+    hasGeminiUsed && hasGroqUsed
+      ? 'Gemini / Groq AI + Poisson'
+      : hasGroqUsed
+        ? 'Groq AI الاحتياطي + Poisson'
+        : 'Gemini AI + Poisson';
+
   let statusMessage: string;
   if (selections.length === SLIP_TARGET_COUNT) {
-    statusMessage = `اكتملت ورقة الرهانات الذكية بـ 6 اختيارات من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`;
+    statusMessage = hasAnyAiAnalyzedMatch
+      ? `اكتملت ورقة الرهانات الذكية (${slipAiLabel}) بـ 6 اختيارات من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`
+      : `اكتملت ورقة الرهانات الرياضية (نموذج Poisson فقط) بـ 6 اختيارات من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`;
   } else if (selections.length > 0) {
     statusMessage = `الورقة غير مكتملة: تأهلت ${selections.length} مباريات قوية فقط من أصل ${evaluatedMatches.length} مباراة مفحوصة بتاريخ ${date}، ولم يتم فرض اختيارات ضعيفة لإكمال 6 رهانات.`;
   } else {

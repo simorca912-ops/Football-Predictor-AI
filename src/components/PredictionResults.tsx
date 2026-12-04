@@ -1201,8 +1201,8 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
         )}
       </section>
 
-      {/* Best Bet AI Section */}
-      <BestBetSection bestBet={bestBet} />
+      {/* Best Bet Section */}
+      <BestBetSection bestBet={bestBet} hasAiAnalysis={Boolean(aiAnalysis)} />
 
       {/* Probability & Odds-Independence Validation Section */}
       <ProbabilityValidationSection validation={probabilityValidation} />

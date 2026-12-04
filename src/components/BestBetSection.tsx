@@ -13,6 +13,7 @@ import type { BestBetAnalysis, BestBetSupportTier } from '../shared/types.ts';
 
 interface BestBetSectionProps {
   bestBet: BestBetAnalysis;
+  hasAiAnalysis?: boolean;
 }
 
 function tierStyle(tier: BestBetSupportTier): { text: string; box: string } {
@@ -41,7 +42,7 @@ function tierStyle(tier: BestBetSupportTier): { text: string; box: string } {
   }
 }
 
-export function BestBetSection({ bestBet }: BestBetSectionProps) {
+export function BestBetSection({ bestBet, hasAiAnalysis = false }: BestBetSectionProps) {
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   const style = bestBet.haltedByValidation
     ? { text: 'text-red-300', box: 'bg-red-950/35 border-red-500/45' }
@@ -57,7 +58,9 @@ export function BestBetSection({ bestBet }: BestBetSectionProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span className="font-semibold text-emerald-400">Best Bet AI</span>
+            <span className="font-semibold text-emerald-400">
+              {hasAiAnalysis ? 'Best Bet (Gemini AI + Poisson)' : 'Best Bet (نموذج Poisson الرياضي)'}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{bestBet.matchTitle}</span>
             <span aria-hidden="true">·</span>

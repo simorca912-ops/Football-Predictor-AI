@@ -224,6 +224,25 @@ export function BettingSlipPage({
               </span>
             </div>
 
+            {report.aiStatus && report.aiStatus.available && report.aiStatus.provider === 'groq' && (
+              <div
+                role="status"
+                className="bg-sky-950/25 border border-sky-700/50 rounded-xl px-3.5 py-2.5 text-xs text-sky-200 flex items-start gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">
+                    تم التحويل تلقائياً إلى محرك Groq الاحتياطي ({report.aiStatus.modelName || 'Groq AI'})
+                  </p>
+                  {report.aiStatus.fallbackReason && (
+                    <p className="text-[11px] text-sky-200/80 mt-0.5">
+                      سبب التحويل: {report.aiStatus.fallbackReason}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {report.aiStatus && !report.aiStatus.available && (
               <div
                 role="status"
@@ -232,14 +251,102 @@ export function BettingSlipPage({
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    التحليل النصي عبر Gemini غير متاح حالياً — تم توليد الورقة عبر محرك Poisson الرياضي
+                    تحذير: تعذر التحليل عبر Gemini وGroq — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
                   </p>
                   {report.aiStatus.errorMessage && (
                     <p className="text-[11px] text-amber-200/80 mt-0.5">
-                      {report.aiStatus.errorMessage}
+                      سبب التعذر ({report.aiStatus.errorCode || 'ERROR'}): {report.aiStatus.errorMessage}
                     </p>
                   )}
                 </div>
+              </div>
+            )}
+
+            {report.geminiUsage && (
+              <div className="bg-[#090D16] border border-slate-800 rounded-xl px-3.5 py-3 text-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-200">
+                    سجل المحركات واستهلاك الطلبات لهذه الورقة
+                  </span>
+                  <span
+                    className={`font-num font-semibold ${
+                      report.geminiUsage.callOutcome === 'success' ||
+                      report.geminiUsage.callOutcome === 'cached_only'
+                        ? 'text-emerald-400'
+                        : report.geminiUsage.callOutcome === 'not_needed'
+                          ? 'text-slate-400'
+                          : 'text-amber-300'
+                    }`}
+                  >
+                    {report.geminiUsage.callOutcome === 'success'
+                      ? report.geminiUsage.aiProviderUsed === 'groq'
+                        ? 'نجح عبر Groq الاحتياطي (طلب جماعي واحد)'
+                        : 'طلب Gemini جماعي واحد ناجح'
+                      : report.geminiUsage.callOutcome === 'cached_only'
+                        ? 'مسترجع من الذاكرة المؤقتة (0 طلب)'
+                        : report.geminiUsage.callOutcome === 'skipped_daily_quota'
+                          ? 'توقّف وقائي (حد 429 اليومي)'
+                          : report.geminiUsage.callOutcome === 'failed'
+                            ? 'فشل المحركان (اعتماد Poisson فقط)'
+                            : 'لم يلزم إرسال طلب'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">المحرك المستخدم</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.aiProviderUsed === 'groq'
+                        ? 'Groq (احتياطي)'
+                        : report.geminiUsage.aiProviderUsed === 'gemini'
+                          ? 'Gemini (أساسي)'
+                          : report.geminiUsage.aiProviderUsed === 'cache'
+                            ? 'الكاش المحفوظ'
+                            : 'Poisson فقط'}
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">طلبات Gemini (الورقة)</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.geminiApiCallsMade}
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">طلبات Groq (الورقة)</span>
+                    <span className="font-num font-bold text-sky-300">
+                      {report.geminiUsage.groqApiCallsMade ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">مباريات الكاش / الدفعة</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.cacheHitsCount} كاش · {report.geminiUsage.sentInBatchCount} دفعة
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">جلسة Gemini / Groq</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.sessionStats.totalApiCalls} G ·{' '}
+                      {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">إجمالي وفورات الكاش</span>
+                    <span className="font-num font-bold text-emerald-400">
+                      {report.geminiUsage.sessionStats.cacheHitsSaved}
+                    </span>
+                  </div>
+                </div>
+
+                {report.geminiUsage.fallbackReason && (
+                  <p className="text-[11px] text-sky-300/90 leading-relaxed">
+                    سبب التحويل من Gemini إلى Groq: {report.geminiUsage.fallbackReason}
+                  </p>
+                )}
+
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  {report.geminiUsage.callMessage}
+                </p>
               </div>
             )}
 
@@ -313,7 +420,13 @@ export function BettingSlipPage({
 
                     {/* Selected Market + Model Probability */}
                     <div className="bg-[#090D16] border border-emerald-500/35 rounded-xl px-3.5 py-2.5 text-left shrink-0 space-y-0.5">
-                      <p className="text-[11px] text-slate-400">التوقع</p>
+                      <p className="text-[11px] text-slate-400">
+                        {sel.aiPowered
+                          ? sel.aiProvider === 'groq'
+                            ? 'توقع Groq الاحتياطي + Poisson'
+                            : 'توقع Gemini AI + Poisson'
+                          : 'توقع نموذج Poisson فقط'}
+                      </p>
                       <p className="text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap">
                         {sel.marketLabelAr}
                       </p>

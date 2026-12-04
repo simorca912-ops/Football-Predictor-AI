@@ -95,7 +95,11 @@ export function BettingAnalysisPage({
   return (
     <div className="space-y-4">
       <section
-        aria-label="النتيجة النهائية للتحليل الذكي"
+        aria-label={
+          aiAnalysis
+            ? 'النتيجة النهائية للتحليل الذكي'
+            : 'النتيجة النهائية لنموذج Poisson الرياضي'
+        }
         className="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5"
       >
         {/* Match & Teams Summary + Separate Data Confidence */}
@@ -124,7 +128,26 @@ export function BettingAnalysisPage({
           </div>
         </div>
 
-        {data.aiStatus && !data.aiStatus.available && (
+        {aiAnalysis && aiAnalysis.provider === 'groq' && (
+          <div
+            role="status"
+            className="bg-sky-950/25 border border-sky-700/50 rounded-xl px-4 py-3 text-xs text-sky-200 flex items-start gap-2.5"
+          >
+            <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">
+                تم التحليل عبر محرك Groq الاحتياطي ({aiAnalysis.modelName}) مع الحفاظ على حسابات Poisson
+              </p>
+              {aiAnalysis.fallbackReason && (
+                <p className="text-[11px] text-sky-200/80 mt-0.5">
+                  سبب التحويل: {aiAnalysis.fallbackReason}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(data.aiStatus && !data.aiStatus.available) || !aiAnalysis ? (
           <div
             role="status"
             className="bg-amber-950/25 border border-amber-700/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5"
@@ -132,16 +155,18 @@ export function BettingAnalysisPage({
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">
-                التحليل النصي عبر Gemini غير متاح حالياً — يعرض النظام حسابات محرك Poisson والبيانات الحقيقية كاملة
+                تحذير: تعذر التحليل عبر Gemini وGroq — تم إنشاء هذا التوقع باستخدام نموذج Poisson الرياضي فقط (بدون تحليل الذكاء الاصطناعي)
               </p>
-              {data.aiStatus.errorMessage && (
-                <p className="text-[11px] text-amber-200/80 mt-0.5">{data.aiStatus.errorMessage}</p>
+              {data.aiStatus?.errorMessage && (
+                <p className="text-[11px] text-amber-200/80 mt-0.5">
+                  سبب التعذر ({data.aiStatus.errorCode || 'ERROR'}): {data.aiStatus.errorMessage}
+                </p>
               )}
             </div>
           </div>
-        )}
+        ) : null}
 
-        {/* 1. AI-Selected Betting Market & Short Explanation */}
+        {/* 1. Selected Betting Market & Short Explanation */}
         {!hasRecommendation || !selectedMarketLabel || estimatedProbPct === null ? (
           <div className="bg-[#090D16] border border-amber-500/40 rounded-xl p-5 space-y-2.5">
             <div className="flex items-start gap-3">
@@ -160,7 +185,13 @@ export function BettingAnalysisPage({
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                   <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>سوق الرهان المختار (الذكاء الاصطناعي)</span>
+                  <span>
+                    {aiAnalysis
+                      ? aiAnalysis.provider === 'groq'
+                        ? 'سوق الرهان المختار (تحليل Groq الاحتياطي + Poisson)'
+                        : 'سوق الرهان المختار (تحليل Gemini AI + Poisson)'
+                      : 'سوق الرهان المختار (نموذج Poisson الرياضي فقط)'}
+                  </span>
                 </p>
                 <p className="text-xl sm:text-2xl font-bold text-slate-50">
                   {selectedMarketLabel}

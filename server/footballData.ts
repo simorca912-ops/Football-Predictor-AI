@@ -51,10 +51,11 @@ import {
   type BettingSlipEvaluatedInput,
 } from '../src/shared/bettingSlip.ts';
 import {
+  analyzeBettingSlipBatchWithGeminiAI,
   analyzeHtFtWithGeminiAI,
   analyzeMatchWithGeminiAI,
   GeminiAnalystError,
-  verifyGeminiConnection,
+  getGeminiUsageSnapshot,
 } from './geminiAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
@@ -2563,12 +2564,25 @@ export async function analyzeMatchPrediction(
         warnings,
         eventId: upcomingMatchId,
         matchDate: upcomingMatchDate,
+        baselinePoisson: poisson,
       });
       poisson = aiAnalysis.aiPoisson;
-      aiStatus = { available: true, errorMessage: null };
-      sourcesUsed.unshift(`Gemini Football Analyst (${aiAnalysis.modelName})`);
+      const usedProvider = aiAnalysis.provider ?? 'gemini';
+      aiStatus = {
+        available: true,
+        provider: usedProvider,
+        modelName: aiAnalysis.modelName,
+        fallbackOccurred: usedProvider === 'groq',
+        fallbackReason: aiAnalysis.fallbackReason ?? null,
+        errorMessage: null,
+      };
+      const analystSourceTitle =
+        usedProvider === 'groq'
+          ? `Groq Fallback Football Analyst (${aiAnalysis.modelName})`
+          : `Gemini Football Analyst (${aiAnalysis.modelName})`;
+      sourcesUsed.unshift(analystSourceTitle);
       sourceRecords.unshift({
-        name: `Gemini AI Analyst (${aiAnalysis.modelName})`,
+        name: analystSourceTitle,
         scope: 'التحليل الكروي وتقدير الأهداف المتوقعة وتقييم الأسواق الثلاثة',
         status: 'بيانات مسترجعة',
         updatedAt: aiAnalysis.generatedAt,
@@ -2578,10 +2592,10 @@ export async function analyzeMatchPrediction(
         err instanceof GeminiAnalystError
           ? err
           : new GeminiAnalystError(
-              err instanceof Error ? err.message : 'تعذر الاتصال بمحرك Gemini AI',
+              err instanceof Error ? err.message : 'تعذر الاتصال بمحرك الذكاء الاصطناعي',
               'UPSTREAM_ERROR'
             );
-      console.error('[Match Analysis Service] Gemini AI unavailable (returning verified Poisson analysis + aiStatus):', {
+      console.error('[Match Analysis Service] AI engines unavailable (returning verified Poisson analysis + aiStatus):', {
         slug,
         homeId,
         awayId,
@@ -2591,13 +2605,16 @@ export async function analyzeMatchPrediction(
       });
       aiStatus = {
         available: false,
+        provider: 'poisson',
+        modelName: null,
+        fallbackOccurred: true,
         errorCode: geminiErr.code,
         errorMessage: geminiErr.message,
       };
       warnings.unshift({
         code: 'GEMINI_AI_UNAVAILABLE',
-        title: 'التحليل النصي عبر Gemini غير متاح حالياً',
-        message: `${geminiErr.message} تم عرض التوقع الرياضي الكامل عبر محرك Poisson وإحصائيات الفريقين الحقيقية.`,
+        title: 'تم استخدام نموذج Poisson الرياضي فقط (تعذر التحليل عبر Gemini وGroq)',
+        message: `${geminiErr.message} تم حساب وعرض التوقعات بالاعتماد على محرك Poisson الرياضي وإحصائيات الفريقين الحقيقية دون تدخل الذكاء الاصطناعي.`,
         severity: 'warning',
       });
     }
@@ -2621,7 +2638,7 @@ export async function analyzeMatchPrediction(
   if (probabilityValidation.haltBestBet && probabilityValidation.haltReason) {
     warnings.push({
       code: 'VALIDATION_HALT',
-      title: 'تم إيقاف ترشيح Best Bet AI احترازياً',
+      title: aiAnalysis ? 'تم إيقاف ترشيح Best Bet AI احترازياً' : 'تم إيقاف ترشيح Best Bet (Poisson) احترازياً',
       message: probabilityValidation.haltReason,
       severity: 'warning',
     });
@@ -3613,7 +3630,15 @@ export async function generateBettingSlipReport(
   if (!bypassCache) {
     const cached = bettingSlipCache.get(cleanDate);
     if (cached && cached.expiresAt > Date.now()) {
-      return cached.report;
+      return {
+        ...cached.report,
+        geminiUsage: cached.report.geminiUsage
+          ? {
+              ...cached.report.geminiUsage,
+              sessionStats: getGeminiUsageSnapshot(),
+            }
+          : undefined,
+      };
     }
     const existing = bettingSlipInFlight.get(cleanDate);
     if (existing) {
@@ -3622,24 +3647,6 @@ export async function generateBettingSlipReport(
   }
 
   const job = (async (): Promise<BettingSlipReport> => {
-    const geminiConn = await verifyGeminiConnection();
-    let aiStatus: HtFtAiStatus = geminiConn.connected
-      ? { available: true, errorMessage: null }
-      : {
-          available: false,
-          errorCode: geminiConn.errorCode,
-          errorMessage:
-            geminiConn.errorMessage || 'تعذر التحقق من الاتصال بمحرك Gemini API.',
-        };
-
-    if (!geminiConn.connected) {
-      console.warn('[BettingSlip Service] Gemini AI unavailable (falling back to verified Poisson betting slip):', {
-        date: cleanDate,
-        errorCode: geminiConn.errorCode,
-        errorMessage: geminiConn.errorMessage,
-      });
-    }
-
     const dailyData = await getDailyMatchesByDate(cleanDate);
 
     const seenEventIds = new Set<string>();
@@ -3701,7 +3708,7 @@ export async function generateBettingSlipReport(
     );
     await Promise.all(rawWorkers);
 
-    // Pre-screen matches that can pass hard data requirements before invoking Gemini 2-stage analysis
+    // Pre-screen matches that can pass hard data requirements before sending ONE single Batch Prompt to Gemini
     const candidatePool: Array<{
       item: BettingSlipEvaluatedInput;
       preScore: number;
@@ -3760,113 +3767,120 @@ export async function generateBettingSlipReport(
       ...candidatePool.map((c) => c.item),
     ];
     let requireAiForSlip = false;
+    let aiStatus: HtFtAiStatus = { available: true, provider: 'gemini', errorMessage: null };
+    let geminiUsage: BettingSlipReport['geminiUsage'] = {
+      totalCandidateMatches: 0,
+      cacheHitsCount: 0,
+      sentInBatchCount: 0,
+      geminiApiCallsMade: 0,
+      groqApiCallsMade: 0,
+      aiProviderUsed: 'poisson',
+      modelUsed: null,
+      fallbackOccurred: false,
+      fallbackReason: null,
+      callOutcome: 'not_needed',
+      callMessage: 'لا توجد مباريات مرشحة مؤهلة لإرسالها إلى محرك التحليل الذكي.',
+      sessionStats: getGeminiUsageSnapshot(),
+    };
 
-    if (geminiConn.connected && candidatePool.length > 0) {
-      // Run authentic 2-stage Gemini AI analysis on top candidate matches
+    if (candidatePool.length > 0) {
       const AI_CANDIDATE_LIMIT = 8;
       const aiTargets = candidatePool.slice(0, AI_CANDIDATE_LIMIT).map((c) => c.item);
       const overflowPool = candidatePool.slice(AI_CANDIDATE_LIMIT).map((c) => c.item);
-
       const aiEvaluated: BettingSlipEvaluatedInput[] = [...nonCandidatePool, ...overflowPool];
-      const aiErrors: GeminiAnalystError[] = [];
+
+      const batchInputs = aiTargets.map(({ match, prediction }) => ({
+        league: prediction.league,
+        home: prediction.home,
+        away: prediction.away,
+        headToHead: prediction.headToHead,
+        leagueAvgHomeGoals: prediction.poisson.leagueAvgHomeGoals,
+        leagueAvgAwayGoals: prediction.poisson.leagueAvgAwayGoals,
+        usedLeagueBaselineFallback: prediction.poisson.usedLeagueBaselineFallback,
+        warnings: prediction.warnings,
+        eventId: match.eventId,
+        matchDate: match.date,
+        baselinePoisson: prediction.poisson,
+      }));
+
+      const batchResult = await analyzeBettingSlipBatchWithGeminiAI(batchInputs);
+      geminiUsage = batchResult.usage;
+
+      const backtestRecords = loadBacktestStore().records;
+      const historicalStats = computeHistoricalMarketStats(backtestRecords);
       let aiSuccessCount = 0;
-      const AI_CONCURRENCY = 3;
-      let aiCursor = 0;
 
-      const aiWorker = async () => {
-        while (true) {
-          if (
-            aiErrors.some((e) => e.code === 'MISSING_API_KEY' || e.code === 'INVALID_API_KEY') ||
-            (aiSuccessCount === 0 && aiErrors.length >= 2)
-          ) {
-            break;
-          }
-          const idx = aiCursor++;
-          if (idx >= aiTargets.length) break;
-          const item = aiTargets[idx];
-          const { match, prediction } = item;
-          try {
-            const aiReport = await runWithTimeout(
-              analyzeMatchWithGeminiAI({
-                league: prediction.league,
-                home: prediction.home,
-                away: prediction.away,
-                headToHead: prediction.headToHead,
-                leagueAvgHomeGoals: prediction.poisson.leagueAvgHomeGoals,
-                leagueAvgAwayGoals: prediction.poisson.leagueAvgAwayGoals,
-                usedLeagueBaselineFallback: prediction.poisson.usedLeagueBaselineFallback,
-                warnings: prediction.warnings,
-                eventId: match.eventId,
-                matchDate: match.date,
-              }),
-              25000,
-              `AI:${match.homeTeamNameEn} vs ${match.awayTeamNameEn}`
-            );
-
-            const updatedBestBet = analyzeBestBet({
-              leagueNameAr: prediction.league.nameAr,
-              home: prediction.home,
-              away: prediction.away,
-              poisson: aiReport.aiPoisson,
-              baselinePoisson: prediction.recalculation.baselinePoisson,
-              absenceAdjustmentApplied: prediction.recalculation.recalculated,
-              dataQuality: prediction.dataQuality,
-              uncertainKeyPlayerScenarios: prediction.uncertainKeyPlayerScenarios,
-              historicalMarketStats: computeHistoricalMarketStats(loadBacktestStore().records),
-              generatedAt: prediction.generatedAt,
-            });
-
-            aiEvaluated.push({
-              match,
-              prediction: {
-                ...prediction,
-                poisson: aiReport.aiPoisson,
-                bestBet: updatedBestBet.bestBet,
-                probabilityValidation: updatedBestBet.probabilityValidation,
-                aiAnalysis: aiReport,
-              },
-            });
-            aiSuccessCount++;
-          } catch (err) {
-            const wrapped =
-              err instanceof GeminiAnalystError
-                ? err
-                : new GeminiAnalystError(
-                    err instanceof Error ? err.message : String(err),
-                    'UPSTREAM_ERROR'
-                  );
-            aiErrors.push(wrapped);
-            console.error('[BettingSlip Service] Gemini AI error on candidate match:', {
-              eventId: match.eventId,
-              match: `${match.homeTeamNameEn} vs ${match.awayTeamNameEn}`,
-              code: wrapped.code,
-              message: wrapped.message,
-            });
-          }
+      for (const item of aiTargets) {
+        const { match, prediction } = item;
+        const aiReport = batchResult.reportsByEventId.get(String(match.eventId));
+        if (!aiReport) {
+          aiEvaluated.push(item);
+          continue;
         }
-      };
 
-      const aiWorkers = Array.from(
-        { length: Math.min(AI_CONCURRENCY, Math.max(1, aiTargets.length)) },
-        () => aiWorker()
-      );
-      await Promise.all(aiWorkers);
+        const updatedBestBet = analyzeBestBet({
+          leagueNameAr: prediction.league.nameAr,
+          home: prediction.home,
+          away: prediction.away,
+          poisson: aiReport.aiPoisson,
+          baselinePoisson: prediction.recalculation.baselinePoisson,
+          absenceAdjustmentApplied: prediction.recalculation.recalculated,
+          dataQuality: prediction.dataQuality,
+          uncertainKeyPlayerScenarios: prediction.uncertainKeyPlayerScenarios,
+          historicalMarketStats: historicalStats,
+          generatedAt: prediction.generatedAt,
+        });
+
+        aiEvaluated.push({
+          match,
+          prediction: {
+            ...prediction,
+            poisson: aiReport.aiPoisson,
+            bestBet: updatedBestBet.bestBet,
+            probabilityValidation: updatedBestBet.probabilityValidation,
+            aiAnalysis: aiReport,
+          },
+        });
+        aiSuccessCount += 1;
+      }
 
       if (aiSuccessCount > 0) {
         evaluatedMatches = aiEvaluated;
         requireAiForSlip = true;
-      } else if (aiErrors.length > 0) {
-        const firstErr = aiErrors[0];
-        console.warn('[BettingSlip Service] All Gemini AI candidate calls failed (using verified Poisson slip):', {
-          date: cleanDate,
-          code: firstErr.code,
-          message: firstErr.message,
-        });
+        const resolvedProvider =
+          geminiUsage.aiProviderUsed === 'groq'
+            ? 'groq'
+            : aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
+              ? 'groq'
+              : 'gemini';
+        aiStatus = {
+          available: true,
+          provider: resolvedProvider,
+          modelName: geminiUsage.modelUsed ?? null,
+          fallbackOccurred: Boolean(geminiUsage.fallbackOccurred),
+          fallbackReason: geminiUsage.fallbackReason ?? null,
+          errorMessage: null,
+        };
+      } else {
+        requireAiForSlip = false;
         aiStatus = {
           available: false,
-          errorCode: firstErr.code,
-          errorMessage: firstErr.message,
+          provider: 'poisson',
+          modelName: null,
+          fallbackOccurred: Boolean(geminiUsage.fallbackOccurred),
+          fallbackReason: geminiUsage.fallbackReason ?? null,
+          errorCode: batchResult.errorCode || 'UPSTREAM_ERROR',
+          errorMessage:
+            batchResult.errorMessage ||
+            'تعذر الحصول على تحليل Gemini أو Groq للطلب الجماعي؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
         };
+        console.warn('[BettingSlip Service] Batch AI engines unavailable (using verified Poisson slip):', {
+          date: cleanDate,
+          errorCode: aiStatus.errorCode,
+          errorMessage: aiStatus.errorMessage,
+          geminiApiCallsMade: geminiUsage.geminiApiCallsMade,
+          groqApiCallsMade: geminiUsage.groqApiCallsMade ?? 0,
+        });
       }
     }
 
@@ -3880,6 +3894,7 @@ export async function generateBettingSlipReport(
       requireAi: requireAiForSlip,
     });
     report.aiStatus = aiStatus;
+    report.geminiUsage = geminiUsage;
 
     bettingSlipCache.set(cleanDate, {
       expiresAt: Date.now() + CACHE_TTL_MS,
@@ -4006,7 +4021,20 @@ export async function analyzeMatchHtFtPrediction(
     });
     finalMatrix = baselineHtFtMatrix;
     aiAnalysis = aiResult.aiAnalysis;
-    sourcesUsed.unshift(`Gemini HT/FT Analyst (${aiResult.aiAnalysis.modelName})`);
+    const usedHtFtProvider = aiResult.aiAnalysis.provider ?? 'gemini';
+    aiStatus = {
+      available: true,
+      provider: usedHtFtProvider,
+      modelName: aiResult.aiAnalysis.modelName,
+      fallbackOccurred: usedHtFtProvider === 'groq',
+      fallbackReason: aiResult.aiAnalysis.fallbackReason ?? null,
+      errorMessage: null,
+    };
+    sourcesUsed.unshift(
+      usedHtFtProvider === 'groq'
+        ? `Groq Fallback HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
+        : `Gemini HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
+    );
   } catch (err) {
     const geminiErr =
       err instanceof GeminiAnalystError
@@ -4015,7 +4043,7 @@ export async function analyzeMatchHtFtPrediction(
             err instanceof Error ? err.message : 'خطأ غير متوقع في نموذج التحليل الذكي',
             'UPSTREAM_ERROR'
           );
-    console.error('[HT/FT Service] Gemini AI error (returning verified two-half Poisson matrix with explicit aiStatus):', {
+    console.error('[HT/FT Service] AI engines unavailable (returning verified two-half Poisson matrix with explicit aiStatus):', {
       slug,
       homeTeamId,
       awayTeamId,
@@ -4024,6 +4052,9 @@ export async function analyzeMatchHtFtPrediction(
     });
     aiStatus = {
       available: false,
+      provider: 'poisson',
+      modelName: null,
+      fallbackOccurred: true,
       errorCode: geminiErr.code,
       errorMessage: geminiErr.message,
     };

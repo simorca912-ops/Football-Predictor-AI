@@ -542,7 +542,24 @@ export function HtFtPredictionPage({
       {/* Results View */}
       {result && !analyzing && (
         <div className="space-y-5">
-          {/* Transparent Gemini AI Error Alert (never hidden when AI fails/key missing) */}
+          {result.aiStatus && result.aiStatus.available && result.aiStatus.provider === 'groq' && (
+            <section
+              role="status"
+              className="bg-sky-950/25 border border-sky-700/60 rounded-2xl p-4 flex items-start gap-2.5 text-xs text-sky-200"
+            >
+              <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-bold text-sky-300">
+                  تم تفسير مصفوفة HT/FT عبر محرك Groq الاحتياطي ({result.aiStatus.modelName || 'Groq AI'})
+                </p>
+                {result.aiStatus.fallbackReason && (
+                  <p className="text-sky-100/85 mt-0.5">{result.aiStatus.fallbackReason}</p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Transparent AI Error Alert (never hidden when both Gemini and Groq fail) */}
           {result.aiStatus && !result.aiStatus.available && result.aiStatus.errorMessage && (
             <section
               role="alert"
@@ -555,7 +572,7 @@ export function HtFtPredictionPage({
                 </p>
                 <p className="text-red-100/85 mt-0.5">{result.aiStatus.errorMessage}</p>
                 <p className="text-slate-300 mt-1">
-                  تم عرض مصفوفة احتمالات الشوط الأول والنتيجة النهائية المحسوبة مباشرةً عبر محرك بواسون الثنائي من إحصاءات الأشواط الحقيقية للفريقين.
+                  تحذير: تعذر التحليل عبر Gemini وGroq — تم عرض مصفوفة احتمالات الشوط الأول والنتيجة النهائية باستخدام نموذج Poisson الرياضي فقط من إحصاءات الأشواط الحقيقية للفريقين.
                 </p>
               </div>
             </section>
@@ -828,10 +845,11 @@ export function HtFtPredictionPage({
               </div>
             </div>
 
-            {/* AI Tactical Analysis of Both Halves (when AI succeeded) */}
             <div className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
               <h3 className="text-base font-bold text-slate-50">
-                قراءة الذكاء الاصطناعي لسلوك الشوطين
+                {result.aiAnalysis
+                  ? 'قراءة الذكاء الاصطناعي لسلوك الشوطين'
+                  : 'حالة التحليل النصي (تم الحساب عبر Poisson فقط)'}
               </h3>
               {result.aiAnalysis ? (
                 <div className="space-y-2.5 text-slate-300 leading-relaxed">
@@ -872,7 +890,7 @@ export function HtFtPredictionPage({
                 </div>
               ) : (
                 <div className="bg-[#090D16] border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed space-y-1.5">
-                  <p className="font-bold text-amber-300">التعليل النصي عبر Gemini غير متاح حالياً</p>
+                  <p className="font-bold text-amber-300">التعليل النصي عبر Gemini وGroq غير متاح حالياً</p>
                   <p className="text-slate-400">
                     تم احتساب جميع قيم λ للشوط الأول والثاني ومصفوفة التركيبات الـ9 رياضياً بالاعتماد على محرك بواسون وإحصاءات الأشواط الحقيقية للفريقين دون أي نسب ثابتة أو تقدير وهمي.
                   </p>

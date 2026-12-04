@@ -1037,8 +1037,12 @@ export interface AiMarketEvaluation {
   aiSupportNote: string;
 }
 
+export type AiProvider = 'gemini' | 'groq';
+
 export interface AiBettingAnalysisReport {
+  provider?: AiProvider;
   modelName: string;
+  fallbackReason?: string | null;
   generatedAt: string;
   stage1RawAnalysis: {
     homeAttackEvaluation: string;
@@ -1286,6 +1290,8 @@ export interface BettingSlipSelection {
   dataConfidenceScore?: number;
   dataConfidenceLabel?: 'عالية' | 'متوسطة' | 'محدودة';
   aiPowered?: boolean;
+  aiProvider?: AiProvider | 'poisson';
+  aiModelName?: string | null;
   shortExplanationAr: string;
   rawDailyMatch: DailyMatchItem;
 }
@@ -1311,6 +1317,21 @@ export interface BettingSlipMatchDiagnostic {
   selectionReason: string;
 }
 
+export interface BettingSlipGeminiUsage {
+  totalCandidateMatches: number;
+  cacheHitsCount: number;
+  sentInBatchCount: number;
+  geminiApiCallsMade: number;
+  groqApiCallsMade?: number;
+  aiProviderUsed?: 'gemini' | 'groq' | 'cache' | 'poisson';
+  modelUsed?: string | null;
+  fallbackOccurred?: boolean;
+  fallbackReason?: string | null;
+  callOutcome: 'success' | 'cached_only' | 'failed' | 'skipped_daily_quota' | 'not_needed';
+  callMessage: string;
+  sessionStats: GeminiUsageSnapshot;
+}
+
 export interface BettingSlipReport {
   date: string;
   totalMatchesFound: number;
@@ -1325,6 +1346,7 @@ export interface BettingSlipReport {
   exclusionReasonsSummary: Array<{ reason: string; count: number }>;
   methodologyNote: string;
   aiStatus?: HtFtAiStatus;
+  geminiUsage?: BettingSlipGeminiUsage;
   generatedAt: string;
   internalDiagnostics: BettingSlipMatchDiagnostic[];
 }
@@ -1372,7 +1394,9 @@ export interface HtFtMatrixSummary {
 }
 
 export interface HtFtAiAnalysis {
+  provider?: AiProvider;
   modelName: string;
+  fallbackReason?: string | null;
   generatedAt: string;
   stage1HalfAnalysis: {
     teamStrengthEvaluationAr?: string;
@@ -1427,8 +1451,87 @@ export interface HtFtTeamSnapshot {
 
 export interface HtFtAiStatus {
   available: boolean;
+  provider?: AiProvider | 'poisson';
+  modelName?: string | null;
+  fallbackOccurred?: boolean;
+  fallbackReason?: string | null;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
   errorMessage: string | null;
+}
+
+export type GeminiCallKind =
+  | 'batch_slip'
+  | 'single_stage1'
+  | 'single_stage2'
+  | 'htft'
+  | 'connection_ping';
+
+export interface GeminiCallLogEntry {
+  id: string;
+  timestamp: string;
+  provider?: AiProvider;
+  kind: GeminiCallKind;
+  context: string;
+  matchCount: number;
+  model: string;
+  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | null;
+  outcome: 'success' | 'failed' | 'skipped_daily_quota';
+  httpStatus: number | null;
+  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
+  errorMessage: string | null;
+  fallbackReason?: string | null;
+  latencyMs: number;
+  cacheHitsSaved?: number;
+}
+
+export interface GeminiUsageSnapshot {
+  totalApiCalls: number;
+  successfulCalls: number;
+  failedCalls: number;
+  skippedDueToDailyQuota: number;
+  cacheHitsSaved: number;
+  dailyQuotaBlocked: boolean;
+  dailyQuotaBlockedUntil: string | null;
+  dailyQuotaErrorMessage: string | null;
+  groqConfigured?: boolean;
+  groqModel?: string;
+  groqTotalApiCalls?: number;
+  groqSuccessfulCalls?: number;
+  groqFailedCalls?: number;
+  groqSkippedDueToQuota?: number;
+  groqQuotaBlocked?: boolean;
+  groqQuotaBlockedUntil?: string | null;
+  groqQuotaErrorMessage?: string | null;
+  groqFallbackCount?: number;
+  lastFallbackReason?: string | null;
+  recentCalls: GeminiCallLogEntry[];
+}
+
+export interface GeminiConnectionCheck {
+  connected: boolean;
+  configured: boolean;
+  keySource?: 'GEMINI_KEY' | 'GEMINI_API_KEY' | null;
+  model: string;
+  groqConfigured?: boolean;
+  groqModel?: string;
+  groqQuotaBlocked?: boolean;
+  latencyMs?: number | null;
+  timeoutMs?: number;
+  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
+  errorMessage: string | null;
+  checkedAt: string;
+  usage?: GeminiUsageSnapshot;
+}
+
+export interface GroqConnectionCheck {
+  configured: boolean;
+  connected: boolean;
+  model: string;
+  quotaBlocked: boolean;
+  latencyMs: number | null;
+  errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
+  errorMessage: string | null;
+  checkedAt: string;
 }
 
 export interface HtFtPredictionResponse {
@@ -1445,4 +1548,6 @@ export interface HtFtPredictionResponse {
   sourcesUsed: string[];
   generatedAt: string;
 }
+
+
 
