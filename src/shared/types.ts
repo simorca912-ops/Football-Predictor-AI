@@ -1228,6 +1228,8 @@ export interface DailyTop4SelectedMatch {
   risksAndWeaknesses: string[];
   sourcesUsed: string[];
   lastUpdatedAt: string;
+  /** Full prediction generated during the daily background pass, reused when the user opens this match. */
+  preparedPrediction?: PredictionResponse;
 }
 
 export interface DailyTop4ExcludedMatch {
