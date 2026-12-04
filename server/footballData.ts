@@ -3848,9 +3848,9 @@ export async function generateBettingSlipReport(
         evaluatedMatches = aiEvaluated;
         requireAiForSlip = true;
         const resolvedProvider =
-          geminiUsage.aiProviderUsed === 'groq'
-            ? 'groq'
-            : aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
+          geminiUsage.aiProviderUsed === 'sambanova' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'sambanova')
+            ? 'sambanova'
+            : geminiUsage.aiProviderUsed === 'groq' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
               ? 'groq'
               : 'gemini';
         aiStatus = {
@@ -3872,7 +3872,7 @@ export async function generateBettingSlipReport(
           errorCode: batchResult.errorCode || 'UPSTREAM_ERROR',
           errorMessage:
             batchResult.errorMessage ||
-            'تعذر الحصول على تحليل Gemini أو Groq للطلب الجماعي؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
+            'تعذر الحصول على تحليل عبر Gemini أو Groq أو SambaNova؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
         };
         console.warn('[BettingSlip Service] Batch AI engines unavailable (using verified Poisson slip):', {
           date: cleanDate,
