@@ -885,6 +885,12 @@ export function buildDailyTop4Report(params: {
       selectedCategoryLabel: p.chosenMarket.categoryLabel,
       supportTier: p.prediction.bestBet.supportTier,
       poissonProbPct: p.chosenMarket.poissonProbPct,
+      aiPowered: Boolean(p.prediction.aiAnalysis),
+      aiProvider: p.prediction.aiAnalysis?.provider ?? p.prediction.aiStatus?.provider ?? 'poisson',
+      aiModelName: p.prediction.aiAnalysis?.modelName ?? p.prediction.aiStatus?.modelName ?? null,
+      aiShortExplanationAr: p.prediction.aiAnalysis?.stage2Decision.shortExplanationAr ?? null,
+      aiDetailedReasoningAr: p.prediction.aiAnalysis?.stage2Decision.detailedReasoningAr ?? null,
+      aiDataConfidenceScore: p.prediction.aiAnalysis?.stage1RawAnalysis.dataConfidenceScore ?? null,
       empiricalProbPct: p.chosenMarket.empiricalProbPct,
       modelFormAlignmentPct: p.chosenMarket.modelFormAlignmentPct,
       historicalHitRatePct:
