@@ -235,7 +235,7 @@ export function BettingSlipPage({
                 <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'cloudflare' ? 'cloudflare الثالث' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
+                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'cloudflare' ? 'Cloudflare Workers AI' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
                   </p>
                   {report.aiStatus.fallbackReason && (
                     <p className="text-[11px] text-sky-200/80 mt-0.5">
@@ -254,7 +254,7 @@ export function BettingSlipPage({
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تحذير: تعذر التحليل عبر Gemini وGroq وcloudflare — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
+                    تحذير: تعذر التحليل عبر Gemini وGroq وCloudflare Workers AI — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
                   </p>
                   {report.aiStatus.errorMessage && (
                     <p className="text-[11px] text-amber-200/80 mt-0.5">
@@ -283,7 +283,7 @@ export function BettingSlipPage({
                   >
                     {report.geminiUsage.callOutcome === 'success'
                       ? report.geminiUsage.aiProviderUsed === 'cloudflare'
-                        ? 'نجح عبر cloudflare الثالث (طلب مستقل لكل مباراة)'
+                        ? 'نجح عبر Cloudflare Workers AI (طلب مستقل لكل مباراة)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'نجح عبر Groq الاحتياطي (طلب مستقل لكل مباراة)'
                           : report.geminiUsage.aiProviderUsed === 'mixed'
@@ -304,7 +304,7 @@ export function BettingSlipPage({
                     <span className="text-slate-400 block">المحرك / المحركات المستخدمة</span>
                     <span className="font-num font-bold text-slate-100">
                       {report.geminiUsage.aiProviderUsed === 'cloudflare'
-                        ? 'cloudflare (المحرك الثالث)'
+                        ? 'Cloudflare Workers AI (المحرك الثالث)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'Groq (احتياطي)'
                         : report.geminiUsage.aiProviderUsed === 'gemini'
@@ -329,7 +329,7 @@ export function BettingSlipPage({
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">طلبات cloudflare (الورقة)</span>
+                    <span className="text-slate-400 block">طلبات Cloudflare Workers AI (الورقة)</span>
                     <span className="font-num font-bold text-violet-300">
                       {report.geminiUsage.cloudflareApiCallsMade ?? 0}
                     </span>
@@ -341,7 +341,7 @@ export function BettingSlipPage({
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">جلسة Gemini / Groq / cloudflare</span>
+                    <span className="text-slate-400 block">جلسة Gemini / Groq / Cloudflare Workers AI</span>
                     <span className="font-num font-bold text-slate-100">
                       {report.geminiUsage.sessionStats.totalApiCalls} G ·{' '}
                       {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q · {report.geminiUsage.sessionStats.cloudflareTotalApiCalls ?? 0} S
