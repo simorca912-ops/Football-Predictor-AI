@@ -694,6 +694,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     </div>
                   </div>
                   </>
+                  )}
                 </article>
               ))}
             </div>
