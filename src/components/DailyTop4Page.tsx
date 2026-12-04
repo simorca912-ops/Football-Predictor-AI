@@ -178,20 +178,20 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 max-w-6xl mx-auto">
       {/* Page Header & Controls */}
-      <section className="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="bg-gradient-to-br from-[#17243a] via-[#111b2d] to-[#0c1422] border border-slate-700/70 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl shadow-black/20">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
               <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>DAILY TOP 30 PREPARED MATCHES</span>
+              <span>FOOTBALL PREDICTOR AI · MATCH CENTER</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-50">
-              مباريات اليوم المحللة مسبقاً
+              مباريات اليوم
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              يعرض حتى 30 مباراة من جميع مباريات اليوم بين 11:00 و21:30 بتوقيت المغرب، بعد تصفيتها حسب جودة البيانات واحتمال نجاح السوق المختار. التحليل يُجهّز مرة واحدة في الخلفية ويُحفظ، والصفحة تقرأ النسخة الجاهزة فقط.
+              المباريات المختارة بعد فحص البيانات والإحصائيات. افتح أي مباراة للاطلاع على التحليل الكامل والتوقعات.
             </p>
           </div>
 
@@ -226,7 +226,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         {/* Mutually Exclusive KPI Counter Strip */}
         {report && !loading && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
-            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+            <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
               <p className="text-xs text-slate-400">إجمالي مباريات اليوم</p>
               <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
                 {report.totalMatchesFound}
@@ -236,7 +236,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 {report.unverifiedPreMatchCount > 0 ? ` · غير مكتملة: ${report.unverifiedPreMatchCount}` : ''}
               </p>
             </div>
-            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+            <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
               <p className="text-xs text-slate-400">فُحصت بعمق / فشل جلبها</p>
               <p className="text-xl font-bold tabular-nums mt-1">
                 <span className="text-sky-400">{report.deeplyInspectedCount}</span>
@@ -249,7 +249,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 المجموع = {report.upcomingMatchesCount} مباراة قادمة
               </p>
             </div>
-            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+            <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
               <p className="text-xs text-slate-400">المؤهلة + المستبعدة</p>
               <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
                 <span className="text-emerald-400">{report.qualifiedCount}</span>
@@ -261,7 +261,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 خارج أفضل 30 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
               </p>
             </div>
-            <div className="bg-[#0B111D] border border-slate-800/80 rounded-xl p-3.5">
+            <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
               <p className="text-xs text-slate-400">المختارة في القائمة (0–30)</p>
               <p className="text-xl font-bold text-emerald-400 tabular-nums mt-1">
                 {report.selectedCount} / 30
@@ -320,7 +320,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           ) : (
             <div className="space-y-5">
               {report.selectedMatches.length < 30 && (
-                <div className="bg-amber-950/20 border border-amber-800/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
+                <div className="bg-[#302713]/70 border border-amber-500/30 rounded-2xl px-4 py-3.5 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
                     تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 30.
@@ -331,12 +331,12 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               {report.selectedMatches.map((m) => (
                 <article
                   key={m.eventId}
-                  className="bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden"
+                  className="bg-gradient-to-br from-[#17243a] to-[#101827] border border-slate-700/80 rounded-3xl overflow-hidden shadow-lg shadow-black/20 hover:border-emerald-400/50 transition-all"
                 >
                   {/* Card Top Bar */}
-                  <div className="px-5 py-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0B111D]/70">
+                  <div className="px-4 sm:px-5 py-4 border-b border-slate-700/70 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0b1525]/80">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-bold text-base tabular-nums shrink-0">
+                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400/25 to-cyan-400/10 border border-emerald-400/30 flex items-center justify-center text-emerald-300 font-bold text-base tabular-nums shrink-0">
                         #{m.rank}
                       </div>
                       <div className="min-w-0 space-y-1">
@@ -372,7 +372,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                       <button
                         type="button"
                         onClick={() => handleOpenFull(m)}
-                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 border border-emerald-300 text-xs font-bold text-slate-950 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <span>فتح التحليل التفصيلي</span>
                         <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
@@ -381,7 +381,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   </div>
 
                   {/* Strictly Separated 3 Core Metrics Strip */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-800 border-b border-slate-800">
+                  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-700/70 border-b border-slate-700/70">
                     {/* Metric 1: Selected Best Market + Exact Poisson Probability */}
                     <div className="p-4 sm:p-5 space-y-1.5">
                       <div className="text-[11px] font-semibold text-slate-400">
@@ -660,7 +660,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           )}
 
           {/* Mutually Exclusive Transparency Section */}
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <section className="bg-gradient-to-br from-[#17243a] via-[#111b2d] to-[#0c1422] border border-slate-700/70 rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl shadow-black/20">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-100">
