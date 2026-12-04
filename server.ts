@@ -279,13 +279,37 @@ async function startServer() {
         }
 
         ranked.sort((a, b) => b.probabilityPct - a.probabilityPct);
+        const rankedMatches = ranked.slice(0, 5);
+        job.total = candidates.length + rankedMatches.length;
+
+        // Prepare and persist the complete AI-backed analyses for the selected five.
+        // The normal HT/FT endpoint will then serve these saved results without rerunning providers.
+        for (const selected of rankedMatches) {
+          const match = candidates.find((item) => item.eventId === selected.eventId);
+          if (!match) continue;
+          const existing = loadMatchAnalysis(date, `htft:event:${match.eventId}`);
+          if (!existing) {
+            const fullAnalysis = await analyzeMatchHtFtPrediction(
+              match.competitionSlug,
+              match.homeTeamId,
+              match.awayTeamId,
+              {
+                knownUpcomingMatchId: match.eventId,
+                knownUpcomingMatchDate: match.date,
+              }
+            );
+            saveMatchAnalysis(date, `htft:event:${match.eventId}`, fullAnalysis);
+          }
+          job.progress += 1;
+        }
+
         const report = {
           date,
           totalMatches: candidates.length,
-          rankedMatches: ranked.slice(0, 5),
+          rankedMatches,
         };
         saveMatchAnalysis(date, storeKey, report);
-        htFtTopFiveJobs.set(date, { status: 'ready', progress: candidates.length, total: candidates.length });
+        htFtTopFiveJobs.set(date, { status: 'ready', progress: job.total, total: job.total });
       } catch (error) {
         console.error('[HT/FT Top Five] Daily ranking failed:', error);
         htFtTopFiveJobs.set(date, {
