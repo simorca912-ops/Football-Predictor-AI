@@ -268,7 +268,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           </div>
           <button
             type="button"
-            onClick={() => loadReport(selectedDate, true)}
+            onClick={() => loadReport(selectedDate)}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             إعادة المحاولة
