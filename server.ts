@@ -366,7 +366,9 @@ async function startServer() {
       })
       .catch((err) => {
         console.error('[OpenRouter Startup Check] Verification error:', err);
-      });\n\n    void verifyGroqConnection({ bypassCache: false })
+      });
+
+    void verifyGroqConnection({ bypassCache: false })
       .then((status) => {
         console.log(
           `[Groq Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
