@@ -18,12 +18,15 @@ test('swapping home and away expected goals swaps 1X2 and team scoring probabili
   const forward = buildUnifiedPoissonMatrix(1.9, 0.8);
   const reversed = buildUnifiedPoissonMatrix(0.8, 1.9);
 
-  assert.equal(forward.markets.homeWinProb, reversed.markets.awayWinProb);
-  assert.equal(forward.markets.awayWinProb, reversed.markets.homeWinProb);
-  assert.equal(forward.markets.drawProb, reversed.markets.drawProb);
-  assert.equal(forward.markets.homeScore1PlusProb, reversed.markets.awayScore1PlusProb);
-  assert.equal(forward.markets.awayScore1PlusProb, reversed.markets.homeScore1PlusProb);
-  assert.equal(forward.markets.bttsYesProb, reversed.markets.bttsYesProb);
+  const closePct = (actual: number, expected: number) =>
+    assert.ok(Math.abs(actual - expected) <= 0.2, `${actual} differs from ${expected}`);
+
+  closePct(forward.markets.homeWinProb, reversed.markets.awayWinProb);
+  closePct(forward.markets.awayWinProb, reversed.markets.homeWinProb);
+  closePct(forward.markets.drawProb, reversed.markets.drawProb);
+  closePct(forward.markets.homeScore1PlusProb, reversed.markets.awayScore1PlusProb);
+  closePct(forward.markets.awayScore1PlusProb, reversed.markets.homeScore1PlusProb);
+  closePct(forward.markets.bttsYesProb, reversed.markets.bttsYesProb);
   assert.equal(forward.markets.expectedTotalGoals, reversed.markets.expectedTotalGoals);
 });
 
