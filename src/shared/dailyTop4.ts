@@ -834,7 +834,7 @@ export function buildDailyTop4Report(params: {
     bestMarketAttempted: runnerUp.chosenMarket.marketLabel,
     poissonProbPct: runnerUp.chosenMarket.poissonProbPct,
     exclusionReasons: [
-      `مؤهلة (${runnerUp.qualityScore}/100) لكنها حلت خارج أفضل 30 حسب الاحتمال الإحصائي بعد اجتياز حد الجودة (حد الجودة: ${cutoffScore}/100).`,
+      `مؤهلة من ناحية جودة البيانات (${runnerUp.qualityScore}/100)، لكن احتمال السوق المختار (${runnerUp.chosenMarket.poissonProbPct}%) أقل من حد أفضل 30 (${cutoffProbability}%).`,
     ],
   }));
 
