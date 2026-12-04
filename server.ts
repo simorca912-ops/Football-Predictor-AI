@@ -217,7 +217,8 @@ async function startServer() {
       return;
     }
     if (currentJob?.status === 'error') {
-      htFtTopFiveJobs.delete(date);
+      res.status(503).json({ error: currentJob.error || 'تعذر ترتيب المباريات، حاول التحديث من جديد.' });
+      return;
     }
 
     const job = { status: 'running' as const, progress: 0, total: 0 };
