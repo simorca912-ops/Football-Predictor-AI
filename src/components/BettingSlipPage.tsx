@@ -148,7 +148,7 @@ export function BettingSlipPage({
                   <span>جاري تحليل المباريات وإعداد الورقة...</span>
                 </>
               ) : (
-                <span>صاوب ليا ورقة من 6 رهانات</span>
+                <span>صاوب ليا جوج أوراق، كل وحدة من 6 رهانات</span>
               )}
             </button>
 
@@ -203,7 +203,7 @@ export function BettingSlipPage({
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-2">
           <p className="text-base font-bold text-slate-100">ورقة الرهانات جاهزة للتوليد</p>
           <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
-            اضغط على «صاوب ليا ورقة من 6 رهانات» ليقوم النظام تلقائياً بتحليل مباريات {slipDate} وعرض التوقعات النهائية الجاهزة مباشرة دون الحاجة لفتح كل مباراة يدوياً.
+            اضغط على «صاوب ليا جوج أوراق، كل وحدة من 6 رهانات» ليقوم النظام تلقائياً بتحليل مباريات {slipDate} وعرض التوقعات النهائية الجاهزة مباشرة دون الحاجة لفتح كل مباراة يدوياً.
           </p>
         </section>
       )}
