@@ -21,6 +21,7 @@ import {
 import {
   calculateHtFtPoissonPrediction,
   calculatePoissonPrediction,
+  applyLeagueRankAdjustment,
   computeAbsenceImpact,
   computePlayerHypotheticalMultipliers,
   computeSplitStats,
@@ -2026,20 +2027,38 @@ export async function analyzeMatchPrediction(
     awayEvents: awayCollected.completedEvents,
   });
 
+  // Current standings are used only for upcoming pre-match predictions.
+  // Historical walk-forward backtests deliberately do not use today's table to avoid data leakage.
+  const leagueSize = standingsMap.size;
+  const rankAdjustedHome = applyLeagueRankAdjustment({
+    attackStrength: home.attackStrength,
+    defenseStrength: home.defenseStrength,
+    teamRank: home.leagueRank,
+    opponentRank: away.leagueRank,
+    leagueSize,
+  });
+  const rankAdjustedAway = applyLeagueRankAdjustment({
+    attackStrength: away.attackStrength,
+    defenseStrength: away.defenseStrength,
+    teamRank: away.leagueRank,
+    opponentRank: home.leagueRank,
+    leagueSize,
+  });
+
   const baselinePoisson = calculatePoissonPrediction({
-    homeAttackStrength: home.attackStrength,
-    homeDefenseStrength: home.defenseStrength,
-    awayAttackStrength: away.attackStrength,
-    awayDefenseStrength: away.defenseStrength,
+    homeAttackStrength: rankAdjustedHome.attackStrength,
+    homeDefenseStrength: rankAdjustedHome.defenseStrength,
+    awayAttackStrength: rankAdjustedAway.attackStrength,
+    awayDefenseStrength: rankAdjustedAway.defenseStrength,
     leagueAvgHomeGoals,
     leagueAvgAwayGoals,
     usedLeagueBaselineFallback,
   });
 
-  const adjHomeAttack = Number((home.attackStrength * home.absenceImpact.attackMultiplier).toFixed(3));
-  const adjHomeDefense = Number((home.defenseStrength * home.absenceImpact.defenseMultiplier).toFixed(3));
-  const adjAwayAttack = Number((away.attackStrength * away.absenceImpact.attackMultiplier).toFixed(3));
-  const adjAwayDefense = Number((away.defenseStrength * away.absenceImpact.defenseMultiplier).toFixed(3));
+  const adjHomeAttack = Number((rankAdjustedHome.attackStrength * home.absenceImpact.attackMultiplier).toFixed(3));
+  const adjHomeDefense = Number((rankAdjustedHome.defenseStrength * home.absenceImpact.defenseMultiplier).toFixed(3));
+  const adjAwayAttack = Number((rankAdjustedAway.attackStrength * away.absenceImpact.attackMultiplier).toFixed(3));
+  const adjAwayDefense = Number((rankAdjustedAway.defenseStrength * away.absenceImpact.defenseMultiplier).toFixed(3));
 
   const recalculated =
     home.absenceImpact.attackMultiplier !== 1.0 ||
