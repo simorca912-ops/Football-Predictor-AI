@@ -1342,6 +1342,8 @@ export interface BettingSlipReport {
   excludedCount: number;
   selectedCount: number;
   selections: BettingSlipSelection[];
+  selectedCount2: number;
+  selections2: BettingSlipSelection[];
   statusMessage: string;
   exclusionReasonsSummary: Array<{ reason: string; count: number }>;
   methodologyNote: string;

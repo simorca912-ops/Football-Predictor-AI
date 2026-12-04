@@ -304,32 +304,8 @@ export function buildBettingSlipReport(params: {
       continue;
     }
 
-    // 6. When AI pipeline is active, every selected slip match MUST have completed full AI analysis
-    if ((requireAi || hasAnyAiAnalyzedMatch) && !aiAnalysis) {
-      const reason = 'لم تدخل ضمن قائمة المرشحين الأعلى اكتمالاً لتحليل الذكاء الاصطناعي';
-      recordExclusion(reason);
-      pushDiagnostic({
-        eventId: match.eventId,
-        matchLabel,
-        competitionSlug: match.competitionSlug,
-        status: 'excluded',
-        lambdaHome: poisson.lambdaHome,
-        lambdaAway: poisson.lambdaAway,
-        allThreeMarketsEvaluated: true,
-        homeWinProbPct,
-        awayWinProbPct,
-        drawProbPct,
-        bestWinnerMarketKey,
-        bestWinnerProbPct,
-        over25ProbPct,
-        bttsYesProbPct,
-        selectedMarketKey: null,
-        selectedMarketLabelAr: null,
-        selectedProbPct: null,
-        selectionReason: `Excluded: ${reason}`,
-      });
-      continue;
-    }
+    // Matches outside the small AI batch remain eligible for a transparent Poisson-only pick.
+    // This allows the second slip to use distinct fixtures without pretending they received AI analysis.
 
     // Genuinely evaluate ALL THREE independent betting markets symmetrically before selection:
     // 1. Best Winner (Home Win or Away Win, excluding Draw)
@@ -657,10 +633,25 @@ export function buildBettingSlipReport(params: {
       };
     });
 
+  // Build a second independent slip from the next-best qualified fixtures.
+  // A fixture can appear in only one slip, so no exact match/market bet is repeated.
+  const selections2: BettingSlipSelection[] = qualified
+    .slice(SLIP_TARGET_COUNT, SLIP_TARGET_COUNT * 2)
+    .map((item, idx) => {
+      const diag = diagnosticMap.get(item.eventId);
+      if (diag) {
+        diag.status = 'selected';
+      }
+      return {
+        ...item,
+        rank: idx + 1,
+      };
+    });
+
   const excludedCount = evaluatedMatches.length - qualified.length;
 
-  const hasGeminiUsed = selections.some((s) => s.aiPowered && s.aiProvider !== 'groq');
-  const hasGroqUsed = selections.some((s) => s.aiPowered && s.aiProvider === 'groq');
+  const hasGeminiUsed = [...selections, ...selections2].some((s) => s.aiPowered && s.aiProvider !== 'groq');
+  const hasGroqUsed = [...selections, ...selections2].some((s) => s.aiPowered && s.aiProvider === 'groq');
   const slipAiLabel =
     hasGeminiUsed && hasGroqUsed
       ? 'Gemini / Groq AI + Poisson'
@@ -669,12 +660,12 @@ export function buildBettingSlipReport(params: {
         : 'Gemini AI + Poisson';
 
   let statusMessage: string;
-  if (selections.length === SLIP_TARGET_COUNT) {
+  if (selections.length === SLIP_TARGET_COUNT && selections2.length === SLIP_TARGET_COUNT) {
     statusMessage = hasAnyAiAnalyzedMatch
-      ? `اكتملت ورقة الرهانات الذكية (${slipAiLabel}) بـ 6 اختيارات من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`
-      : `اكتملت ورقة الرهانات الرياضية (نموذج Poisson فقط) بـ 6 اختيارات من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`;
+      ? `اكتملت ورقتان مستقلتان (${slipAiLabel})، كل واحدة تضم 6 مباريات مختلفة، من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`
+      : `اكتملت ورقتان مستقلتان بنموذج Poisson، كل واحدة تضم 6 مباريات مختلفة، من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`;
   } else if (selections.length > 0) {
-    statusMessage = `الورقة غير مكتملة: تأهلت ${selections.length} مباريات قوية فقط من أصل ${evaluatedMatches.length} مباراة مفحوصة بتاريخ ${date}، ولم يتم فرض اختيارات ضعيفة لإكمال 6 رهانات.`;
+    statusMessage = `توفرت ${selections.length} اختيارات في الورقة 1 و${selections2.length} في الورقة 2 من أصل ${evaluatedMatches.length} مباراة مفحوصة. لم يتم فرض اختيارات ضعيفة لإكمال العدد.`;
   } else {
     statusMessage = `لا توجد اختيارات مؤهلة بتاريخ ${date}: لم تحقق المباريات المفحوصة (${evaluatedMatches.length}) المعايير المطلوبة لأي من الأسواق الثلاثة.`;
   }
@@ -693,10 +684,12 @@ export function buildBettingSlipReport(params: {
     excludedCount,
     selectedCount: selections.length,
     selections,
+    selectedCount2: selections2.length,
+    selections2,
     statusMessage,
     exclusionReasonsSummary,
     methodologyNote: hasAnyAiAnalyzedMatch
-      ? 'تم تحليل البيانات الخام عبر الذكاء الاصطناعي ثم حساب احتمالات مصفوفة بواسون ومقارنة الأسواق الثلاثة المسموحة (الفائز دون التعادل، أكثر من 2.5 هدف، BTTS Yes) لاختيار الرهان الأنسب دون أي كوط مراهنات.'
+      ? 'تم تحليل المباريات المرشحة عبر الذكاء الاصطناعي عند توفره، بينما بقيت المباريات خارج دفعة AI على تقييم Poisson فقط وبشكل معلن. تم تقييم الأسواق الثلاثة المسموحة لكل مباراة واختيار السوق الأنسب إحصائياً دون استخدام الكوط.'
       : 'تم تقييم الأسواق الثلاثة المسموحة لكل مباراة (الفائز دون التعادل، أكثر من 2.5 هدف، BTTS Yes) واختيار الرهان الأعلى دعماً إحصائياً عبر نموذج بواسون دون أي كوط مراهنات.',
     generatedAt: new Date().toISOString(),
     internalDiagnostics,
