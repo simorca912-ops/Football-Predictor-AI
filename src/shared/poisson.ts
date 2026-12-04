@@ -595,6 +595,45 @@ export function buildUnifiedPoissonMatrix(
   };
 }
 
+export interface LeagueRankAdjustmentInput {
+  attackStrength: number;
+  defenseStrength: number;
+  teamRank: number | null;
+  opponentRank: number | null;
+  leagueSize: number;
+}
+
+/**
+ * Apply a small, bounded standings signal to pre-match team strength.
+ * A better-ranked team receives a modest attack boost and lower defensive-weakness
+ * factor. Missing, invalid, or tied ranks leave the original strengths unchanged.
+ */
+export function applyLeagueRankAdjustment(input: LeagueRankAdjustmentInput): {
+  attackStrength: number;
+  defenseStrength: number;
+  multiplier: number;
+} {
+  const { attackStrength, defenseStrength, teamRank, opponentRank, leagueSize } = input;
+  if (
+    !Number.isFinite(teamRank) || !Number.isFinite(opponentRank) ||
+    (teamRank as number) <= 0 || (opponentRank as number) <= 0 ||
+    !Number.isFinite(leagueSize) || leagueSize < 2 ||
+    teamRank === opponentRank
+  ) {
+    return { attackStrength, defenseStrength, multiplier: 1 };
+  }
+
+  const rankGap = (opponentRank as number) - (teamRank as number);
+  const normalizedGap = Math.max(-1, Math.min(1, rankGap / (leagueSize - 1)));
+  const multiplier = Number(Math.max(0.92, Math.min(1.08, 1 + normalizedGap * 0.08)).toFixed(4));
+
+  return {
+    attackStrength: Number((attackStrength * multiplier).toFixed(3)),
+    defenseStrength: Number((defenseStrength / multiplier).toFixed(3)),
+    multiplier,
+  };
+}
+
 export function calculatePoissonPrediction(params: {
   homeAttackStrength: number;
   homeDefenseStrength: number;

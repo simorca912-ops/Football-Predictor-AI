@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildUnifiedPoissonMatrix,
   calculatePoissonPrediction,
+  applyLeagueRankAdjustment,
   poissonPmf,
 } from '../src/shared/poisson.ts';
 
@@ -55,4 +56,41 @@ test('calculatePoissonPrediction preserves side orientation when team inputs are
   assert.equal(homeFirst.homeWinProb, awayFirst.awayWinProb);
   assert.equal(homeFirst.awayWinProb, awayFirst.homeWinProb);
   assert.equal(homeFirst.drawProb, awayFirst.drawProb);
+});
+
+test('league rank gives a modest bounded advantage to the higher-ranked team', () => {
+  const fourth = applyLeagueRankAdjustment({
+    attackStrength: 1,
+    defenseStrength: 1,
+    teamRank: 4,
+    opponentRank: 17,
+    leagueSize: 20,
+  });
+  const seventeenth = applyLeagueRankAdjustment({
+    attackStrength: 1,
+    defenseStrength: 1,
+    teamRank: 17,
+    opponentRank: 4,
+    leagueSize: 20,
+  });
+
+  assert.ok(fourth.multiplier > 1);
+  assert.ok(fourth.multiplier <= 1.08);
+  assert.ok(seventeenth.multiplier < 1);
+  assert.ok(Math.abs(fourth.multiplier * seventeenth.multiplier - 1) < 0.001);
+  assert.ok(fourth.attackStrength > 1);
+  assert.ok(fourth.defenseStrength < 1);
+});
+
+test('league rank adjustment is neutral when standings are missing or tied', () => {
+  for (const input of [
+    { attackStrength: 1.2, defenseStrength: 0.9, teamRank: null, opponentRank: 8, leagueSize: 20 },
+    { attackStrength: 1.2, defenseStrength: 0.9, teamRank: 8, opponentRank: 8, leagueSize: 20 },
+    { attackStrength: 1.2, defenseStrength: 0.9, teamRank: 4, opponentRank: 17, leagueSize: 1 },
+  ]) {
+    const result = applyLeagueRankAdjustment(input);
+    assert.equal(result.multiplier, 1);
+    assert.equal(result.attackStrength, 1.2);
+    assert.equal(result.defenseStrength, 0.9);
+  }
 });
