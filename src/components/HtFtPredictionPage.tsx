@@ -178,6 +178,9 @@ export function HtFtPredictionPage({
   const [matchesLoading, setMatchesLoading] = useState<boolean>(false);
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [topFiveEventIds, setTopFiveEventIds] = useState<string[] | null>(null);
+  const [rankingProgress, setRankingProgress] = useState<{ progress: number; total: number } | null>(null);
+  const [rankingError, setRankingError] = useState<string | null>(null);
 
   const [chosenMatch, setChosenMatch] = useState<DailyMatchItem | null>(null);
   const [result, setResult] = useState<HtFtPredictionResponse | null>(null);
@@ -220,16 +223,68 @@ export function HtFtPredictionPage({
     return () => controller.abort();
   }, [selectedDate, initialDailyMatches, loadMatchesForDate]);
 
+  useEffect(() => {
+    setTopFiveEventIds(null);
+    setRankingProgress(null);
+    setRankingError(null);
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (!matchesData || matchesData.date !== selectedDate) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const checkTopFive = async () => {
+      try {
+        const response = await safeFetchJson<{
+          status: 'running' | 'ready';
+          progress?: number;
+          total?: number;
+          rankedMatches?: Array<{ eventId: string; topCode: string; probabilityPct: number }>;
+        }>(
+          `/api/htft-top-five?date=${encodeURIComponent(selectedDate)}`,
+          undefined,
+          'تعذر ترتيب أفضل مباريات الشوط الأول والنتيجة النهائية'
+        );
+        if (cancelled) return;
+        if (response.status === 'ready') {
+          setTopFiveEventIds((response.rankedMatches ?? []).map((item) => item.eventId));
+          setRankingProgress(null);
+          setRankingError(null);
+          return;
+        }
+        setRankingProgress({
+          progress: response.progress ?? 0,
+          total: response.total ?? 0,
+        });
+        timer = setTimeout(() => void checkTopFive(), 2500);
+      } catch (error) {
+        if (cancelled) return;
+        setRankingError(error instanceof Error ? error.message : 'تعذر ترتيب المباريات');
+        setRankingProgress(null);
+      }
+    };
+
+    void checkTopFive();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [matchesData, selectedDate]);
+
   const filteredMatches = useMemo(() => {
     const all = matchesData?.matches ?? [];
+    if (!topFiveEventIds) return [];
+    const rank = new Map(topFiveEventIds.map((eventId, index) => [eventId, index]));
     const q = searchQuery.trim().toLowerCase();
     const list = all.filter((m) => {
+      if (!rank.has(m.eventId)) return false;
       if (!q) return true;
       const text = `${m.homeTeamNameAr} ${m.homeTeamNameEn} ${m.awayTeamNameAr} ${m.awayTeamNameEn} ${m.competitionNameAr} ${m.competitionNameEn}`.toLowerCase();
       return text.includes(q);
     });
-    return [...list].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [matchesData, searchQuery]);
+    return [...list].sort((a, b) => (rank.get(a.eventId) ?? 99) - (rank.get(b.eventId) ?? 99));
+  }, [matchesData, searchQuery, topFiveEventIds]);
 
   const runHtFtAnalysis = useCallback(async (match: DailyMatchItem) => {
     setChosenMatch(match);
@@ -405,7 +460,7 @@ export function HtFtPredictionPage({
             </div>
 
             <div className="text-xs text-slate-400 shrink-0 font-num">
-              المباريات المتاحة: <span className="text-emerald-400 font-bold">{filteredMatches.length}</span>
+              أفضل المباريات: <span className="text-emerald-400 font-bold">{filteredMatches.length} / 5</span>
             </div>
           </div>
 
@@ -425,15 +480,26 @@ export function HtFtPredictionPage({
             </div>
           )}
 
-          {matchesLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {matchesLoading || (topFiveEventIds === null && !rankingError) ? (
+            <div className="space-y-3">
+              {rankingProgress && (
+                <p className="text-xs text-emerald-300 text-center">
+                  جار فحص المباريات وترتيب الأقوى: {rankingProgress.total > 0 ? `${rankingProgress.progress} / ${rankingProgress.total}` : 'جاري جلب القائمة'} 
+                </p>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
                   className="h-20 rounded-xl bg-[#090D16] border border-slate-800 animate-pulse"
                 />
               ))}
+              </div>
             </div>
+          ) : rankingError ? (
+            <p className="text-xs text-red-300 bg-red-950/20 border border-red-800/50 rounded-xl p-4 text-center">
+              {rankingError}
+            </p>
           ) : filteredMatches.length === 0 ? (
             <p className="text-xs sm:text-sm text-slate-400 bg-[#090D16] border border-slate-800 rounded-xl p-4 text-center">
               لا توجد مباريات متاحة مطابقة لبحثك بتاريخ {selectedDate}.
