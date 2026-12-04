@@ -185,7 +185,7 @@ async function startServer() {
   });
 
   // Daily HT/FT shortlist: rank all eligible fixtures with verified two-half Poisson data,
-  // then expose only the five strongest candidates. Full AI analysis remains on-demand per selected match.
+  // then expose only the five strongest candidates and precompute their full analyses.
   const htFtTopFiveJobs = new Map<string, {
     status: 'running' | 'ready' | 'error';
     progress: number;
