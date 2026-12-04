@@ -1037,7 +1037,7 @@ export interface AiMarketEvaluation {
   aiSupportNote: string;
 }
 
-export type AiProvider = 'gemini' | 'groq' | 'sambanova';
+export type AiProvider = 'gemini' | 'groq' | 'cloudflare';
 
 export interface AiBettingAnalysisReport {
   provider?: AiProvider;
@@ -1331,8 +1331,8 @@ export interface BettingSlipGeminiUsage {
   sentInBatchCount: number;
   geminiApiCallsMade: number;
   groqApiCallsMade?: number;
-  sambaNovaApiCallsMade?: number;
-  aiProviderUsed?: 'gemini' | 'groq' | 'sambanova' | 'mixed' | 'cache' | 'poisson';
+  cloudflareApiCallsMade?: number;
+  aiProviderUsed?: 'gemini' | 'groq' | 'cloudflare' | 'mixed' | 'cache' | 'poisson';
   modelUsed?: string | null;
   fallbackOccurred?: boolean;
   fallbackReason?: string | null;
@@ -1485,7 +1485,7 @@ export interface GeminiCallLogEntry {
   context: string;
   matchCount: number;
   model: string;
-  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'SAMBANOVA_API_KEY' | null;
+  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'cloudflare_API_KEY' | null;
   outcome: 'success' | 'failed' | 'skipped_daily_quota';
   httpStatus: number | null;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
@@ -1514,16 +1514,16 @@ export interface GeminiUsageSnapshot {
   groqQuotaBlockedUntil?: string | null;
   groqQuotaErrorMessage?: string | null;
   groqFallbackCount?: number;
-  sambanovaConfigured?: boolean;
-  sambanovaModel?: string;
-  sambanovaTotalApiCalls?: number;
-  sambanovaSuccessfulCalls?: number;
-  sambanovaFailedCalls?: number;
-  sambanovaSkippedDueToQuota?: number;
-  sambanovaFallbackCount?: number;
-  sambanovaQuotaBlocked?: boolean;
-  sambanovaQuotaBlockedUntil?: string | null;
-  sambanovaQuotaErrorMessage?: string | null;
+  cloudflareConfigured?: boolean;
+  cloudflareModel?: string;
+  cloudflareTotalApiCalls?: number;
+  cloudflareSuccessfulCalls?: number;
+  cloudflareFailedCalls?: number;
+  cloudflareSkippedDueToQuota?: number;
+  cloudflareFallbackCount?: number;
+  cloudflareQuotaBlocked?: boolean;
+  cloudflareQuotaBlockedUntil?: string | null;
+  cloudflareQuotaErrorMessage?: string | null;
   lastFallbackReason?: string | null;
   recentCalls: GeminiCallLogEntry[];
 }
@@ -1536,8 +1536,8 @@ export interface GeminiConnectionCheck {
   groqConfigured?: boolean;
   groqModel?: string;
   groqQuotaBlocked?: boolean;
-  sambanovaConfigured?: boolean;
-  sambanovaModel?: string;
+  cloudflareConfigured?: boolean;
+  cloudflareModel?: string;
   latencyMs?: number | null;
   timeoutMs?: number;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
