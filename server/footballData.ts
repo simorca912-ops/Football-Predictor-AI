@@ -3413,7 +3413,6 @@ export function getBacktestReport(filters: BacktestFilterOptions): BacktestSumma
 
 const DAILY_HOME_TIMEZONE = 'Africa/Casablanca';
 const DAILY_HOME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const DAILY_HOME_MATCH_LIMIT = 30;
 
 function getCasablancaKickoffMinutes(isoDate: string): number | null {
   const timestamp = new Date(isoDate).getTime();
@@ -3493,13 +3492,10 @@ export async function generateDailyTop4Report(
     }
 
     // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
-    // The final 30 are selected only after their Poisson/data-quality evaluation.
+    // The final 30 are selected only after Poisson/data-quality evaluation.
     const withinTimeWindow = uniqueMatches
       .filter((match) => match.statusState === 'pre' && isInsideDailyHomeWindow(match))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const inspectableCandidatePool = withinTimeWindow.filter(
-      (match) => match.verifiedTeamsData && isValidLeagueSlug(match.competitionSlug)
-    );
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     for (const uv of dailyData.unverifiedItems) {
