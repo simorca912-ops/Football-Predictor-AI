@@ -1760,7 +1760,7 @@ const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي�
 
 export async function analyzeMatchWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
 ): Promise<AiBettingAnalysisReport> {
   const cacheKey = makeMatchAiCacheKey(input);
   const rawFactualPayload = buildMatchRawFactualPayload(input);
@@ -1806,6 +1806,7 @@ export async function analyzeMatchWithGeminiAI(
         contextLabel: `stage1:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
+        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -1911,6 +1912,7 @@ export async function analyzeMatchWithGeminiAI(
         contextLabel: `stage2:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
+        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -2586,6 +2588,7 @@ export async function analyzeHtFtWithGeminiAI(
         contextLabel: `htft:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
+        sambaNovaFetchOverride: options?.sambaNovaFetchOverride,
       });
 
       const aiOut = orchestrated.data;
