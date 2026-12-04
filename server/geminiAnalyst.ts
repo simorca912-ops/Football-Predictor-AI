@@ -2486,7 +2486,7 @@ function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'awa
 
 export async function analyzeHtFtWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; sambaNovaFetchOverride?: typeof fetch }
 ): Promise<{ htFtMatrix: HtFtMatrixSummary; aiAnalysis: HtFtAiAnalysis }> {
   const cacheKey = `HTFT::${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
 
