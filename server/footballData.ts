@@ -3511,7 +3511,7 @@ export async function generateDailyTop4Report(
     }
 
     // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
-    // The final 30 are selected only after Poisson/data-quality evaluation.
+    // The final 15 are selected only after Poisson/data-quality evaluation.
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     for (const uv of dailyData.unverifiedItems) {
@@ -3592,7 +3592,7 @@ export async function generateDailyTop4Report(
       inspectableMatches.push(match);
     }
 
-    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 30.
+    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 15.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
@@ -3661,12 +3661,12 @@ export async function generateDailyTop4Report(
       unverifiedPreMatchMatches,
     };
 
-    // First pass: select the 30 strongest evidence-qualified matches using Poisson only.
+    // First pass: select the 15 strongest evidence-qualified matches using Poisson only.
     const firstPassReport = buildDailyTop4Report(reportInput);
     const selectedEventIds = new Set(firstPassReport.selectedMatches.map((match) => match.eventId));
     const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
 
-    // Second pass: call AI providers only for the selected 30, one match at a time.
+    // Second pass: call AI providers only for the selected 15, one match at a time.
     // Each match uses the configured Gemini -> Groq -> cloudflare fallback chain.
     for (const item of selectedInputs) {
       try {
