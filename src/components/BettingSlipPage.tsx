@@ -292,7 +292,7 @@ export function BettingSlipPage({
                         : report.geminiUsage.callOutcome === 'skipped_daily_quota'
                           ? 'توقّف وقائي (حد 429 اليومي)'
                           : report.geminiUsage.callOutcome === 'failed'
-                            ? 'فشل المحركان (اعتماد Poisson فقط)'
+                            ? 'فشلت المحركات الثلاثة (اعتماد Poisson فقط)'
                             : 'لم يلزم إرسال طلب'}
                   </span>
                 </div>
