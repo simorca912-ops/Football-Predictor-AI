@@ -147,7 +147,7 @@ export function SettingsPage({
           <div className="space-y-1">
             <h2 className="text-sm font-bold text-emerald-400 flex items-center gap-2">
               <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>حالة محركي الذكاء الاصطناعي (Gemini الأساسي + Groq الاحتياطي)</span>
+              <span>حالة محركات الذكاء الاصطناعي (Gemini + Groq + OpenRouter)</span>
             </h2>
             <p className="text-xs text-slate-400">
               يتحقق الخادم مباشرةً من جاهزية <span dir="ltr">GEMINI_KEY</span> (الأساسي) و{' '}
@@ -429,7 +429,7 @@ export function SettingsPage({
                 {geminiStatus.usage.recentCalls.length > 0 && (
                   <div className="bg-[#090D16] border border-slate-800 rounded-lg divide-y divide-slate-800/70">
                     {geminiStatus.usage.recentCalls.slice(0, 10).map((entry) => {
-                      const providerTag = entry.provider === 'groq' ? 'Groq' : 'Gemini';
+                      const providerTag = entry.provider === 'openrouter' ? 'OpenRouter' : entry.provider === 'groq' ? 'Groq' : 'Gemini';
                       const kindLabel =
                         entry.kind === 'batch_slip'
                           ? `ورقة جماعية (${entry.matchCount} مباريات)`
@@ -454,7 +454,7 @@ export function SettingsPage({
                           <div className="min-w-0">
                             <span
                               className={`font-bold font-num ${
-                                entry.provider === 'groq' ? 'text-sky-300' : 'text-emerald-400'
+                                entry.provider === 'openrouter' ? 'text-violet-300' : entry.provider === 'groq' ? 'text-sky-300' : 'text-emerald-400'
                               }`}
                             >
                               [{providerTag}]
