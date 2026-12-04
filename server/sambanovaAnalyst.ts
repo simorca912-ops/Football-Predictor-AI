@@ -90,7 +90,6 @@ export async function callSambaNovaJson<T>(params: {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key}`,
-        'X-SambaNova-Title': 'Football Predictor AI',
       },
       body: JSON.stringify({
         model,
