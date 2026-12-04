@@ -547,7 +547,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                           <h3 className="text-xs font-bold text-slate-200">خلاصة التحليل الذكي المحفوظ</h3>
                           <span className={`text-[11px] font-semibold ${m.aiPowered ? 'text-emerald-300' : 'text-amber-300'}`}>
                             {m.aiPowered
-                              ? `محرك: ${m.aiProvider === 'gemini' ? 'Gemini' : m.aiProvider === 'groq' ? 'Groq' : 'SambaNova'} · ${m.aiModelName ?? ''}`
+                              ? `محرك: ${m.aiProvider === 'gemini' ? 'Gemini' : m.aiProvider === 'groq' ? 'Groq' : 'cloudflare'} · ${m.aiModelName ?? ''}`
                               : 'Poisson فقط · المحركات غير متاحة'}
                           </span>
                         </div>
