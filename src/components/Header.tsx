@@ -33,7 +33,7 @@ export function Header({
           }}
           className="text-sm sm:text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0"
         >
-          🔥 سيمو كورة 🔥⚽
+          🔥⚽سيمو كورة©🔥⚽
         </a>
 
         <nav
