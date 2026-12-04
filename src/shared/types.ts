@@ -499,6 +499,12 @@ export interface BestBetMarketCandidate {
   available: boolean;
   unavailableReason: string | null;
   poissonProbPct: number;
+  aiPowered: boolean;
+  aiProvider: AiProvider | 'poisson';
+  aiModelName: string | null;
+  aiShortExplanationAr: string | null;
+  aiDetailedReasoningAr: string | null;
+  aiDataConfidenceScore: number | null;
   empiricalProbPct: number | null;
   historicalHitRatePct: number | null;
   historicalSampleSize: number;
