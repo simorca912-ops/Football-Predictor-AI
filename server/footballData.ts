@@ -883,13 +883,13 @@ type PitchApiXgBySide = { homeXG: number; awayXG: number };
 function normalizePitchApiTeamName(value: string | undefined): string {
   return (value || '')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/\\b(fc|cf|sc|afc|club)\\b/g, ' ')
+    .replace(/\b(fc|cf|sc|afc|club)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 /**
