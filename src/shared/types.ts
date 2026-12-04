@@ -1176,6 +1176,12 @@ export interface DailyTop4SelectedMatch {
   selectedCategoryLabel: string;
   supportTier: BestBetSupportTier;
   poissonProbPct: number;
+  aiPowered: boolean;
+  aiProvider: AiProvider | 'poisson';
+  aiModelName: string | null;
+  aiShortExplanationAr: string | null;
+  aiDetailedReasoningAr: string | null;
+  aiDataConfidenceScore: number | null;
   empiricalProbPct: number | null;
   modelFormAlignmentPct: number;
   historicalHitRatePct: number | null;

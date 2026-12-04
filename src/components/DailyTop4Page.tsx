@@ -31,6 +31,23 @@ interface DailyTop4PageProps {
 
 type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
 
+function getTodayInMorocco(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Casablanca',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  return year && month && day ? `${year}-${month}-${day}` : isoFallbackDate();
+}
+
+function isoFallbackDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function formatKickoffAr(iso: string): string {
   try {
     return new Intl.DateTimeFormat('ar-EG', {
@@ -85,33 +102,40 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [report, setReport] = useState<DailyTop4Report | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
 
-  const loadReport = useCallback(async (dateStr: string, forceRefresh = false) => {
-    if (forceRefresh) setRefreshing(true);
-    else setLoading(true);
+  // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
+  useEffect(() => {
+    const syncMoroccoDate = () => {
+      const today = getTodayInMorocco();
+      setSelectedDate((current) => (current === today ? current : today));
+    };
+    syncMoroccoDate();
+    const timer = window.setInterval(syncMoroccoDate, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const loadReport = useCallback(async (dateStr: string) => {
+    setLoading(true);
     setErrorMsg(null);
     try {
       const qs = new URLSearchParams({ date: dateStr });
-      if (forceRefresh) qs.set('refresh', 'true');
       const data = await safeFetchJson<DailyTop4Report>(
         `/api/daily-top4?${qs.toString()}`,
         undefined,
-        'تعذر إجراء الفحص اليومي للمباريات'
+        'تعذر قراءة التحليل اليومي المحفوظ'
       );
       setReport(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadReport(selectedDate, false);
+    loadReport(selectedDate);
   }, [selectedDate, loadReport]);
 
   const handleOpenFull = (m: DailyTop4SelectedMatch) => {
@@ -167,7 +191,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               مباريات اليوم المحللة مسبقاً
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              يعرض حتى 30 مباراة موثقة تنطلق بين 11:00 و21:30 بتوقيت المغرب. تُصفّى المباريات قبل جمع التحليل التفصيلي، ثم تُرتّب حسب جودة البيانات والتحليل، ولا نكمل العدد بمباريات ضعيفة.
+              يعرض حتى 30 مباراة من جميع مباريات اليوم بين 11:00 و21:30 بتوقيت المغرب، بعد تصفيتها حسب جودة البيانات واحتمال نجاح السوق المختار. التحليل يُجهّز مرة واحدة في الخلفية ويُحفظ، والصفحة تقرأ النسخة الجاهزة فقط.
             </p>
           </div>
 
@@ -177,6 +201,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               <span className="sr-only">تاريخ الفحص</span>
               <input
                 type="date"
+                disabled
                 value={selectedDate}
                 onChange={(e) => {
                   if (e.target.value) setSelectedDate(e.target.value);
@@ -188,12 +213,12 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
             <button
               type="button"
-              disabled={loading || refreshing}
-              onClick={() => loadReport(selectedDate, true)}
+              disabled={loading}
+              onClick={() => loadReport(selectedDate)}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>{refreshing ? 'جارٍ إعادة الفحص...' : 'إعادة فحص اليوم'}</span>
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{loading ? 'جارٍ تحميل القائمة...' : 'تحديث القائمة'}</span>
             </button>
           </div>
         </div>
@@ -271,7 +296,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           </div>
           <button
             type="button"
-            onClick={() => loadReport(selectedDate, true)}
+            onClick={() => loadReport(selectedDate)}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             إعادة المحاولة
@@ -298,7 +323,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <div className="bg-amber-950/20 border border-amber-800/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>
-                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 4.
+                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 30.
                   </span>
                 </div>
               )}
@@ -474,6 +499,33 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                             );
                           })}
                         </div>
+                      </div>
+
+                      {/* Persisted AI analysis from the background daily job */}
+                      <div className="rounded-xl border border-slate-800 bg-[#0B111D] p-4 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xs font-bold text-slate-200">خلاصة التحليل الذكي المحفوظ</h3>
+                          <span className={`text-[11px] font-semibold ${m.aiPowered ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            {m.aiPowered
+                              ? `محرك: ${m.aiProvider === 'gemini' ? 'Gemini' : m.aiProvider === 'groq' ? 'Groq' : 'SambaNova'} · ${m.aiModelName ?? ''}`
+                              : 'Poisson فقط · المحركات غير متاحة'}
+                          </span>
+                        </div>
+                        {m.aiShortExplanationAr ? (
+                          <p className="text-xs text-slate-300 leading-relaxed">{m.aiShortExplanationAr}</p>
+                        ) : (
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            لم تتوفر خلاصة من محرك الذكاء الاصطناعي لهذه المباراة؛ تم الاحتفاظ بالتحليل الإحصائي فقط.
+                          </p>
+                        )}
+                        {m.aiDetailedReasoningAr && (
+                          <p className="text-xs text-slate-400 leading-relaxed">{m.aiDetailedReasoningAr}</p>
+                        )}
+                        {m.aiDataConfidenceScore !== null && (
+                          <p className="text-[11px] text-slate-500 tabular-nums">
+                            ثقة بيانات المحرك: {m.aiDataConfidenceScore}/100
+                          </p>
+                        )}
                       </div>
 
                       {/* Selection Reasons */}

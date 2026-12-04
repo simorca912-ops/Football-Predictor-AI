@@ -428,10 +428,17 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
 }
 
 export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMatchesResponse> {
+  const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: DAILY_HOME_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const todayInMorocco = `${moroccoDateParts.find((part) => part.type === 'year')?.value}-${moroccoDateParts.find((part) => part.type === 'month')?.value}-${moroccoDateParts.find((part) => part.type === 'day')?.value}`;
   const cleanDate =
     dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
       ? dateInput
-      : new Date().toISOString().slice(0, 10);
+      : todayInMorocco;
   const yyyymmdd = cleanDate.replace(/-/g, '');
 
   let scorepanelErr: string | null = null;
@@ -3406,7 +3413,6 @@ export function getBacktestReport(filters: BacktestFilterOptions): BacktestSumma
 
 const DAILY_HOME_TIMEZONE = 'Africa/Casablanca';
 const DAILY_HOME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const DAILY_HOME_MATCH_LIMIT = 30;
 
 function getCasablancaKickoffMinutes(isoDate: string): number | null {
   const timestamp = new Date(isoDate).getTime();
@@ -3449,10 +3455,17 @@ export async function generateDailyTop4Report(
   dateInput?: string,
   bypassCache = false
 ): Promise<DailyTop4Report> {
+  const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: DAILY_HOME_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const todayInMorocco = `${moroccoDateParts.find((part) => part.type === 'year')?.value}-${moroccoDateParts.find((part) => part.type === 'month')?.value}-${moroccoDateParts.find((part) => part.type === 'day')?.value}`;
   const cleanDate =
     dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
       ? dateInput
-      : new Date().toISOString().slice(0, 10);
+      : todayInMorocco;
 
   if (!bypassCache) {
     const cached = dailyTop4Cache.get(cleanDate);
@@ -3478,17 +3491,8 @@ export async function generateDailyTop4Report(
       uniqueMatches.push(m);
     }
 
-    // The home feed only inspects verified pre-match fixtures kicking off in Morocco
-    // between 11:00 and 21:30. Cap the candidate pool BEFORE detailed data collection.
-    const withinTimeWindow = uniqueMatches
-      .filter((match) => match.statusState === 'pre' && isInsideDailyHomeWindow(match))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const inspectableCandidatePool = withinTimeWindow.filter(
-      (match) => match.verifiedTeamsData && isValidLeagueSlug(match.competitionSlug)
-    );
-    const selectedCandidateIds = new Set(
-      inspectableCandidatePool.slice(0, DAILY_HOME_MATCH_LIMIT).map((match) => match.eventId)
-    );
+    // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
+    // The final 30 are selected only after Poisson/data-quality evaluation.
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     for (const uv of dailyData.unverifiedItems) {
@@ -3566,13 +3570,10 @@ export async function generateDailyTop4Report(
         continue;
       }
 
-      if (!selectedCandidateIds.has(match.eventId)) {
-        continue;
-      }
       inspectableMatches.push(match);
     }
 
-    // Inspect only the top 30 time-window candidates, independently and without AI calls.
+    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 30.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
@@ -3628,7 +3629,7 @@ export async function generateDailyTop4Report(
       unverifiedPreMatchMatches.length +
       inspectableMatches.length;
 
-    const report = buildDailyTop4Report({
+    const reportInput = {
       date: cleanDate,
       totalMatchesFound,
       finishedMatchesCount,
@@ -3639,7 +3640,44 @@ export async function generateDailyTop4Report(
       failedFetchMatches,
       finishedOrLiveMatches,
       unverifiedPreMatchMatches,
-    });
+    };
+
+    // First pass: select the 30 strongest evidence-qualified matches using Poisson only.
+    const firstPassReport = buildDailyTop4Report(reportInput);
+    const selectedEventIds = new Set(firstPassReport.selectedMatches.map((match) => match.eventId));
+    const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
+
+    // Second pass: call AI providers only for the selected 30, one match at a time.
+    // Each match uses the configured Gemini -> Groq -> SambaNova fallback chain.
+    for (const item of selectedInputs) {
+      try {
+        const aiPrediction = await analyzeMatchPrediction(
+          item.match.competitionSlug,
+          item.match.homeTeamId,
+          item.match.awayTeamId,
+          {
+            skipBacktestSave: true,
+            knownUpcomingMatchId: item.match.eventId,
+            knownUpcomingMatchDate: item.match.date,
+          }
+        );
+        item.prediction = aiPrediction;
+        console.info('[Daily Home Precompute] AI pass complete', {
+          date: cleanDate,
+          eventId: item.match.eventId,
+          aiProvider: aiPrediction.aiAnalysis?.provider ?? 'poisson',
+          aiAvailable: Boolean(aiPrediction.aiAnalysis),
+        });
+      } catch (err) {
+        console.warn('[Daily Home Precompute] AI pass failed; retaining verified Poisson result', {
+          eventId: item.match.eventId,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    // Final ranking is recalculated from the saved AI-adjusted / Poisson fallback predictions.
+    const report = buildDailyTop4Report(reportInput);
 
     dailyTop4Cache.set(cleanDate, {
       expiresAt: Date.now() + DAILY_HOME_CACHE_TTL_MS,

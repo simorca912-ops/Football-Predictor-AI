@@ -20,6 +20,84 @@ import {
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifySambaNovaConnection } from './server/sambanovaAnalyst.ts';
+import {
+  clearDailyHomeReport,
+  getMoroccoDateKey,
+  loadDailyHomeReport,
+  saveDailyHomeReport,
+} from './server/dailyHomeStore.ts';
+
+let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
+let lastDailyHomePrecomputeStartedAt = 0;
+
+async function precomputeDailyHomeReport(date: string) {
+  const stored = loadDailyHomeReport(date);
+  if (stored) return stored;
+  if (activeDailyHomePrecompute?.date === date) return activeDailyHomePrecompute.promise;
+
+  lastDailyHomePrecomputeStartedAt = Date.now();
+  const promise = (async () => {
+    console.info('[Daily Home Precompute] Starting background preparation', { date });
+    const report = await generateDailyTop4Report(date, true);
+    saveDailyHomeReport(report);
+    console.info('[Daily Home Precompute] Saved prepared daily report', {
+      date,
+      selectedCount: report.selectedCount,
+      inspectedCount: report.deeplyInspectedCount,
+    });
+    return report;
+  })();
+
+  activeDailyHomePrecompute = { date, promise };
+  try {
+    return await promise;
+  } finally {
+    if (activeDailyHomePrecompute?.promise === promise) {
+      activeDailyHomePrecompute = null;
+    }
+  }
+}
+
+async function readPreparedDailyHomeReport(date: string) {
+  const stored = loadDailyHomeReport(date);
+  if (stored) return stored;
+  if (activeDailyHomePrecompute?.date === date) {
+    return activeDailyHomePrecompute.promise;
+  }
+  return null;
+}
+
+function startDailyHomeBackgroundScheduler() {
+  let observedDate = getMoroccoDateKey();
+  void precomputeDailyHomeReport(observedDate).catch((error) => {
+    console.error('[Daily Home Precompute] Startup preparation failed:', error);
+  });
+
+  const dailyRolloverTimer = setInterval(() => {
+    const currentDate = getMoroccoDateKey();
+    if (currentDate !== observedDate) {
+      observedDate = currentDate;
+      lastDailyHomePrecomputeStartedAt = 0;
+      clearDailyHomeReport();
+      void precomputeDailyHomeReport(currentDate).catch((error) => {
+        console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
+      });
+      return;
+    }
+
+    // Retry transient upstream failures in the background, never because a user opened the page.
+    if (
+      !activeDailyHomePrecompute &&
+      !loadDailyHomeReport(currentDate) &&
+      Date.now() - lastDailyHomePrecomputeStartedAt >= 10 * 60 * 1000
+    ) {
+      void precomputeDailyHomeReport(currentDate).catch((error) => {
+        console.error('[Daily Home Precompute] Scheduled retry failed:', error);
+      });
+    }
+  }, 30_000);
+  dailyRolloverTimer.unref?.();
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -102,22 +180,31 @@ async function startServer() {
     }
   });
 
-  // Scan ALL matches for a date across ALL competitions and select strictly 0..4 highest-quality matches
+  // Read-only endpoint: the daily report is generated in the background and persisted once per Morocco day.
   app.get('/api/daily-top4', async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
       return;
     }
-    const bypassCache = req.query.refresh === 'true';
+
+    const requestedDate = rawDate || getMoroccoDateKey();
+    if (requestedDate !== getMoroccoDateKey()) {
+      res.status(404).json({ error: 'الصفحة الرئيسية تعرض التحليل المحفوظ لليوم الحالي فقط.' });
+      return;
+    }
 
     try {
-      const report = await generateDailyTop4Report(rawDate || undefined, bypassCache);
+      const report = await readPreparedDailyHomeReport(requestedDate);
+      if (!report) {
+        res.status(503).json({ error: 'التحليل اليومي قيد التجهيز في الخلفية. حاول تحديث القائمة بعد قليل.' });
+        return;
+      }
       res.json(report);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'تعذر إجراء الفحص اليومي الشامل';
-      console.error('[GET /api/daily-top4] Failed:', { date: rawDate || 'today', message: msg, err });
-      res.status(500).json({ error: `فشل فحص Daily Top 4: ${msg}` });
+      const msg = err instanceof Error ? err.message : 'تعذر قراءة التحليل اليومي المحفوظ';
+      console.error('[GET /api/daily-top4] Read failed:', { date: requestedDate, message: msg, err });
+      res.status(500).json({ error: `تعذر قراءة بيانات الصفحة الرئيسية: ${msg}` });
     }
   });
 
@@ -342,6 +429,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FOOTBALL PREDICTOR AI listening on http://0.0.0.0:${PORT}`);
+    startDailyHomeBackgroundScheduler();
     void verifyGeminiConnection({ bypassCache: false })
       .then((status) => {
         if (status.connected) {

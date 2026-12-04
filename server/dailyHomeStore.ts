@@ -1,0 +1,65 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import type { DailyTop4Report } from '../src/shared/types.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.resolve(__dirname, '..', 'data');
+const STORE_PATH = path.resolve(DATA_DIR, 'daily-home-report.json');
+const TIME_ZONE = 'Africa/Casablanca';
+
+export function getMoroccoDateKey(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  if (!year || !month || !day) throw new Error('تعذر تحديد تاريخ المغرب الحالي');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * The home feed intentionally keeps only one daily snapshot.
+ * A snapshot from a previous Casablanca calendar day is deleted on read.
+ */
+export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Report | null {
+  const today = getMoroccoDateKey();
+  if (dateKey !== today || !fs.existsSync(STORE_PATH)) return null;
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) as DailyTop4Report;
+    if (!parsed || parsed.date !== today || !Array.isArray(parsed.selectedMatches)) {
+      clearDailyHomeReport();
+      return null;
+    }
+    return parsed;
+  } catch {
+    clearDailyHomeReport();
+    return null;
+  }
+}
+
+export function saveDailyHomeReport(report: DailyTop4Report): void {
+  const today = getMoroccoDateKey();
+  if (report.date !== today) {
+    throw new Error(`Refusing to save stale daily home report: ${report.date}; current Morocco date is ${today}`);
+  }
+
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tempPath = `${STORE_PATH}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tempPath, JSON.stringify(report), 'utf8');
+  fs.renameSync(tempPath, STORE_PATH);
+}
+
+export function clearDailyHomeReport(): void {
+  try {
+    if (fs.existsSync(STORE_PATH)) fs.unlinkSync(STORE_PATH);
+  } catch (error) {
+    console.error('[Daily Home Store] Failed to remove previous daily snapshot:', error);
+  }
+}

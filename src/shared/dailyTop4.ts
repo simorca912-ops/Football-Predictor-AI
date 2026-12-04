@@ -799,56 +799,27 @@ export function buildDailyTop4Report(params: {
     }
   }
 
-  // Rank strictly by qualityScore descending (NEVER odds or fame)
+  // Rank the strongest evidence-qualified selections by estimated market probability first.
+  // Quality remains the eligibility gate and the primary tie-breaker, never betting odds.
   qualifiedPool.sort((a, b) => {
+    const probabilityGap = (b.chosenMarket.poissonProbPct ?? 0) - (a.chosenMarket.poissonProbPct ?? 0);
+    if (probabilityGap !== 0) return probabilityGap;
     if (b.qualityScore !== a.qualityScore) return b.qualityScore - a.qualityScore;
-    const bCore = b.scoreBreakdown.statsAvailability25 + b.scoreBreakdown.modelStabilityAndPoisson10;
-    const aCore = a.scoreBreakdown.statsAvailability25 + a.scoreBreakdown.modelStabilityAndPoisson10;
-    if (bCore !== aCore) return bCore - aCore;
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
-  // Select up to 30 matches strictly using each match's OWN unchanged BestBet market
-  // Only promote an equally strong diverse match (within <= 2 quality points) without ever mutating its market!
-  const remaining = [...qualifiedPool];
-  const picked: DailyTop4QualifiedCandidate[] = [];
-  const usedMarketKeys = new Set<BestBetMarketKey>();
-  const usedMarketFamilies = new Set<string>();
-
-  while (picked.length < 30 && remaining.length > 0) {
-    const topScore = remaining[0].qualityScore;
-    let chosenIdx = 0;
-
-    if (picked.length > 0) {
-      const topMarketKey = remaining[0].chosenMarket.marketKey;
-      const topFamily = getMarketFamily(topMarketKey);
-      if (usedMarketKeys.has(topMarketKey) || usedMarketFamilies.has(topFamily)) {
-        const diverseIdx = remaining.findIndex(
-          (cand, idx) =>
-            idx > 0 &&
-            cand.qualityScore >= topScore - 2 &&
-            !usedMarketKeys.has(cand.chosenMarket.marketKey) &&
-            !usedMarketFamilies.has(getMarketFamily(cand.chosenMarket.marketKey))
-        );
-        if (diverseIdx !== -1) {
-          chosenIdx = diverseIdx;
-        }
-      }
-    }
-
-    const [candidate] = remaining.splice(chosenIdx, 1);
-    usedMarketKeys.add(candidate.chosenMarket.marketKey);
-    usedMarketFamilies.add(getMarketFamily(candidate.chosenMarket.marketKey));
-    picked.push(candidate);
-  }
+  const picked = qualifiedPool.slice(0, 30);
+  const remaining = qualifiedPool.slice(30);
 
   picked.sort((a, b) => {
+    const probabilityGap = (b.chosenMarket.poissonProbPct ?? 0) - (a.chosenMarket.poissonProbPct ?? 0);
+    if (probabilityGap !== 0) return probabilityGap;
     if (b.qualityScore !== a.qualityScore) return b.qualityScore - a.qualityScore;
     return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
   });
 
   // Runners-up are QUALIFIED matches outside Top 30 — tracked separately so they are NEVER double-counted in excludedCount
-  const cutoffScore = picked[picked.length - 1]?.qualityScore ?? 0;
+  const cutoffProbability = picked[picked.length - 1]?.chosenMarket.poissonProbPct ?? 0;
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
     date: runnerUp.match.date,
@@ -863,7 +834,7 @@ export function buildDailyTop4Report(params: {
     bestMarketAttempted: runnerUp.chosenMarket.marketLabel,
     poissonProbPct: runnerUp.chosenMarket.poissonProbPct,
     exclusionReasons: [
-      `مؤهلة (${runnerUp.qualityScore}/100) لكنها حلت خارج أفضل 30 مركزاً (حد الجودة الأخير: ${cutoffScore}/100).`,
+      `مؤهلة من ناحية جودة البيانات (${runnerUp.qualityScore}/100)، لكن احتمال السوق المختار (${runnerUp.chosenMarket.poissonProbPct}%) أقل من حد أفضل 30 (${cutoffProbability}%).`,
     ],
   }));
 
@@ -914,6 +885,12 @@ export function buildDailyTop4Report(params: {
       selectedCategoryLabel: p.chosenMarket.categoryLabel,
       supportTier: p.prediction.bestBet.supportTier,
       poissonProbPct: p.chosenMarket.poissonProbPct,
+      aiPowered: Boolean(p.prediction.aiAnalysis),
+      aiProvider: p.prediction.aiAnalysis?.provider ?? p.prediction.aiStatus?.provider ?? 'poisson',
+      aiModelName: p.prediction.aiAnalysis?.modelName ?? p.prediction.aiStatus?.modelName ?? null,
+      aiShortExplanationAr: p.prediction.aiAnalysis?.stage2Decision.shortExplanationAr ?? null,
+      aiDetailedReasoningAr: p.prediction.aiAnalysis?.stage2Decision.detailedReasoningAr ?? null,
+      aiDataConfidenceScore: p.prediction.aiAnalysis?.stage1RawAnalysis.dataConfidenceScore ?? null,
       empiricalProbPct: p.chosenMarket.empiricalProbPct,
       modelFormAlignmentPct: p.chosenMarket.modelFormAlignmentPct,
       historicalHitRatePct:
