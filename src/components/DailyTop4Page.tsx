@@ -21,12 +21,13 @@ import type {
   DailyTop4ScoreBreakdown,
   DailyTop4SelectedMatch,
   DailyTop4TeamAbsenceSummary,
+  PredictionResponse,
 } from '../shared/types.ts';
 import { TeamLogo } from './TeamLogo.tsx';
 
 interface DailyTop4PageProps {
   initialDate: string;
-  onOpenMatchAnalysis: (match: DailyMatchItem) => void;
+  onOpenMatchAnalysis: (match: DailyMatchItem, preparedPrediction?: PredictionResponse) => void;
 }
 
 type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
@@ -170,7 +171,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
       statusText: formatKickoffAr(m.date),
       verifiedTeamsData: true,
     };
-    onOpenMatchAnalysis(item);
+    onOpenMatchAnalysis(item, m.preparedPrediction);
   };
 
   const getTabRows = (rep: DailyTop4Report): DailyTop4ExcludedMatch[] => {
