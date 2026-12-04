@@ -19,6 +19,7 @@ import {
 } from './server/footballData.ts';
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
+import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -71,7 +72,7 @@ async function startServer() {
     res.json(status);
   });
 
-  // List supported leagues
+  // Server-side OpenRouter API connectivity check (never exposes OPENROUTER_API_KEY)\n  app.get('/api/openrouter-status', async (req, res) => {\n    const bypassCache = req.query.refresh === 'true';\n    const status = await verifyOpenRouterConnection({ bypassCache });\n    res.json(status);\n  });\n\n  // List supported leagues
   app.get('/api/leagues', (_req, res) => {
     res.json({ leagues: SUPPORTED_LEAGUES });
   });
@@ -348,7 +349,7 @@ async function startServer() {
         console.error('[Gemini Startup Check] Verification error:', err);
       });
 
-    void verifyGroqConnection({ bypassCache: false })
+    void verifyOpenRouterConnection({ bypassCache: false })\n      .then((status) => {\n        console.log(\n          `[OpenRouter Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${\n            status.errorCode ? ` code=${status.errorCode}` : ''\n          }`\n        );\n      })\n      .catch((err) => {\n        console.error('[OpenRouter Startup Check] Verification error:', err);\n      });\n\n    void verifyGroqConnection({ bypassCache: false })
       .then((status) => {
         console.log(
           `[Groq Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
