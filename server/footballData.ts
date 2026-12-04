@@ -3493,9 +3493,6 @@ export async function generateDailyTop4Report(
 
     // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
     // The final 30 are selected only after Poisson/data-quality evaluation.
-    const withinTimeWindow = uniqueMatches
-      .filter((match) => match.statusState === 'pre' && isInsideDailyHomeWindow(match))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     for (const uv of dailyData.unverifiedItems) {
