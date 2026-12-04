@@ -3708,7 +3708,7 @@ export async function generateBettingSlipReport(
     );
     await Promise.all(rawWorkers);
 
-    // Pre-screen matches that can pass hard data requirements before sending ONE single Batch Prompt to Gemini
+    // Pre-screen and rank eligible matches before analyzing each selected match independently.
     const candidatePool: Array<{
       item: BettingSlipEvaluatedInput;
       preScore: number;
@@ -3774,6 +3774,7 @@ export async function generateBettingSlipReport(
       sentInBatchCount: 0,
       geminiApiCallsMade: 0,
       groqApiCallsMade: 0,
+      sambaNovaApiCallsMade: 0,
       aiProviderUsed: 'poisson',
       modelUsed: null,
       fallbackOccurred: false,
@@ -3784,7 +3785,7 @@ export async function generateBettingSlipReport(
     };
 
     if (candidatePool.length > 0) {
-      const AI_CANDIDATE_LIMIT = 8;
+      const AI_CANDIDATE_LIMIT = 6;
       const aiTargets = candidatePool.slice(0, AI_CANDIDATE_LIMIT).map((c) => c.item);
       const overflowPool = candidatePool.slice(AI_CANDIDATE_LIMIT).map((c) => c.item);
       const aiEvaluated: BettingSlipEvaluatedInput[] = [...nonCandidatePool, ...overflowPool];
