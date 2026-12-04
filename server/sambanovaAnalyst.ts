@@ -1,16 +1,16 @@
 import type { GeminiCallKind, GroqConnectionCheck } from '../src/shared/types.ts';
 import { GroqAnalystError, type GroqCallTelemetry } from './groqAnalyst.ts';
 
-export const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-export const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models';
-export const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
+export const SAMBANOVA_ENDPOINT = 'https://api.sambanova.ai/v1/chat/completions';
+export const SAMBANOVA_MODELS_ENDPOINT = 'https://api.sambanova.ai/v1/models';
+export const DEFAULT_SAMBANOVA_MODEL = 'GLM-5.3';
 const DEFAULT_TIMEOUT_MS = 90_000;
 const MIN_TIMEOUT_MS = 20_000;
 const MAX_TIMEOUT_MS = 180_000;
 
-export function resolveOpenRouterConfig(): { apiKey: string; model: string; configured: boolean } {
-  const apiKey = process.env.OPENROUTER_API_KEY?.trim() ?? '';
-  const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
+export function resolveSambaNovaConfig(): { apiKey: string; model: string; configured: boolean } {
+  const apiKey = process.env.SAMBANOVA_API_KEY?.trim() ?? '';
+  const model = process.env.SAMBANOVA_MODEL?.trim() || DEFAULT_SAMBANOVA_MODEL;
   return { apiKey, model, configured: apiKey.length > 0 };
 }
 
@@ -18,7 +18,7 @@ function getTimeoutMs(overrideMs?: number): number {
   if (typeof overrideMs === 'number' && Number.isFinite(overrideMs)) {
     return Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, Math.round(overrideMs)));
   }
-  const raw = process.env.OPENROUTER_REQUEST_TIMEOUT_MS ?? '';
+  const raw = process.env.SAMBANOVA_REQUEST_TIMEOUT_MS ?? '';
   const parsed = Number(raw);
   return raw.trim() && Number.isFinite(parsed) && parsed > 0
     ? Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, Math.round(parsed)))
@@ -34,7 +34,7 @@ function extractJsonObject(raw: string): string {
 function classifyError(err: unknown, status: number | null): GroqAnalystError {
   if (status === 401 || status === 403) {
     return new GroqAnalystError(
-      `مفتاح OpenRouter API غير صالح أو مرفوض (${status}). تحقق من OPENROUTER_API_KEY في Secrets.`,
+      `مفتاح SambaNova API غير صالح أو مرفوض (${status}). تحقق من SAMBANOVA_API_KEY في Secrets.`,
       'INVALID_API_KEY',
       status
     );
@@ -42,19 +42,19 @@ function classifyError(err: unknown, status: number | null): GroqAnalystError {
   const message = err instanceof Error ? err.message : String(err);
   if (status === 429 || /rate.?limit|quota|too many requests/i.test(message)) {
     return new GroqAnalystError(
-      'تم بلوغ حد الاستخدام أو الطلبات في OpenRouter (429).',
+      'تم بلوغ حد الاستخدام أو الطلبات في SambaNova (429).',
       'RATE_LIMITED',
       429
     );
   }
   return new GroqAnalystError(
-    `تعذر إتمام التحليل عبر OpenRouter (${status ?? 'NETWORK'}): ${message}`,
+    `تعذر إتمام التحليل عبر SambaNova (${status ?? 'NETWORK'}): ${message}`,
     'UPSTREAM_ERROR',
     status
   );
 }
 
-export async function callOpenRouterJson<T>(params: {
+export async function callSambaNovaJson<T>(params: {
   callKind: GeminiCallKind;
   matchCount: number;
   contextLabel: string;
@@ -65,11 +65,11 @@ export async function callOpenRouterJson<T>(params: {
   fetchOverride?: typeof fetch;
   onTelemetry?: (telemetry: GroqCallTelemetry) => void;
 }): Promise<{ data: T; modelUsed: string; latencyMs: number }> {
-  const { apiKey, model } = resolveOpenRouterConfig();
-  const key = apiKey || (params.fetchOverride ? 'test-openrouter-override-key' : '');
+  const { apiKey, model } = resolveSambaNovaConfig();
+  const key = apiKey || (params.fetchOverride ? 'test-sambanova-override-key' : '');
   if (!key) {
     const err = new GroqAnalystError(
-      'مفتاح OpenRouter API غير مضبوط في إعدادات الخادم (Secrets: OPENROUTER_API_KEY).',
+      'مفتاح SambaNova API غير مضبوط في إعدادات الخادم (Secrets: SAMBANOVA_API_KEY).',
       'MISSING_API_KEY'
     );
     params.onTelemetry?.({
@@ -85,12 +85,11 @@ export async function callOpenRouterJson<T>(params: {
   const startedAt = Date.now();
   let status: number | null = null;
   try {
-    const response = await (params.fetchOverride ?? fetch)(OPENROUTER_ENDPOINT, {
+    const response = await (params.fetchOverride ?? fetch)(SAMBANOVA_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key}`,
-        'X-OpenRouter-Title': 'Football Predictor AI',
       },
       body: JSON.stringify({
         model,
@@ -116,7 +115,7 @@ export async function callOpenRouterJson<T>(params: {
     }
     const content = body?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      throw new Error('استجابة فارغة من نموذج OpenRouter');
+      throw new Error('استجابة فارغة من نموذج SambaNova');
     }
     const data = JSON.parse(extractJsonObject(content)) as T;
     const latencyMs = Date.now() - startedAt;
@@ -136,18 +135,18 @@ export async function callOpenRouterJson<T>(params: {
   }
 }
 
-export async function verifyOpenRouterConnection(options?: {
+export async function verifySambaNovaConnection(options?: {
   bypassCache?: boolean;
   fetchOverride?: typeof fetch;
 }): Promise<GroqConnectionCheck> {
-  const { apiKey, model, configured } = resolveOpenRouterConfig();
+  const { apiKey, model, configured } = resolveSambaNovaConfig();
   const checkedAt = new Date().toISOString();
-  const key = apiKey || (options?.fetchOverride ? 'test-openrouter-override-key' : '');
+  const key = apiKey || (options?.fetchOverride ? 'test-sambanova-override-key' : '');
   if (!key) {
     return {
       configured: false, connected: false, model, quotaBlocked: false, latencyMs: null,
       errorCode: 'MISSING_API_KEY',
-      errorMessage: 'OPENROUTER_API_KEY غير مضبوط في Secrets ديال الخادم.',
+      errorMessage: 'SAMBANOVA_API_KEY غير مضبوط في Secrets ديال الخادم.',
       checkedAt,
     };
   }
@@ -155,7 +154,7 @@ export async function verifyOpenRouterConnection(options?: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
-    const response = await (options?.fetchOverride ?? fetch)(OPENROUTER_MODELS_ENDPOINT, {
+    const response = await (options?.fetchOverride ?? fetch)(SAMBANOVA_MODELS_ENDPOINT, {
       headers: { Authorization: `Bearer ${key}` },
       signal: controller.signal,
     });

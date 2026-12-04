@@ -3708,7 +3708,7 @@ export async function generateBettingSlipReport(
     );
     await Promise.all(rawWorkers);
 
-    // Pre-screen matches that can pass hard data requirements before sending ONE single Batch Prompt to Gemini
+    // Pre-screen and rank eligible matches before analyzing each selected match independently.
     const candidatePool: Array<{
       item: BettingSlipEvaluatedInput;
       preScore: number;
@@ -3774,6 +3774,7 @@ export async function generateBettingSlipReport(
       sentInBatchCount: 0,
       geminiApiCallsMade: 0,
       groqApiCallsMade: 0,
+      sambaNovaApiCallsMade: 0,
       aiProviderUsed: 'poisson',
       modelUsed: null,
       fallbackOccurred: false,
@@ -3784,7 +3785,7 @@ export async function generateBettingSlipReport(
     };
 
     if (candidatePool.length > 0) {
-      const AI_CANDIDATE_LIMIT = 8;
+      const AI_CANDIDATE_LIMIT = 6;
       const aiTargets = candidatePool.slice(0, AI_CANDIDATE_LIMIT).map((c) => c.item);
       const overflowPool = candidatePool.slice(AI_CANDIDATE_LIMIT).map((c) => c.item);
       const aiEvaluated: BettingSlipEvaluatedInput[] = [...nonCandidatePool, ...overflowPool];
@@ -3848,9 +3849,9 @@ export async function generateBettingSlipReport(
         evaluatedMatches = aiEvaluated;
         requireAiForSlip = true;
         const resolvedProvider =
-          geminiUsage.aiProviderUsed === 'groq'
-            ? 'groq'
-            : aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
+          geminiUsage.aiProviderUsed === 'sambanova' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'sambanova')
+            ? 'sambanova'
+            : geminiUsage.aiProviderUsed === 'groq' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
               ? 'groq'
               : 'gemini';
         aiStatus = {
@@ -3872,7 +3873,7 @@ export async function generateBettingSlipReport(
           errorCode: batchResult.errorCode || 'UPSTREAM_ERROR',
           errorMessage:
             batchResult.errorMessage ||
-            'تعذر الحصول على تحليل Gemini أو Groq للطلب الجماعي؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
+            'تعذر الحصول على تحليل عبر Gemini أو Groq أو SambaNova؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
         };
         console.warn('[BettingSlip Service] Batch AI engines unavailable (using verified Poisson slip):', {
           date: cleanDate,

@@ -227,7 +227,7 @@ export function BettingSlipPage({
               </span>
             </div>
 
-            {report.aiStatus && report.aiStatus.available && (report.aiStatus.provider === 'groq' || report.aiStatus.provider === 'openrouter') && (
+            {report.aiStatus && report.aiStatus.available && (report.aiStatus.provider === 'groq' || report.aiStatus.provider === 'sambanova') && (
               <div
                 role="status"
                 className="bg-sky-950/25 border border-sky-700/50 rounded-xl px-3.5 py-2.5 text-xs text-sky-200 flex items-start gap-2"
@@ -235,7 +235,7 @@ export function BettingSlipPage({
                 <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'openrouter' ? 'OpenRouter الثالث' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
+                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'sambanova' ? 'SambaNova الثالث' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
                   </p>
                   {report.aiStatus.fallbackReason && (
                     <p className="text-[11px] text-sky-200/80 mt-0.5">
@@ -254,7 +254,7 @@ export function BettingSlipPage({
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تحذير: تعذر التحليل عبر Gemini وGroq وOpenRouter — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
+                    تحذير: تعذر التحليل عبر Gemini وGroq وSambaNova — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
                   </p>
                   {report.aiStatus.errorMessage && (
                     <p className="text-[11px] text-amber-200/80 mt-0.5">
@@ -282,11 +282,13 @@ export function BettingSlipPage({
                     }`}
                   >
                     {report.geminiUsage.callOutcome === 'success'
-                      ? report.geminiUsage.aiProviderUsed === 'openrouter'
-                        ? 'نجح عبر OpenRouter الثالث (طلب جماعي واحد)'
+                      ? report.geminiUsage.aiProviderUsed === 'sambanova'
+                        ? 'نجح عبر SambaNova الثالث (طلب مستقل لكل مباراة)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
-                          ? 'نجح عبر Groq الاحتياطي (طلب جماعي واحد)'
-                          : 'طلب Gemini جماعي واحد ناجح'
+                          ? 'نجح عبر Groq الاحتياطي (طلب مستقل لكل مباراة)'
+                          : report.geminiUsage.aiProviderUsed === 'mixed'
+                            ? 'نجح عبر أكثر من محرك، حسب الحصة المتاحة'
+                            : 'نجح عبر Gemini بتحليل مستقل لكل مباراة'
                       : report.geminiUsage.callOutcome === 'cached_only'
                         ? 'مسترجع من الذاكرة المؤقتة (0 طلب)'
                         : report.geminiUsage.callOutcome === 'skipped_daily_quota'
@@ -297,19 +299,21 @@ export function BettingSlipPage({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 text-[11px]">
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">المحرك المستخدم</span>
+                    <span className="text-slate-400 block">المحرك / المحركات المستخدمة</span>
                     <span className="font-num font-bold text-slate-100">
-                      {report.geminiUsage.aiProviderUsed === 'openrouter'
-                        ? 'OpenRouter (المحرك الثالث)'
+                      {report.geminiUsage.aiProviderUsed === 'sambanova'
+                        ? 'SambaNova (المحرك الثالث)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'Groq (احتياطي)'
                         : report.geminiUsage.aiProviderUsed === 'gemini'
                           ? 'Gemini (أساسي)'
-                          : report.geminiUsage.aiProviderUsed === 'cache'
-                            ? 'الكاش المحفوظ'
-                            : 'Poisson فقط'}
+                          : report.geminiUsage.aiProviderUsed === 'mixed'
+                            ? 'محركات متعددة حسب الحصة'
+                            : report.geminiUsage.aiProviderUsed === 'cache'
+                              ? 'الكاش المحفوظ'
+                              : 'Poisson فقط'}
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
@@ -325,16 +329,22 @@ export function BettingSlipPage({
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">مباريات الكاش / الدفعة</span>
-                    <span className="font-num font-bold text-slate-100">
-                      {report.geminiUsage.cacheHitsCount} كاش · {report.geminiUsage.sentInBatchCount} دفعة
+                    <span className="text-slate-400 block">طلبات SambaNova (الورقة)</span>
+                    <span className="font-num font-bold text-violet-300">
+                      {report.geminiUsage.sambaNovaApiCallsMade ?? 0}
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
-                    <span className="text-slate-400 block">جلسة Gemini / Groq</span>
+                    <span className="text-slate-400 block">مباريات الكاش / التحليل المستقل</span>
+                    <span className="font-num font-bold text-slate-100">
+                      {report.geminiUsage.cacheHitsCount} كاش · {report.geminiUsage.sentInBatchCount} مباراة
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">جلسة Gemini / Groq / SambaNova</span>
                     <span className="font-num font-bold text-slate-100">
                       {report.geminiUsage.sessionStats.totalApiCalls} G ·{' '}
-                      {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q
+                      {report.geminiUsage.sessionStats.groqTotalApiCalls ?? 0} Q · {report.geminiUsage.sessionStats.sambanovaTotalApiCalls ?? 0} S
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">

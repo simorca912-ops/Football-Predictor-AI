@@ -128,7 +128,7 @@ export function BettingAnalysisPage({
           </div>
         </div>
 
-        {aiAnalysis && (aiAnalysis.provider === 'groq' || aiAnalysis.provider === 'openrouter') && (
+        {aiAnalysis && (aiAnalysis.provider === 'groq' || aiAnalysis.provider === 'sambanova') && (
           <div
             role="status"
             className="bg-sky-950/25 border border-sky-700/50 rounded-xl px-4 py-3 text-xs text-sky-200 flex items-start gap-2.5"
@@ -136,7 +136,7 @@ export function BettingAnalysisPage({
             <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">
-                تم التحليل عبر محرك {aiAnalysis.provider === 'openrouter' ? 'OpenRouter الثالث' : 'Groq الاحتياطي'} ({aiAnalysis.modelName}) مع الحفاظ على حسابات Poisson
+                تم التحليل عبر محرك {aiAnalysis.provider === 'sambanova' ? 'SambaNova الثالث' : 'Groq الاحتياطي'} ({aiAnalysis.modelName}) مع الحفاظ على حسابات Poisson
               </p>
               {aiAnalysis.fallbackReason && (
                 <p className="text-[11px] text-sky-200/80 mt-0.5">
@@ -155,7 +155,7 @@ export function BettingAnalysisPage({
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">
-                تحذير: تعذر التحليل عبر Gemini وGroq وOpenRouter — تم إنشاء هذا التوقع باستخدام نموذج Poisson الرياضي فقط (بدون تحليل الذكاء الاصطناعي)
+                تحذير: تعذر التحليل عبر Gemini وGroq وSambaNova — تم إنشاء هذا التوقع باستخدام نموذج Poisson الرياضي فقط (بدون تحليل الذكاء الاصطناعي)
               </p>
               {data.aiStatus?.errorMessage && (
                 <p className="text-[11px] text-amber-200/80 mt-0.5">
@@ -187,8 +187,8 @@ export function BettingAnalysisPage({
                   <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {aiAnalysis
-                      ? aiAnalysis.provider === 'openrouter'
-                        ? 'سوق الرهان المختار (تحليل OpenRouter الثالث + Poisson)'
+                      ? aiAnalysis.provider === 'sambanova'
+                        ? 'سوق الرهان المختار (تحليل SambaNova الثالث + Poisson)'
                         : aiAnalysis.provider === 'groq'
                           ? 'سوق الرهان المختار (تحليل Groq الاحتياطي + Poisson)'
                           : 'سوق الرهان المختار (تحليل Gemini AI + Poisson)'
