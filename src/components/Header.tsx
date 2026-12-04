@@ -32,9 +32,8 @@ export function Header({
             onSelectTab('home');
           }}
           className="text-sm sm:text-base font-bold tracking-tight text-slate-50 whitespace-nowrap shrink-0"
-          dir="ltr"
         >
-          FOOTBALL PREDICTOR AI
+          سيمو كورة
         </a>
 
         <nav
