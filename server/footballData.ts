@@ -3648,7 +3648,7 @@ export async function generateDailyTop4Report(
     const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
 
     // Second pass: call AI providers only for the selected 30, one match at a time.
-    // Each match uses the configured Gemini -> Groq -> SambaNova fallback chain.
+    // Each match uses the configured Gemini -> Groq -> cloudflare fallback chain.
     for (const item of selectedInputs) {
       try {
         const aiPrediction = await analyzeMatchPrediction(
@@ -3855,7 +3855,7 @@ export async function generateBettingSlipReport(
       sentInBatchCount: 0,
       geminiApiCallsMade: 0,
       groqApiCallsMade: 0,
-      sambaNovaApiCallsMade: 0,
+      cloudflareApiCallsMade: 0,
       aiProviderUsed: 'poisson',
       modelUsed: null,
       fallbackOccurred: false,
@@ -3930,8 +3930,8 @@ export async function generateBettingSlipReport(
         evaluatedMatches = aiEvaluated;
         requireAiForSlip = true;
         const resolvedProvider =
-          geminiUsage.aiProviderUsed === 'sambanova' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'sambanova')
-            ? 'sambanova'
+          geminiUsage.aiProviderUsed === 'cloudflare' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'cloudflare')
+            ? 'cloudflare'
             : geminiUsage.aiProviderUsed === 'groq' || aiEvaluated.some((e) => e.prediction.aiAnalysis?.provider === 'groq')
               ? 'groq'
               : 'gemini';
@@ -3954,7 +3954,7 @@ export async function generateBettingSlipReport(
           errorCode: batchResult.errorCode || 'UPSTREAM_ERROR',
           errorMessage:
             batchResult.errorMessage ||
-            'تعذر الحصول على تحليل عبر Gemini أو Groq أو SambaNova؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
+            'تعذر الحصول على تحليل عبر Gemini أو Groq أو cloudflare؛ تم عرض نتائج محرك Poisson الرياضي فقط.',
         };
         console.warn('[BettingSlip Service] Batch AI engines unavailable (using verified Poisson slip):', {
           date: cleanDate,

@@ -42,8 +42,8 @@ export function SettingsPage({
   const [testingGroq, setTestingGroq] = useState<boolean>(false);
   const [groqFetchError, setGroqFetchError] = useState<string | null>(null);
 
-  const [sambaNovaStatus, setSambaNovaStatus] = useState<GroqConnectionCheck | null>(null);
-  const [testingSambaNova, setTestingSambaNova] = useState<boolean>(false);
+  const [cloudflareStatus, setcloudflareStatus] = useState<GroqConnectionCheck | null>(null);
+  const [testingcloudflare, setTestingcloudflare] = useState<boolean>(false);
 
   const runGeminiConnectionTest = useCallback(async (refresh: boolean) => {
     setTestingGemini(true);
@@ -85,36 +85,36 @@ export function SettingsPage({
     }
   }, []);
 
-  const runSambaNovaConnectionTest = useCallback(async (refresh: boolean) => {
-    setTestingSambaNova(true);
+  const runcloudflareConnectionTest = useCallback(async (refresh: boolean) => {
+    setTestingcloudflare(true);
     try {
-      const url = refresh ? '/api/sambanova-status?refresh=true' : '/api/sambanova-status';
+      const url = refresh ? '/api/cloudflare-status?refresh=true' : '/api/cloudflare-status';
       const status = await safeFetchJson<GroqConnectionCheck>(
         url,
         undefined,
-        'تعذر التحقق من اتصال محرك SambaNova'
+        'تعذر التحقق من اتصال محرك Cloudflare Workers AI'
       );
-      setSambaNovaStatus(status);
+      setcloudflareStatus(status);
     } catch (err) {
-      setSambaNovaStatus({
+      setcloudflareStatus({
         configured: false,
         connected: false,
-        model: 'sambanova/free',
+        model: '@cf/google/gemma-4-26b-a4b-it',
         quotaBlocked: false,
         latencyMs: null,
-        errorMessage: err instanceof Error ? err.message : 'تعذر فحص اتصال SambaNova',
+        errorMessage: err instanceof Error ? err.message : 'تعذر فحص اتصال Cloudflare Workers AI',
         checkedAt: new Date().toISOString(),
       });
     } finally {
-      setTestingSambaNova(false);
+      setTestingcloudflare(false);
     }
   }, []);
 
   useEffect(() => {
     void runGeminiConnectionTest(false);
     void runGroqConnectionTest(false);
-    void runSambaNovaConnectionTest(false);
-  }, [runGeminiConnectionTest, runGroqConnectionTest, runSambaNovaConnectionTest]);
+    void runcloudflareConnectionTest(false);
+  }, [runGeminiConnectionTest, runGroqConnectionTest, runcloudflareConnectionTest]);
 
   const checkedTimeLabel = (() => {
     if (!geminiStatus?.checkedAt) return null;
@@ -147,7 +147,7 @@ export function SettingsPage({
           <div className="space-y-1">
             <h2 className="text-sm font-bold text-emerald-400 flex items-center gap-2">
               <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>حالة محركات الذكاء الاصطناعي (Gemini + Groq + SambaNova)</span>
+              <span>حالة محركات الذكاء الاصطناعي (Gemini + Groq + cloudflare)</span>
             </h2>
             <p className="text-xs text-slate-400">
               يتحقق الخادم مباشرةً من جاهزية <span dir="ltr">GEMINI_KEY</span> (الأساسي) و{' '}
@@ -210,12 +210,12 @@ export function SettingsPage({
             </button>
             <button
               type="button"
-              disabled={testingSambaNova}
-              onClick={() => void runSambaNovaConnectionTest(true)}
+              disabled={testingcloudflare}
+              onClick={() => void runcloudflareConnectionTest(true)}
               className="min-h-[42px] px-4 py-2 rounded-xl bg-violet-400 hover:bg-violet-300 disabled:bg-slate-800 disabled:text-slate-400 text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
-              {testingSambaNova ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
-              <span>اختبار SambaNova</span>
+              {testingcloudflare ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
+              <span>اختبار cloudflare</span>
             </button>
           </div>
         </div>
@@ -429,7 +429,7 @@ export function SettingsPage({
                 {geminiStatus.usage.recentCalls.length > 0 && (
                   <div className="bg-[#090D16] border border-slate-800 rounded-lg divide-y divide-slate-800/70">
                     {geminiStatus.usage.recentCalls.slice(0, 10).map((entry) => {
-                      const providerTag = entry.provider === 'sambanova' ? 'SambaNova' : entry.provider === 'groq' ? 'Groq' : 'Gemini';
+                      const providerTag = entry.provider === 'cloudflare' ? 'cloudflare' : entry.provider === 'groq' ? 'Groq' : 'Gemini';
                       const kindLabel =
                         entry.kind === 'batch_slip'
                           ? `ورقة جماعية (${entry.matchCount} مباريات)`
@@ -454,7 +454,7 @@ export function SettingsPage({
                           <div className="min-w-0">
                             <span
                               className={`font-bold font-num ${
-                                entry.provider === 'sambanova' ? 'text-violet-300' : entry.provider === 'groq' ? 'text-sky-300' : 'text-emerald-400'
+                                entry.provider === 'cloudflare' ? 'text-violet-300' : entry.provider === 'groq' ? 'text-sky-300' : 'text-emerald-400'
                               }`}
                             >
                               [{providerTag}]
@@ -498,16 +498,16 @@ export function SettingsPage({
           </div>
         )}
       
-        {sambaNovaStatus && (
-          <div className={`rounded-xl border p-3 text-xs ${sambaNovaStatus.connected ? 'bg-violet-950/20 border-violet-500/40' : 'bg-amber-950/20 border-amber-600/50'}`}>
+        {cloudflareStatus && (
+          <div className={`rounded-xl border p-3 text-xs ${cloudflareStatus.connected ? 'bg-violet-950/20 border-violet-500/40' : 'bg-amber-950/20 border-amber-600/50'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className={sambaNovaStatus.connected ? 'text-violet-300' : 'text-amber-300'}>
-                {sambaNovaStatus.connected ? 'SambaNova متصل وجاهز كمحرك ثالث' : 'SambaNova غير متصل أو المفتاح غير مضبوط'}
+              <strong className={cloudflareStatus.connected ? 'text-violet-300' : 'text-amber-300'}>
+                {cloudflareStatus.connected ? 'Cloudflare Workers AI متصل وجاهز كمحرك ثالث' : 'Cloudflare Workers AI غير متصل أو المفتاح غير مضبوط'}
               </strong>
-              <span dir="ltr" className="font-num text-slate-300">configured: {String(sambaNovaStatus.configured)}</span>
+              <span dir="ltr" className="font-num text-slate-300">configured: {String(cloudflareStatus.configured)}</span>
             </div>
-            <p className="text-slate-400 mt-1" dir="ltr">Model: {sambaNovaStatus.model} · {sambaNovaStatus.latencyMs == null ? '—' : sambaNovaStatus.latencyMs + ' ms'}</p>
-            {!sambaNovaStatus.connected && sambaNovaStatus.errorMessage && <p className="text-amber-200 mt-1">{sambaNovaStatus.errorMessage}</p>}
+            <p className="text-slate-400 mt-1" dir="ltr">Model: {cloudflareStatus.model} · {cloudflareStatus.latencyMs == null ? '—' : cloudflareStatus.latencyMs + ' ms'}</p>
+            {!cloudflareStatus.connected && cloudflareStatus.errorMessage && <p className="text-amber-200 mt-1">{cloudflareStatus.errorMessage}</p>}
           </div>
         )}
 </section>
