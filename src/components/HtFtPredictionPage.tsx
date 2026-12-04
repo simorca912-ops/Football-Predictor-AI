@@ -542,7 +542,7 @@ export function HtFtPredictionPage({
       {/* Results View */}
       {result && !analyzing && (
         <div className="space-y-5">
-          {result.aiStatus && result.aiStatus.available && (result.aiStatus.provider === 'groq' || result.aiStatus.provider === 'sambanova') && (
+          {result.aiStatus && result.aiStatus.available && (result.aiStatus.provider === 'groq' || result.aiStatus.provider === 'cloudflare') && (
             <section
               role="status"
               className="bg-sky-950/25 border border-sky-700/60 rounded-2xl p-4 flex items-start gap-2.5 text-xs text-sky-200"
@@ -550,7 +550,7 @@ export function HtFtPredictionPage({
               <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="font-bold text-sky-300">
-                  تم تفسير مصفوفة HT/FT عبر محرك {result.aiStatus.provider === 'sambanova' ? 'SambaNova الثالث' : 'Groq الاحتياطي'} ({result.aiStatus.modelName || 'AI'})
+                  تم تفسير مصفوفة HT/FT عبر محرك {result.aiStatus.provider === 'cloudflare' ? 'cloudflare الثالث' : 'Groq الاحتياطي'} ({result.aiStatus.modelName || 'AI'})
                 </p>
                 {result.aiStatus.fallbackReason && (
                   <p className="text-sky-100/85 mt-0.5">{result.aiStatus.fallbackReason}</p>
@@ -572,7 +572,7 @@ export function HtFtPredictionPage({
                 </p>
                 <p className="text-red-100/85 mt-0.5">{result.aiStatus.errorMessage}</p>
                 <p className="text-slate-300 mt-1">
-                  تحذير: تعذر التحليل عبر Gemini وGroq وSambaNova — تم عرض مصفوفة احتمالات الشوط الأول والنتيجة النهائية باستخدام نموذج Poisson الرياضي فقط من إحصاءات الأشواط الحقيقية للفريقين.
+                  تحذير: تعذر التحليل عبر Gemini وGroq وcloudflare — تم عرض مصفوفة احتمالات الشوط الأول والنتيجة النهائية باستخدام نموذج Poisson الرياضي فقط من إحصاءات الأشواط الحقيقية للفريقين.
                 </p>
               </div>
             </section>
