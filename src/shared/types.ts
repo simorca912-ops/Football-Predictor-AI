@@ -1323,6 +1323,7 @@ export interface BettingSlipGeminiUsage {
   sentInBatchCount: number;
   geminiApiCallsMade: number;
   groqApiCallsMade?: number;
+  sambaNovaApiCallsMade?: number;
   aiProviderUsed?: 'gemini' | 'groq' | 'sambanova' | 'cache' | 'poisson';
   modelUsed?: string | null;
   fallbackOccurred?: boolean;
@@ -1511,6 +1512,9 @@ export interface GeminiUsageSnapshot {
   sambanovaSuccessfulCalls?: number;
   sambanovaFailedCalls?: number;
   sambanovaFallbackCount?: number;
+  sambanovaQuotaBlocked?: boolean;
+  sambanovaQuotaBlockedUntil?: string | null;
+  sambanovaQuotaErrorMessage?: string | null;
   lastFallbackReason?: string | null;
   recentCalls: GeminiCallLogEntry[];
 }
