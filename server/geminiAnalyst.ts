@@ -12,6 +12,7 @@ import {
   callGroqJson,
   resolveGroqConfig,
 } from './groqAnalyst.ts';
+import { callOpenRouterJson, resolveOpenRouterConfig } from './openrouterAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -92,6 +93,10 @@ let groqSuccessfulCallsCounter = 0;
 let groqFailedCallsCounter = 0;
 let groqSkippedDueToQuotaCounter = 0;
 let groqFallbackCountCounter = 0;
+let openRouterTotalApiCallsCounter = 0;
+let openRouterSuccessfulCallsCounter = 0;
+let openRouterFailedCallsCounter = 0;
+let openRouterFallbackCountCounter = 0;
 let lastFallbackReasonState: string | null = null;
 
 const recentGeminiCalls: GeminiCallLogEntry[] = [];
@@ -115,6 +120,10 @@ export function resetAiRuntimeStateForTesting(): void {
   groqFailedCallsCounter = 0;
   groqSkippedDueToQuotaCounter = 0;
   groqFallbackCountCounter = 0;
+  openRouterTotalApiCallsCounter = 0;
+  openRouterSuccessfulCallsCounter = 0;
+  openRouterFailedCallsCounter = 0;
+  openRouterFallbackCountCounter = 0;
   lastFallbackReasonState = null;
   recentGeminiCalls.length = 0;
 }
@@ -207,8 +216,17 @@ function recordGeminiCall(entry: {
   const provider: AiProvider = entry.provider ?? 'gemini';
   const { sourceEnvVar } = resolveGeminiApiKey();
   const groqConfig = resolveGroqConfig();
+  const openRouterConfig = resolveOpenRouterConfig();
 
-  if (provider === 'groq') {
+  if (provider === 'openrouter') {
+    if (entry.errorCode !== 'MISSING_API_KEY') {
+      openRouterTotalApiCallsCounter += 1;
+      if (entry.outcome === 'success') openRouterSuccessfulCallsCounter += 1;
+      else openRouterFailedCallsCounter += 1;
+    }
+    if (entry.fallbackReason) openRouterFallbackCountCounter += 1;
+    if (entry.fallbackReason) lastFallbackReasonState = entry.fallbackReason;
+  } else if (provider === 'groq') {
     if (entry.outcome === 'skipped_daily_quota') {
       groqSkippedDueToQuotaCounter += 1;
     } else if (entry.errorCode !== 'MISSING_API_KEY') {
@@ -243,8 +261,8 @@ function recordGeminiCall(entry: {
     kind: entry.kind,
     context: entry.context,
     matchCount: entry.matchCount,
-    model: entry.model ?? (provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
-    keySource: provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    model: entry.model ?? (provider === 'openrouter' ? openRouterConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
+    keySource: provider === 'openrouter' ? (openRouterConfig.configured ? 'OPENROUTER_API_KEY' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
     outcome: entry.outcome,
     httpStatus: entry.httpStatus,
     errorCode: entry.errorCode,
@@ -261,6 +279,7 @@ function recordGeminiCall(entry: {
 export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
+  const openRouterConfig = resolveOpenRouterConfig();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
     totalApiCalls: totalApiCallsCounter,
@@ -281,6 +300,12 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     groqQuotaBlockedUntil: groqBlock ? groqBlock.blockedUntilIso : null,
     groqQuotaErrorMessage: groqBlock ? groqBlock.errorMessage : null,
     groqFallbackCount: groqFallbackCountCounter,
+    openrouterConfigured: openRouterConfig.configured,
+    openrouterModel: openRouterConfig.model,
+    openrouterTotalApiCalls: openRouterTotalApiCallsCounter,
+    openrouterSuccessfulCalls: openRouterSuccessfulCallsCounter,
+    openrouterFailedCalls: openRouterFailedCallsCounter,
+    openrouterFallbackCount: openRouterFallbackCountCounter,
     lastFallbackReason: lastFallbackReasonState,
     recentCalls: [...recentGeminiCalls],
   };
@@ -1397,6 +1422,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   cacheHitsSaved?: number;
   clientOverride?: GoogleGenAI;
   groqFetchOverride?: typeof fetch;
+  openRouterFetchOverride?: typeof fetch;
   validateResult?: (data: T) => void;
 }): Promise<{
   data: T;
@@ -1525,17 +1551,70 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
             groqRawErr instanceof Error ? groqRawErr.message : String(groqRawErr),
             'UPSTREAM_ERROR'
           );
-    const combinedMsg = `${fallbackReason}. كما تعذر إتمام التحليل عبر Groq: ${groqErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
-    throw new OrchestratedAiFailure({
-      message: combinedMsg,
-      geminiError: geminiErr,
-      groqError: groqErr,
-      geminiCalls: geminiTracker.count,
-      groqCalls,
-      fallbackReason,
-      skippedGeminiQuota,
-      skippedGroqQuota,
+    const openRouterFallbackReason = `${fallbackReason}. تعذر Groq (${groqErr.message}) — يتم التحويل إلى OpenRouter`;
+    console.warn('[AI Fallback] Switching from Groq to OpenRouter:', {
+      context: params.contextLabel,
+      callKind: params.callKind,
+      groqErrorCode: groqErr.code,
     });
+
+    try {
+      const { data, modelUsed } = await callOpenRouterJson<T>({
+        callKind: params.callKind,
+        matchCount: params.matchCount,
+        contextLabel: params.contextLabel,
+        systemInstruction: params.systemInstruction,
+        schemaContractInstruction: params.schemaContractInstruction,
+        contents: params.contents,
+        timeoutMs: params.timeoutMs,
+        fetchOverride: params.openRouterFetchOverride,
+        onTelemetry: (telemetry) => {
+          recordGeminiCall({
+            provider: 'openrouter',
+            model: telemetry.model,
+            kind: params.callKind,
+            context: params.contextLabel,
+            matchCount: params.matchCount,
+            outcome: telemetry.outcome,
+            httpStatus: telemetry.httpStatus,
+            errorCode: telemetry.errorCode,
+            errorMessage: telemetry.errorMessage,
+            fallbackReason: openRouterFallbackReason,
+            latencyMs: telemetry.latencyMs,
+            cacheHitsSaved: params.cacheHitsSaved,
+          });
+        },
+      });
+      params.validateResult?.(data);
+      return {
+        data,
+        provider: 'openrouter',
+        modelUsed,
+        geminiCalls: geminiTracker.count,
+        groqCalls,
+        fallbackOccurred: true,
+        fallbackReason: openRouterFallbackReason,
+      };
+    } catch (openRouterRawErr) {
+      const openRouterErr =
+        openRouterRawErr instanceof GroqAnalystError
+          ? openRouterRawErr
+          : new GroqAnalystError(
+              openRouterRawErr instanceof Error ? openRouterRawErr.message : String(openRouterRawErr),
+              'UPSTREAM_ERROR'
+            );
+      const combinedMsg = `${openRouterFallbackReason}. كما تعذر إتمام التحليل عبر OpenRouter: ${openRouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+      throw new OrchestratedAiFailure({
+        message: combinedMsg,
+        geminiError: geminiErr,
+        groqError: openRouterErr,
+        geminiCalls: geminiTracker.count,
+        groqCalls,
+        fallbackReason: openRouterFallbackReason,
+        skippedGeminiQuota,
+        skippedGroqQuota,
+      });
+    }
   }
 }
 
