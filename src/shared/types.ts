@@ -1511,6 +1511,7 @@ export interface GeminiUsageSnapshot {
   sambanovaTotalApiCalls?: number;
   sambanovaSuccessfulCalls?: number;
   sambanovaFailedCalls?: number;
+  sambanovaSkippedDueToQuota?: number;
   sambanovaFallbackCount?: number;
   sambanovaQuotaBlocked?: boolean;
   sambanovaQuotaBlockedUntil?: string | null;
