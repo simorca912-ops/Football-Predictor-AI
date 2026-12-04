@@ -27,7 +27,7 @@ import {
   saveDailyHomeReport,
 } from './server/dailyHomeStore.ts';
 import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
-import { loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
@@ -70,6 +70,7 @@ async function readPreparedDailyHomeReport(date: string) {
 }
 
 function startDailyHomeBackgroundScheduler() {
+  clearExpiredMatchAnalyses();
   let observedDate = getMoroccoDateKey();
   void precomputeDailyHomeReport(observedDate).catch((error) => {
     console.error('[Daily Home Precompute] Startup preparation failed:', error);
@@ -81,6 +82,7 @@ function startDailyHomeBackgroundScheduler() {
       observedDate = currentDate;
       lastDailyHomePrecomputeStartedAt = 0;
       clearDailyHomeReport();
+      clearExpiredMatchAnalyses();
       void precomputeDailyHomeReport(currentDate).catch((error) => {
         console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
       });
