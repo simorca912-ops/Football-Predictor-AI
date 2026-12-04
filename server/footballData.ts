@@ -3478,16 +3478,13 @@ export async function generateDailyTop4Report(
       uniqueMatches.push(m);
     }
 
-    // The home feed only inspects verified pre-match fixtures kicking off in Morocco
-    // between 11:00 and 21:30. Cap the candidate pool BEFORE detailed data collection.
+    // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
+    // The final 30 are selected only after their Poisson/data-quality evaluation.
     const withinTimeWindow = uniqueMatches
       .filter((match) => match.statusState === 'pre' && isInsideDailyHomeWindow(match))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     const inspectableCandidatePool = withinTimeWindow.filter(
       (match) => match.verifiedTeamsData && isValidLeagueSlug(match.competitionSlug)
-    );
-    const selectedCandidateIds = new Set(
-      inspectableCandidatePool.slice(0, DAILY_HOME_MATCH_LIMIT).map((match) => match.eventId)
     );
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
@@ -3566,13 +3563,10 @@ export async function generateDailyTop4Report(
         continue;
       }
 
-      if (!selectedCandidateIds.has(match.eventId)) {
-        continue;
-      }
       inspectableMatches.push(match);
     }
 
-    // Inspect only the top 30 time-window candidates, independently and without AI calls.
+    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 30.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
