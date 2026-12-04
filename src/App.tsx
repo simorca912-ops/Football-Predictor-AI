@@ -167,17 +167,26 @@ export default function App() {
   );
 
   const openMatchContext = useCallback(
-    (ctx: SelectedMatchContext) => {
+    (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
+      setPrediction(preparedPrediction ?? null);
+      setPredictError(null);
+      setPredictLoading(!preparedPrediction);
       setSubView('match-analysis');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      void runPredictionForMatch(ctx);
+      if (preparedPrediction) {
+        // Daily homepage matches already have their full analysis from the background pass.
+        // Reuse it directly instead of spending another AI request on click.
+        setPredictLoading(false);
+      } else {
+        void runPredictionForMatch(ctx);
+      }
     },
     [runPredictionForMatch]
   );
 
   const handleSelectDailyMatch = useCallback(
-    (match: DailyMatchItem) => {
+    (match: DailyMatchItem, preparedPrediction?: PredictionResponse) => {
       const compMeta = dailyMatches?.competitions.find((c) => c.slug === match.competitionSlug);
       const fallbackMeta = buildCompetitionMeta(match.competitionSlug, match.competitionNameEn);
       openMatchContext({
@@ -198,7 +207,7 @@ export default function App() {
         statusState: match.statusState,
         statusText: match.statusText,
         rawDailyMatch: match,
-      });
+      }, preparedPrediction);
     },
     [dailyMatches, openMatchContext]
   );
