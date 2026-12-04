@@ -1037,7 +1037,7 @@ export interface AiMarketEvaluation {
   aiSupportNote: string;
 }
 
-export type AiProvider = 'gemini' | 'groq';
+export type AiProvider = 'gemini' | 'groq' | 'openrouter';
 
 export interface AiBettingAnalysisReport {
   provider?: AiProvider;
@@ -1323,7 +1323,7 @@ export interface BettingSlipGeminiUsage {
   sentInBatchCount: number;
   geminiApiCallsMade: number;
   groqApiCallsMade?: number;
-  aiProviderUsed?: 'gemini' | 'groq' | 'cache' | 'poisson';
+  aiProviderUsed?: 'gemini' | 'groq' | 'openrouter' | 'cache' | 'poisson';
   modelUsed?: string | null;
   fallbackOccurred?: boolean;
   fallbackReason?: string | null;
@@ -1476,7 +1476,7 @@ export interface GeminiCallLogEntry {
   context: string;
   matchCount: number;
   model: string;
-  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | null;
+  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'OPENROUTER_API_KEY' | null;
   outcome: 'success' | 'failed' | 'skipped_daily_quota';
   httpStatus: number | null;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
@@ -1505,6 +1505,12 @@ export interface GeminiUsageSnapshot {
   groqQuotaBlockedUntil?: string | null;
   groqQuotaErrorMessage?: string | null;
   groqFallbackCount?: number;
+  openrouterConfigured?: boolean;
+  openrouterModel?: string;
+  openrouterTotalApiCalls?: number;
+  openrouterSuccessfulCalls?: number;
+  openrouterFailedCalls?: number;
+  openrouterFallbackCount?: number;
   lastFallbackReason?: string | null;
   recentCalls: GeminiCallLogEntry[];
 }
@@ -1517,6 +1523,8 @@ export interface GeminiConnectionCheck {
   groqConfigured?: boolean;
   groqModel?: string;
   groqQuotaBlocked?: boolean;
+  openrouterConfigured?: boolean;
+  openrouterModel?: string;
   latencyMs?: number | null;
   timeoutMs?: number;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
