@@ -250,6 +250,7 @@ test('callGroqJson and verifyGroqConnection use openai/gpt-oss-120b in JSON mode
   try {
     const modelsSent: string[] = [];
     const responseFormats: unknown[] = [];
+    const reasoningSettings: Array<{ include_reasoning?: boolean; reasoning_effort?: string; reasoning_format?: string }> = [];
 
     const pingOk = await verifyGroqConnection({
       bypassCache: true,
@@ -276,9 +277,13 @@ test('callGroqJson and verifyGroqConnection use openai/gpt-oss-120b in JSON mode
         const body = JSON.parse(String(init?.body ?? '{}')) as {
           model?: string;
           response_format?: unknown;
+          include_reasoning?: boolean;
+          reasoning_effort?: string;
+          reasoning_format?: string;
         };
         if (body.model) modelsSent.push(body.model);
         responseFormats.push(body.response_format);
+        reasoningSettings.push({ include_reasoning: body.include_reasoning, reasoning_effort: body.reasoning_effort, reasoning_format: body.reasoning_format });
         return new Response(
           JSON.stringify({
             choices: [
@@ -296,6 +301,7 @@ test('callGroqJson and verifyGroqConnection use openai/gpt-oss-120b in JSON mode
 
     assert.deepEqual(modelsSent, ['openai/gpt-oss-120b']);
     assert.deepEqual(responseFormats, [{ type: 'json_object' }]);
+    assert.deepEqual(reasoningSettings, [{ include_reasoning: false, reasoning_effort: 'low', reasoning_format: undefined }]);
     assert.equal(jsonRes.modelUsed, 'openai/gpt-oss-120b');
     assert.deepEqual(jsonRes.data, { ok: true, market: 'home_win' });
   } finally {
