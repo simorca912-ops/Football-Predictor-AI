@@ -92,7 +92,7 @@ export async function callCloudflareJson<T>(params: {
   fetchOverride?: typeof fetch;
   onTelemetry?: (telemetry: GroqCallTelemetry) => void;
 }): Promise<{ data: T; modelUsed: string; latencyMs: number }> {
-  const { apiKey, accountId, model, configured } = resolveCloudflareConfig();
+  const { apiKey, accountId, model } = resolveCloudflareConfig();
   const key = apiKey || (params.fetchOverride ? 'test-cloudflare-override-key' : '');
   const effectiveAccountId = accountId || (params.fetchOverride ? 'test-account-id' : '');
   if (!key || !effectiveAccountId) {
