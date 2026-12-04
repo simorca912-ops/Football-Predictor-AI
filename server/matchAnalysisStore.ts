@@ -38,7 +38,7 @@ function nextCalendarDate(date: string): string {
 
 /** Exact start of the next Morocco-local calendar day, including DST changes. */
 export function getMatchAnalysisExpiry(date: string): number {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Invalid match analysis date');
   }
   const nextDate = nextCalendarDate(date);
@@ -126,7 +126,7 @@ export function saveMatchAnalysis(
   now = Date.now(),
   storePath = STORE_PATH
 ): void {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !matchKey.trim()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !matchKey.trim()) {
     throw new Error('Cannot save match analysis without a valid date and match key');
   }
   const state = readState(storePath);
