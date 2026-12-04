@@ -3622,7 +3622,7 @@ export async function generateDailyTop4Report(
       unverifiedPreMatchMatches.length +
       inspectableMatches.length;
 
-    const report = buildDailyTop4Report({
+    const reportInput = {
       date: cleanDate,
       totalMatchesFound,
       finishedMatchesCount,
@@ -3633,7 +3633,44 @@ export async function generateDailyTop4Report(
       failedFetchMatches,
       finishedOrLiveMatches,
       unverifiedPreMatchMatches,
-    });
+    };
+
+    // First pass: select the 30 strongest evidence-qualified matches using Poisson only.
+    const firstPassReport = buildDailyTop4Report(reportInput);
+    const selectedEventIds = new Set(firstPassReport.selectedMatches.map((match) => match.eventId));
+    const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
+
+    // Second pass: call AI providers only for the selected 30, one match at a time.
+    // Each match uses the configured Gemini -> Groq -> SambaNova fallback chain.
+    for (const item of selectedInputs) {
+      try {
+        const aiPrediction = await analyzeMatchPrediction(
+          item.match.competitionSlug,
+          item.match.homeTeamId,
+          item.match.awayTeamId,
+          {
+            skipBacktestSave: true,
+            knownUpcomingMatchId: item.match.eventId,
+            knownUpcomingMatchDate: item.match.date,
+          }
+        );
+        item.prediction = aiPrediction;
+        console.info('[Daily Home Precompute] AI pass complete', {
+          date: cleanDate,
+          eventId: item.match.eventId,
+          aiProvider: aiPrediction.aiAnalysis?.provider ?? 'poisson',
+          aiAvailable: Boolean(aiPrediction.aiAnalysis),
+        });
+      } catch (err) {
+        console.warn('[Daily Home Precompute] AI pass failed; retaining verified Poisson result', {
+          eventId: item.match.eventId,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    // Final ranking is recalculated from the saved AI-adjusted / Poisson fallback predictions.
+    const report = buildDailyTop4Report(reportInput);
 
     dailyTop4Cache.set(cleanDate, {
       expiresAt: Date.now() + DAILY_HOME_CACHE_TTL_MS,
