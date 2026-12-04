@@ -42,7 +42,7 @@ function classifyError(err: unknown, status: number | null): GroqAnalystError {
   return new GroqAnalystError(`تعذر إتمام التحليل عبر Cloudflare Workers AI (${status ?? 'NETWORK'}): ${message}`, 'UPSTREAM_ERROR', status);
 }
 
-function endpoint(accountId: string, model: string): string {
+function endpoint(accountId: string): string {
   return `${CLOUDFLARE_API_BASE}/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
 }
 
@@ -58,7 +58,7 @@ async function runCloudflarePrompt(params: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
   try {
-    const response = await params.fetchImpl(endpoint(params.accountId, params.model), {
+    const response = await params.fetchImpl(endpoint(params.accountId), {
       method: 'POST',
       headers: { Authorization: `Bearer ${params.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: params.model, messages: params.messages, max_tokens: params.maxTokens, temperature: 0.2 }),
