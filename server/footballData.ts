@@ -3404,6 +3404,30 @@ export function getBacktestReport(filters: BacktestFilterOptions): BacktestSumma
   return computeBacktestMetrics(filtered, state.lastSyncedAt);
 }
 
+const DAILY_HOME_TIMEZONE = 'Africa/Casablanca';
+const DAILY_HOME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const DAILY_HOME_MATCH_LIMIT = 30;
+
+function getCasablancaKickoffMinutes(isoDate: string): number | null {
+  const timestamp = new Date(isoDate).getTime();
+  if (!Number.isFinite(timestamp)) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: DAILY_HOME_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(timestamp));
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  return hour * 60 + minute;
+}
+
+function isInsideDailyHomeWindow(match: DailyMatchItem): boolean {
+  const minutes = getCasablancaKickoffMinutes(match.date);
+  return minutes !== null && minutes >= 11 * 60 && minutes <= 21 * 60 + 30;
+}
+
 const dailyTop4Cache = new Map<string, { expiresAt: number; report: DailyTop4Report }>();
 const dailyTop4InFlight = new Map<string, Promise<DailyTop4Report>>();
 
@@ -3453,6 +3477,18 @@ export async function generateDailyTop4Report(
       seenEventIds.add(id);
       uniqueMatches.push(m);
     }
+
+    // The home feed only inspects verified pre-match fixtures kicking off in Morocco
+    // between 11:00 and 21:30. Cap the candidate pool BEFORE detailed data collection.
+    const withinTimeWindow = uniqueMatches
+      .filter((match) => match.statusState === 'pre' && isInsideDailyHomeWindow(match))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const inspectableCandidatePool = withinTimeWindow.filter(
+      (match) => match.verifiedTeamsData && isValidLeagueSlug(match.competitionSlug)
+    );
+    const selectedCandidateIds = new Set(
+      inspectableCandidatePool.slice(0, DAILY_HOME_MATCH_LIMIT).map((match) => match.eventId)
+    );
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     for (const uv of dailyData.unverifiedItems) {
@@ -3507,6 +3543,10 @@ export async function generateDailyTop4Report(
         continue;
       }
 
+      if (!isInsideDailyHomeWindow(match)) {
+        continue;
+      }
+
       if (!match.verifiedTeamsData || !isValidLeagueSlug(match.competitionSlug)) {
         unverifiedPreMatchMatches.push({
           eventId: match.eventId,
@@ -3526,10 +3566,13 @@ export async function generateDailyTop4Report(
         continue;
       }
 
+      if (!selectedCandidateIds.has(match.eventId)) {
+        continue;
+      }
       inspectableMatches.push(match);
     }
 
-    // Inspect EVERY eligible upcoming match independently (NEVER slice to 10!)
+    // Inspect only the top 30 time-window candidates, independently and without AI calls.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
@@ -3599,7 +3642,7 @@ export async function generateDailyTop4Report(
     });
 
     dailyTop4Cache.set(cleanDate, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
+      expiresAt: Date.now() + DAILY_HOME_CACHE_TTL_MS,
       report,
     });
     return report;
