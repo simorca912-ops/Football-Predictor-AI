@@ -184,6 +184,146 @@ async function startServer() {
     }
   });
 
+  // Daily HT/FT shortlist: rank all eligible fixtures with verified two-half Poisson data,
+  // then expose only the five strongest candidates and precompute their full analyses.
+  const htFtTopFiveJobs = new Map<string, {
+    status: 'running' | 'ready' | 'error';
+    progress: number;
+    total: number;
+    error?: string;
+  }>();
+
+  app.get('/api/htft-top-five', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    const date = rawDate || getMoroccoDateKey();
+    const storeKey = `htft:top-five:${date}`;
+    const saved = loadMatchAnalysis(date, storeKey) as
+      | { date: string; totalMatches: number; rankedMatches: Array<{ eventId: string; topCode: string; probabilityPct: number }> }
+      | null;
+    if (saved) {
+      res.setHeader('X-HTFT-Top-Five-Cache', 'persistent');
+      res.json({ status: 'ready', ...saved });
+      return;
+    }
+
+    const currentJob = htFtTopFiveJobs.get(date);
+    if (currentJob?.status === 'running') {
+      res.json({ status: 'running', progress: currentJob.progress, total: currentJob.total });
+      return;
+    }
+    if (currentJob?.status === 'error') {
+      res.status(503).json({ error: currentJob.error || 'تعذر ترتيب المباريات، حاول التحديث من جديد.' });
+      return;
+    }
+
+    const job = { status: 'running' as const, progress: 0, total: 0 };
+    htFtTopFiveJobs.set(date, job);
+
+    void (async () => {
+      try {
+        const daily = await getDailyMatchesByDate(date);
+        const candidates = daily.matches.filter((match) =>
+          match.statusState === 'pre' &&
+          match.verifiedTeamsData &&
+          isValidNumericId(match.eventId) &&
+          isValidLeagueSlug(match.competitionSlug) &&
+          isValidNumericId(match.homeTeamId) &&
+          isValidNumericId(match.awayTeamId) &&
+          match.homeTeamId !== match.awayTeamId
+        );
+        job.total = candidates.length;
+
+        const ranked: Array<{ eventId: string; topCode: string; probabilityPct: number }> = [];
+        const batchSize = 4;
+        for (let start = 0; start < candidates.length; start += batchSize) {
+          const batch = candidates.slice(start, start + batchSize);
+          const results = await Promise.all(batch.map(async (match) => {
+            try {
+              const analysis = await analyzeMatchHtFtPrediction(
+                match.competitionSlug,
+                match.homeTeamId,
+                match.awayTeamId,
+                {
+                  knownUpcomingMatchId: match.eventId,
+                  knownUpcomingMatchDate: match.date,
+                  skipAiAnalysis: true,
+                }
+              );
+              const homeCoverage = analysis.home.halfTimeStats?.matchesWithHalfData ?? 0;
+              const awayCoverage = analysis.away.halfTimeStats?.matchesWithHalfData ?? 0;
+              if (homeCoverage < 3 || awayCoverage < 3) return null;
+              const best = [...analysis.htFtMatrix.combinations].sort(
+                (a, b) => b.probabilityPct - a.probabilityPct
+              )[0];
+              if (!best || !Number.isFinite(best.probabilityPct)) return null;
+              return {
+                eventId: match.eventId,
+                topCode: best.code,
+                probabilityPct: best.probabilityPct,
+              };
+            } catch (error) {
+              console.warn('[HT/FT Top Five] Skipped fixture with unavailable analysis', {
+                eventId: match.eventId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              return null;
+            }
+          }));
+          ranked.push(...results.filter((item): item is NonNullable<typeof item> => item !== null));
+          job.progress = Math.min(start + batch.length, candidates.length);
+        }
+
+        ranked.sort((a, b) => b.probabilityPct - a.probabilityPct);
+        const rankedMatches = ranked.slice(0, 5);
+        job.total = candidates.length + rankedMatches.length;
+
+        // Prepare and persist the complete AI-backed analyses for the selected five.
+        // The normal HT/FT endpoint will then serve these saved results without rerunning providers.
+        for (const selected of rankedMatches) {
+          const match = candidates.find((item) => item.eventId === selected.eventId);
+          if (!match) continue;
+          const existing = loadMatchAnalysis(date, `htft:event:${match.eventId}`);
+          if (!existing) {
+            const fullAnalysis = await analyzeMatchHtFtPrediction(
+              match.competitionSlug,
+              match.homeTeamId,
+              match.awayTeamId,
+              {
+                knownUpcomingMatchId: match.eventId,
+                knownUpcomingMatchDate: match.date,
+              }
+            );
+            saveMatchAnalysis(date, `htft:event:${match.eventId}`, fullAnalysis);
+          }
+          job.progress += 1;
+        }
+
+        const report = {
+          date,
+          totalMatches: candidates.length,
+          rankedMatches,
+        };
+        saveMatchAnalysis(date, storeKey, report);
+        htFtTopFiveJobs.set(date, { status: 'ready', progress: job.total, total: job.total });
+      } catch (error) {
+        console.error('[HT/FT Top Five] Daily ranking failed:', error);
+        htFtTopFiveJobs.set(date, {
+          status: 'error',
+          progress: job.progress,
+          total: job.total,
+          error: error instanceof Error ? error.message : 'تعذر ترتيب مباريات الشوط الأول والنتيجة النهائية',
+        });
+      }
+    })();
+
+    res.json({ status: 'running', progress: 0, total: 0 });
+  });
+
   // Read-only endpoint: the daily report is generated in the background and persisted once per Morocco day.
   app.get('/api/daily-top4', async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
