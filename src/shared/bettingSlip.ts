@@ -76,7 +76,11 @@ function buildShortSlipExplanationAr(
     return withHomeRecord(`إيقاع تهديفي مرتفع في مباريات الطرفين الأخيرة (${totalHomeGoals} هدفاً بمباريات ${home.team.nameAr} و${totalAwayGoals} بمباريات ${away.team.nameAr}).`);
   }
 
-  return withHomeRecord(`كلا الفريقين يسجل ويستقبل الأهداف بانتظام في آخر 5 مباريات مع تقارب فرص التسجيل للطرفين.`);
+  const candidate = prediction.bestBet.allAnalyzedMarkets.find((item) => item.marketKey === marketKey);
+  return withHomeRecord(
+    candidate?.rationale ??
+      `الاختيار مبني على احتمال Poisson وبيانات الأداء المتاحة، دون استخدام الأود.`
+  );
 }
 
 interface EvaluatedMarketOption {
@@ -175,7 +179,7 @@ export function buildBettingSlipReport(params: {
         status: 'excluded',
         lambdaHome: poisson.lambdaHome,
         lambdaAway: poisson.lambdaAway,
-        allThreeMarketsEvaluated: true,
+        allThreeMarketsEvaluated: false,
         homeWinProbPct,
         awayWinProbPct,
         drawProbPct,
@@ -314,108 +318,86 @@ export function buildBettingSlipReport(params: {
     // Matches outside the small AI batch remain eligible for a transparent Poisson-only pick.
     // This allows the second slip to use distinct fixtures without pretending they received AI analysis.
 
-    // Genuinely evaluate ALL THREE independent betting markets symmetrically before selection:
-    // 1. Best Winner (Home Win or Away Win, excluding Draw)
-    // 2. Over 2.5 Goals
-    // 3. Both Teams To Score (BTTS YES)
-    const threeMarketsToEvaluate: Array<{
-      marketKey: BettingSlipMarketKey;
-      unifiedProb: number;
-    }> = [
-      { marketKey: bestWinnerMarketKey, unifiedProb: bestWinnerProbPct },
-      { marketKey: 'over_25', unifiedProb: over25ProbPct },
-      { marketKey: 'btts_yes', unifiedProb: bttsYesProbPct },
-    ];
-
-    const evaluatedOptions: EvaluatedMarketOption[] = threeMarketsToEvaluate.map(
-      ({ marketKey, unifiedProb }) => {
-        const cand = bestBet.allAnalyzedMarkets.find((c) => c.marketKey === marketKey);
-        if (!cand || !cand.available) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: 0,
-            empiricalProbPct: null,
-            keyPlayerSensitivityPct: 0,
-            eligible: false,
-            ineligibleReason: 'market unavailable',
-          };
-        }
-        if (Math.abs(unifiedProb - cand.poissonProbPct) > 0.1) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: cand.modelFormAlignmentPct,
-            empiricalProbPct: cand.empiricalProbPct,
-            keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-            eligible: false,
-            ineligibleReason: 'matrix mismatch',
-          };
-        }
-        if (unifiedProb < MIN_SLIP_POISSON_PROB_PCT) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: cand.modelFormAlignmentPct,
-            empiricalProbPct: cand.empiricalProbPct,
-            keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-            eligible: false,
-            ineligibleReason: `prob ${unifiedProb}% < ${MIN_SLIP_POISSON_PROB_PCT}%`,
-          };
-        }
-        const guardReason = getPredictionGuardReason({
-          marketKey,
-          probabilityPct: unifiedProb,
-          drawProbabilityPct: drawProbPct,
-          modelFormAlignmentPct: cand.modelFormAlignmentPct,
-          empiricalProbabilityPct: cand.empiricalProbPct,
-          lambdaHome: poisson.lambdaHome,
-          lambdaAway: poisson.lambdaAway,
-        });
-        if (guardReason) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: cand.modelFormAlignmentPct,
-            empiricalProbPct: cand.empiricalProbPct,
-            keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-            eligible: false,
-            ineligibleReason: guardReason,
-          };
-        }
-        if (marketKey === 'home_win' && poisson.lambdaHome <= poisson.lambdaAway) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: cand.modelFormAlignmentPct,
-            empiricalProbPct: cand.empiricalProbPct,
-            keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-            eligible: false,
-            ineligibleReason: 'lambdaHome <= lambdaAway',
-          };
-        }
-        if (marketKey === 'away_win' && poisson.lambdaAway <= poisson.lambdaHome) {
-          return {
-            marketKey,
-            poissonProbPct: unifiedProb,
-            modelFormAlignmentPct: cand.modelFormAlignmentPct,
-            empiricalProbPct: cand.empiricalProbPct,
-            keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-            eligible: false,
-            ineligibleReason: 'lambdaAway <= lambdaHome',
-          };
-        }
+    // Evaluate every supported, available market produced by the football-data/Poisson model.
+    // Odds are deliberately not read or used anywhere in this selection path.
+    const marketCandidates = bestBet.allAnalyzedMarkets.filter((candidate) => candidate.available);
+    const evaluatedOptions: EvaluatedMarketOption[] = marketCandidates.map((cand) => {
+      const marketKey = cand.marketKey;
+      const unifiedProb = cand.poissonProbPct;
+      if (!Number.isFinite(unifiedProb) || unifiedProb < 0 || unifiedProb > 100) {
         return {
           marketKey,
           poissonProbPct: unifiedProb,
           modelFormAlignmentPct: cand.modelFormAlignmentPct,
           empiricalProbPct: cand.empiricalProbPct,
           keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
-          eligible: true,
-          ineligibleReason: null,
+          eligible: false,
+          ineligibleReason: 'invalid Poisson probability',
         };
       }
-    );
+      if (unifiedProb < MIN_SLIP_POISSON_PROB_PCT) {
+        return {
+          marketKey,
+          poissonProbPct: unifiedProb,
+          modelFormAlignmentPct: cand.modelFormAlignmentPct,
+          empiricalProbPct: cand.empiricalProbPct,
+          keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
+          eligible: false,
+          ineligibleReason: `prob ${unifiedProb}% < ${MIN_SLIP_POISSON_PROB_PCT}%`,
+        };
+      }
+      const guardReason = getPredictionGuardReason({
+        marketKey,
+        probabilityPct: unifiedProb,
+        drawProbabilityPct: drawProbPct,
+        modelFormAlignmentPct: cand.modelFormAlignmentPct,
+        empiricalProbabilityPct: cand.empiricalProbPct,
+        lambdaHome: poisson.lambdaHome,
+        lambdaAway: poisson.lambdaAway,
+      });
+      if (guardReason) {
+        return {
+          marketKey,
+          poissonProbPct: unifiedProb,
+          modelFormAlignmentPct: cand.modelFormAlignmentPct,
+          empiricalProbPct: cand.empiricalProbPct,
+          keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
+          eligible: false,
+          ineligibleReason: guardReason,
+        };
+      }
+      if (marketKey === 'home_win' && poisson.lambdaHome <= poisson.lambdaAway) {
+        return {
+          marketKey,
+          poissonProbPct: unifiedProb,
+          modelFormAlignmentPct: cand.modelFormAlignmentPct,
+          empiricalProbPct: cand.empiricalProbPct,
+          keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
+          eligible: false,
+          ineligibleReason: 'lambdaHome <= lambdaAway',
+        };
+      }
+      if (marketKey === 'away_win' && poisson.lambdaAway <= poisson.lambdaHome) {
+        return {
+          marketKey,
+          poissonProbPct: unifiedProb,
+          modelFormAlignmentPct: cand.modelFormAlignmentPct,
+          empiricalProbPct: cand.empiricalProbPct,
+          keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
+          eligible: false,
+          ineligibleReason: 'lambdaAway <= lambdaHome',
+        };
+      }
+      return {
+        marketKey,
+        poissonProbPct: unifiedProb,
+        modelFormAlignmentPct: cand.modelFormAlignmentPct,
+        empiricalProbPct: cand.empiricalProbPct,
+        keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
+        eligible: true,
+        ineligibleReason: null,
+      };
+    });
 
     // If AI returned a decision, honor its recommendation (or explicit refusal if data/support weak)
     let chosen: EvaluatedMarketOption | null = null;
@@ -492,7 +474,7 @@ export function buildBettingSlipReport(params: {
 
       if (eligibleOptions.length === 0) {
         const reason =
-          'لم يحقق أي من الأسواق الثلاثة المسموحة (الفائز / أكثر من 2.5 / BTTS) دعماً إحصائياً كافياً';
+          'لم يحقق أي سوق متاح ومدعوم من نموذج Poisson شروط الجودة والحد الأدنى المطلوب';
         recordExclusion(reason);
         pushDiagnostic({
           eventId: match.eventId,
@@ -587,8 +569,8 @@ export function buildBettingSlipReport(params: {
       selectedMarketLabelAr: marketLabelAr,
       selectedProbPct: chosen.poissonProbPct,
       selectionReason: aiAnalysis
-        ? `AI (${aiAnalysis.modelName}) compared 3 Poisson markets [Winner(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%] -> Selected ${chosen.marketKey} (${chosen.poissonProbPct}%, confidence ${effectiveConfidenceScore}%, support score ${supportScore}).`
-        : `Compared 3 Poisson markets [Winner(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%] -> Selected ${chosen.marketKey} (${chosen.poissonProbPct}%, form alignment ${chosen.modelFormAlignmentPct}%, support score ${supportScore}).`,
+        ? `AI (${aiAnalysis.modelName}) selected from all available Poisson markets -> Selected ${chosen.marketKey} (${chosen.poissonProbPct}%, confidence ${effectiveConfidenceScore}%, support score ${supportScore}).`
+        : `Compared all available Poisson markets -> Selected ${chosen.marketKey} (${chosen.poissonProbPct}%, form alignment ${chosen.modelFormAlignmentPct}%, support score ${supportScore}).`,
     });
 
     const compMeta = buildCompetitionMeta(match.competitionSlug, match.competitionNameEn);
