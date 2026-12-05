@@ -2077,6 +2077,7 @@ async function collectTeamData(params: {
       leagueAvgScoredForVenue,
       leagueAvgConcededForVenue,
       congestionPenaltyFactor: congestionFactor,
+      venue,
     });
 
   const recentFormSequence = last5Matches.map((m) => m.result);

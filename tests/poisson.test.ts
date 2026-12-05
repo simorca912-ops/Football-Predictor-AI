@@ -5,6 +5,8 @@ import {
   calculatePoissonPrediction,
   applyLeagueRankAdjustment,
   poissonPmf,
+  computeTeamStrengths,
+  buildSeasonHomeRecordNote,
 } from '../src/shared/poisson.ts';
 
 test('Poisson probability mass is approximately 1 across a sufficiently wide score range', () => {
@@ -93,4 +95,51 @@ test('league rank adjustment is neutral when standings are missing or tied', () 
     assert.equal(result.attackStrength, 1.2);
     assert.equal(result.defenseStrength, 0.9);
   }
+});
+
+
+test('an unbeaten home season record adds only a small bounded Poisson strength signal', () => {
+  const base = {
+    last5Matches: [],
+    venueMatchesLast5: [],
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.4,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const unbeaten = computeTeamStrengths({
+    ...base,
+    seasonVenueSplit: {
+      played: 8, wins: 5, draws: 3, losses: 0,
+      goalsFor: 12, goalsAgainst: 5,
+      avgGoalsFor: 1.5, avgGoalsAgainst: 0.625, cleanSheets: 4,
+    },
+  });
+  const withLosses = computeTeamStrengths({
+    ...base,
+    seasonVenueSplit: {
+      played: 8, wins: 4, draws: 2, losses: 2,
+      goalsFor: 12, goalsAgainst: 5,
+      avgGoalsFor: 1.5, avgGoalsAgainst: 0.625, cleanSheets: 4,
+    },
+  });
+
+  assert.ok(unbeaten.attackStrength > withLosses.attackStrength);
+  assert.ok(unbeaten.defenseStrength < withLosses.defenseStrength);
+  assert.ok(unbeaten.attackStrength / withLosses.attackStrength < 1.06);
+});
+
+test('season home record note distinguishes a genuine unbeaten record and small samples', () => {
+  const makeSplit = (played: number, losses: number) => ({
+    played, wins: played - losses, draws: 0, losses,
+    goalsFor: played * 2, goalsAgainst: played,
+    avgGoalsFor: 2, avgGoalsAgainst: 1, cleanSheets: 0,
+  });
+  const unbeaten = buildSeasonHomeRecordNote('الفريق', makeSplit(8, 0));
+  const small = buildSeasonHomeRecordNote('الفريق', makeSplit(2, 0));
+
+  assert.ok(unbeaten?.includes('لم يُهزم على أرضه هذا الموسم'));
+  assert.ok(small?.includes('العينة ما زالت صغيرة'));
+  assert.equal(buildSeasonHomeRecordNote('الفريق', null), null);
 });

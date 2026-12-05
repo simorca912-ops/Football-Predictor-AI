@@ -1,6 +1,6 @@
 import { buildCompetitionMeta } from './arabicNames.ts';
 import { verifyMatchPoissonAudit } from './dailyTop4.ts';
-import { buildUnifiedPoissonMatrix } from './poisson.ts';
+import { buildSeasonHomeRecordNote, buildUnifiedPoissonMatrix } from './poisson.ts';
 import type {
   BettingSlipMarketKey,
   BettingSlipMatchDiagnostic,
@@ -44,32 +44,39 @@ function buildShortSlipExplanationAr(
   prediction: PredictionResponse
 ): string {
   const { home, away } = prediction;
+  const seasonHomeNote =
+    buildSeasonHomeRecordNote(
+      home.team.nameAr,
+      home.seasonHome,
+      home.last10Home ? home.last10Matches?.filter((match) => match.isHome) ?? [] : home.last5Matches.filter((match) => match.isHome)
+    ) ?? 'سجل المضيف المنزلي لهذا الموسم غير متاح، لذلك لم يُفترض أي تفوق إضافي.';
+  const withHomeRecord = (explanation: string) => `${explanation} ${seasonHomeNote}`;
 
   if (marketKey === 'home_win') {
     const homeWins = home.last5Overall.wins;
     const homePlayed = home.last5Overall.played;
     if (home.last5Home.played >= 2 && home.last5Home.wins >= 2) {
-      return `تفوق واضح لفريق ${home.team.nameAr} على أرضه مع أفضلية هجومية ودفاعية في آخر ${homePlayed} مباريات.`;
+      return withHomeRecord(`تفوق واضح لفريق ${home.team.nameAr} على أرضه مع أفضلية هجومية ودفاعية في آخر ${homePlayed} مباريات.`);
     }
-    return `أفضلية إجمالية لفريق ${home.team.nameAr} (${homeWins} انتصارات في آخر ${homePlayed}) مع تفوق واضح على مستوى القوة والخصوم.`;
+    return withHomeRecord(`أفضلية إجمالية لفريق ${home.team.nameAr} (${homeWins} انتصارات في آخر ${homePlayed}) مع تفوق واضح على مستوى القوة والخصوم.`);
   }
 
   if (marketKey === 'away_win') {
     const awayWins = away.last5Overall.wins;
     const awayPlayed = away.last5Overall.played;
     if (away.last5Away.played >= 2 && away.last5Away.wins >= 2) {
-      return `أداء قوي لفريق ${away.team.nameAr} خارج أرضه مع أفضلية هجومية ودفاعية واضحة في آخر ${awayPlayed} مباريات.`;
+      return withHomeRecord(`أداء قوي لفريق ${away.team.nameAr} خارج أرضه مع أفضلية هجومية ودفاعية واضحة في آخر ${awayPlayed} مباريات.`);
     }
-    return `تفوق واضح لفريق ${away.team.nameAr} (${awayWins} انتصارات في آخر ${awayPlayed}) وتوازن أفضل من المضيف في الفورمة والغيابات.`;
+    return withHomeRecord(`تفوق واضح لفريق ${away.team.nameAr} (${awayWins} انتصارات في آخر ${awayPlayed}) وتوازن أفضل من المضيف في الفورمة والغيابات.`);
   }
 
   if (marketKey === 'over_25') {
     const totalHomeGoals = home.last5Overall.goalsFor + home.last5Overall.goalsAgainst;
     const totalAwayGoals = away.last5Overall.goalsFor + away.last5Overall.goalsAgainst;
-    return `إيقاع تهديفي مرتفع في مباريات الطرفين الأخيرة (${totalHomeGoals} هدفاً بمباريات ${home.team.nameAr} و${totalAwayGoals} بمباريات ${away.team.nameAr}).`;
+    return withHomeRecord(`إيقاع تهديفي مرتفع في مباريات الطرفين الأخيرة (${totalHomeGoals} هدفاً بمباريات ${home.team.nameAr} و${totalAwayGoals} بمباريات ${away.team.nameAr}).`);
   }
 
-  return `كلا الفريقين يسجل ويستقبل الأهداف بانتظام في آخر 5 مباريات مع تقارب فرص التسجيل للطرفين.`;
+  return withHomeRecord(`كلا الفريقين يسجل ويستقبل الأهداف بانتظام في آخر 5 مباريات مع تقارب فرص التسجيل للطرفين.`);
 }
 
 interface EvaluatedMarketOption {
