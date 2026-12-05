@@ -512,7 +512,7 @@ export function buildBettingSlipReport(params: {
           selectedMarketKey: null,
           selectedMarketLabelAr: null,
           selectedProbPct: null,
-          selectionReason: `Excluded after comparing all 3 markets [Win(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%]: none met min prob >=${MIN_SLIP_POISSON_PROB_PCT}% and form alignment >=${MIN_SLIP_ALIGNMENT_PCT}%.`,
+          selectionReason: `Excluded after comparing all 3 markets [Win(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%]: none met min prob >=${MIN_SLIP_POISSON_PROB_PCT}% and shared confidence/draw-risk guards must pass.`,
         });
         continue;
       }
