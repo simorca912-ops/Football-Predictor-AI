@@ -13,9 +13,11 @@ export class SafeFetchError extends Error {
 export async function safeFetchJson<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
-  fallbackErrorMsg = 'تعذر الاتصال بالخادم وقراءة البيانات'
+  fallbackErrorMsg = 'تعذر الاتصال بالخادم وقراءة البيانات',
+  onResponse?: (response: Response) => void
 ): Promise<T> {
   const res = await fetch(input, init);
+  onResponse?.(res);
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   const rawText = await res.text();
   const trimmed = rawText.trim();
