@@ -22,7 +22,7 @@ import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
-import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
+import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport, clearDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
@@ -154,6 +154,9 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
   // Keep only today's local analysis cache and today's cloud rows.
   clearExpiredMatchAnalyses();
   clearExpiredBettingSlipReports();
+  // A local homepage snapshot is a single-file store, so discard it only when it belongs to another day.
+  const localHome = loadDailyHomeReport(currentDate);
+  if (!localHome) clearDailyHomeReport();
   if (!getSupabaseStorageStatus().configured) return;
   try {
     await deleteExpiredSupabaseDailyData(currentDate);
@@ -163,13 +166,47 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
   }
 }
 
+let lastDailyInitializationDate: string | null = null;
+let activeDailyInitialization: { date: string; promise: Promise<Awaited<ReturnType<typeof precomputeDailyHomeReport>>> } | null = null;
+
+/**
+ * Idempotent daily entry point. The first request after Morocco's date changes
+ * removes prior-day data, then prepares and persists today's homepage and slips.
+ * Repeated opens on the same date only read the saved reports.
+ */
+async function initializeDailyData(date = getMoroccoDateKey()) {
+  if (date !== getMoroccoDateKey()) {
+    throw new Error('Daily initialization only accepts the current Morocco date');
+  }
+  if (activeDailyInitialization?.date === date) return activeDailyInitialization.promise;
+  if (lastDailyInitializationDate === date) {
+    const [home, slips] = await Promise.all([
+      precomputeDailyHomeReport(date),
+      precomputeDailyBettingSlip(date),
+    ]);
+    return { report: home, slips };
+  }
+
+  const promise = (async () => {
+    await cleanupDailyStorage(date);
+    const [home, slips] = await Promise.all([
+      precomputeDailyHomeReport(date),
+      precomputeDailyBettingSlip(date),
+    ]);
+    lastDailyInitializationDate = date;
+    return { report: home, slips };
+  })();
+  activeDailyInitialization = { date, promise };
+  try {
+    return await promise;
+  } finally {
+    if (activeDailyInitialization?.promise === promise) activeDailyInitialization = null;
+  }
+}
+
 function startDailyHomeBackgroundScheduler() {
   let observedDate = getMoroccoDateKey();
-  void cleanupDailyStorage(observedDate)
-    .then(() => Promise.all([
-      precomputeDailyHomeReport(observedDate),
-      precomputeDailyBettingSlip(observedDate),
-    ]))
+  void initializeDailyData(observedDate)
     .catch((error) => {
       console.error('[Daily Precompute] Startup preparation failed:', error);
     });
@@ -179,11 +216,7 @@ function startDailyHomeBackgroundScheduler() {
     if (currentDate !== observedDate) {
       observedDate = currentDate;
       lastDailyHomePrecomputeStartedAt = 0;
-      void cleanupDailyStorage(currentDate)
-        .then(() => Promise.all([
-          precomputeDailyHomeReport(currentDate),
-          precomputeDailyBettingSlip(currentDate),
-        ]))
+      void initializeDailyData(currentDate)
         .catch((error) => {
           console.error('[Daily Precompute] Daily rollover preparation failed:', error);
         });
@@ -574,6 +607,20 @@ async function startServer() {
     })();
 
     res.json({ status: 'running', progress: 0, total: 0 });
+  });
+
+  // First app entry after Morocco's date changes initializes the new daily dataset exactly once.
+  app.get('/api/daily/initialize', async (req, res) => {
+    const requestedDate = getMoroccoDateKey();
+    try {
+      const initialized = await initializeDailyData(requestedDate);
+      res.setHeader('X-Daily-Initialization', 'ready');
+      res.json(initialized.report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر تجهيز بيانات اليوم';
+      console.error('[GET /api/daily/initialize] Failed:', { date: requestedDate, message: msg, err });
+      res.status(500).json({ error: `تعذر تجهيز مباريات وتحليلات اليوم: ${msg}` });
+    }
   });
 
   // Read-only endpoint: the daily report is generated in the background and persisted once per Morocco day.
