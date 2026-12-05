@@ -410,6 +410,7 @@ export interface TeamDetailedAnalysis {
   last5Away: SplitStats;
   seasonHome: SplitStats | null;
   seasonAway: SplitStats | null;
+  seasonOverall: SplitStats | null;
   avgXG: number | null;
   avgXGA: number | null;
   avgShots: number | null;

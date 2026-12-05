@@ -339,6 +339,7 @@ export interface StrengthInput {
   last5Matches: MatchRecord[];
   venueMatchesLast5: MatchRecord[];
   seasonVenueSplit: SplitStats | null;
+  seasonOverallSplit?: SplitStats | null;
   leagueAvgScoredForVenue: number;
   leagueAvgConcededForVenue: number;
   congestionPenaltyFactor: number;
@@ -354,6 +355,7 @@ export function computeTeamStrengths(input: StrengthInput): {
     last5Matches,
     venueMatchesLast5,
     seasonVenueSplit,
+    seasonOverallSplit,
     leagueAvgScoredForVenue,
     leagueAvgConcededForVenue,
     congestionPenaltyFactor,
@@ -424,8 +426,20 @@ export function computeTeamStrengths(input: StrengthInput): {
     venueAvgGA = recentVenueGA;
   }
 
-  const blendedGF = 0.55 * recentAvgGF + 0.45 * venueAvgGF;
-  const blendedGA = 0.55 * recentAvgGA + 0.45 * venueAvgGA;
+  // Use full-season scoring/conceding as a stable baseline alongside recent form and venue splits.
+  // When season totals are unavailable, retain the previous recent/venue blend without inventing data.
+  const hasReliableSeasonOverall = Boolean(
+    seasonOverallSplit &&
+    seasonOverallSplit.played >= 5 &&
+    seasonOverallSplit.avgGoalsFor !== null &&
+    seasonOverallSplit.avgGoalsAgainst !== null
+  );
+  const blendedGF = hasReliableSeasonOverall
+    ? 0.40 * recentAvgGF + 0.30 * venueAvgGF + 0.30 * seasonOverallSplit!.avgGoalsFor!
+    : 0.55 * recentAvgGF + 0.45 * venueAvgGF;
+  const blendedGA = hasReliableSeasonOverall
+    ? 0.40 * recentAvgGA + 0.30 * venueAvgGA + 0.30 * seasonOverallSplit!.avgGoalsAgainst!
+    : 0.55 * recentAvgGA + 0.45 * venueAvgGA;
 
   const baseScored = Math.max(0.6, leagueAvgScoredForVenue);
   const baseConceded = Math.max(0.6, leagueAvgConcededForVenue);

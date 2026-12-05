@@ -83,6 +83,7 @@ function makeTeamFixture(id: string, nameEn: string, nameAr: string): TeamDetail
     last5Away: split,
     seasonHome: split,
     seasonAway: split,
+    seasonOverall: split,
     avgXG: 1.6,
     avgXGA: 0.9,
     avgShots: 13,
