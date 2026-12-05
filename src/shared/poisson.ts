@@ -26,6 +26,24 @@ export function poissonPmf(k: number, lambda: number): number {
   return (Math.exp(-lambda) * Math.pow(lambda, k)) / factorial(k);
 }
 
+export function poissonOver25ProbabilityPct(lambdaHome: number, lambdaAway: number): number {
+  if (
+    !Number.isFinite(lambdaHome) ||
+    !Number.isFinite(lambdaAway) ||
+    lambdaHome < 0 ||
+    lambdaAway < 0
+  ) {
+    throw new Error('Expected goals must be finite non-negative values.');
+  }
+  const totalLambda = lambdaHome + lambdaAway;
+  const probability = 1 - (
+    poissonPmf(0, totalLambda) +
+    poissonPmf(1, totalLambda) +
+    poissonPmf(2, totalLambda)
+  );
+  return Number((Math.max(0, Math.min(1, probability)) * 100).toFixed(1));
+}
+
 export function statusToArabicLabel(status: PlayerAvailabilityStatus): string {
   switch (status) {
     case 'confirmed_injury':

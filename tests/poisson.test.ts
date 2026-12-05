@@ -5,6 +5,7 @@ import {
   calculatePoissonPrediction,
   applyLeagueRankAdjustment,
   poissonPmf,
+  poissonOver25ProbabilityPct,
   computeTeamStrengths,
   buildSeasonHomeRecordNote,
 } from '../src/shared/poisson.ts';
@@ -142,4 +143,14 @@ test('season home record note distinguishes a genuine unbeaten record and small 
   assert.ok(unbeaten?.includes('لم يُهزم على أرضه هذا الموسم'));
   assert.ok(small?.includes('العينة ما زالت صغيرة'));
   assert.equal(buildSeasonHomeRecordNote('الفريق', null), null);
+});
+
+test('Over 2.5 probability uses the combined Poisson goal rate and stays bounded', () => {
+  const low = poissonOver25ProbabilityPct(0.7, 0.6);
+  const high = poissonOver25ProbabilityPct(2.5, 2.5);
+  assert.ok(low >= 0 && low <= 100);
+  assert.ok(high > 80, `expected high scoring rates to exceed 80%, got ${high}%`);
+  assert.ok(high > low);
+  assert.equal(poissonOver25ProbabilityPct(0, 0), 0);
+  assert.throws(() => poissonOver25ProbabilityPct(-1, 1));
 });
