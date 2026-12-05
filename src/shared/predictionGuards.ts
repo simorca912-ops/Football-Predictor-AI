@@ -1,0 +1,33 @@
+export interface PredictionGuardInput {
+  marketKey: string;
+  probabilityPct: number;
+  drawProbabilityPct: number;
+  modelFormAlignmentPct: number;
+  empiricalProbabilityPct: number | null;
+  lambdaHome: number;
+  lambdaAway: number;
+}
+
+export const MIN_WIN_MARKET_PROBABILITY_PCT = 60;
+export const MIN_WIN_EDGE_OVER_DRAW_PCT = 8;
+export const MIN_MARKET_FORM_ALIGNMENT_PCT = 60;
+export const MAX_MODEL_EMPIRICAL_GAP_PCT = 16;
+
+/**
+ * Shared pre-selection guard for single-match recommendations and daily slips.
+ * This does not alter Poisson probabilities; it refuses weak or contradictory picks.
+ */
+export function getPredictionGuardReason(input: PredictionGuardInput): string | null {
+  const { marketKey, probabilityPct, drawProbabilityPct, modelFormAlignmentPct, empiricalProbabilityPct, lambdaHome, lambdaAway } = input;
+  if (!Number.isFinite(probabilityPct) || probabilityPct < 0 || probabilityPct > 100) return 'احتمال السوق غير صالح حسابياً.';
+  if (modelFormAlignmentPct < MIN_MARKET_FORM_ALIGNMENT_PCT) return `توافق احتمال السوق مع نتائج آخر 5 مباريات ضعيف (${modelFormAlignmentPct}%؛ يلزم ${MIN_MARKET_FORM_ALIGNMENT_PCT}% على الأقل).`;
+  if (empiricalProbabilityPct !== null && Math.abs(probabilityPct - empiricalProbabilityPct) > MAX_MODEL_EMPIRICAL_GAP_PCT) return `تعارض واضح بين Poisson (${probabilityPct}%) ومعدل آخر 5 مباريات (${empiricalProbabilityPct}%).`;
+  if (marketKey === 'home_win' || marketKey === 'away_win') {
+    if (probabilityPct < MIN_WIN_MARKET_PROBABILITY_PCT) return `احتمال الفوز المباشر (${probabilityPct}%) أقل من الحد المطلوب (${MIN_WIN_MARKET_PROBABILITY_PCT}%).`;
+    const edgeOverDraw = probabilityPct - drawProbabilityPct;
+    if (edgeOverDraw < MIN_WIN_EDGE_OVER_DRAW_PCT) return `احتمال التعادل قريب من احتمال الفوز (الفارق ${edgeOverDraw.toFixed(1)} نقطة فقط؛ يلزم ${MIN_WIN_EDGE_OVER_DRAW_PCT} نقاط على الأقل).`;
+    if (marketKey === 'home_win' && lambdaHome <= lambdaAway) return 'قوة الأهداف المتوقعة لا تدعم فوز الفريق المضيف.';
+    if (marketKey === 'away_win' && lambdaAway <= lambdaHome) return 'قوة الأهداف المتوقعة لا تدعم فوز الفريق الضيف.';
+  }
+  return null;
+}
