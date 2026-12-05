@@ -190,12 +190,13 @@ export default function App() {
       // Reopening it must not trigger another provider request or analysis run.
       setPrediction(preparedPrediction ?? null);
       setPredictError(null);
-      setPredictLoading(!preparedPrediction);
+      // Selecting a fixture only opens its details. AI analysis starts only
+      // after the user explicitly presses "بدء تحليل الرهان".
+      setPredictLoading(false);
       setSubView('match-analysis');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (!preparedPrediction) void runPredictionForMatch(ctx);
     },
-    [runPredictionForMatch]
+    []
   );
 
   const handleSelectDailyMatch = useCallback(
@@ -267,8 +268,11 @@ export default function App() {
       rawDailyMatch: undefined,
     };
     setSelectedMatch(swapped);
-    void runPredictionForMatch(swapped, true);
-  }, [selectedMatch, runPredictionForMatch]);
+    setPrediction(null);
+    setPredictError(null);
+    setPredictLoading(false);
+    setRefreshConfirmation(null);
+  }, [selectedMatch]);
 
   const handleToggleFavoriteMatch = useCallback((match: DailyMatchItem) => {
     setFavoriteMatches((prev) => {
