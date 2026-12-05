@@ -3426,7 +3426,9 @@ export async function syncCompletedBacktestResults(): Promise<{
 function buildPreMatchRecordsFromSchedule(
   events: EspnScheduleEvent[],
   teamId: string,
-  cutoffMs: number
+  cutoffMs: number,
+  opponentPpgByTeamId: ReadonlyMap<string, number> = new Map(),
+  limit = 5
 ): MatchRecord[] {
   const prior = events
     .filter((ev) => {
@@ -3436,7 +3438,7 @@ function buildPreMatchRecordsFromSchedule(
       return Number.isFinite(t) && t < cutoffMs;
     })
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-5);
+    .slice(-Math.max(1, limit));
 
   const records: MatchRecord[] = [];
   for (const ev of prior) {
@@ -3450,17 +3452,18 @@ function buildPreMatchRecordsFromSchedule(
     if (!Number.isFinite(goalsFor) || !Number.isFinite(goalsAgainst)) continue;
     const result: 'W' | 'D' | 'L' =
       goalsFor > goalsAgainst ? 'W' : goalsFor < goalsAgainst ? 'L' : 'D';
+    const oppId = String(oppComp.id);
     const oppNameEn = oppComp.team?.displayName || 'Unknown';
     records.push({
       id: String(ev.id),
       date: ev.date,
       isHome: ourComp.homeAway === 'home',
-      opponentId: String(oppComp.id),
+      opponentId: oppId,
       opponentNameEn: oppNameEn,
       opponentNameAr: translateTeamName(oppNameEn),
       opponentLogo: oppComp.team?.logos?.[0]?.href ?? null,
       opponentRank: null,
-      opponentPPG: null,
+      opponentPPG: opponentPpgByTeamId.get(oppId) ?? null,
       goalsFor,
       goalsAgainst,
       result,
@@ -3473,6 +3476,63 @@ function buildPreMatchRecordsFromSchedule(
     });
   }
   return records;
+}
+
+function buildAsOfLeagueContext(
+  events: EspnScheduleEvent[],
+  cutoffMs: number
+): {
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+  opponentPpgByTeamId: Map<string, number>;
+} {
+  const teamStats = new Map<string, { played: number; points: number }>();
+  let homeGoals = 0;
+  let awayGoals = 0;
+  let fixtures = 0;
+
+  for (const event of events) {
+    const comp = event.competitions?.[0];
+    const kickoff = new Date(event.date).getTime();
+    if (!comp?.status?.type?.completed || !Number.isFinite(kickoff) || kickoff >= cutoffMs) continue;
+    const home = comp.competitors?.find((c) => c.homeAway === 'home');
+    const away = comp.competitors?.find((c) => c.homeAway === 'away');
+    if (!home || !away) continue;
+    const hg = Number(home.score?.value ?? home.score?.displayValue ?? NaN);
+    const ag = Number(away.score?.value ?? away.score?.displayValue ?? NaN);
+    if (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0) continue;
+
+    homeGoals += hg;
+    awayGoals += ag;
+    fixtures++;
+
+    const homeId = String(home.id);
+    const awayId = String(away.id);
+    const h = teamStats.get(homeId) ?? { played: 0, points: 0 };
+    const a = teamStats.get(awayId) ?? { played: 0, points: 0 };
+    h.played++;
+    a.played++;
+    h.points += hg > ag ? 3 : hg === ag ? 1 : 0;
+    a.points += ag > hg ? 3 : hg === ag ? 1 : 0;
+    teamStats.set(homeId, h);
+    teamStats.set(awayId, a);
+  }
+
+  const opponentPpgByTeamId = new Map<string, number>();
+  for (const [teamId, stats] of teamStats) {
+    if (stats.played > 0) {
+      opponentPpgByTeamId.set(teamId, stats.points / stats.played);
+    }
+  }
+
+  const usedLeagueBaselineFallback = fixtures < 20;
+  return {
+    leagueAvgHomeGoals: usedLeagueBaselineFallback ? 1.48 : Number((homeGoals / fixtures).toFixed(3)),
+    leagueAvgAwayGoals: usedLeagueBaselineFallback ? 1.18 : Number((awayGoals / fixtures).toFixed(3)),
+    usedLeagueBaselineFallback,
+    opponentPpgByTeamId,
+  };
 }
 
 async function computePreMatchRedCardMultiplier(
