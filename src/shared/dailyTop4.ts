@@ -1,4 +1,4 @@
-import { buildUnifiedPoissonMatrix, poissonPmf } from './poisson.ts';
+import { buildSeasonHomeRecordNote, buildUnifiedPoissonMatrix, poissonPmf } from './poisson.ts';
 import type {
   BestBetMarketCandidate,
   BestBetMarketKey,
@@ -753,8 +753,14 @@ export function buildDailyTop4Report(params: {
           whyLowerThanTop: null,
         } satisfies BestBetMarketCandidate);
 
+      const seasonHomeRecordNote = buildSeasonHomeRecordNote(
+        home.team.nameAr,
+        home.seasonHome,
+        home.last10Home ? home.last10Matches?.filter((match) => match.isHome) ?? [] : home.last5Matches.filter((match) => match.isHome)
+      );
       const selectionReasons: string[] = [
         `درجة جودة تحليل (${evalRes.qualityScore}/100 · ${evalRes.qualityTier}) وفق توفر الإحصائيات واتساق مصفوفة بواسون الموحدة.`,
+        ...(seasonHomeRecordNote ? [seasonHomeRecordNote] : ['سجل الفريق المضيف داخل ميدانه هذا الموسم غير متاح، ولم يتم افتراضه.']),
         ...bestBet.reasons.slice(0, 3),
         evalRes.injuryNewsStatus,
       ];
