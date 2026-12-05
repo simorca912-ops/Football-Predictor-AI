@@ -12,11 +12,11 @@ import {
 } from '../src/shared/poisson.ts';
 
 test('team-strength shrinkage moves estimates toward league average according to sample size', () => {
-  assert.equal(shrinkTeamStrength(1.8, 8, 8), 1.4);
-  assert.equal(shrinkTeamStrength(0.6, 8, 8), 0.8);
-  assert.equal(shrinkTeamStrength(1.8, 32, 8), 1.64);
+  assert.equal(shrinkTeamStrength(1.8, 8, 12), 1.32);
+  assert.equal(shrinkTeamStrength(0.6, 8, 12), 0.84);
+  assert.equal(shrinkTeamStrength(1.8, 32, 12), 1.582);
   assert.equal(shrinkTeamStrength(1.8, 8, 0), 1.8);
-  assert.equal(shrinkTeamStrength(1.8, 0, 8), 1);
+  assert.equal(shrinkTeamStrength(1.8, 0, 12), 1);
 });
 
 test('Poisson probability mass is approximately 1 across a sufficiently wide score range', () => {
