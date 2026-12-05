@@ -912,6 +912,8 @@ function formatMarketLabelAr(
       return 'أكثر من 2.5 هدف (Over 2.5 Goals)';
     case 'btts_yes':
       return 'كلا الفريقين يسجل (BTTS - YES)';
+    default:
+      return marketKey;
   }
 }
 
@@ -1330,7 +1332,7 @@ function finalizeAiMatchReport(
     normalizedSelected = 'none';
   }
 
-  const probMap: Record<BettingSlipMarketKey, number> = {
+  const probMap: Partial<Record<BettingSlipMarketKey, number>> = {
     home_win: markets.homeWinProb,
     away_win: markets.awayWinProb,
     over_25: markets.over25Prob,
