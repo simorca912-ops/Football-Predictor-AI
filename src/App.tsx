@@ -59,6 +59,7 @@ export default function App() {
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [predictLoading, setPredictLoading] = useState<boolean>(false);
   const [predictError, setPredictError] = useState<string | null>(null);
+  const [refreshConfirmation, setRefreshConfirmation] = useState<string | null>(null);
 
   const [favoriteMatches, setFavoriteMatches] = useState<DailyMatchItem[]>(() =>
     loadFavoriteMatches()
@@ -136,6 +137,7 @@ export default function App() {
       setPredictLoading(true);
       setPredictError(null);
       setPrediction(null);
+      setRefreshConfirmation(null);
 
       try {
         const params = new URLSearchParams({
@@ -152,12 +154,24 @@ export default function App() {
         // Normal opens reuse the saved analysis for this Morocco day. Explicit refresh actions bypass it.
         if (forceRefresh) params.set('refresh', 'true');
 
+        let cacheStatus = '';
         const data = await safeFetchJson<PredictionResponse>(
           `/api/predict?${params.toString()}`,
           undefined,
-          'تعذر إتمام تحليل المباراة'
+          'تعذر إتمام تحليل المباراة',
+          (response) => {
+            cacheStatus = response.headers.get('X-Match-Analysis-Cache') ?? '';
+          }
         );
         setPrediction(data);
+        if (forceRefresh) {
+          const refreshedAt = new Date().toLocaleString('ar-MA');
+          setRefreshConfirmation(
+            cacheStatus === 'refreshed'
+              ? `أكد الخادم إعادة الحساب بنجاح. وقت التحديث: ${refreshedAt}`
+              : `وصلت استجابة التحليل، لكن الخادم لم يؤكد تجاوز النتيجة المحفوظة. وقت الاستجابة: ${refreshedAt}`
+          );
+        }
       } catch (err) {
         setPredictError(
           err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
@@ -364,6 +378,7 @@ export default function App() {
               loading={predictLoading}
               error={predictError}
               hasPrediction={Boolean(prediction)}
+              refreshConfirmation={refreshConfirmation}
               isFavorite={favoriteMatchIds.has(selectedMatch.eventId)}
               onToggleFavorite={() => {
                 if (selectedMatch.rawDailyMatch) {
