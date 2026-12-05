@@ -250,7 +250,7 @@ export function MatchPredictionSummary({
               </div>
             ))}
           </div>
-          <p className="text-sm text-slate-200">{data.aiAnalysis.stage1RawAnalysis.expectedGoalsOutlookAr}</p>
+          <p className="text-sm text-slate-200">{(data.aiAnalysis.stage1RawAnalysis.teamComparison?.expectedGoalsOutlookAr ?? data.aiAnalysis.stage1RawAnalysis.formAndOpponentQualityAnalysis)}</p>
           <p className="text-xs text-slate-400">جودة البيانات: {data.aiAnalysis.stage1RawAnalysis.dataConfidenceLabel} ({data.aiAnalysis.stage1RawAnalysis.dataConfidenceScore}/100)</p>
           <p className="text-sm text-slate-300">{data.aiAnalysis.stage2Decision.detailedReasoningAr}</p>
         </section>
