@@ -21,7 +21,7 @@ import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import { getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
-import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
+import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
 
@@ -112,6 +112,7 @@ async function readPreparedDailyHomeReport(date: string) {
 async function cleanupDailyStorage(currentDate: string): Promise<void> {
   // Keep only today's local analysis cache and today's cloud rows.
   clearExpiredMatchAnalyses();
+  clearExpiredBettingSlipReports();
   if (!getSupabaseStorageStatus().configured) return;
   try {
     await deleteExpiredSupabaseDailyData(currentDate);
