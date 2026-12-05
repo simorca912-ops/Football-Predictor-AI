@@ -1230,17 +1230,8 @@ function buildMatchRawFactualPayload(input: AnalyzeMatchWithGeminiInput) {
       note: 'لا توجد مواجهات مباشرة مسجلة حديثاً بين الفريقين.',
     },
     explicitMissingDataWarnings: input.warnings.map((w) => w.message),
-    poissonHelperReference: input.baselinePoisson
-      ? {
-          lambdaHome: input.baselinePoisson.lambdaHome,
-          lambdaAway: input.baselinePoisson.lambdaAway,
-          homeWinProbPct: input.baselinePoisson.homeWinProb,
-          drawProbPct: input.baselinePoisson.drawProb,
-          awayWinProbPct: input.baselinePoisson.awayWinProb,
-          over25ProbPct: input.baselinePoisson.over25Prob,
-          bttsYesProbPct: input.baselinePoisson.bttsYesProb,
-        }
-      : null,
+    // The independent analyst receives facts only, never Poisson outputs.
+
   };
 }
 
@@ -1892,10 +1883,10 @@ export async function analyzeMatchWithGeminiAI(
   const job = (async (): Promise<AiBettingAnalysisReport> => {
     const stage1SystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
 القواعد الصارمة:
-1. ستتلقى بيانات إحصائية خام وحقيقية فقط (نتائج آخر 5 إلى 10 مباريات، أهداف مسجلة ومستقبلة، أداء الأرض والخارج، قوة الخصوم عبر النقاط والترتيب، xG/xGA إن توفرت أو null إن لم تتوفر، الغيابات المؤكدة، أيام الراحة والضغط، والمواجهات المباشرة)، مع مرجع بواسون الرياضي المساعد (poissonHelperReference).
+1. ستتلقى بيانات إحصائية خام وحقيقية فقط (نتائج آخر 5 إلى 10 مباريات، أهداف مسجلة ومستقبلة، أداء الأرض والخارج، قوة الخصوم عبر النقاط والترتيب، xG/xGA إن توفرت أو null إن لم تتوفر، الغيابات المؤكدة، أيام الراحة والضغط، والمواجهات المباشرة)، دون أي مرجع إلى نتائج أو احتمالات محرك Poisson.
 2. لا تفترض أو تخترع أي إحصائيات أو إصابات أو أخبار غير موجودة في JSON. إذا كانت قيمة null أو ناقصة، اعتبرها معلومة غير متاحة (لا تساوي صفراً) واذكرها بوضوح ضمن الفجوات.
 3. قم بتقييم: القوة الهجومية والدفاعية لكل فريق، الفورمة مع وزن جودة الخصوم، فصل الأداء داخل وخارج الديار، أنماط التسجيل والاستقبال، أثر الغيابات المؤكدة فقط، وأي نتائج خادعة (مثل فوز كبير على خصم ضعيف أو نتائج شاذة).
-4. قدّر الأهداف المتوقعة للمضيف (estimatedLambdaHome) وللضيف (estimatedLambdaAway) بدقة وموضوعية استناداً للمعطيات الواقعية ومتوسط أهداف المسابقة ومرجع بواسون المساعد.
+4. قدّر الأهداف المتوقعة للمضيف (estimatedLambdaHome) وللضيف (estimatedLambdaAway) بدقة وموضوعية استناداً للمعطيات الواقعية ومتوسط أهداف المسابقة فقط، دون الاستعانة بمخرجات أي محرك آخر.
 5. قيّم جودة البيانات المتاحة عبر dataConfidenceScore (0..100) وdataConfidenceLabel ('عالية' أو 'متوسطة' أو 'محدودة') بشكل منفصل تماماً عن احتمال الفوز، واجعل sufficientData = false إذا كانت البيانات ناقصة بشكل يمنع التقدير الموثوق (مثل أقل من 4 مباريات مكتملة لأحد الفريقين).
 6. أعد JSON مطابقاً تماماً للمخطط المطلوب وباللغة العربية الواضحة.`;
 
@@ -2063,6 +2054,103 @@ export async function analyzeMatchWithGeminiAI(
   } finally {
     aiInFlight.delete(inFlightKey);
   }
+}
+
+
+export interface AiFinalSynthesisReport {
+  provider: AiProvider;
+  modelName: string;
+  fallbackReason: string | null;
+  generatedAt: string;
+  analysisAr: string;
+  comparisonAr: string;
+  decisionReasonAr: string;
+  dataConfidenceScore: number;
+  dataConfidenceLabel: 'عالية' | 'متوسطة' | 'محدودة';
+  sufficientData: boolean;
+  poisson: PoissonPrediction;
+}
+
+/** Third AI layer: compares the two completed independent analyses without overwriting either. */
+export async function analyzeFinalAiSynthesis(
+  input: AnalyzeMatchWithGeminiInput,
+  poisson: PoissonPrediction,
+  independentAi: AiBettingAnalysisReport,
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
+): Promise<AiFinalSynthesisReport> {
+  const rawFacts = buildMatchRawFactualPayload({ ...input, baselinePoisson: undefined });
+  const payload = {
+    matchFacts: rawFacts,
+    independentPoissonAnalysis: {
+      lambdaHome: poisson.lambdaHome, lambdaAway: poisson.lambdaAway,
+      homeWinProb: poisson.homeWinProb, drawProb: poisson.drawProb, awayWinProb: poisson.awayWinProb,
+      over15Prob: poisson.over15Prob, over25Prob: poisson.over25Prob, under35Prob: poisson.under35Prob,
+      bttsYesProb: poisson.bttsYesProb, correctScores: poisson.topCorrectScores,
+    },
+    independentAiAnalysis: {
+      footballEvaluation: independentAi.stage1RawAnalysis,
+      aiEstimatedGoals: { lambdaHome: independentAi.aiPoisson.lambdaHome, lambdaAway: independentAi.aiPoisson.lambdaAway },
+      aiMarkets: {
+        homeWin: independentAi.aiPoisson.homeWinProb, draw: independentAi.aiPoisson.drawProb,
+        awayWin: independentAi.aiPoisson.awayWinProb, over25: independentAi.aiPoisson.over25Prob,
+        bttsYes: independentAi.aiPoisson.bttsYesProb,
+      },
+      correctScores: independentAi.aiPoisson.topCorrectScores,
+      independentReasoning: independentAi.stage2Decision,
+    },
+  };
+  interface SynthesisOutput {
+    analysisAr: string; comparisonAr: string; decisionReasonAr: string;
+    estimatedLambdaHome: number; estimatedLambdaAway: number;
+    dataConfidenceScore: number; dataConfidenceLabel: string; sufficientData: boolean;
+  }
+  const schema = {
+    type: Type.OBJECT,
+    properties: {
+      analysisAr: { type: Type.STRING, description: 'التحليل النهائي بعد مراجعة البيانات والتحليلين.' },
+      comparisonAr: { type: Type.STRING, description: 'نقاط الاتفاق والاختلاف بين التحليلين.' },
+      decisionReasonAr: { type: Type.STRING, description: 'سبب الاستنتاج وحدود البيانات ومواطن الشك.' },
+      estimatedLambdaHome: { type: Type.NUMBER, description: 'الأهداف المتوقعة للمضيف بين 0.25 و4.2.' },
+      estimatedLambdaAway: { type: Type.NUMBER, description: 'الأهداف المتوقعة للضيف بين 0.25 و4.2.' },
+      dataConfidenceScore: { type: Type.INTEGER, description: 'جودة البيانات من 0 إلى 100 وليست احتمال الفوز.' },
+      dataConfidenceLabel: { type: Type.STRING, description: 'عالية أو متوسطة أو محدودة.' },
+      sufficientData: { type: Type.BOOLEAN, description: 'هل البيانات كافية؟' },
+    },
+    required: ['analysisAr','comparisonAr','decisionReasonAr','estimatedLambdaHome','estimatedLambdaAway','dataConfidenceScore','dataConfidenceLabel','sufficientData'],
+  };
+  const systemInstruction = 'أنت الطبقة الثالثة: مراجع ومركّب ذكي. أمامك بيانات المباراة الخام وتحليلان مكتملان ومستقلان: Poisson الرياضي وAI المستقل. قارن بينهما ولا تنسخ أياً منهما تلقائياً. يمكنك ترجيح أحدهما أو استنتاج تقدير مختلف إذا دعمت البيانات ذلك. لا ترفع الثقة لمجرد الاتفاق، ولا تخترع معلومات أو نسباً. اشرح الاختلاف والاتفاق ونواقص البيانات. قدّر أهداف الفريقين النهائية بموضوعية. درجة جودة البيانات منفصلة عن احتمال النتيجة. لا تستخدم الكوط.';
+  const result = await callPrimaryGeminiOrFallbackGroq<SynthesisOutput>({
+    callKind: 'single_stage2', matchCount: 1,
+    contextLabel: `final-synthesis:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
+    systemInstruction,
+    schemaContractInstruction: 'أعد JSON صالحاً مطابقاً للمخطط. جميع التقديرات تستند إلى المدخلات فقط.',
+    contents: `أنتج التحليل الثالث النهائي بعد المقارنة، ولا تلغِ التحليلين السابقين:\n${JSON.stringify(payload)}`,
+    responseSchema: schema,
+    clientOverride: options?.clientOverride,
+    groqFetchOverride: options?.groqFetchOverride,
+    cloudflareFetchOverride: options?.cloudflareFetchOverride,
+    openrouterFetchOverride: options?.openrouterFetchOverride,
+  });
+  const lambdaHome = Number(Math.max(0.25, Math.min(4.2, Number(result.data.estimatedLambdaHome) || input.leagueAvgHomeGoals)).toFixed(2));
+  const lambdaAway = Number(Math.max(0.25, Math.min(4.2, Number(result.data.estimatedLambdaAway) || input.leagueAvgAwayGoals)).toFixed(2));
+  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
+  const confidence = Math.max(0, Math.min(100, Math.round(Number(result.data.dataConfidenceScore) || 0)));
+  return {
+    provider: result.provider, modelName: result.modelUsed, fallbackReason: result.fallbackReason,
+    generatedAt: new Date().toISOString(),
+    analysisAr: result.data.analysisAr, comparisonAr: result.data.comparisonAr,
+    decisionReasonAr: result.data.decisionReasonAr, dataConfidenceScore: confidence,
+    dataConfidenceLabel: normalizeConfidenceLabel(result.data.dataConfidenceLabel || '', confidence),
+    sufficientData: Boolean(result.data.sufficientData) && Math.min(input.home.last5Matches.length, input.away.last5Matches.length) >= 3,
+    poisson: {
+      lambdaHome, lambdaAway, homeWinProb: markets.homeWinProb, drawProb: markets.drawProb,
+      awayWinProb: markets.awayWinProb, over15Prob: markets.over15Prob, over25Prob: markets.over25Prob,
+      under35Prob: markets.under35Prob, bttsYesProb: markets.bttsYesProb, bttsNoProb: markets.bttsNoProb,
+      topCorrectScores, leagueAvgHomeGoals: Number(input.leagueAvgHomeGoals.toFixed(2)),
+      leagueAvgAwayGoals: Number(input.leagueAvgAwayGoals.toFixed(2)),
+      usedLeagueBaselineFallback: input.usedLeagueBaselineFallback, unifiedMarkets: markets,
+    },
+  };
 }
 
 interface BatchSlipCompactMatchOutput extends Stage2GeminiOutput {

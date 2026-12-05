@@ -235,6 +235,51 @@ export function MatchPredictionSummary({
         </div>
       </details>
 
+      {data.aiAnalysis && (
+        <section className="bg-[#101B2D] border border-sky-500/40 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-sky-300">تحليل الذكاء الاصطناعي المستقل</h3>
+            <span className="text-xs text-sky-200">لا يعتمد على Poisson</span>
+          </div>
+          <p className="text-xs text-slate-400">المزود: {data.aiAnalysis.provider ?? 'غير محدد'} · النموذج: {data.aiAnalysis.modelName}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {data.aiAnalysis.aiPoisson.topCorrectScores.slice(0, 5).map((score) => (
+              <div key={`${score.homeGoals}-${score.awayGoals}`} className="rounded-xl bg-[#090D16] border border-sky-500/20 p-3 flex items-center justify-between gap-2">
+                <span className="font-num font-bold text-slate-100" dir="ltr">{score.homeGoals} - {score.awayGoals}</span>
+                <span className="font-num font-bold text-sky-300">{score.probability}%</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-slate-200">{data.aiAnalysis.stage1RawAnalysis.expectedGoalsOutlookAr}</p>
+          <p className="text-xs text-slate-400">جودة البيانات: {data.aiAnalysis.stage1RawAnalysis.dataConfidenceLabel} ({data.aiAnalysis.stage1RawAnalysis.dataConfidenceScore}/100)</p>
+          <p className="text-sm text-slate-300">{data.aiAnalysis.stage2Decision.detailedReasoningAr}</p>
+        </section>
+      )}
+
+      {data.aiFinalAnalysis && (
+        <section className="bg-[#1B1530] border border-violet-500/50 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-violet-300">تحليل AI النهائي بعد المقارنة</h3>
+            <span className="text-xs text-violet-200">الطبقة الثالثة</span>
+          </div>
+          <p className="text-xs text-slate-400">المزود: {data.aiFinalAnalysis.provider} · النموذج: {data.aiFinalAnalysis.modelName}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {data.aiFinalAnalysis.poisson.topCorrectScores.slice(0, 5).map((score) => (
+              <div key={`${score.homeGoals}-${score.awayGoals}`} className="rounded-xl bg-[#090D16] border border-violet-500/25 p-3 flex items-center justify-between gap-2">
+                <span className="font-num font-bold text-slate-100" dir="ltr">{score.homeGoals} - {score.awayGoals}</span>
+                <span className="font-num font-bold text-violet-300">{score.probability}%</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2 text-sm text-slate-200">
+            <p>{data.aiFinalAnalysis.analysisAr}</p>
+            <p className="text-violet-200">{data.aiFinalAnalysis.comparisonAr}</p>
+            <p className="text-slate-300">{data.aiFinalAnalysis.decisionReasonAr}</p>
+          </div>
+          <p className="text-xs text-slate-400">جودة البيانات: {data.aiFinalAnalysis.dataConfidenceLabel} ({data.aiFinalAnalysis.dataConfidenceScore}/100)</p>
+        </section>
+      )}
+
       {/* INSUFFICIENT DATA STATE OR 4 PREDICTION SECTIONS */}
       {insufficientData ? (
         <section

@@ -57,6 +57,7 @@ import {
   analyzeBettingSlipBatchWithGeminiAI,
   analyzeHtFtWithGeminiAI,
   analyzeMatchWithGeminiAI,
+  analyzeFinalAiSynthesis,
   GeminiAnalystError,
   getGeminiUsageSnapshot,
 } from './geminiAnalyst.ts';
@@ -3049,6 +3050,7 @@ export async function analyzeMatchPrediction(
   };
 
   let aiAnalysis: AiBettingAnalysisReport | undefined;
+  let aiFinalAnalysis: import('../src/shared/types.ts').AiFinalSynthesisReport | undefined;
   let aiStatus: HtFtAiStatus | undefined;
   if (!options?.skipAiAnalysis) {
     try {
@@ -3063,9 +3065,9 @@ export async function analyzeMatchPrediction(
         warnings,
         eventId: upcomingMatchId,
         matchDate: upcomingMatchDate,
-        baselinePoisson: poisson,
+        // Keep the independent AI input isolated from Poisson outputs.
       });
-      poisson = aiAnalysis.aiPoisson;
+      // Do not replace the mathematical Poisson engine with AI-derived estimates.
       const usedProvider = aiAnalysis.provider ?? 'gemini';
       aiStatus = {
         available: true,
@@ -3086,6 +3088,20 @@ export async function analyzeMatchPrediction(
         status: 'بيانات مسترجعة',
         updatedAt: aiAnalysis.generatedAt,
       });
+      try {
+        aiFinalAnalysis = await analyzeFinalAiSynthesis({
+          league, home, away, headToHead, leagueAvgHomeGoals, leagueAvgAwayGoals,
+          usedLeagueBaselineFallback, warnings, eventId: upcomingMatchId, matchDate: upcomingMatchDate,
+        }, poisson, aiAnalysis);
+        sourceRecords.unshift({
+          name: `AI Final Synthesis (${aiFinalAnalysis.modelName})`,
+          scope: 'مراجعة تجمع تحليل Poisson والتحليل المستقل للذكاء الاصطناعي',
+          status: 'بيانات مسترجعة',
+          updatedAt: aiFinalAnalysis.generatedAt,
+        });
+      } catch (finalError) {
+        console.warn('[Match Analysis Service] Final AI synthesis unavailable; keeping both independent analyses:', finalError);
+      }
     } catch (err) {
       const geminiErr =
         err instanceof GeminiAnalystError
@@ -4733,6 +4749,7 @@ export async function analyzeMatchHtFtPrediction(
     headToHead: basePrediction.headToHead,
     htFtMatrix: finalMatrix,
     aiAnalysis,
+    aiFinalAnalysis,
     aiStatus,
     warnings,
     sourcesUsed,
