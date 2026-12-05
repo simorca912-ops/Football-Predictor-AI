@@ -525,7 +525,7 @@ export function computeTeamStrengths(input: StrengthInput): {
 
   // Use the full available season sample, falling back to the actual recent sample when season data is absent.
   // The prior of 8 matches was selected on the training segment and improved the untouched chronological holdout.
-  const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, last5Matches.length);
+  const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, seasonVenueSplit?.played ?? 0, last5Matches.length);
   const attackStrength = shrinkTeamStrength(rawAttackStrength, strengthSampleMatches);
   const defenseStrength = shrinkTeamStrength(rawDefenseStrength, strengthSampleMatches);
 
