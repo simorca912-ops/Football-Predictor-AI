@@ -4,6 +4,7 @@ import type {
   BacktestBestBetLeagueBreakdown,
   BacktestBestBetMarketBreakdown,
   BacktestBestBetSummary,
+  BacktestCalibrationMarket,
   BacktestLeagueBreakdown,
   BacktestPredictionRecord,
   BacktestSingleModelEval,
@@ -673,6 +674,50 @@ export function computeBacktestMetrics(
     byLeague: bbByLeague,
   };
 
+  // Reliability buckets compare each stored probability with the observed frequency.
+  // They are computed from the frozen pre-kickoff prediction, never from odds or post-match inputs.
+  const calibrationSpecs = [
+    { marketKey: 'home_win' as const, labelAr: 'فوز المضيف', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.homeWinProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === '1' },
+    { marketKey: 'draw' as const, labelAr: 'التعادل', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.drawProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === 'X' },
+    { marketKey: 'away_win' as const, labelAr: 'فوز الضيف', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.awayWinProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === '2' },
+    { marketKey: 'over25' as const, labelAr: 'أكثر من 2.5', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.over25Prob, hit: (r: BacktestPredictionRecord) => (r.actualResult?.totalGoals ?? 0) >= 3 },
+    { marketKey: 'btts' as const, labelAr: 'كلا الفريقين يسجلان', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.bttsYesProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.btts === true },
+  ];
+
+  const calibrationByMarket: BacktestCalibrationMarket[] = calibrationSpecs.map((spec) => {
+    const buckets = Array.from({ length: 10 }, (_, index) => ({
+      lowerBoundPct: index * 10,
+      upperBoundPct: (index + 1) * 10,
+      sampleCount: 0,
+      probabilitySum: 0,
+      hits: 0,
+    }));
+    for (const record of completed) {
+      const probability = spec.probability(record);
+      if (!Number.isFinite(probability)) continue;
+      const bucketIndex = Math.min(9, Math.max(0, Math.floor(probability / 10)));
+      const bucket = buckets[bucketIndex];
+      bucket.sampleCount++;
+      bucket.probabilitySum += probability;
+      if (spec.hit(record)) bucket.hits++;
+    }
+    return {
+      marketKey: spec.marketKey,
+      labelAr: spec.labelAr,
+      buckets: buckets.map((bucket) => ({
+        lowerBoundPct: bucket.lowerBoundPct,
+        upperBoundPct: bucket.upperBoundPct,
+        sampleCount: bucket.sampleCount,
+        averagePredictedPct: bucket.sampleCount > 0
+          ? Number((bucket.probabilitySum / bucket.sampleCount).toFixed(1))
+          : null,
+        observedHitPct: bucket.sampleCount > 0
+          ? Number(((bucket.hits / bucket.sampleCount) * 100).toFixed(1))
+          : null,
+      })),
+    };
+  });
+
   return {
     totalRecords: records.length,
     completedCount: totalCompleted,
@@ -694,6 +739,7 @@ export function computeBacktestMetrics(
     avgLogLoss1X2: avgOrNull(logLosses1X2),
     avgBrierOver25: avgOrNull(briersOver25),
     avgBrierBtts: avgOrNull(briersBtts),
+    calibrationByMarket,
     homeLambdaMAE: avgOrNull(homeErrors, 2),
     awayLambdaMAE: avgOrNull(awayErrors, 2),
     byLeague,
