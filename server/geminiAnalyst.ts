@@ -13,6 +13,7 @@ import {
   resolveGroqConfig,
 } from './groqAnalyst.ts';
 import { callCloudflareJson, resolveCloudflareConfig } from './cloudflareAnalyst.ts';
+import { callOpenRouterJson, resolveOpenRouterConfig, OpenRouterAnalystError } from './openrouterAnalyst.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -98,6 +99,10 @@ let cloudflareSuccessfulCallsCounter = 0;
 let cloudflareFailedCallsCounter = 0;
 let cloudflareSkippedDueToQuotaCounter = 0;
 let cloudflareFallbackCountCounter = 0;
+let openrouterTotalApiCallsCounter = 0;
+let openrouterSuccessfulCallsCounter = 0;
+let openrouterFailedCallsCounter = 0;
+let openrouterFallbackCountCounter = 0;
 let cloudflareQuotaBlock: { keyTail: string; keyLength: number; blockedUntilIso: string; errorMessage: string } | null = null;
 let lastFallbackReasonState: string | null = null;
 
@@ -127,6 +132,10 @@ export function resetAiRuntimeStateForTesting(): void {
   cloudflareFailedCallsCounter = 0;
   cloudflareSkippedDueToQuotaCounter = 0;
   cloudflareFallbackCountCounter = 0;
+  openrouterTotalApiCallsCounter = 0;
+  openrouterSuccessfulCallsCounter = 0;
+  openrouterFailedCallsCounter = 0;
+  openrouterFallbackCountCounter = 0;
   cloudflareQuotaBlock = null;
   lastFallbackReasonState = null;
   recentGeminiCalls.length = 0;
@@ -221,6 +230,7 @@ function recordGeminiCall(entry: {
   const { sourceEnvVar } = resolveGeminiApiKey();
   const groqConfig = resolveGroqConfig();
   const cloudflareConfig = resolveCloudflareConfig();
+  const openrouterConfig = resolveOpenRouterConfig();
 
   if (provider === 'cloudflare') {
     if (entry.outcome === 'skipped_daily_quota') {
@@ -232,6 +242,16 @@ function recordGeminiCall(entry: {
     }
     if (entry.fallbackReason) cloudflareFallbackCountCounter += 1;
     if (entry.fallbackReason) lastFallbackReasonState = entry.fallbackReason;
+  } else if (provider === 'openrouter') {
+    if (entry.outcome !== 'skipped_daily_quota' && entry.errorCode !== 'MISSING_API_KEY') {
+      openrouterTotalApiCallsCounter += 1;
+      if (entry.outcome === 'success') openrouterSuccessfulCallsCounter += 1;
+      else openrouterFailedCallsCounter += 1;
+    }
+    if (entry.fallbackReason) {
+      openrouterFallbackCountCounter += 1;
+      lastFallbackReasonState = entry.fallbackReason;
+    }
   } else if (provider === 'groq') {
     if (entry.outcome === 'skipped_daily_quota') {
       groqSkippedDueToQuotaCounter += 1;
@@ -267,8 +287,8 @@ function recordGeminiCall(entry: {
     kind: entry.kind,
     context: entry.context,
     matchCount: entry.matchCount,
-    model: entry.model ?? (provider === 'cloudflare' ? cloudflareConfig.model : provider === 'groq' ? groqConfig.model : GEMINI_MODEL),
-    keySource: provider === 'cloudflare' ? (cloudflareConfig.configured ? 'CLOUDFLARE_API_TOKEN' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : sourceEnvVar,
+    model: entry.model ?? (provider === 'cloudflare' ? cloudflareConfig.model : provider === 'groq' ? groqConfig.model : provider === 'openrouter' ? openrouterConfig.model : GEMINI_MODEL),
+    keySource: provider === 'cloudflare' ? (cloudflareConfig.configured ? 'CLOUDFLARE_API_TOKEN' : null) : provider === 'groq' ? (groqConfig.configured ? 'GROQ_API_KEY' : null) : provider === 'openrouter' ? (openrouterConfig.configured ? 'OPENROUTER_API_KEY' : null) : sourceEnvVar,
     outcome: entry.outcome,
     httpStatus: entry.httpStatus,
     errorCode: entry.errorCode,
@@ -314,6 +334,7 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
   const activeBlock = getActiveDailyQuotaBlock();
   const groqConfig = resolveGroqConfig();
   const cloudflareConfig = resolveCloudflareConfig();
+  const openrouterConfig = resolveOpenRouterConfig();
   const cloudflareBlock = getActiveCloudflareQuotaBlock();
   const groqBlock = getActiveGroqQuotaBlock();
   return {
@@ -345,6 +366,13 @@ export function getGeminiUsageSnapshot(): GeminiUsageSnapshot {
     cloudflareQuotaBlocked: Boolean(cloudflareBlock),
     cloudflareQuotaBlockedUntil: cloudflareBlock?.blockedUntilIso ?? null,
     cloudflareQuotaErrorMessage: cloudflareBlock?.errorMessage ?? null,
+    openrouterConfigured: openrouterConfig.configured,
+    openrouterModel: openrouterConfig.model,
+    openrouterTotalApiCalls: openrouterTotalApiCallsCounter,
+    openrouterSuccessfulCalls: openrouterSuccessfulCallsCounter,
+    openrouterFailedCalls: openrouterFailedCallsCounter,
+    openrouterQuotaBlocked: recentGeminiCalls.some((call) => call.provider === 'openrouter' && call.outcome === 'failed' && call.httpStatus === 429),
+    openrouterFallbackCount: openrouterFallbackCountCounter,
     lastFallbackReason: lastFallbackReasonState,
     recentCalls: [...recentGeminiCalls],
   };
@@ -1469,6 +1497,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   clientOverride?: GoogleGenAI;
   groqFetchOverride?: typeof fetch;
   cloudflareFetchOverride?: typeof fetch;
+  openrouterFetchOverride?: typeof fetch;
   validateResult?: (data: T) => void;
 }): Promise<{
   data: T;
@@ -1673,18 +1702,46 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
               cloudflareRawErr instanceof Error ? cloudflareRawErr.message : String(cloudflareRawErr),
               'UPSTREAM_ERROR'
             );
-      const combinedMsg = `${cloudflareFallbackReason}. كما تعذر إتمام التحليل عبر Cloudflare Workers AI: ${cloudflareErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
-      throw new OrchestratedAiFailure({
-        message: combinedMsg,
-        geminiError: geminiErr,
-        groqError: cloudflareErr,
-        geminiCalls: geminiTracker.count,
-        groqCalls,
-        cloudflareCalls,
-        fallbackReason: cloudflareFallbackReason,
-        skippedGeminiQuota,
-        skippedGroqQuota,
-      });
+      const openrouterFallbackReason = `${cloudflareFallbackReason}. تعذر Cloudflare (${cloudflareErr.message})، يتم التحويل إلى OpenRouter Free.`;
+      console.warn('[AI Fallback] Switching from Cloudflare to OpenRouter Free:', { context: params.contextLabel, callKind: params.callKind });
+      try {
+        const { data, modelUsed } = await callOpenRouterJson<T>({
+          callKind: params.callKind,
+          matchCount: params.matchCount,
+          contextLabel: params.contextLabel,
+          systemInstruction: params.systemInstruction,
+          schemaContractInstruction: params.schemaContractInstruction,
+          contents: params.contents,
+          timeoutMs: params.timeoutMs,
+          fetchOverride: params.openrouterFetchOverride,
+          onTelemetry: (telemetry) => {
+            recordGeminiCall({
+              provider: 'openrouter', model: telemetry.model, kind: params.callKind,
+              context: params.contextLabel, matchCount: params.matchCount,
+              outcome: telemetry.outcome, httpStatus: telemetry.httpStatus,
+              errorCode: telemetry.errorCode === 'MISSING_API_KEY' ? 'MISSING_API_KEY' : telemetry.errorCode === 'INVALID_API_KEY' ? 'INVALID_API_KEY' : telemetry.errorCode === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'UPSTREAM_ERROR',
+              errorMessage: telemetry.errorMessage, fallbackReason: openrouterFallbackReason,
+              latencyMs: telemetry.latencyMs, cacheHitsSaved: params.cacheHitsSaved,
+            });
+          },
+        });
+        params.validateResult?.(data);
+        return {
+          data, provider: 'openrouter', modelUsed,
+          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls,
+          fallbackOccurred: true, fallbackReason: openrouterFallbackReason,
+        };
+      } catch (openrouterRawErr) {
+        const openrouterErr = openrouterRawErr instanceof OpenRouterAnalystError
+          ? openrouterRawErr
+          : new OpenRouterAnalystError(openrouterRawErr instanceof Error ? openrouterRawErr.message : String(openrouterRawErr), 'UPSTREAM_ERROR');
+        const combinedMsg = `${openrouterFallbackReason}. كما تعذر OpenRouter Free: ${openrouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
+        throw new OrchestratedAiFailure({
+          message: combinedMsg, geminiError: geminiErr, groqError: cloudflareErr,
+          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls,
+          fallbackReason: openrouterFallbackReason, skippedGeminiQuota, skippedGroqQuota,
+        });
+      }
     }
   }
 }

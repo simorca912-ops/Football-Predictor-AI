@@ -20,6 +20,7 @@ import {
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
+import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
@@ -42,8 +43,8 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
   if (getSupabaseStorageStatus().configured) await writeSupabaseValue(bucket, key, value);
 }
 
-const MATCH_ANALYSIS_CACHE_VERSION = 3;
-const BETTING_SLIP_CACHE_VERSION = 3;
+const MATCH_ANALYSIS_CACHE_VERSION = 4;
+const BETTING_SLIP_CACHE_VERSION = 4;
 
 async function loadDailyHome(date: string) {
   return loadCloudFirst('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${date}`, () => loadDailyHomeReport(date));
@@ -274,6 +275,11 @@ async function startServer() {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyCloudflareConnection({ bypassCache });
     res.json(status);
+  });
+
+  // Server-side OpenRouter Free fallback connectivity check (never exposes OPENROUTER_API_KEY)
+  app.get('/api/openrouter-status', async (_req, res) => {
+    res.json(await verifyOpenRouterConnection());
   });
 
   // List supported leagues
@@ -812,6 +818,12 @@ async function startServer() {
       .catch((err) => {
         console.error('[Cloudflare Workers AI Startup Check] Verification error:', err);
       });
+
+    void verifyOpenRouterConnection()
+      .then((status) => {
+        console.log(`[OpenRouter Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${status.errorCode ? ` code=${status.errorCode}` : ''}`);
+      })
+      .catch((err) => console.error('[OpenRouter Startup Check] Verification error:', err));
 
     void verifyGroqConnection({ bypassCache: false })
       .then((status) => {
