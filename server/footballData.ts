@@ -4416,6 +4416,20 @@ export async function generateBettingSlipReport(
     report.aiStatus = aiStatus;
     report.geminiUsage = geminiUsage;
 
+    // The first pass stores raw Poisson analyses for reuse. Overwrite the selected
+    // fixtures with their final post-AI (or explicit Poisson fallback) predictions,
+    // so opening any match from either six-pick slip never reruns its analysis.
+    if (cleanDate === getMoroccoDateKey()) {
+      const selectedEventIds = new Set(
+        [...report.selections, ...report.selections2].map((selection) => selection.eventId)
+      );
+      for (const { match, prediction } of evaluatedMatches) {
+        if (selectedEventIds.has(match.eventId)) {
+          saveMatchAnalysis(cleanDate, `prediction:event:${match.eventId}`, prediction);
+        }
+      }
+    }
+
     bettingSlipCache.set(cleanDate, {
       expiresAt: Date.now() + CACHE_TTL_MS,
       report,
