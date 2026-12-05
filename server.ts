@@ -44,8 +44,8 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
   if (getSupabaseStorageStatus().configured) await writeSupabaseValue(bucket, key, value);
 }
 
-const MATCH_ANALYSIS_CACHE_VERSION = 5;
-const BETTING_SLIP_CACHE_VERSION = 4;
+const MATCH_ANALYSIS_CACHE_VERSION = 6;
+const BETTING_SLIP_CACHE_VERSION = 5;
 
 async function loadDailyHome(date: string) {
   return loadCloudFirst('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${date}`, () => loadDailyHomeReport(date));
