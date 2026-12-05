@@ -3932,8 +3932,16 @@ export async function runHistoricalWalkForwardBacktest(
 
     const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
       leagueNameAr: league.nameAr,
-      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, rankAdjustedHome),
-      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, rankAdjustedAway),
+      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
+        ...rankAdjustedHome,
+        opponentQualityScore: homeStrength.opponentQualityScore,
+        opponentQualityLabel: homeStrength.opponentQualityLabel,
+      }),
+      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
+        ...rankAdjustedAway,
+        opponentQualityScore: awayStrength.opponentQualityScore,
+        opponentQualityLabel: awayStrength.opponentQualityLabel,
+      }),
       poisson: adjustedPoisson,
       baselinePoisson,
       absenceAdjustmentApplied: hasAbsAdj,
