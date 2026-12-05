@@ -83,7 +83,7 @@ export async function deleteExpiredSupabaseDailyData(currentDate: string): Promi
     headers: { Prefer: 'return=minimal' },
   });
 
-  for (const [bucket, version] of [['daily_home', 'v4'], ['betting_slips', 'v2']] as const) {
+  for (const [bucket, version] of [['daily_home', 'v5'], ['betting_slips', 'v2']] as const) {
     const query = new URLSearchParams({
       bucket: `eq.${bucket}`,
       key: `neq.${version}:${currentDate}`,
