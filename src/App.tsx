@@ -131,7 +131,7 @@ export default function App() {
   }, [activeTab, selectedDate, loadDailyMatches]);
 
   const runPredictionForMatch = useCallback(
-    async (ctx: SelectedMatchContext) => {
+    async (ctx: SelectedMatchContext, forceRefresh = false) => {
       if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
       setPredictLoading(true);
       setPredictError(null);
@@ -149,8 +149,8 @@ export default function App() {
         if (ctx.date) {
           params.set('matchDate', ctx.date);
         }
-        // Opening a match must refresh legacy or previously prepared analyses.
-        params.set('refresh', 'true');
+        // Normal opens reuse the saved analysis for this Morocco day. Only explicit swaps force a rebuild.
+        if (forceRefresh) params.set('refresh', 'true');
 
         const data = await safeFetchJson<PredictionResponse>(
           `/api/predict?${params.toString()}`,
@@ -172,13 +172,14 @@ export default function App() {
   const openMatchContext = useCallback(
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
-      // Show the prepared snapshot immediately, then replace it with a fresh server analysis.
+      // A prepared daily prediction is already the canonical saved analysis for today.
+      // Reopening it must not trigger another provider request or analysis run.
       setPrediction(preparedPrediction ?? null);
       setPredictError(null);
-      setPredictLoading(true);
+      setPredictLoading(!preparedPrediction);
       setSubView('match-analysis');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      void runPredictionForMatch(ctx);
+      if (!preparedPrediction) void runPredictionForMatch(ctx);
     },
     [runPredictionForMatch]
   );
@@ -252,7 +253,7 @@ export default function App() {
       rawDailyMatch: undefined,
     };
     setSelectedMatch(swapped);
-    void runPredictionForMatch(swapped);
+    void runPredictionForMatch(swapped, true);
   }, [selectedMatch, runPredictionForMatch]);
 
   const handleToggleFavoriteMatch = useCallback((match: DailyMatchItem) => {

@@ -124,7 +124,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
     setErrorMsg(null);
     try {
       const data = await safeFetchJson<DailyTop4Report>(
-        forceRefresh ? '/api/daily-top4/refresh' : `/api/daily-top4?${new URLSearchParams({ date: dateStr }).toString()}`,
+        forceRefresh ? '/api/daily-top4/refresh' : '/api/daily/initialize',
         forceRefresh
           ? {
               method: 'POST',
