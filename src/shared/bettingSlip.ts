@@ -1,6 +1,7 @@
 import { buildCompetitionMeta } from './arabicNames.ts';
 import { verifyMatchPoissonAudit } from './dailyTop4.ts';
 import { buildSeasonHomeRecordNote, buildUnifiedPoissonMatrix } from './poisson.ts';
+import { getPredictionGuardReason } from './predictionGuards.ts';
 import type {
   BettingSlipMarketKey,
   BettingSlipMatchDiagnostic,
@@ -19,7 +20,6 @@ const SLIP_TARGET_COUNT = 6;
 const MIN_MATCHES_PER_TEAM = 4;
 const MIN_DATA_QUALITY_SCORE = 55;
 const MIN_SLIP_POISSON_PROB_PCT = 55;
-const MIN_SLIP_ALIGNMENT_PCT = 50;
 const NEAR_TIE_PROB_DELTA_PCT = 0.5;
 
 function formatMarketLabelAr(
@@ -363,7 +363,16 @@ export function buildBettingSlipReport(params: {
             ineligibleReason: `prob ${unifiedProb}% < ${MIN_SLIP_POISSON_PROB_PCT}%`,
           };
         }
-        if (!aiAnalysis && cand.modelFormAlignmentPct < MIN_SLIP_ALIGNMENT_PCT) {
+        const guardReason = getPredictionGuardReason({
+          marketKey,
+          probabilityPct: unifiedProb,
+          drawProbabilityPct: drawProbPct,
+          modelFormAlignmentPct: cand.modelFormAlignmentPct,
+          empiricalProbabilityPct: cand.empiricalProbPct,
+          lambdaHome: poisson.lambdaHome,
+          lambdaAway: poisson.lambdaAway,
+        });
+        if (guardReason) {
           return {
             marketKey,
             poissonProbPct: unifiedProb,
@@ -371,7 +380,7 @@ export function buildBettingSlipReport(params: {
             empiricalProbPct: cand.empiricalProbPct,
             keyPlayerSensitivityPct: cand.keyPlayerSensitivityPct,
             eligible: false,
-            ineligibleReason: `alignment ${cand.modelFormAlignmentPct}% < ${MIN_SLIP_ALIGNMENT_PCT}%`,
+            ineligibleReason: guardReason,
           };
         }
         if (marketKey === 'home_win' && poisson.lambdaHome <= poisson.lambdaAway) {
