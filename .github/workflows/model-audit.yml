@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - fix/model-calibration-walkforward-audit
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
