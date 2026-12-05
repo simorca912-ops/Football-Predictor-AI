@@ -1341,7 +1341,7 @@ function finalizeAiMatchReport(
 
   const selectedCandidateKey: BettingSlipMarketKey | null =
     normalizedSelected !== 'none' ? (normalizedSelected as BettingSlipMarketKey) : null;
-  const candidateProbPct = selectedCandidateKey ? probMap[selectedCandidateKey] : null;
+  const candidateProbPct = selectedCandidateKey ? (probMap[selectedCandidateKey] ?? null) : null;
 
   if (selectedCandidateKey && candidateProbPct !== null && candidateProbPct < 45) {
     normalizedSelected = 'none';
@@ -1351,7 +1351,7 @@ function finalizeAiMatchReport(
   const finalMarketKey: BettingSlipMarketKey | null = finalHasRec
     ? (normalizedSelected as BettingSlipMarketKey)
     : null;
-  const finalProbPct = finalMarketKey ? probMap[finalMarketKey] : null;
+  const finalProbPct = finalMarketKey ? (probMap[finalMarketKey] ?? null) : null;
   const finalMarketLabelAr = finalMarketKey
     ? formatMarketLabelAr(finalMarketKey, input.home.team.nameAr, input.away.team.nameAr)
     : null;
