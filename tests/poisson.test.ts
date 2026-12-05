@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildUnifiedPoissonMatrix,
   calculatePoissonPrediction,
+  calculateShrunkPoissonPrediction,
   applyLeagueRankAdjustment,
   poissonPmf,
   poissonOver25ProbabilityPct,
@@ -17,6 +18,54 @@ test('team-strength shrinkage moves estimates toward league average according to
   assert.equal(shrinkTeamStrength(1.8, 32, 12), 1.582);
   assert.equal(shrinkTeamStrength(1.8, 8, 0), 1.8);
   assert.equal(shrinkTeamStrength(1.8, 0, 12), 1);
+});
+
+test('live and walk-forward paths share identical shrinkage and Poisson output for the same inputs', () => {
+  const input = {
+    homeAttackStrength: 1.82,
+    homeDefenseStrength: 0.86,
+    awayAttackStrength: 0.74,
+    awayDefenseStrength: 1.28,
+    homeSampleMatches: 8,
+    awaySampleMatches: 19,
+    homeRank: 4,
+    awayRank: 15,
+    leagueSize: 20,
+    leagueAvgHomeGoals: 1.52,
+    leagueAvgAwayGoals: 1.08,
+    usedLeagueBaselineFallback: false,
+  };
+
+  // The live path uses the shared default prior; the audit passes its selected prior explicitly.
+  const livePrediction = calculateShrunkPoissonPrediction(input);
+  const walkForwardPrediction = calculateShrunkPoissonPrediction({ ...input, priorMatches: 12 });
+  assert.deepEqual(livePrediction, walkForwardPrediction);
+
+  const expectedHome = applyLeagueRankAdjustment({
+    attackStrength: shrinkTeamStrength(input.homeAttackStrength, input.homeSampleMatches, 12),
+    defenseStrength: shrinkTeamStrength(input.homeDefenseStrength, input.homeSampleMatches, 12),
+    teamRank: input.homeRank,
+    opponentRank: input.awayRank,
+    leagueSize: input.leagueSize,
+  });
+  const expectedAway = applyLeagueRankAdjustment({
+    attackStrength: shrinkTeamStrength(input.awayAttackStrength, input.awaySampleMatches, 12),
+    defenseStrength: shrinkTeamStrength(input.awayDefenseStrength, input.awaySampleMatches, 12),
+    teamRank: input.awayRank,
+    opponentRank: input.homeRank,
+    leagueSize: input.leagueSize,
+  });
+  assert.deepEqual(livePrediction.homeStrengths, expectedHome);
+  assert.deepEqual(livePrediction.awayStrengths, expectedAway);
+  assert.deepEqual(livePrediction.poisson, calculatePoissonPrediction({
+    homeAttackStrength: expectedHome.attackStrength,
+    homeDefenseStrength: expectedHome.defenseStrength,
+    awayAttackStrength: expectedAway.attackStrength,
+    awayDefenseStrength: expectedAway.defenseStrength,
+    leagueAvgHomeGoals: input.leagueAvgHomeGoals,
+    leagueAvgAwayGoals: input.leagueAvgAwayGoals,
+    usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+  }));
 });
 
 test('Poisson probability mass is approximately 1 across a sufficiently wide score range', () => {
