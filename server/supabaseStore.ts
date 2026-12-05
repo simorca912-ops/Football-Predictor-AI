@@ -68,6 +68,33 @@ export async function writeSupabaseValue(bucket: string, key: string, value: unk
   });
 }
 
+/** Deletes prior-day rows from the daily app buckets, retaining only the current Morocco day. */
+export async function deleteExpiredSupabaseDailyData(currentDate: string): Promise<void> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(currentDate)) {
+    throw new Error('Invalid current date for Supabase daily cleanup');
+  }
+
+  const matchAnalysisQuery = new URLSearchParams({
+    bucket: 'eq.match_analysis',
+    key: `not.like.${currentDate}:*`,
+  });
+  await request(`?${matchAnalysisQuery.toString()}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+
+  for (const bucket of ['daily_home', 'betting_slips']) {
+    const query = new URLSearchParams({
+      bucket: `eq.${bucket}`,
+      key: `neq.${currentDate}`,
+    });
+    await request(`?${query.toString()}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+  }
+}
+
 export async function checkSupabaseStorageConnection() {
   const status = getSupabaseStorageStatus();
   if (!status.configured) {
