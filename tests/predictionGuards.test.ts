@@ -6,7 +6,9 @@ const base = { marketKey: 'home_win', probabilityPct: 72, drawProbabilityPct: 22
 
 test('accepts a winner only when its probability clearly exceeds the draw probability', () => { assert.equal(getPredictionGuardReason(base), null); });
 test('rejects a winner when the draw probability is too close', () => { assert.match(getPredictionGuardReason({ ...base, probabilityPct: 63, drawProbabilityPct: 57 }) ?? '', /التعادل قريب/); });
-test('rejects direct-win picks below the minimum model probability', () => { assert.match(getPredictionGuardReason({ ...base, probabilityPct: 59, drawProbabilityPct: 20 }) ?? '', /أقل من الحد المطلوب/); });
+test('rejects direct-win picks below the stricter 65% threshold', () => { assert.match(getPredictionGuardReason({ ...base, probabilityPct: 64, drawProbabilityPct: 20 }) ?? '', /الحد المشدد/); });
+test('rejects direct-win picks when absolute draw probability is high', () => { assert.match(getPredictionGuardReason({ ...base, drawProbabilityPct: 28 }) ?? '', /خطر التعادل مرتفع/); });
+test('rejects invalid draw probability for direct-win picks', () => { assert.match(getPredictionGuardReason({ ...base, drawProbabilityPct: Number.NaN }) ?? '', /احتمال التعادل غير صالح/); });
 test('rejects weak form alignment for AI and non-AI recommendations alike', () => { assert.match(getPredictionGuardReason({ ...base, modelFormAlignmentPct: 59 }) ?? '', /توافق احتمال السوق/); });
 test('rejects a large disagreement between Poisson and recent-match evidence', () => { assert.match(getPredictionGuardReason({ ...base, empiricalProbabilityPct: 50 }) ?? '', /تعارض واضح/); });
 test('does not apply the winner-vs-draw gate to goal markets', () => { assert.equal(getPredictionGuardReason({ ...base, marketKey: 'over_25', probabilityPct: 58, drawProbabilityPct: 55 }), null); });
