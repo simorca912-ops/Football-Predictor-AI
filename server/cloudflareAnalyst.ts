@@ -6,6 +6,41 @@ export const DEFAULT_CLOUDFLARE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const DEFAULT_TIMEOUT_MS = 90_000;
 const MIN_TIMEOUT_MS = 20_000;
 const MAX_TIMEOUT_MS = 180_000;
+const CLOUDFLARE_QUOTA_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+interface CloudflareQuotaBlock {
+  keyTail: string;
+  keyLength: number;
+  blockedUntilMs: number;
+  message: string;
+}
+
+let cloudflareQuotaBlock: CloudflareQuotaBlock | null = null;
+
+function getActiveCloudflareQuotaBlock(apiKey: string): CloudflareQuotaBlock | null {
+  if (!cloudflareQuotaBlock) return null;
+  if (
+    !apiKey ||
+    cloudflareQuotaBlock.keyLength !== apiKey.length ||
+    cloudflareQuotaBlock.keyTail !== apiKey.slice(-4) ||
+    Date.now() >= cloudflareQuotaBlock.blockedUntilMs
+  ) {
+    cloudflareQuotaBlock = null;
+    return null;
+  }
+  return cloudflareQuotaBlock;
+}
+
+function markCloudflareQuotaBlocked(apiKey: string, message: string): void {
+  if (!apiKey) return;
+  cloudflareQuotaBlock = {
+    keyTail: apiKey.slice(-4),
+    keyLength: apiKey.length,
+    blockedUntilMs: Date.now() + CLOUDFLARE_QUOTA_COOLDOWN_MS,
+    message,
+  };
+}
+
 
 export function resolveCloudflareConfig(): { apiKey: string; accountId: string; model: string; configured: boolean } {
   const apiKey = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? '';
@@ -141,6 +176,16 @@ export async function callCloudflareJson<T>(params: {
     throw err;
   }
 
+  const activeQuotaBlock = params.fetchOverride ? null : getActiveCloudflareQuotaBlock(key);
+  if (activeQuotaBlock) {
+    const err = new GroqAnalystError(activeQuotaBlock.message, 'RATE_LIMITED', 429, true);
+    params.onTelemetry?.({
+      outcome: 'skipped_daily_quota', httpStatus: 429, errorCode: 'RATE_LIMITED',
+      errorMessage: activeQuotaBlock.message, latencyMs: 0, model,
+    });
+    throw err;
+  }
+
   const startedAt = Date.now();
   try {
     const result = await runCloudflarePrompt({
@@ -161,6 +206,9 @@ export async function callCloudflareJson<T>(params: {
     return { data, modelUsed: model, latencyMs };
   } catch (err) {
     const wrapped = err instanceof GroqAnalystError ? err : classifyError(err, null);
+    if (!params.fetchOverride && wrapped.code === 'RATE_LIMITED') {
+      markCloudflareQuotaBlocked(key, wrapped.message);
+    }
     params.onTelemetry?.({
       outcome: 'failed', httpStatus: wrapped.httpStatus, errorCode: wrapped.code,
       errorMessage: wrapped.message, latencyMs: Date.now() - startedAt, model,
@@ -185,6 +233,15 @@ export async function verifyCloudflareConnection(options?: {
       checkedAt,
     };
   }
+  const activeQuotaBlock = options?.fetchOverride ? null : getActiveCloudflareQuotaBlock(key);
+  if (activeQuotaBlock) {
+    return {
+      configured: configured || Boolean(options?.fetchOverride), connected: false, model,
+      quotaBlocked: true, latencyMs: 0, errorCode: 'RATE_LIMITED',
+      errorMessage: activeQuotaBlock.message, checkedAt,
+    };
+  }
+
   const startedAt = Date.now();
   try {
     await runCloudflarePrompt({
@@ -196,6 +253,7 @@ export async function verifyCloudflareConnection(options?: {
       timeoutMs: 20_000,
       fetchImpl: options?.fetchOverride ?? fetch,
     });
+    if (!options?.fetchOverride) cloudflareQuotaBlock = null;
     return {
       configured: configured || Boolean(options?.fetchOverride), connected: true, model,
       quotaBlocked: false, latencyMs: Date.now() - startedAt,
@@ -203,6 +261,9 @@ export async function verifyCloudflareConnection(options?: {
     };
   } catch (err) {
     const wrapped = err instanceof GroqAnalystError ? err : classifyError(err, null);
+    if (!options?.fetchOverride && wrapped.code === 'RATE_LIMITED') {
+      markCloudflareQuotaBlocked(key, wrapped.message);
+    }
     return {
       configured: configured || Boolean(options?.fetchOverride), connected: false, model,
       quotaBlocked: wrapped.code === 'RATE_LIMITED', latencyMs: Date.now() - startedAt,
