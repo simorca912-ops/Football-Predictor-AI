@@ -28,6 +28,7 @@ interface MatchSelectionPageProps {
   loading: boolean;
   error: string | null;
   hasPrediction: boolean;
+  refreshConfirmation: string | null;
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onBack: () => void;
@@ -41,6 +42,7 @@ export function MatchSelectionPage({
   loading,
   error,
   hasPrediction,
+  refreshConfirmation,
   isFavorite,
   onToggleFavorite,
   onBack,
@@ -180,7 +182,7 @@ export function MatchSelectionPage({
       )}
 
       {!loading && !error && hasPrediction && (
-        <div className="pt-4 border-t border-slate-800/80 flex justify-center">
+        <div className="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={onRunAnalysis}
@@ -189,6 +191,11 @@ export function MatchSelectionPage({
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>إعادة التحليل بالبيانات والمحرك الحالي</span>
           </button>
+          {refreshConfirmation && (
+            <p role="status" className="text-center text-xs text-slate-300" aria-live="polite">
+              {refreshConfirmation}
+            </p>
+          )}
         </div>
       )}
 
