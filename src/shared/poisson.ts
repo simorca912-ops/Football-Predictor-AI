@@ -373,6 +373,58 @@ export function shrinkTeamStrength(
   return Number((1 + (strength - 1) * reliability).toFixed(3));
 }
 
+export interface ShrunkPoissonInput {
+  homeAttackStrength: number;
+  homeDefenseStrength: number;
+  awayAttackStrength: number;
+  awayDefenseStrength: number;
+  homeSampleMatches: number;
+  awaySampleMatches: number;
+  homeRank: number | null;
+  awayRank: number | null;
+  leagueSize: number;
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+  priorMatches?: number;
+}
+
+/**
+ * Shared production/backtest prediction path. Keep shrinkage, rank adjustment,
+ * and Poisson conversion in one implementation so both paths stay identical.
+ */
+export function calculateShrunkPoissonPrediction(input: ShrunkPoissonInput): {
+  homeStrengths: ReturnType<typeof applyLeagueRankAdjustment>;
+  awayStrengths: ReturnType<typeof applyLeagueRankAdjustment>;
+  poisson: PoissonPrediction;
+} {
+  const priorMatches = input.priorMatches ?? TEAM_STRENGTH_SHRINKAGE_PRIOR_MATCHES;
+  const homeStrengths = applyLeagueRankAdjustment({
+    attackStrength: shrinkTeamStrength(input.homeAttackStrength, input.homeSampleMatches, priorMatches),
+    defenseStrength: shrinkTeamStrength(input.homeDefenseStrength, input.homeSampleMatches, priorMatches),
+    teamRank: input.homeRank,
+    opponentRank: input.awayRank,
+    leagueSize: input.leagueSize,
+  });
+  const awayStrengths = applyLeagueRankAdjustment({
+    attackStrength: shrinkTeamStrength(input.awayAttackStrength, input.awaySampleMatches, priorMatches),
+    defenseStrength: shrinkTeamStrength(input.awayDefenseStrength, input.awaySampleMatches, priorMatches),
+    teamRank: input.awayRank,
+    opponentRank: input.homeRank,
+    leagueSize: input.leagueSize,
+  });
+  const poisson = calculatePoissonPrediction({
+    homeAttackStrength: homeStrengths.attackStrength,
+    homeDefenseStrength: homeStrengths.defenseStrength,
+    awayAttackStrength: awayStrengths.attackStrength,
+    awayDefenseStrength: awayStrengths.defenseStrength,
+    leagueAvgHomeGoals: input.leagueAvgHomeGoals,
+    leagueAvgAwayGoals: input.leagueAvgAwayGoals,
+    usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+  });
+  return { homeStrengths, awayStrengths, poisson };
+}
+
 export interface StrengthInput {
   last5Matches: MatchRecord[];
   venueMatchesLast5: MatchRecord[];
