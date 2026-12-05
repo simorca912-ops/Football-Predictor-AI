@@ -648,6 +648,40 @@ export function applyLeagueRankAdjustment(input: LeagueRankAdjustmentInput): {
   };
 }
 
+/**
+ * Summarizes the current-season home record from the provider's season split.
+ * Opponent strength is deliberately limited to the latest available home match sample,
+ * because the season aggregate does not contain the full opponent-by-opponent list.
+ */
+export function buildSeasonHomeRecordNote(
+  teamName: string,
+  seasonHome: SplitStats | null,
+  recentHomeMatches: MatchRecord[] = []
+): string | null {
+  if (!seasonHome || seasonHome.played <= 0) return null;
+
+  const record = `${seasonHome.wins} فوز، ${seasonHome.draws} تعادل، ${seasonHome.losses} هزيمة من ${seasonHome.played} مباراة منزلية هذا الموسم`;
+  const unbeatenNote =
+    seasonHome.losses === 0
+      ? seasonHome.played >= 5
+        ? 'لم يُهزم على أرضه هذا الموسم حسب سجل الموسم المتاح'
+        : 'لم يسجل هزيمة في المباريات المنزلية المتاحة، لكن العينة ما زالت صغيرة'
+      : `تعرض لـ${seasonHome.losses} هزيمة على أرضه هذا الموسم`;
+  const goalNote = `سجل ${seasonHome.goalsFor} واستقبل ${seasonHome.goalsAgainst} هدفاً (متوسط ${seasonHome.avgGoalsFor ?? 'غير متاح'} له و${seasonHome.avgGoalsAgainst ?? 'غير متاح'} عليه)`;
+
+  const opponentPpgValues = recentHomeMatches
+    .map((match) => match.opponentPPG)
+    .filter((value): value is number => value !== null && Number.isFinite(value) && value >= 0);
+  const opponentNote =
+    opponentPpgValues.length > 0
+      ? `قوة الخصوم في آخر ${recentHomeMatches.length} مباريات منزلية متاحة: متوسط نقاط الخصم ${(
+          opponentPpgValues.reduce((sum, value) => sum + value, 0) / opponentPpgValues.length
+        ).toFixed(2)} من ${opponentPpgValues.length} خصماً موثقاً`
+      : 'قوة خصوم الموسم داخل الميدان غير متاحة بشكل كامل، لذلك لم تُقدّر تخميناً';
+
+  return `سجل ${teamName} المنزلي: ${record}؛ ${unbeatenNote}؛ ${goalNote}؛ ${opponentNote}.`;
+}
+
 export function calculatePoissonPrediction(params: {
   homeAttackStrength: number;
   homeDefenseStrength: number;
