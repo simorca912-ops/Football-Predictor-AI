@@ -2,7 +2,7 @@ import {
   getBacktestReport,
   runHistoricalWalkForwardBacktest,
 } from '../server/footballData.ts';
-import { calculatePoissonPrediction } from '../src/shared/poisson.ts';
+import { calculatePoissonPrediction, shrinkTeamStrength } from '../src/shared/poisson.ts';
 
 
 const shrinkagePriors = [0, 2, 4, 6, 8, 12, 16, 24];
@@ -12,16 +12,11 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
     const snapshot = record.strengthSnapshot;
     const actual = record.actualResult;
     if (!snapshot || !actual) return null;
-    const shrink = (strength: number, sample: number) => {
-      if (priorMatches <= 0) return strength;
-      const reliability = sample / (sample + priorMatches);
-      return 1 + (strength - 1) * reliability;
-    };
     const poisson = calculatePoissonPrediction({
-      homeAttackStrength: shrink(snapshot.homeAttackStrength, snapshot.homeSampleMatches),
-      homeDefenseStrength: shrink(snapshot.homeDefenseStrength, snapshot.homeSampleMatches),
-      awayAttackStrength: shrink(snapshot.awayAttackStrength, snapshot.awaySampleMatches),
-      awayDefenseStrength: shrink(snapshot.awayDefenseStrength, snapshot.awaySampleMatches),
+      homeAttackStrength: shrinkTeamStrength(snapshot.homeAttackStrength, snapshot.homeSampleMatches, priorMatches),
+      homeDefenseStrength: shrinkTeamStrength(snapshot.homeDefenseStrength, snapshot.homeSampleMatches, priorMatches),
+      awayAttackStrength: shrinkTeamStrength(snapshot.awayAttackStrength, snapshot.awaySampleMatches, priorMatches),
+      awayDefenseStrength: shrinkTeamStrength(snapshot.awayDefenseStrength, snapshot.awaySampleMatches, priorMatches),
       leagueAvgHomeGoals: snapshot.leagueAvgHomeGoals,
       leagueAvgAwayGoals: snapshot.leagueAvgAwayGoals,
       usedLeagueBaselineFallback: snapshot.usedLeagueBaselineFallback,
