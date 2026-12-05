@@ -856,6 +856,9 @@ export interface BacktestStrengthSnapshot {
   awayDefenseStrength: number;
   homeSampleMatches: number;
   awaySampleMatches: number;
+  homeRank: number | null;
+  awayRank: number | null;
+  leagueSize: number;
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
