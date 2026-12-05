@@ -1273,7 +1273,7 @@ export interface DailyTop4Report {
   generatedAt: string;
 }
 
-export type BettingSlipMarketKey = 'home_win' | 'away_win' | 'over_25' | 'btts_yes';
+export type BettingSlipMarketKey = BestBetMarketKey;
 
 export interface BettingSlipSelection {
   rank: number;
