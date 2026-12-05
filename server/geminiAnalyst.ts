@@ -1773,7 +1773,11 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         const openrouterErr = openrouterRawErr instanceof OpenRouterAnalystError
           ? openrouterRawErr
           : new OpenRouterAnalystError(openrouterRawErr instanceof Error ? openrouterRawErr.message : String(openrouterRawErr), 'UPSTREAM_ERROR');
-        if (openrouterErr.code === 'RATE_LIMITED' && geminiBlocked && skippedGroqQuota && getActiveCloudflareQuotaBlock()) {
+        if (
+          openrouterErr.code === 'RATE_LIMITED' &&
+          groqErr.code === 'RATE_LIMITED' &&
+          cloudflareErr.code === 'RATE_LIMITED'
+        ) {
           allAiProvidersBlockedUntilMs = Date.now() + ALL_AI_PROVIDERS_COOLDOWN_MS;
         }
         const combinedMsg = `${openrouterFallbackReason}. كما تعذر OpenRouter Free: ${openrouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
