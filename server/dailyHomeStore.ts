@@ -11,7 +11,7 @@ const TIME_ZONE = 'Africa/Casablanca';
 
 // Bump this whenever the daily analysis pipeline or provider fallback chain changes.
 // Legacy plain-report snapshots are deliberately rejected and regenerated.
-export const DAILY_HOME_SNAPSHOT_VERSION = 8;
+export const DAILY_HOME_SNAPSHOT_VERSION = 9;
 
 interface StoredDailyHomeSnapshot {
   snapshotVersion: number;
@@ -29,8 +29,7 @@ export function isCurrentDailyHomeSnapshot(
     snapshot.snapshotVersion === DAILY_HOME_SNAPSHOT_VERSION &&
     Boolean(report) &&
     report?.date === expectedDate &&
-    Array.isArray(report.selectedMatches) &&
-    report.selectedMatches.every((match) => Boolean(match?.preparedPrediction))
+    Array.isArray(report.selectedMatches)
   );
 }
 

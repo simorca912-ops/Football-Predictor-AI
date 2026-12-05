@@ -294,10 +294,10 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
           <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mx-auto" aria-hidden="true" />
           <h2 className="text-base font-bold text-slate-100">
-            جارٍ تصفية وتحليل مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
+            جارٍ فرز مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            تُستبعد أولاً المباريات خارج توقيت 11:00 إلى 21:30 بتوقيت المغرب، ثم تُفحص حتى 15 مباراة موثقة فقط. لا يتم تحليل باقي مباريات اليوم تفصيلياً.
+            يتم فرز مباريات اليوم إحصائياً واختيار أفضل 15 مباراة مستوفية للشروط. التحليل الذكي الكامل يبدأ فقط عندما تفتح المباراة.
           </p>
         </section>
       )}

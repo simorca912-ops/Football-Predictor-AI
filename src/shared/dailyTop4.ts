@@ -948,7 +948,6 @@ export function buildDailyTop4Report(params: {
       risksAndWeaknesses: p.risksAndWeaknesses,
       sourcesUsed,
       lastUpdatedAt: p.prediction.generatedAt,
-      preparedPrediction: p.prediction,
     };
   });
 

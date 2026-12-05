@@ -5,16 +5,16 @@ import {
   isCurrentDailyHomeSnapshot,
 } from '../server/dailyHomeStore.ts';
 
-const today = '2026-12-04';
+const today = '2026-12-05';
 
 function validReport() {
   return {
     date: today,
-    selectedMatches: [{ preparedPrediction: { aiAnalysis: { provider: 'cloudflare' } } }],
+    selectedMatches: [{ eventId: 'fixture-1' }],
   };
 }
 
-test('rejects legacy daily reports that predate the current AI fallback pipeline', () => {
+test('rejects legacy daily reports without a snapshot version', () => {
   assert.equal(isCurrentDailyHomeSnapshot(validReport(), today), false);
 });
 
@@ -28,16 +28,16 @@ test('accepts only snapshots tagged with the current pipeline version', () => {
   );
 });
 
-test('rejects current-version snapshots with missing prepared predictions', () => {
+test('accepts current shortlist snapshots without precomputed full predictions', () => {
   assert.equal(
     isCurrentDailyHomeSnapshot(
       {
         snapshotVersion: DAILY_HOME_SNAPSHOT_VERSION,
-        report: { date: today, selectedMatches: [{ preparedPrediction: null }] },
+        report: { date: today, selectedMatches: [{ eventId: 'fixture-2' }] },
       },
       today
     ),
-    false
+    true
   );
 });
 

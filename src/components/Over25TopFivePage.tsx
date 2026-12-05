@@ -82,7 +82,7 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Over25To
           <h1 className="text-lg font-extrabold">أقوى 5 مباريات +2.5 هدف</h1>
         </div>
         <p className="mt-2 text-sm leading-6 text-slate-300">
-          مباريات اليوم التي تجاوز احتمال أكثر من 2.5 هدف فيها 80% وفق حساب Poisson، بعد فحص البيانات المتاحة لكل فريق.
+          فرز إحصائي أولي بحساب Poisson لاختيار المباريات ذات أقوى مؤشرات الأهداف. افتح أي مباراة لبدء التحليل الكامل.
         </p>
         <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
