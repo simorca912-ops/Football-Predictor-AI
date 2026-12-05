@@ -976,6 +976,20 @@ export interface BacktestBeforeAfterComparison {
   governanceMessage: string;
 }
 
+export interface BacktestCalibrationBucket {
+  lowerBoundPct: number;
+  upperBoundPct: number;
+  sampleCount: number;
+  averagePredictedPct: number | null;
+  observedHitPct: number | null;
+}
+
+export interface BacktestCalibrationMarket {
+  marketKey: 'home_win' | 'draw' | 'away_win' | 'over25' | 'btts';
+  labelAr: string;
+  buckets: BacktestCalibrationBucket[];
+}
+
 export interface BacktestSummaryMetrics {
   totalRecords: number;
   completedCount: number;
@@ -997,6 +1011,7 @@ export interface BacktestSummaryMetrics {
   avgLogLoss1X2: number | null;
   avgBrierOver25: number | null;
   avgBrierBtts: number | null;
+  calibrationByMarket: BacktestCalibrationMarket[];
   homeLambdaMAE: number | null;
   awayLambdaMAE: number | null;
   byLeague: BacktestLeagueBreakdown[];
