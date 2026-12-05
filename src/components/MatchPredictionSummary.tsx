@@ -151,6 +151,90 @@ export function MatchPredictionSummary({
         </div>
       </section>
 
+      {/* TRANSPARENT SOURCE / INPUT AUDIT */}
+      <details className="bg-[#111827] border border-sky-500/25 rounded-2xl p-4 sm:p-5">
+        <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-slate-100">تدقيق مصدر التوقع والبيانات</span>
+          <span className="text-xs text-sky-300">عرض التفاصيل</span>
+        </summary>
+        <div className="mt-4 space-y-4 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3">
+              <p className="text-xs text-slate-400">محرك حساب الاحتمالات</p>
+              <p className="font-semibold text-emerald-300 mt-1">Poisson الرياضي</p>
+              <p className="text-xs text-slate-500 mt-1">نسب الفوز والأهداف المعروضة محسوبة رياضياً، وليست ناتجة عن مزود AI وحده.</p>
+            </div>
+            <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3">
+              <p className="text-xs text-slate-400">حالة هذه الاستجابة</p>
+              <p className="font-semibold text-slate-100 mt-1">
+                {data.analysisAudit?.cacheStatus === 'persistent'
+                  ? 'نتيجة محفوظة (Cache)'
+                  : data.analysisAudit?.cacheStatus === 'refreshed'
+                    ? 'إعادة حساب مؤكدة'
+                    : data.analysisAudit?.cacheStatus === 'saved'
+                      ? 'حساب جديد وتم حفظه'
+                      : 'غير محددة في النسخة الحالية'}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">وقت إنشاء التحليل: {new Date(data.generatedAt).toLocaleString('ar-MA')}</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3 space-y-2">
+            <p className="font-semibold text-slate-200">مساهمة الذكاء الاصطناعي</p>
+            <p className="text-slate-300">
+              {data.aiAnalysis
+                ? `المزود: ${data.aiAnalysis.provider ?? 'غير محدد'} · النموذج: ${data.aiAnalysis.modelName}`
+                : 'لم ينجح أو لم يُستخدم مزود AI في هذا التحليل. النسب الرياضية تعتمد على Poisson.'}
+            </p>
+            {data.aiAnalysis?.fallbackReason && (
+              <p className="text-xs text-amber-300">سبب الانتقال إلى مزود احتياطي: {data.aiAnalysis.fallbackReason}</p>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3 space-y-2">
+            <p className="font-semibold text-slate-200">العينة والإحصائيات المستعملة</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[{ team: home.team.nameAr, stats: home }, { team: away.team.nameAr, stats: away }].map(({ team, stats }) => (
+                <div key={team} className="space-y-1 text-slate-300">
+                  <p className="font-semibold text-slate-100">{team}</p>
+                  <p>آخر 5 مباريات: {stats.last5Matches.length}</p>
+                  <p>آخر 10 مباريات: {stats.last10Matches?.length ?? 'غير متوفر'}</p>
+                  <p>xG / xGA: {stats.avgXG ?? 'غير متوفر'} / {stats.avgXGA ?? 'غير متوفر'}</p>
+                  <p>قوة الهجوم / الدفاع: {stats.attackStrength.toFixed(2)} / {stats.defenseStrength.toFixed(2)}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-slate-400">جودة البيانات: {data.dataQuality.reliabilityLabel} ({data.dataQuality.score}/100)</p>
+          </div>
+
+          <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3 space-y-2">
+            <p className="font-semibold text-slate-200">التشكيلة الرسمية</p>
+            {[{ team: home.team.nameAr, lineup: home.officialLineupVerification }, { team: away.team.nameAr, lineup: away.officialLineupVerification }].map(({ team, lineup }) => (
+              <p key={team} className="text-xs text-slate-300">
+                {team}: {lineup.officialConfirmed ? 'رسمية ومؤكدة' : 'غير مؤكدة بعد'} · {lineup.verificationLabel}
+                {lineup.source ? ` · المصدر: ${lineup.source}` : ''}
+              </p>
+            ))}
+          </div>
+
+          <div className="rounded-xl bg-[#090D16] border border-slate-800 p-3 space-y-2">
+            <p className="font-semibold text-slate-200">حالة مصادر البيانات</p>
+            {data.sourceRecords.length > 0 ? (
+              <ul className="space-y-1 text-xs text-slate-300">
+                {data.sourceRecords.map((source, index) => (
+                  <li key={`${source.name}-${index}`} className="flex flex-wrap justify-between gap-2">
+                    <span>{source.name}</span>
+                    <span className={source.status === 'بيانات مسترجعة' ? 'text-emerald-300' : 'text-amber-300'}>{source.status}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-400">لا توجد سجلات مصادر مفصلة محفوظة لهذا التحليل.</p>
+            )}
+          </div>
+        </div>
+      </details>
+
       {/* INSUFFICIENT DATA STATE OR 4 PREDICTION SECTIONS */}
       {insufficientData ? (
         <section
