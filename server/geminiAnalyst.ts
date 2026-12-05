@@ -44,6 +44,8 @@ const MAX_GEMINI_RETRY_ATTEMPTS = 3;
 const RETRY_BACKOFF_DELAYS_MS = [0, 1500, 3500];
 const MAX_RECENT_CALL_LOGS = 30;
 const DAILY_QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const ALL_AI_PROVIDERS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+let allAiProvidersBlockedUntilMs = 0;
 
 export function getGeminiRequestTimeoutMs(overrideMs?: number): number {
   if (typeof overrideMs === 'number' && Number.isFinite(overrideMs)) {
@@ -114,6 +116,7 @@ export function resetAiRuntimeStateForTesting(): void {
   htFtAiCache.clear();
   htFtAiInFlight.clear();
   dailyQuotaState = null;
+  allAiProvidersBlockedUntilMs = 0;
   cachedGeminiConn = null;
   inFlightGeminiConn = null;
   clearGroqQuotaBlock();
@@ -1515,6 +1518,24 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   fallbackOccurred: boolean;
   fallbackReason: string | null;
 }> {
+  if (Date.now() < allAiProvidersBlockedUntilMs && !params.clientOverride) {
+    const message = 'جميع محركات الذكاء الاصطناعي وصلت إلى حد الاستخدام. تم إيقاف سلسلة التحويل مؤقتاً والاعتماد على Poisson فقط لتجنب طلبات API إضافية.';
+    const geminiError = new GeminiAnalystError(message, 'RATE_LIMITED');
+    const groqError = new GroqAnalystError(message, 'RATE_LIMITED', 429, true);
+    throw new OrchestratedAiFailure({
+      message,
+      geminiError,
+      groqError,
+      geminiCalls: 0,
+      groqCalls: 0,
+      cloudflareCalls: 0,
+      openrouterCalls: 0,
+      fallbackReason: message,
+      skippedGeminiQuota: true,
+      skippedGroqQuota: true,
+    });
+  }
+
   const geminiTracker = { count: 0 };
   let geminiErr: GeminiAnalystError | null = null;
   let skippedGeminiQuota = false;
@@ -1752,6 +1773,9 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         const openrouterErr = openrouterRawErr instanceof OpenRouterAnalystError
           ? openrouterRawErr
           : new OpenRouterAnalystError(openrouterRawErr instanceof Error ? openrouterRawErr.message : String(openrouterRawErr), 'UPSTREAM_ERROR');
+        if (openrouterErr.code === 'RATE_LIMITED' && geminiBlocked && skippedGroqQuota && getActiveCloudflareQuotaBlock()) {
+          allAiProvidersBlockedUntilMs = Date.now() + ALL_AI_PROVIDERS_COOLDOWN_MS;
+        }
         const combinedMsg = `${openrouterFallbackReason}. كما تعذر OpenRouter Free: ${openrouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
         throw new OrchestratedAiFailure({
           message: combinedMsg, geminiError: geminiErr, groqError: cloudflareErr,
