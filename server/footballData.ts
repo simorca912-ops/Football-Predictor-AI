@@ -3480,14 +3480,17 @@ function buildPreMatchRecordsFromSchedule(
 
 function buildAsOfLeagueContext(
   events: EspnScheduleEvent[],
-  cutoffMs: number
+  cutoffMs: number,
+  leagueSizeHint: number
 ): {
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
   opponentPpgByTeamId: Map<string, number>;
+  rankByTeamId: Map<string, number>;
+  leagueSize: number;
 } {
-  const teamStats = new Map<string, { played: number; points: number }>();
+  const teamStats = new Map<string, { played: number; points: number; goalsFor: number; goalsAgainst: number }>();
   let homeGoals = 0;
   let awayGoals = 0;
   let fixtures = 0;
@@ -3509,12 +3512,16 @@ function buildAsOfLeagueContext(
 
     const homeId = String(home.id);
     const awayId = String(away.id);
-    const h = teamStats.get(homeId) ?? { played: 0, points: 0 };
-    const a = teamStats.get(awayId) ?? { played: 0, points: 0 };
+    const h = teamStats.get(homeId) ?? { played: 0, points: 0, goalsFor: 0, goalsAgainst: 0 };
+    const a = teamStats.get(awayId) ?? { played: 0, points: 0, goalsFor: 0, goalsAgainst: 0 };
     h.played++;
     a.played++;
     h.points += hg > ag ? 3 : hg === ag ? 1 : 0;
-    a.points += ag > hg ? 3 : hg === ag ? 1 : 0;
+    a.points += ag > hg ? 3 : ag === hg ? 1 : 0;
+    h.goalsFor += hg;
+    h.goalsAgainst += ag;
+    a.goalsFor += ag;
+    a.goalsAgainst += hg;
     teamStats.set(homeId, h);
     teamStats.set(awayId, a);
   }
@@ -3526,12 +3533,24 @@ function buildAsOfLeagueContext(
     }
   }
 
+  const rankedTeams = Array.from(teamStats.entries())
+    .filter(([, stats]) => stats.played > 0)
+    .sort((a, b) =>
+      b[1].points - a[1].points ||
+      (b[1].goalsFor - b[1].goalsAgainst) - (a[1].goalsFor - a[1].goalsAgainst) ||
+      b[1].goalsFor - a[1].goalsFor
+    );
+  const rankByTeamId = new Map<string, number>();
+  rankedTeams.forEach(([teamId], index) => rankByTeamId.set(teamId, index + 1));
+
   const usedLeagueBaselineFallback = fixtures < 20;
   return {
     leagueAvgHomeGoals: usedLeagueBaselineFallback ? 1.48 : Number((homeGoals / fixtures).toFixed(3)),
     leagueAvgAwayGoals: usedLeagueBaselineFallback ? 1.18 : Number((awayGoals / fixtures).toFixed(3)),
     usedLeagueBaselineFallback,
     opponentPpgByTeamId,
+    rankByTeamId,
+    leagueSize: Math.max(leagueSizeHint, teamStats.size),
   };
 }
 
@@ -3685,7 +3704,8 @@ export async function runHistoricalWalkForwardBacktest(
 
     const historicalContext = buildAsOfLeagueContext(
       Array.from(candidateMap.values()),
-      strictCutoffMs
+      strictCutoffMs,
+      teamsData.teams.length
     );
     const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
