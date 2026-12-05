@@ -1390,7 +1390,7 @@ function finalizeAiMatchReport(
   return {
     provider,
     modelName: modelUsed || (provider === 'groq' ? DEFAULT_GROQ_MODEL : GEMINI_MODEL),
-    fallbackReason: provider === 'groq' ? fallbackReason : null,
+    fallbackReason: provider !== 'gemini' ? fallbackReason : null,
     generatedAt: new Date().toISOString(),
     stage1RawAnalysis: {
       homeAttackEvaluation: stage1.homeAttackEvaluation || '',
@@ -1442,6 +1442,7 @@ class OrchestratedAiFailure extends Error {
   public readonly geminiCalls: number;
   public readonly groqCalls: number;
   public readonly cloudflareCalls: number;
+  public readonly openrouterCalls: number;
   public readonly fallbackReason: string;
   public readonly skippedGeminiQuota: boolean;
   public readonly skippedGroqQuota: boolean;
@@ -1453,6 +1454,7 @@ class OrchestratedAiFailure extends Error {
     geminiCalls: number;
     groqCalls: number;
     cloudflareCalls: number;
+    openrouterCalls: number;
     fallbackReason: string;
     skippedGeminiQuota: boolean;
     skippedGroqQuota: boolean;
@@ -1464,6 +1466,7 @@ class OrchestratedAiFailure extends Error {
     this.geminiCalls = params.geminiCalls;
     this.groqCalls = params.groqCalls;
     this.cloudflareCalls = params.cloudflareCalls;
+    this.openrouterCalls = params.openrouterCalls;
     this.fallbackReason = params.fallbackReason;
     this.skippedGeminiQuota = params.skippedGeminiQuota;
     this.skippedGroqQuota = params.skippedGroqQuota;
@@ -1506,6 +1509,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
   geminiCalls: number;
   groqCalls: number;
   cloudflareCalls: number;
+  openrouterCalls: number;
   fallbackOccurred: boolean;
   fallbackReason: string | null;
 }> {
@@ -1577,6 +1581,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
 
   let groqCalls = 0;
   let cloudflareCalls = 0;
+  let openrouterCalls = 0;
   let skippedGroqQuota = false;
 
   try {
@@ -1615,11 +1620,12 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
     return {
       data,
       provider: 'groq',
-      modelUsed,
-      geminiCalls: geminiTracker.count,
-      groqCalls,
-      cloudflareCalls: 0,
-      fallbackOccurred: true,
+         modelUsed,
+         geminiCalls: geminiTracker.count,
+         groqCalls,
+         cloudflareCalls: 0,
+         openrouterCalls: 0,
+         fallbackOccurred: true,
       fallbackReason,
     };
   } catch (groqRawErr) {
@@ -1687,11 +1693,12 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       return {
         data,
         provider: 'cloudflare',
-        modelUsed,
-        geminiCalls: geminiTracker.count,
-        groqCalls,
-        cloudflareCalls,
-        fallbackOccurred: true,
+         modelUsed,
+         geminiCalls: geminiTracker.count,
+         groqCalls,
+         cloudflareCalls,
+         openrouterCalls: 0,
+         fallbackOccurred: true,
         fallbackReason: cloudflareFallbackReason,
       };
     } catch (cloudflareRawErr) {
@@ -1715,6 +1722,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
           timeoutMs: params.timeoutMs,
           fetchOverride: params.openrouterFetchOverride,
           onTelemetry: (telemetry) => {
+            if (telemetry.outcome !== 'skipped_daily_quota' && telemetry.errorCode !== 'MISSING_API_KEY') openrouterCalls += 1;
             recordGeminiCall({
               provider: 'openrouter', model: telemetry.model, kind: params.callKind,
               context: params.contextLabel, matchCount: params.matchCount,
@@ -1728,8 +1736,8 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         params.validateResult?.(data);
         return {
           data, provider: 'openrouter', modelUsed,
-          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls,
-          fallbackOccurred: true, fallbackReason: openrouterFallbackReason,
+          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls, openrouterCalls,
+           fallbackOccurred: true, fallbackReason: openrouterFallbackReason,
         };
       } catch (openrouterRawErr) {
         const openrouterErr = openrouterRawErr instanceof OpenRouterAnalystError
@@ -1738,7 +1746,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         const combinedMsg = `${openrouterFallbackReason}. كما تعذر OpenRouter Free: ${openrouterErr.message} يعرض النظام نتائج محرك Poisson الرياضي فقط.`;
         throw new OrchestratedAiFailure({
           message: combinedMsg, geminiError: geminiErr, groqError: cloudflareErr,
-          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls,
+          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls, openrouterCalls,
           fallbackReason: openrouterFallbackReason, skippedGeminiQuota, skippedGroqQuota,
         });
       }
@@ -1826,7 +1834,7 @@ const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي�
 
 export async function analyzeMatchWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
 ): Promise<AiBettingAnalysisReport> {
   const cacheKey = makeMatchAiCacheKey(input);
   const rawFactualPayload = buildMatchRawFactualPayload(input);
@@ -1873,6 +1881,7 @@ export async function analyzeMatchWithGeminiAI(
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
         cloudflareFetchOverride: options?.cloudflareFetchOverride,
+        openrouterFetchOverride: options?.openrouterFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -1979,6 +1988,7 @@ export async function analyzeMatchWithGeminiAI(
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
         cloudflareFetchOverride: options?.cloudflareFetchOverride,
+        openrouterFetchOverride: options?.openrouterFetchOverride,
       });
     } catch (err) {
       if (err instanceof OrchestratedAiFailure) {
@@ -1988,9 +1998,9 @@ export async function analyzeMatchWithGeminiAI(
     }
 
     const finalProvider: AiProvider =
-      stage1Res.provider === 'cloudflare' || stage2Res.provider === 'cloudflare' ? 'cloudflare'
-        : stage1Res.provider === 'groq' || stage2Res.provider === 'groq' ? 'groq' : 'gemini';
-    const finalModelUsed = stage2Res.modelUsed || stage1Res.modelUsed || GEMINI_MODEL;
+      stage2Res.provider !== 'gemini' ? stage2Res.provider : stage1Res.provider;
+    const finalModelUsed =
+      stage2Res.provider !== 'gemini' ? stage2Res.modelUsed : stage1Res.modelUsed || stage2Res.modelUsed || GEMINI_MODEL;
     const finalFallbackReason = stage2Res.fallbackReason || stage1Res.fallbackReason || null;
 
     const report = finalizeAiMatchReport(
@@ -2152,7 +2162,7 @@ export interface AnalyzeBettingSlipBatchResult {
 
 export async function analyzeBettingSlipBatchWithGeminiAI(
   inputs: AnalyzeMatchWithGeminiInput[],
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
 ): Promise<AnalyzeBettingSlipBatchResult> {
   const reportsByEventId = new Map<string, AiBettingAnalysisReport>();
   const pending: Array<{
@@ -2189,6 +2199,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     geminiApiCallsMade: 0,
     groqApiCallsMade: 0,
     cloudflareApiCallsMade: 0,
+    openrouterApiCallsMade: 0,
     aiProviderUsed: provider,
     modelUsed: cachedModels.size === 1 ? Array.from(cachedModels)[0] : null,
     fallbackOccurred: false,
@@ -2228,6 +2239,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
   let geminiCalls = 0;
   let groqCalls = 0;
   let cloudflareCalls = 0;
+  let openrouterCalls = 0;
   let successCount = 0;
   let fallbackOccurred = false;
   let fallbackReason: string | null = null;
@@ -2290,6 +2302,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
       geminiCalls += orchestrated.geminiCalls;
       groqCalls += orchestrated.groqCalls;
       cloudflareCalls += orchestrated.cloudflareCalls;
+      openrouterCalls += orchestrated.openrouterCalls;
       fallbackOccurred ||= orchestrated.fallbackOccurred;
       if (orchestrated.fallbackReason) fallbackReason = orchestrated.fallbackReason;
       usedProviders.add(orchestrated.provider);
@@ -2341,6 +2354,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
         geminiCalls += err.geminiCalls;
         groqCalls += err.groqCalls;
         cloudflareCalls += err.cloudflareCalls;
+        openrouterCalls += err.openrouterCalls;
         fallbackOccurred = true;
         fallbackReason = err.fallbackReason;
         lastErrorCode = err.groqError.code;
@@ -2360,9 +2374,10 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
 
   const aiProviderUsed: BettingSlipGeminiUsage['aiProviderUsed'] =
     usedProviders.size > 1 ? 'mixed'
-      : usedProviders.has('cloudflare') ? 'cloudflare'
-        : usedProviders.has('groq') ? 'groq'
-          : usedProviders.has('gemini') ? 'gemini'
+      : usedProviders.has('openrouter') ? 'openrouter'
+        : usedProviders.has('cloudflare') ? 'cloudflare'
+          : usedProviders.has('groq') ? 'groq'
+            : usedProviders.has('gemini') ? 'gemini'
             : successCount === 0 ? 'poisson' : 'cache';
   const modelUsed = usedModels.size === 1 ? Array.from(usedModels)[0] : usedModels.size > 1 ? 'متعدد حسب توفر المحركات' : null;
   const summary = `تم تحليل ${successCount} من أصل ${pending.length} مباراة بطلب مستقل لكل مباراة، دون إرسال مباريات الورقة في طلب جماعي واحد.${cacheHitsCount ? ` وتم استرجاع ${cacheHitsCount} مباراة من الذاكرة دون استهلاك API.` : ''}${fallbackReason ? ` سبب التحويل: ${fallbackReason}` : ''}`;
@@ -2373,6 +2388,7 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     geminiApiCallsMade: geminiCalls,
     groqApiCallsMade: groqCalls,
     cloudflareApiCallsMade: cloudflareCalls,
+    openrouterApiCallsMade: openrouterCalls,
     aiProviderUsed,
     modelUsed,
     fallbackOccurred,
@@ -2553,7 +2569,7 @@ function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'awa
 
 export async function analyzeHtFtWithGeminiAI(
   input: AnalyzeMatchWithGeminiInput,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch }
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
 ): Promise<{ htFtMatrix: HtFtMatrixSummary; aiAnalysis: HtFtAiAnalysis }> {
   const cacheKey = `HTFT::${input.league.slug}::${input.home.team.id}::${input.away.team.id}::${input.eventId ?? ''}::${input.matchDate?.slice(0, 10) ?? ''}`;
 
@@ -2656,6 +2672,7 @@ export async function analyzeHtFtWithGeminiAI(
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
         cloudflareFetchOverride: options?.cloudflareFetchOverride,
+        openrouterFetchOverride: options?.openrouterFetchOverride,
       });
 
       const aiOut = orchestrated.data;
