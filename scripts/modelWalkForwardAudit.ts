@@ -40,6 +40,13 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
       brierBtts: (pBtts - yBtts) ** 2,
       homeLambdaError: Math.abs(poisson.lambdaHome - actual.homeGoals),
       awayLambdaError: Math.abs(poisson.lambdaAway - actual.awayGoals),
+      lambdaHome: poisson.lambdaHome,
+      lambdaAway: poisson.lambdaAway,
+      homeWinPct: poisson.homeWinProb,
+      drawPct: poisson.drawProb,
+      awayWinPct: poisson.awayWinProb,
+      over25Pct: poisson.over25Prob,
+      bttsPct: poisson.bttsYesProb,
       highConfidence: [
         { key: 'home_win', p: poisson.homeWinProb, hit: yHome === 1 },
         { key: 'away_win', p: poisson.awayWinProb, hit: yAway === 1 },
@@ -49,7 +56,7 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
     };
   }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const mean = (key: 'brier1X2' | 'logLoss1X2' | 'brierOver25' | 'brierBtts' | 'homeLambdaError' | 'awayLambdaError') =>
+  const mean = (key: 'brier1X2' | 'logLoss1X2' | 'brierOver25' | 'brierBtts' | 'homeLambdaError' | 'awayLambdaError' | 'lambdaHome' | 'lambdaAway' | 'homeWinPct' | 'drawPct' | 'awayWinPct' | 'over25Pct' | 'bttsPct') =>
     scored.length > 0 ? Number((scored.reduce((sum, item) => sum + item[key], 0) / scored.length).toFixed(4)) : null;
   return {
     sampleCount: scored.length,
@@ -60,6 +67,15 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
     avgBrierBtts: mean('brierBtts'),
     homeLambdaMAE: mean('homeLambdaError'),
     awayLambdaMAE: mean('awayLambdaError'),
+    averagePredictions: {
+      lambdaHome: mean('lambdaHome'),
+      lambdaAway: mean('lambdaAway'),
+      homeWinPct: mean('homeWinPct'),
+      drawPct: mean('drawPct'),
+      awayWinPct: mean('awayWinPct'),
+      over25Pct: mean('over25Pct'),
+      bttsPct: mean('bttsPct'),
+    },
     compositeBrier: scored.length > 0
       ? Number((scored.reduce((sum, item) => sum + (item.brier1X2 + item.brierOver25 + item.brierBtts) / 3, 0) / scored.length).toFixed(5))
       : null,
