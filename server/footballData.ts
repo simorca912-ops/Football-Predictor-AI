@@ -21,6 +21,7 @@ import {
 import {
   calculateHtFtPoissonPrediction,
   calculatePoissonPrediction,
+  calculateShrunkPoissonPrediction,
   applyLeagueRankAdjustment,
   computeAbsenceImpact,
   computePlayerHypotheticalMultipliers,
@@ -2499,30 +2500,23 @@ export async function analyzeMatchPrediction(
   // Current standings are used only for upcoming pre-match predictions.
   // Historical walk-forward backtests deliberately do not use today's table to avoid data leakage.
   const leagueSize = standingsMap.size;
-  const rankAdjustedHome = applyLeagueRankAdjustment({
-    attackStrength: home.attackStrength,
-    defenseStrength: home.defenseStrength,
-    teamRank: home.leagueRank,
-    opponentRank: away.leagueRank,
+  const shrunkPrediction = calculateShrunkPoissonPrediction({
+    homeAttackStrength: home.attackStrength,
+    homeDefenseStrength: home.defenseStrength,
+    awayAttackStrength: away.attackStrength,
+    awayDefenseStrength: away.defenseStrength,
+    homeSampleMatches: home.seasonOverall?.played ?? home.last5Matches.length,
+    awaySampleMatches: away.seasonOverall?.played ?? away.last5Matches.length,
+    homeRank: home.leagueRank,
+    awayRank: away.leagueRank,
     leagueSize,
-  });
-  const rankAdjustedAway = applyLeagueRankAdjustment({
-    attackStrength: away.attackStrength,
-    defenseStrength: away.defenseStrength,
-    teamRank: away.leagueRank,
-    opponentRank: home.leagueRank,
-    leagueSize,
-  });
-
-  const baselinePoisson = calculatePoissonPrediction({
-    homeAttackStrength: rankAdjustedHome.attackStrength,
-    homeDefenseStrength: rankAdjustedHome.defenseStrength,
-    awayAttackStrength: rankAdjustedAway.attackStrength,
-    awayDefenseStrength: rankAdjustedAway.defenseStrength,
     leagueAvgHomeGoals,
     leagueAvgAwayGoals,
     usedLeagueBaselineFallback,
   });
+  const rankAdjustedHome = shrunkPrediction.homeStrengths;
+  const rankAdjustedAway = shrunkPrediction.awayStrengths;
+  const baselinePoisson = shrunkPrediction.poisson;
 
   const adjHomeAttack = Number((rankAdjustedHome.attackStrength * home.absenceImpact.attackMultiplier).toFixed(3));
   const adjHomeDefense = Number((rankAdjustedHome.defenseStrength * home.absenceImpact.defenseMultiplier).toFixed(3));
@@ -3758,30 +3752,23 @@ export async function runHistoricalWalkForwardBacktest(
 
     const homeRank = historicalContext.rankByTeamId.get(homeId) ?? null;
     const awayRank = historicalContext.rankByTeamId.get(awayId) ?? null;
-    const rankAdjustedHome = applyLeagueRankAdjustment({
-      attackStrength: homeStrength.attackStrength,
-      defenseStrength: homeStrength.defenseStrength,
-      teamRank: homeRank,
-      opponentRank: awayRank,
+    const shrunkPrediction = calculateShrunkPoissonPrediction({
+      homeAttackStrength: homeStrength.rawAttackStrength,
+      homeDefenseStrength: homeStrength.rawDefenseStrength,
+      awayAttackStrength: awayStrength.rawAttackStrength,
+      awayDefenseStrength: awayStrength.rawDefenseStrength,
+      homeSampleMatches: homeSeasonOverall.played,
+      awaySampleMatches: awaySeasonOverall.played,
+      homeRank,
+      awayRank,
       leagueSize: historicalContext.leagueSize,
-    });
-    const rankAdjustedAway = applyLeagueRankAdjustment({
-      attackStrength: awayStrength.attackStrength,
-      defenseStrength: awayStrength.defenseStrength,
-      teamRank: awayRank,
-      opponentRank: homeRank,
-      leagueSize: historicalContext.leagueSize,
-    });
-
-    const baselinePoisson = calculatePoissonPrediction({
-      homeAttackStrength: rankAdjustedHome.attackStrength,
-      homeDefenseStrength: rankAdjustedHome.defenseStrength,
-      awayAttackStrength: rankAdjustedAway.attackStrength,
-      awayDefenseStrength: rankAdjustedAway.defenseStrength,
       leagueAvgHomeGoals,
       leagueAvgAwayGoals,
       usedLeagueBaselineFallback,
     });
+    const rankAdjustedHome = shrunkPrediction.homeStrengths;
+    const rankAdjustedAway = shrunkPrediction.awayStrengths;
+    const baselinePoisson = shrunkPrediction.poisson;
 
     const [homeRed, awayRed] = await Promise.all([
       computePreMatchRedCardMultiplier(slug, homeId, homePrior5),
