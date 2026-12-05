@@ -2069,8 +2069,14 @@ async function collectTeamData(params: {
   const leagueAvgScoredForVenue = venue === 'home' ? leagueAvgHomeGoals : leagueAvgAwayGoals;
   const leagueAvgConcededForVenue = venue === 'home' ? leagueAvgAwayGoals : leagueAvgHomeGoals;
 
-  const { attackStrength, defenseStrength, opponentQualityScore, opponentQualityLabel } =
-    computeTeamStrengths({
+  const {
+    attackStrength,
+    defenseStrength,
+    rawAttackStrength,
+    rawDefenseStrength,
+    opponentQualityScore,
+    opponentQualityLabel,
+  } = computeTeamStrengths({
       last5Matches,
       venueMatchesLast5,
       seasonVenueSplit,
@@ -2149,6 +2155,8 @@ async function collectTeamData(params: {
       avgPossession: avgMetric((m) => m.possession),
       attackStrength,
       defenseStrength,
+      rawAttackStrength,
+      rawDefenseStrength,
       opponentQualityScore,
       opponentQualityLabel,
       recentFormSequence,
@@ -2501,12 +2509,12 @@ export async function analyzeMatchPrediction(
   // Historical walk-forward backtests deliberately do not use today's table to avoid data leakage.
   const leagueSize = standingsMap.size;
   const shrunkPrediction = calculateShrunkPoissonPrediction({
-    homeAttackStrength: home.attackStrength,
-    homeDefenseStrength: home.defenseStrength,
-    awayAttackStrength: away.attackStrength,
-    awayDefenseStrength: away.defenseStrength,
-    homeSampleMatches: home.seasonOverall?.played ?? home.last5Matches.length,
-    awaySampleMatches: away.seasonOverall?.played ?? away.last5Matches.length,
+    homeAttackStrength: home.rawAttackStrength ?? home.attackStrength,
+    homeDefenseStrength: home.rawDefenseStrength ?? home.defenseStrength,
+    awayAttackStrength: away.rawAttackStrength ?? away.attackStrength,
+    awayDefenseStrength: away.rawDefenseStrength ?? away.defenseStrength,
+    homeSampleMatches: Math.max(home.seasonOverall?.played ?? 0, home.seasonHome?.played ?? 0, home.last5Matches.length),
+    awaySampleMatches: Math.max(away.seasonOverall?.played ?? 0, away.seasonAway?.played ?? 0, away.last5Matches.length),
     homeRank: home.leagueRank,
     awayRank: away.leagueRank,
     leagueSize,
@@ -3847,6 +3855,8 @@ export async function runHistoricalWalkForwardBacktest(
       avgPossession: null,
       attackStrength: str.attackStrength,
       defenseStrength: str.defenseStrength,
+      rawAttackStrength: str.rawAttackStrength,
+      rawDefenseStrength: str.rawDefenseStrength,
       opponentQualityScore: str.opponentQualityScore,
       opponentQualityLabel: str.opponentQualityLabel,
       recentFormSequence: mList.map((m) => m.result),
