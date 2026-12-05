@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const STORE_PATH = path.resolve(DATA_DIR, 'betting-slip-reports.json');
-const STORE_VERSION = 2;
+const STORE_VERSION = 3;
 const TIME_ZONE = 'Africa/Casablanca';
 
 interface StoredReport {
