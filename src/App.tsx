@@ -8,6 +8,7 @@ import { DailyTop4Page } from './components/DailyTop4Page.tsx';
 import { FavoritesPage } from './components/FavoritesPage.tsx';
 import { Header } from './components/Header.tsx';
 import { HtFtPredictionPage } from './components/HtFtPredictionPage.tsx';
+import { Over25TopFivePage } from './components/Over25TopFivePage.tsx';
 import { LeaguesPage } from './components/LeaguesPage.tsx';
 import {
   MatchSelectionPage,
@@ -402,6 +403,11 @@ export default function App() {
             initialDate={selectedDate}
             initialDailyMatches={dailyMatches}
             showEnglishNames={preferences.showEnglishNames}
+          />
+        ) : activeTab === 'over25' ? (
+          <Over25TopFivePage
+            initialDate={selectedDate}
+            onOpenMatchAnalysis={handleSelectDailyMatch}
           />
         ) : activeTab === 'leagues' ? (
           /* PAGE 2: LEAGUES */

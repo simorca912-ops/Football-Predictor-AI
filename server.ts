@@ -21,6 +21,7 @@ import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
+import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
@@ -303,6 +304,136 @@ async function startServer() {
       console.error('[GET /api/matches] Failed:', { date: rawDate || 'today', message: msg, err });
       res.status(500).json({ error: `فشل جلب مباريات اليوم: ${msg}` });
     }
+  });
+
+  // Daily Over 2.5 shortlist: use verified match data and the mathematical Poisson total-goals distribution.
+  const over25TopFiveJobs = new Map<string, {
+    status: 'running' | 'ready' | 'error';
+    progress: number;
+    total: number;
+    error?: string;
+  }>();
+
+  app.get('/api/over25-top-five', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    const date = rawDate || getMoroccoDateKey();
+    const storeKey = `goals:over25-top-five:${date}`;
+    const saved = await loadAnalysis(date, storeKey) as
+      | { date: string; thresholdPct: number; totalMatches: number; rankedMatches: Array<{ match: import('./src/shared/types.ts').DailyMatchItem; probabilityPct: number; expectedTotalGoals: number }> }
+      | null;
+    if (saved) {
+      res.setHeader('X-Over25-Top-Five-Cache', 'persistent');
+      res.json({ status: 'ready', ...saved });
+      return;
+    }
+
+    if (req.query.retry === 'true') over25TopFiveJobs.delete(date);
+    const currentJob = over25TopFiveJobs.get(date);
+    if (currentJob?.status === 'running') {
+      res.json({ status: 'running', progress: currentJob.progress, total: currentJob.total });
+      return;
+    }
+    if (currentJob?.status === 'error') {
+      res.status(503).json({ error: currentJob.error || 'تعذر ترتيب مباريات +2.5، حاول إعادة المحاولة.' });
+      return;
+    }
+
+    const job = { status: 'running' as const, progress: 0, total: 0 };
+    over25TopFiveJobs.set(date, job);
+
+    void (async () => {
+      try {
+        const daily = await getDailyMatchesByDate(date);
+        const candidates = daily.matches.filter((match) =>
+          match.statusState === 'pre' &&
+          match.verifiedTeamsData &&
+          isValidNumericId(match.eventId) &&
+          isValidLeagueSlug(match.competitionSlug) &&
+          isValidNumericId(match.homeTeamId) &&
+          isValidNumericId(match.awayTeamId) &&
+          match.homeTeamId !== match.awayTeamId
+        );
+        job.total = candidates.length;
+
+        const ranked: Array<{ match: typeof candidates[number]; probabilityPct: number; expectedTotalGoals: number; prediction: Awaited<ReturnType<typeof analyzeMatchPrediction>> }> = [];
+        const batchSize = 3;
+        for (let start = 0; start < candidates.length; start += batchSize) {
+          const batch = candidates.slice(start, start + batchSize);
+          const results = await Promise.all(batch.map(async (match) => {
+            try {
+              const prediction = await analyzeMatchPrediction(
+                match.competitionSlug,
+                match.homeTeamId,
+                match.awayTeamId,
+                {
+                  knownUpcomingMatchId: match.eventId,
+                  knownUpcomingMatchDate: match.date,
+                  skipAiAnalysis: true,
+                  skipBacktestSave: true,
+                }
+              );
+              // Reject thin samples instead of allowing a high model number to masquerade as confidence.
+              if (prediction.home.last5Matches.length < 3 || prediction.away.last5Matches.length < 3) return null;
+              if ((prediction.home.seasonOverall?.played ?? 0) < 5 || (prediction.away.seasonOverall?.played ?? 0) < 5) return null;
+              const lambdaTotal = prediction.poisson.lambdaHome + prediction.poisson.lambdaAway;
+              if (!Number.isFinite(lambdaTotal) || lambdaTotal <= 0) return null;
+              const probabilityPct = poissonOver25ProbabilityPct(
+                prediction.poisson.lambdaHome,
+                prediction.poisson.lambdaAway
+              );
+              if (probabilityPct <= 80) return null;
+              return {
+                match,
+                probabilityPct,
+                expectedTotalGoals: Number(lambdaTotal.toFixed(2)),
+                prediction,
+              };
+            } catch (error) {
+              console.warn('[Over 2.5 Top Five] Skipped fixture with unavailable analysis', {
+                eventId: match.eventId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              return null;
+            }
+          }));
+          ranked.push(...results.filter((item): item is NonNullable<typeof item> => item !== null));
+          job.progress = Math.min(start + batch.length, candidates.length);
+        }
+
+        ranked.sort((a, b) => b.probabilityPct - a.probabilityPct);
+        const selected = ranked.slice(0, 5);
+        const rankedMatches = selected.map(({ match, probabilityPct, expectedTotalGoals }) => ({
+          match,
+          probabilityPct,
+          expectedTotalGoals,
+        }));
+
+        // Save the underlying verified Poisson analyses for reuse when a user opens a match.
+        for (const item of selected) {
+          await saveAnalysis(date, `prediction:event:${item.match.eventId}`, item.prediction);
+          job.progress += 1;
+        }
+
+        const report = { date, thresholdPct: 80, totalMatches: candidates.length, rankedMatches };
+        await saveAnalysis(date, storeKey, report);
+        over25TopFiveJobs.set(date, { status: 'ready', progress: job.progress, total: job.progress });
+      } catch (error) {
+        console.error('[Over 2.5 Top Five] Daily ranking failed:', error);
+        over25TopFiveJobs.set(date, {
+          status: 'error',
+          progress: job.progress,
+          total: job.total,
+          error: error instanceof Error ? error.message : 'تعذر ترتيب مباريات +2.5',
+        });
+      }
+    })();
+
+    res.json({ status: 'running', progress: 0, total: 0 });
   });
 
   // Daily HT/FT shortlist: rank all eligible fixtures with verified two-half Poisson data,
