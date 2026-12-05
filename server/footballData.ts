@@ -468,7 +468,17 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     ]),
   ]);
 
-  // If both global endpoints failed, attempt real per-league scoreboards for supported competitions before failing
+  // If the global feeds failed or returned no events while at least one feed errored,
+  // try per-league scoreboards. This covers partial outages and HTML-instead-of-JSON
+  // responses without treating a legitimate empty matchday as an outage.
+  const globalEventCount =
+    (scorepanelRes?.data.scores ?? []).reduce(
+      (total, block) => total + (block.events?.length ?? 0),
+      0
+    ) + (allScoreboardRes?.data.events?.length ?? 0);
+  const shouldUseLeagueFallback =
+    (!scorepanelRes || !allScoreboardRes) && globalEventCount === 0;
+
   const fallbackLeagueScoreboards: Array<{
     slug: string;
     nameEn: string;
@@ -476,7 +486,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     fetchedAt: string;
   }> = [];
 
-  if (!scorepanelRes && !allScoreboardRes) {
+  if (shouldUseLeagueFallback) {
     const coreSlugs = SUPPORTED_LEAGUES.slice(0, 12);
     const leagueResults = await Promise.all(
       coreSlugs.map((lg) =>
@@ -499,9 +509,12 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     }
 
     if (fallbackLeagueScoreboards.length === 0) {
-      const detail = scorepanelErr || allScoreboardErr || 'انقطاع الاتصال بمصدر ESPN';
+      const details = [
+        scorepanelErr ? `Scorepanel: ${scorepanelErr}` : null,
+        allScoreboardErr ? `Scoreboard: ${allScoreboardErr}` : null,
+      ].filter(Boolean).join(' | ') || 'لم يُرجع ESPN مباريات من نقاط النهاية العامة أو الاحتياطية';
       throw new Error(
-        `تعذر جلب مباريات التاريخ المختار من مصدر البيانات العالمي (${detail}). يرجى المحاولة مجدداً بعد لحظات.`
+        `تعذر جلب مباريات التاريخ المختار من ESPN. تفاصيل المصدر: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
       );
     }
   }
