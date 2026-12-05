@@ -8,7 +8,16 @@ import {
   poissonOver25ProbabilityPct,
   computeTeamStrengths,
   buildSeasonHomeRecordNote,
+  shrinkTeamStrength,
 } from '../src/shared/poisson.ts';
+
+test('team-strength shrinkage moves estimates toward league average according to sample size', () => {
+  assert.equal(shrinkTeamStrength(1.8, 8, 8), 1.4);
+  assert.equal(shrinkTeamStrength(0.6, 8, 8), 0.8);
+  assert.equal(shrinkTeamStrength(1.8, 32, 8), 1.64);
+  assert.equal(shrinkTeamStrength(1.8, 8, 0), 1.8);
+  assert.equal(shrinkTeamStrength(1.8, 0, 8), 1);
+});
 
 test('Poisson probability mass is approximately 1 across a sufficiently wide score range', () => {
   for (const lambda of [0.25, 0.8, 1.6, 2.4, 3.8]) {
