@@ -1038,7 +1038,7 @@ export interface AiMarketEvaluation {
   aiSupportNote: string;
 }
 
-export type AiProvider = 'gemini' | 'groq' | 'cloudflare';
+export type AiProvider = 'gemini' | 'groq' | 'cloudflare' | 'openrouter';
 
 export interface AiBettingAnalysisReport {
   provider?: AiProvider;
@@ -1486,7 +1486,7 @@ export interface GeminiCallLogEntry {
   context: string;
   matchCount: number;
   model: string;
-  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'CLOUDFLARE_API_TOKEN' | null;
+  keySource: 'GEMINI_KEY' | 'GEMINI_API_KEY' | 'GROQ_API_KEY' | 'CLOUDFLARE_API_TOKEN' | 'OPENROUTER_API_KEY' | null;
   outcome: 'success' | 'failed' | 'skipped_daily_quota';
   httpStatus: number | null;
   errorCode?: 'MISSING_API_KEY' | 'INVALID_API_KEY' | 'RATE_LIMITED' | 'UPSTREAM_ERROR';
@@ -1525,6 +1525,13 @@ export interface GeminiUsageSnapshot {
   cloudflareQuotaBlocked?: boolean;
   cloudflareQuotaBlockedUntil?: string | null;
   cloudflareQuotaErrorMessage?: string | null;
+  openrouterConfigured?: boolean;
+  openrouterModel?: string;
+  openrouterTotalApiCalls?: number;
+  openrouterSuccessfulCalls?: number;
+  openrouterFailedCalls?: number;
+  openrouterQuotaBlocked?: boolean;
+  openrouterFallbackCount?: number;
   lastFallbackReason?: string | null;
   recentCalls: GeminiCallLogEntry[];
 }
