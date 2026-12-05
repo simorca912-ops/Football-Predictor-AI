@@ -2,6 +2,83 @@ import {
   getBacktestReport,
   runHistoricalWalkForwardBacktest,
 } from '../server/footballData.ts';
+import { calculatePoissonPrediction } from '../src/shared/poisson.ts';
+
+
+const shrinkagePriors = [0, 2, 4, 6, 8, 12, 16, 24];
+
+function scoreRecords(records: typeof report.records, priorMatches: number) {
+  const scored = records.map((record) => {
+    const snapshot = record.strengthSnapshot;
+    const actual = record.actualResult;
+    if (!snapshot || !actual) return null;
+    const shrink = (strength: number, sample: number) => {
+      if (priorMatches <= 0) return strength;
+      const reliability = sample / (sample + priorMatches);
+      return 1 + (strength - 1) * reliability;
+    };
+    const poisson = calculatePoissonPrediction({
+      homeAttackStrength: shrink(snapshot.homeAttackStrength, snapshot.homeSampleMatches),
+      homeDefenseStrength: shrink(snapshot.homeDefenseStrength, snapshot.homeSampleMatches),
+      awayAttackStrength: shrink(snapshot.awayAttackStrength, snapshot.awaySampleMatches),
+      awayDefenseStrength: shrink(snapshot.awayDefenseStrength, snapshot.awaySampleMatches),
+      leagueAvgHomeGoals: snapshot.leagueAvgHomeGoals,
+      leagueAvgAwayGoals: snapshot.leagueAvgAwayGoals,
+      usedLeagueBaselineFallback: snapshot.usedLeagueBaselineFallback,
+    });
+    const yHome = actual.outcome === '1' ? 1 : 0;
+    const yDraw = actual.outcome === 'X' ? 1 : 0;
+    const yAway = actual.outcome === '2' ? 1 : 0;
+    const pHome = poisson.homeWinProb / 100;
+    const pDraw = poisson.drawProb / 100;
+    const pAway = poisson.awayWinProb / 100;
+    const pOver25 = poisson.over25Prob / 100;
+    const pBtts = poisson.bttsYesProb / 100;
+    const yOver25 = actual.totalGoals >= 3 ? 1 : 0;
+    const yBtts = actual.btts ? 1 : 0;
+    const actualProbability = actual.outcome === '1' ? pHome : actual.outcome === 'X' ? pDraw : pAway;
+    return {
+      hit1X2: (pHome >= pDraw && pHome >= pAway ? '1' : pDraw >= pAway ? 'X' : '2') === actual.outcome,
+      brier1X2: (pHome - yHome) ** 2 + (pDraw - yDraw) ** 2 + (pAway - yAway) ** 2,
+      logLoss1X2: -Math.log(Math.max(1e-6, actualProbability)),
+      brierOver25: (pOver25 - yOver25) ** 2,
+      brierBtts: (pBtts - yBtts) ** 2,
+      homeLambdaError: Math.abs(poisson.lambdaHome - actual.homeGoals),
+      awayLambdaError: Math.abs(poisson.lambdaAway - actual.awayGoals),
+      highConfidence: [
+        { key: 'home_win', p: poisson.homeWinProb, hit: yHome === 1 },
+        { key: 'away_win', p: poisson.awayWinProb, hit: yAway === 1 },
+        { key: 'over25', p: poisson.over25Prob, hit: yOver25 === 1 },
+        { key: 'btts', p: poisson.bttsYesProb, hit: yBtts === 1 },
+      ].filter((item) => item.p >= 80),
+    };
+  }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const mean = (key: 'brier1X2' | 'logLoss1X2' | 'brierOver25' | 'brierBtts' | 'homeLambdaError' | 'awayLambdaError') =>
+    scored.length > 0 ? Number((scored.reduce((sum, item) => sum + item[key], 0) / scored.length).toFixed(4)) : null;
+  return {
+    sampleCount: scored.length,
+    accuracy1X2Pct: scored.length > 0 ? Number((scored.filter((item) => item.hit1X2).length / scored.length * 100).toFixed(1)) : null,
+    avgBrier1X2: mean('brier1X2'),
+    avgLogLoss1X2: mean('logLoss1X2'),
+    avgBrierOver25: mean('brierOver25'),
+    avgBrierBtts: mean('brierBtts'),
+    homeLambdaMAE: mean('homeLambdaError'),
+    awayLambdaMAE: mean('awayLambdaError'),
+    compositeBrier: scored.length > 0
+      ? Number((scored.reduce((sum, item) => sum + (item.brier1X2 + item.brierOver25 + item.brierBtts) / 3, 0) / scored.length).toFixed(5))
+      : null,
+    highConfidenceByMarket: ['home_win', 'away_win', 'over25', 'btts'].map((key) => {
+      const entries = scored.flatMap((item) => item.highConfidence).filter((item) => item.key === key);
+      return {
+        market: key,
+        count: entries.length,
+        averagePredictedPct: entries.length > 0 ? Number((entries.reduce((sum, item) => sum + item.p, 0) / entries.length).toFixed(1)) : null,
+        observedHitPct: entries.length > 0 ? Number((entries.filter((item) => item.hit).length / entries.length * 100).toFixed(1)) : null,
+      };
+    }),
+  };
+}
 
 const leagues = ['eng.1', 'esp.1', 'ger.1'];
 const failures: Array<{ league: string; error: string }> = [];
@@ -23,6 +100,24 @@ for (const league of leagues) {
 }
 
 const report = getBacktestReport({ origin: 'historical_walk_forward' });
+const chronological = report.records
+  .filter((record) => record.status === 'completed' && record.actualResult && record.strengthSnapshot)
+  .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+const splitIndex = Math.max(1, Math.floor(chronological.length * 0.7));
+const trainingRecords = chronological.slice(0, splitIndex);
+const holdoutRecords = chronological.slice(splitIndex);
+const trainingScores = shrinkagePriors.map((priorMatches) => ({
+  priorMatches,
+  metrics: scoreRecords(trainingRecords, priorMatches),
+}));
+const selectedShrinkage = trainingScores
+  .filter((candidate) => candidate.metrics.compositeBrier !== null)
+  .sort((a, b) => (a.metrics.compositeBrier ?? Infinity) - (b.metrics.compositeBrier ?? Infinity))[0];
+const baselineHoldout = scoreRecords(holdoutRecords, 0);
+const selectedHoldout = selectedShrinkage
+  ? scoreRecords(holdoutRecords, selectedShrinkage.priorMatches)
+  : null;
+
 const summary = {
   totalRecords: report.totalRecords,
   completedCount: report.completedCount,
@@ -44,6 +139,15 @@ const summary = {
         observed: bucket.observedHitPct,
       })),
   })),
+  shrinkageValidation: {
+    method: 'sample-size-aware shrinkage toward neutral team strength (1.0)',
+    trainingCount: trainingRecords.length,
+    holdoutCount: holdoutRecords.length,
+    selectedPriorMatches: selectedShrinkage?.priorMatches ?? null,
+    trainingScores,
+    baselineHoldout,
+    selectedShrinkageHoldout: selectedHoldout,
+  },
   failures,
 };
 console.log('[MODEL_AUDIT_SUMMARY]', JSON.stringify(summary, null, 2));
