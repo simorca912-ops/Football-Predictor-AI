@@ -1333,7 +1333,8 @@ export interface BettingSlipGeminiUsage {
   geminiApiCallsMade: number;
   groqApiCallsMade?: number;
   cloudflareApiCallsMade?: number;
-  aiProviderUsed?: 'gemini' | 'groq' | 'cloudflare' | 'mixed' | 'cache' | 'poisson';
+  openrouterApiCallsMade?: number;
+  aiProviderUsed?: 'gemini' | 'groq' | 'cloudflare' | 'openrouter' | 'mixed' | 'cache' | 'poisson';
   modelUsed?: string | null;
   fallbackOccurred?: boolean;
   fallbackReason?: string | null;
