@@ -11,7 +11,7 @@ const TIME_ZONE = 'Africa/Casablanca';
 
 // Bump this whenever the daily analysis pipeline or provider fallback chain changes.
 // Legacy plain-report snapshots are deliberately rejected and regenerated.
-export const DAILY_HOME_SNAPSHOT_VERSION = 5;
+export const DAILY_HOME_SNAPSHOT_VERSION = 6;
 
 interface StoredDailyHomeSnapshot {
   snapshotVersion: number;
@@ -63,7 +63,7 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
         date: today,
         expectedSnapshotVersion: DAILY_HOME_SNAPSHOT_VERSION,
       });
-      clearDailyHomeReport();
+      // Keep the previous snapshot on disk until a complete current-version replacement is saved.
       return null;
     }
     return parsed.report;
