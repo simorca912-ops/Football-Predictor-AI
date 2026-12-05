@@ -1563,6 +1563,7 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         geminiCalls: geminiTracker.count,
         groqCalls: 0,
         cloudflareCalls: 0,
+        openrouterCalls: 0,
         fallbackOccurred: false,
         fallbackReason: null,
       };
