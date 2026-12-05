@@ -332,8 +332,10 @@ export function BettingSlipPage({
                     }`}
                   >
                     {report.geminiUsage.callOutcome === 'success'
-                      ? report.geminiUsage.aiProviderUsed === 'cloudflare'
-                        ? 'نجح عبر Cloudflare Workers AI (طلب مستقل لكل مباراة)'
+                      ? report.geminiUsage.aiProviderUsed === 'openrouter'
+                        ? 'نجح عبر OpenRouter (طلب مستقل لكل مباراة)'
+                        : report.geminiUsage.aiProviderUsed === 'cloudflare'
+                          ? 'نجح عبر Cloudflare Workers AI (طلب مستقل لكل مباراة)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'نجح عبر Groq الاحتياطي (طلب مستقل لكل مباراة)'
                           : report.geminiUsage.aiProviderUsed === 'mixed'
@@ -353,8 +355,10 @@ export function BettingSlipPage({
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
                     <span className="text-slate-400 block">المحرك / المحركات المستخدمة</span>
                     <span className="font-num font-bold text-slate-100">
-                      {report.geminiUsage.aiProviderUsed === 'cloudflare'
-                        ? 'Cloudflare Workers AI (المحرك الثالث)'
+                      {report.geminiUsage.aiProviderUsed === 'openrouter'
+                        ? 'OpenRouter (المحرك الرابع)'
+                        : report.geminiUsage.aiProviderUsed === 'cloudflare'
+                          ? 'Cloudflare Workers AI (المحرك الثالث)'
                         : report.geminiUsage.aiProviderUsed === 'groq'
                           ? 'Groq (احتياطي)'
                         : report.geminiUsage.aiProviderUsed === 'gemini'
