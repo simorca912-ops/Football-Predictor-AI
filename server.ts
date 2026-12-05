@@ -925,7 +925,7 @@ async function startServer() {
     }
 
     const safeCount = Number.isFinite(countRaw)
-      ? Math.max(1, Math.min(15, Math.floor(countRaw)))
+      ? Math.max(1, Math.min(120, Math.floor(countRaw)))
       : 8;
 
     try {
