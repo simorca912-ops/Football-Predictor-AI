@@ -343,6 +343,7 @@ export interface StrengthInput {
   leagueAvgScoredForVenue: number;
   leagueAvgConcededForVenue: number;
   congestionPenaltyFactor: number;
+  venue?: 'home' | 'away';
 }
 
 export function computeTeamStrengths(input: StrengthInput): {
@@ -359,6 +360,7 @@ export function computeTeamStrengths(input: StrengthInput): {
     leagueAvgScoredForVenue,
     leagueAvgConcededForVenue,
     congestionPenaltyFactor,
+    venue = 'home',
   } = input;
 
   let weightSum = 0;
@@ -455,11 +457,30 @@ export function computeTeamStrengths(input: StrengthInput): {
   const recentFormPpg = formWeightSum > 0 ? weightedFormPoints / formWeightSum : 1.35;
   const formMultiplier = Math.max(0.92, Math.min(1.08, 1 + (recentFormPpg - 1.35) * 0.05));
 
+  // Season venue results add a small, bounded signal on top of season goal averages.
+  // A home team unbeaten across at least five home matches receives only a modest extra signal.
+  const seasonVenuePpg =
+    seasonVenueSplit && seasonVenueSplit.played >= 3
+      ? (seasonVenueSplit.wins * 3 + seasonVenueSplit.draws) / seasonVenueSplit.played
+      : null;
+  const seasonVenueRecordMultiplier =
+    seasonVenuePpg === null
+      ? 1
+      : Math.max(0.975, Math.min(1.025, 1 + (seasonVenuePpg - 1.35) * 0.012));
+  const unbeatenHomeBonus =
+    venue === 'home' &&
+    seasonVenueSplit !== null &&
+    seasonVenueSplit.played >= 5 &&
+    seasonVenueSplit.losses === 0
+      ? 1.01
+      : 1;
+  const combinedStrengthMultiplier = formMultiplier * seasonVenueRecordMultiplier * unbeatenHomeBonus;
+
   const attackStrength = Number(
-    Math.max(0.45, Math.min(2.15, baseAttackStrength * formMultiplier)).toFixed(3)
+    Math.max(0.45, Math.min(2.15, baseAttackStrength * combinedStrengthMultiplier)).toFixed(3)
   );
   const defenseStrength = Number(
-    Math.max(0.45, Math.min(2.15, baseDefenseStrength / formMultiplier)).toFixed(3)
+    Math.max(0.45, Math.min(2.15, baseDefenseStrength / combinedStrengthMultiplier)).toFixed(3)
   );
 
   const opponentQualityScore = oppPpgCount > 0 ? Number((oppPpgSum / oppPpgCount).toFixed(2)) : null;
