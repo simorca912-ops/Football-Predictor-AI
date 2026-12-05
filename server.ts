@@ -41,6 +41,14 @@ async function precomputeDailyHomeReport(date: string) {
   const promise = (async () => {
     console.info('[Daily Home Precompute] Starting background preparation', { date });
     const report = await generateDailyTop4Report(date, true);
+
+    // Persist every prepared homepage prediction under the same key used by /api/predict.
+    // Opening a selected match later in the day therefore reuses its saved analysis.
+    for (const match of report.selectedMatches) {
+      if (!match.eventId || !match.preparedPrediction) continue;
+      saveMatchAnalysis(date, `prediction:event:${match.eventId}`, match.preparedPrediction);
+    }
+
     saveDailyHomeReport(report);
     console.info('[Daily Home Precompute] Saved prepared daily report', {
       date,
