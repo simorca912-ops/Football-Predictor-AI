@@ -8,11 +8,20 @@ function config() {
 
 export function getSupabaseStorageStatus() {
   const { url, configured } = config();
+  let projectHost: string | null = null;
+  let validUrl = false;
+  try {
+    const parsed = new URL(url);
+    validUrl = parsed.protocol === 'https:' && parsed.hostname.endsWith('.supabase.co');
+    projectHost = validUrl ? parsed.host : null;
+  } catch {
+    validUrl = false;
+  }
   return {
-    configured,
+    configured: configured && validUrl,
     connected: false,
-    mode: configured ? 'supabase-pending-check' : 'local-fallback',
-    projectHost: configured ? new URL(url).host : null,
+    mode: configured && validUrl ? 'supabase-pending-check' : 'local-fallback',
+    projectHost,
   };
 }
 
