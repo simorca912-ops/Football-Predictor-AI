@@ -92,7 +92,8 @@ export async function deleteExpiredSupabaseDailyData(currentDate: string): Promi
       method: 'DELETE',
       headers: { Prefer: 'return=minimal' },
     });
-  }}
+  }
+}
 
 export async function checkSupabaseStorageConnection() {
   const status = getSupabaseStorageStatus();
