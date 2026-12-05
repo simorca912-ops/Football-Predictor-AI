@@ -353,6 +353,26 @@ export function computeSplitStats(matches: MatchRecord[]): SplitStats {
   };
 }
 
+export const TEAM_STRENGTH_SHRINKAGE_PRIOR_MATCHES = 8;
+
+/** Shrinks noisy team strength estimates toward league average (1.0) according to sample size. */
+export function shrinkTeamStrength(
+  strength: number,
+  sampleMatches: number,
+  priorMatches = TEAM_STRENGTH_SHRINKAGE_PRIOR_MATCHES
+): number {
+  if (!Number.isFinite(strength)) throw new Error('Team strength must be finite.');
+  if (!Number.isFinite(sampleMatches) || sampleMatches < 0) {
+    throw new Error('Team sample size must be a finite non-negative value.');
+  }
+  if (!Number.isFinite(priorMatches) || priorMatches < 0) {
+    throw new Error('Shrinkage prior must be a finite non-negative value.');
+  }
+  if (priorMatches === 0) return Number(strength.toFixed(3));
+  const reliability = sampleMatches / (sampleMatches + priorMatches);
+  return Number((1 + (strength - 1) * reliability).toFixed(3));
+}
+
 export interface StrengthInput {
   last5Matches: MatchRecord[];
   venueMatchesLast5: MatchRecord[];
@@ -367,6 +387,8 @@ export interface StrengthInput {
 export function computeTeamStrengths(input: StrengthInput): {
   attackStrength: number;
   defenseStrength: number;
+  rawAttackStrength: number;
+  rawDefenseStrength: number;
   opponentQualityScore: number | null;
   opponentQualityLabel: string;
 } {
@@ -494,12 +516,18 @@ export function computeTeamStrengths(input: StrengthInput): {
       : 1;
   const combinedStrengthMultiplier = formMultiplier * seasonVenueRecordMultiplier * unbeatenHomeBonus;
 
-  const attackStrength = Number(
+  const rawAttackStrength = Number(
     Math.max(0.45, Math.min(2.15, baseAttackStrength * combinedStrengthMultiplier)).toFixed(3)
   );
-  const defenseStrength = Number(
+  const rawDefenseStrength = Number(
     Math.max(0.45, Math.min(2.15, baseDefenseStrength / combinedStrengthMultiplier)).toFixed(3)
   );
+
+  // Use the full available season sample, falling back to the actual recent sample when season data is absent.
+  // The prior of 8 matches was selected on the training segment and improved the untouched chronological holdout.
+  const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, last5Matches.length);
+  const attackStrength = shrinkTeamStrength(rawAttackStrength, strengthSampleMatches);
+  const defenseStrength = shrinkTeamStrength(rawDefenseStrength, strengthSampleMatches);
 
   const opponentQualityScore = oppPpgCount > 0 ? Number((oppPpgSum / oppPpgCount).toFixed(2)) : null;
   let opponentQualityLabel = 'غير متاح';
@@ -513,6 +541,8 @@ export function computeTeamStrengths(input: StrengthInput): {
   return {
     attackStrength,
     defenseStrength,
+    rawAttackStrength,
+    rawDefenseStrength,
     opponentQualityScore,
     opponentQualityLabel,
   };
