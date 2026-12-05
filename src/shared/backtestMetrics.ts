@@ -4,6 +4,7 @@ import type {
   BacktestBestBetLeagueBreakdown,
   BacktestBestBetMarketBreakdown,
   BacktestBestBetSummary,
+  BacktestCalibrationMarket,
   BacktestLeagueBreakdown,
   BacktestPredictionRecord,
   BacktestSingleModelEval,
@@ -17,6 +18,37 @@ import { evaluateBestBetOutcome } from './bestBet.ts';
 export const ABSENCE_ATTACK_UNREPLACED_FACTOR = 0.5;
 export const ABSENCE_DEFENSE_UNREPLACED_FACTOR = 0.35;
 export const MIN_SAMPLE_FOR_TUNING = 30;
+
+export function buildCalibrationBuckets(
+  samples: Array<{ probabilityPct: number; hit: boolean }>
+): BacktestCalibrationMarket['buckets'] {
+  const buckets = Array.from({ length: 10 }, (_, index) => ({
+    lowerBoundPct: index * 10,
+    upperBoundPct: (index + 1) * 10,
+    sampleCount: 0,
+    probabilitySum: 0,
+    hits: 0,
+  }));
+  for (const sample of samples) {
+    if (!Number.isFinite(sample.probabilityPct) || sample.probabilityPct < 0 || sample.probabilityPct > 100) continue;
+    const bucketIndex = Math.min(9, Math.max(0, Math.floor(sample.probabilityPct / 10)));
+    const bucket = buckets[bucketIndex];
+    bucket.sampleCount++;
+    bucket.probabilitySum += sample.probabilityPct;
+    if (sample.hit) bucket.hits++;
+  }
+  return buckets.map((bucket) => ({
+    lowerBoundPct: bucket.lowerBoundPct,
+    upperBoundPct: bucket.upperBoundPct,
+    sampleCount: bucket.sampleCount,
+    averagePredictedPct: bucket.sampleCount > 0
+      ? Number((bucket.probabilitySum / bucket.sampleCount).toFixed(1))
+      : null,
+    observedHitPct: bucket.sampleCount > 0
+      ? Number(((bucket.hits / bucket.sampleCount) * 100).toFixed(1))
+      : null,
+  }));
+}
 
 function clampProb(p: number): number {
   return Math.max(1e-6, Math.min(1 - 1e-6, p));
@@ -673,6 +705,25 @@ export function computeBacktestMetrics(
     byLeague: bbByLeague,
   };
 
+  // Reliability buckets compare each stored probability with the observed frequency.
+  // They are computed from the frozen pre-kickoff prediction, never from odds or post-match inputs.
+  const calibrationSpecs = [
+    { marketKey: 'home_win' as const, labelAr: 'فوز المضيف', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.homeWinProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === '1' },
+    { marketKey: 'draw' as const, labelAr: 'التعادل', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.drawProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === 'X' },
+    { marketKey: 'away_win' as const, labelAr: 'فوز الضيف', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.awayWinProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.outcome === '2' },
+    { marketKey: 'over25' as const, labelAr: 'أكثر من 2.5', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.over25Prob, hit: (r: BacktestPredictionRecord) => (r.actualResult?.totalGoals ?? 0) >= 3 },
+    { marketKey: 'btts' as const, labelAr: 'كلا الفريقين يسجلان', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.bttsYesProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.btts === true },
+  ];
+
+  const calibrationByMarket: BacktestCalibrationMarket[] = calibrationSpecs.map((spec) => ({
+    marketKey: spec.marketKey,
+    labelAr: spec.labelAr,
+    buckets: buildCalibrationBuckets(completed.map((record) => ({
+      probabilityPct: spec.probability(record),
+      hit: spec.hit(record),
+    }))),
+  }));
+
   return {
     totalRecords: records.length,
     completedCount: totalCompleted,
@@ -694,6 +745,7 @@ export function computeBacktestMetrics(
     avgLogLoss1X2: avgOrNull(logLosses1X2),
     avgBrierOver25: avgOrNull(briersOver25),
     avgBrierBtts: avgOrNull(briersBtts),
+    calibrationByMarket,
     homeLambdaMAE: avgOrNull(homeErrors, 2),
     awayLambdaMAE: avgOrNull(awayErrors, 2),
     byLeague,

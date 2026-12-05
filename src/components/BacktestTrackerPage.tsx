@@ -77,7 +77,7 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
 
   const [historicalLeague, setHistoricalLeague] = useState<string>(defaultLeague || 'eng.1');
-  const [historicalCount, setHistoricalCount] = useState<number>(8);
+  const [historicalCount, setHistoricalCount] = useState<number>(100);
 
   const [report, setReport] = useState<BacktestSummaryMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -404,7 +404,7 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
               <span>تشغيل اختبار رجعي حقيقي (Walk-Forward Backtest) على مباريات منتهية</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              يحاكي التوقع قبل انطلاق كل مباراة منتهية باستخدام آخر 5 مباريات سابقة لتاريخها فقط (دون تسريب نتائج لاحقة)، ويقارنه بالنتيجة الرسمية.
+              يعيد بناء بيانات الدوري والفريق كما كانت قبل كل مباراة، ويستخدم آخر 5 مباريات مع سجل الموسم المتاح وقتها، دون استعمال ترتيب أو نتائج من المستقبل.
             </p>
           </div>
 
@@ -428,9 +428,10 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
               onChange={(e) => setHistoricalCount(Number(e.target.value))}
               className="min-h-[44px] bg-[#111827] border border-slate-700 rounded-xl px-3 text-xs text-slate-100 font-num cursor-pointer"
             >
-              <option value={5}>5 مباريات</option>
-              <option value={8}>8 مباريات</option>
-              <option value={12}>12 مباراة</option>
+              <option value={30}>30 مباراة</option>
+              <option value={60}>60 مباراة</option>
+              <option value={100}>100 مباراة</option>
+              <option value={120}>120 مباراة</option>
             </select>
 
             <button
@@ -553,6 +554,46 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
               </p>
             </div>
           </section>
+
+          {report.totalRecords > 0 && (
+            <section className="bg-[#111827] border border-slate-800/90 rounded-2xl p-4 sm:p-6 space-y-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-50">معايرة الاحتمالات: المتوقع مقابل الواقع</h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  كل سطر يبين عدد التوقعات داخل مجال احتمالي، ومتوسط النسبة التي أعطاها النموذج، ثم نسبة النجاح الفعلية. ركّز على حجم العينة قبل الحكم.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {report.calibrationByMarket.map((market) => (
+                  <div key={market.marketKey} className="bg-[#090D16] border border-slate-800 rounded-xl p-3.5 space-y-2">
+                    <h3 className="text-sm font-bold text-slate-100">{market.labelAr}</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-right">
+                        <thead className="text-slate-400 border-b border-slate-800">
+                          <tr>
+                            <th className="py-2 pl-2">النسبة المتوقعة</th>
+                            <th className="py-2 px-2">عدد الحالات</th>
+                            <th className="py-2 px-2">متوسط النموذج</th>
+                            <th className="py-2 pr-2">النجاح الفعلي</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {market.buckets.filter((bucket) => bucket.sampleCount > 0).map((bucket) => (
+                            <tr key={bucket.lowerBoundPct} className="border-b border-slate-800/60 last:border-0">
+                              <td className="py-2 pl-2 font-num text-slate-200">{bucket.lowerBoundPct}–{bucket.upperBoundPct}%</td>
+                              <td className="py-2 px-2 font-num text-slate-300">{bucket.sampleCount}</td>
+                              <td className="py-2 px-2 font-num text-sky-300">{bucket.averagePredictedPct ?? '—'}%</td>
+                              <td className="py-2 pr-2 font-num font-bold text-emerald-300">{bucket.observedHitPct ?? '—'}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Empty State if zero records */}
           {report.totalRecords === 0 && (

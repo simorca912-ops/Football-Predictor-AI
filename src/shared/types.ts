@@ -418,6 +418,8 @@ export interface TeamDetailedAnalysis {
   avgPossession: number | null;
   attackStrength: number;
   defenseStrength: number;
+  rawAttackStrength?: number;
+  rawDefenseStrength?: number;
   opponentQualityScore: number | null;
   opponentQualityLabel: string;
   recentFormSequence: ('W' | 'D' | 'L')[];
@@ -849,6 +851,21 @@ export interface BacktestSingleModelEval {
   absErrorAwayGoals: number;
 }
 
+export interface BacktestStrengthSnapshot {
+  homeAttackStrength: number;
+  homeDefenseStrength: number;
+  awayAttackStrength: number;
+  awayDefenseStrength: number;
+  homeSampleMatches: number;
+  awaySampleMatches: number;
+  homeRank: number | null;
+  awayRank: number | null;
+  leagueSize: number;
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+}
+
 export interface BacktestPredictionRecord {
   id: string;
   recordOrigin: BacktestRecordOrigin;
@@ -866,6 +883,7 @@ export interface BacktestPredictionRecord {
   awayTeamNameAr: string;
   awayTeamNameEn: string;
   awayLogo: string | null;
+  strengthSnapshot?: BacktestStrengthSnapshot | null;
   baselinePoisson: PoissonPrediction;
   adjustedPoisson: PoissonPrediction;
   hasAbsenceAdjustment: boolean;
@@ -976,6 +994,20 @@ export interface BacktestBeforeAfterComparison {
   governanceMessage: string;
 }
 
+export interface BacktestCalibrationBucket {
+  lowerBoundPct: number;
+  upperBoundPct: number;
+  sampleCount: number;
+  averagePredictedPct: number | null;
+  observedHitPct: number | null;
+}
+
+export interface BacktestCalibrationMarket {
+  marketKey: 'home_win' | 'draw' | 'away_win' | 'over25' | 'btts';
+  labelAr: string;
+  buckets: BacktestCalibrationBucket[];
+}
+
 export interface BacktestSummaryMetrics {
   totalRecords: number;
   completedCount: number;
@@ -997,6 +1029,7 @@ export interface BacktestSummaryMetrics {
   avgLogLoss1X2: number | null;
   avgBrierOver25: number | null;
   avgBrierBtts: number | null;
+  calibrationByMarket: BacktestCalibrationMarket[];
   homeLambdaMAE: number | null;
   awayLambdaMAE: number | null;
   byLeague: BacktestLeagueBreakdown[];

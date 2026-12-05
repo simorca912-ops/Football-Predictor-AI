@@ -21,6 +21,7 @@ import {
 import {
   calculateHtFtPoissonPrediction,
   calculatePoissonPrediction,
+  calculateShrunkPoissonPrediction,
   applyLeagueRankAdjustment,
   computeAbsenceImpact,
   computePlayerHypotheticalMultipliers,
@@ -2068,8 +2069,14 @@ async function collectTeamData(params: {
   const leagueAvgScoredForVenue = venue === 'home' ? leagueAvgHomeGoals : leagueAvgAwayGoals;
   const leagueAvgConcededForVenue = venue === 'home' ? leagueAvgAwayGoals : leagueAvgHomeGoals;
 
-  const { attackStrength, defenseStrength, opponentQualityScore, opponentQualityLabel } =
-    computeTeamStrengths({
+  const {
+    attackStrength,
+    defenseStrength,
+    rawAttackStrength,
+    rawDefenseStrength,
+    opponentQualityScore,
+    opponentQualityLabel,
+  } = computeTeamStrengths({
       last5Matches,
       venueMatchesLast5,
       seasonVenueSplit,
@@ -2148,6 +2155,8 @@ async function collectTeamData(params: {
       avgPossession: avgMetric((m) => m.possession),
       attackStrength,
       defenseStrength,
+      rawAttackStrength,
+      rawDefenseStrength,
       opponentQualityScore,
       opponentQualityLabel,
       recentFormSequence,
@@ -2499,30 +2508,23 @@ export async function analyzeMatchPrediction(
   // Current standings are used only for upcoming pre-match predictions.
   // Historical walk-forward backtests deliberately do not use today's table to avoid data leakage.
   const leagueSize = standingsMap.size;
-  const rankAdjustedHome = applyLeagueRankAdjustment({
-    attackStrength: home.attackStrength,
-    defenseStrength: home.defenseStrength,
-    teamRank: home.leagueRank,
-    opponentRank: away.leagueRank,
+  const shrunkPrediction = calculateShrunkPoissonPrediction({
+    homeAttackStrength: home.rawAttackStrength ?? home.attackStrength,
+    homeDefenseStrength: home.rawDefenseStrength ?? home.defenseStrength,
+    awayAttackStrength: away.rawAttackStrength ?? away.attackStrength,
+    awayDefenseStrength: away.rawDefenseStrength ?? away.defenseStrength,
+    homeSampleMatches: Math.max(home.seasonOverall?.played ?? 0, home.seasonHome?.played ?? 0, home.last5Matches.length),
+    awaySampleMatches: Math.max(away.seasonOverall?.played ?? 0, away.seasonAway?.played ?? 0, away.last5Matches.length),
+    homeRank: home.leagueRank,
+    awayRank: away.leagueRank,
     leagueSize,
-  });
-  const rankAdjustedAway = applyLeagueRankAdjustment({
-    attackStrength: away.attackStrength,
-    defenseStrength: away.defenseStrength,
-    teamRank: away.leagueRank,
-    opponentRank: home.leagueRank,
-    leagueSize,
-  });
-
-  const baselinePoisson = calculatePoissonPrediction({
-    homeAttackStrength: rankAdjustedHome.attackStrength,
-    homeDefenseStrength: rankAdjustedHome.defenseStrength,
-    awayAttackStrength: rankAdjustedAway.attackStrength,
-    awayDefenseStrength: rankAdjustedAway.defenseStrength,
     leagueAvgHomeGoals,
     leagueAvgAwayGoals,
     usedLeagueBaselineFallback,
   });
+  const rankAdjustedHome = shrunkPrediction.homeStrengths;
+  const rankAdjustedAway = shrunkPrediction.awayStrengths;
+  const baselinePoisson = shrunkPrediction.poisson;
 
   const adjHomeAttack = Number((rankAdjustedHome.attackStrength * home.absenceImpact.attackMultiplier).toFixed(3));
   const adjHomeDefense = Number((rankAdjustedHome.defenseStrength * home.absenceImpact.defenseMultiplier).toFixed(3));
@@ -3426,7 +3428,9 @@ export async function syncCompletedBacktestResults(): Promise<{
 function buildPreMatchRecordsFromSchedule(
   events: EspnScheduleEvent[],
   teamId: string,
-  cutoffMs: number
+  cutoffMs: number,
+  opponentPpgByTeamId: ReadonlyMap<string, number> = new Map(),
+  limit = 5
 ): MatchRecord[] {
   const prior = events
     .filter((ev) => {
@@ -3436,7 +3440,7 @@ function buildPreMatchRecordsFromSchedule(
       return Number.isFinite(t) && t < cutoffMs;
     })
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-5);
+    .slice(-Math.max(1, limit));
 
   const records: MatchRecord[] = [];
   for (const ev of prior) {
@@ -3450,17 +3454,18 @@ function buildPreMatchRecordsFromSchedule(
     if (!Number.isFinite(goalsFor) || !Number.isFinite(goalsAgainst)) continue;
     const result: 'W' | 'D' | 'L' =
       goalsFor > goalsAgainst ? 'W' : goalsFor < goalsAgainst ? 'L' : 'D';
+    const oppId = String(oppComp.id);
     const oppNameEn = oppComp.team?.displayName || 'Unknown';
     records.push({
       id: String(ev.id),
       date: ev.date,
       isHome: ourComp.homeAway === 'home',
-      opponentId: String(oppComp.id),
+      opponentId: oppId,
       opponentNameEn: oppNameEn,
       opponentNameAr: translateTeamName(oppNameEn),
       opponentLogo: oppComp.team?.logos?.[0]?.href ?? null,
       opponentRank: null,
-      opponentPPG: null,
+      opponentPPG: opponentPpgByTeamId.get(oppId) ?? null,
       goalsFor,
       goalsAgainst,
       result,
@@ -3473,6 +3478,82 @@ function buildPreMatchRecordsFromSchedule(
     });
   }
   return records;
+}
+
+function buildAsOfLeagueContext(
+  events: EspnScheduleEvent[],
+  cutoffMs: number,
+  leagueSizeHint: number
+): {
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+  opponentPpgByTeamId: Map<string, number>;
+  rankByTeamId: Map<string, number>;
+  leagueSize: number;
+} {
+  const teamStats = new Map<string, { played: number; points: number; goalsFor: number; goalsAgainst: number }>();
+  let homeGoals = 0;
+  let awayGoals = 0;
+  let fixtures = 0;
+
+  for (const event of events) {
+    const comp = event.competitions?.[0];
+    const kickoff = new Date(event.date).getTime();
+    if (!comp?.status?.type?.completed || !Number.isFinite(kickoff) || kickoff >= cutoffMs) continue;
+    const home = comp.competitors?.find((c) => c.homeAway === 'home');
+    const away = comp.competitors?.find((c) => c.homeAway === 'away');
+    if (!home || !away) continue;
+    const hg = Number(home.score?.value ?? home.score?.displayValue ?? NaN);
+    const ag = Number(away.score?.value ?? away.score?.displayValue ?? NaN);
+    if (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0) continue;
+
+    homeGoals += hg;
+    awayGoals += ag;
+    fixtures++;
+
+    const homeId = String(home.id);
+    const awayId = String(away.id);
+    const h = teamStats.get(homeId) ?? { played: 0, points: 0, goalsFor: 0, goalsAgainst: 0 };
+    const a = teamStats.get(awayId) ?? { played: 0, points: 0, goalsFor: 0, goalsAgainst: 0 };
+    h.played++;
+    a.played++;
+    h.points += hg > ag ? 3 : hg === ag ? 1 : 0;
+    a.points += ag > hg ? 3 : ag === hg ? 1 : 0;
+    h.goalsFor += hg;
+    h.goalsAgainst += ag;
+    a.goalsFor += ag;
+    a.goalsAgainst += hg;
+    teamStats.set(homeId, h);
+    teamStats.set(awayId, a);
+  }
+
+  const opponentPpgByTeamId = new Map<string, number>();
+  for (const [teamId, stats] of teamStats) {
+    if (stats.played > 0) {
+      opponentPpgByTeamId.set(teamId, stats.points / stats.played);
+    }
+  }
+
+  const rankedTeams = Array.from(teamStats.entries())
+    .filter(([, stats]) => stats.played > 0)
+    .sort((a, b) =>
+      b[1].points - a[1].points ||
+      (b[1].goalsFor - b[1].goalsAgainst) - (a[1].goalsFor - a[1].goalsAgainst) ||
+      b[1].goalsFor - a[1].goalsFor
+    );
+  const rankByTeamId = new Map<string, number>();
+  rankedTeams.forEach(([teamId], index) => rankByTeamId.set(teamId, index + 1));
+
+  const usedLeagueBaselineFallback = fixtures < 20;
+  return {
+    leagueAvgHomeGoals: usedLeagueBaselineFallback ? 1.48 : Number((homeGoals / fixtures).toFixed(3)),
+    leagueAvgAwayGoals: usedLeagueBaselineFallback ? 1.18 : Number((awayGoals / fixtures).toFixed(3)),
+    usedLeagueBaselineFallback,
+    opponentPpgByTeamId,
+    rankByTeamId,
+    leagueSize: Math.max(leagueSizeHint, teamStats.size),
+  };
 }
 
 async function computePreMatchRedCardMultiplier(
@@ -3551,35 +3632,14 @@ export async function runHistoricalWalkForwardBacktest(
   if (!isValidLeagueSlug(slug)) {
     throw new Error('الدوري المختار غير صالح');
   }
-  const safeLimit = Math.max(1, Math.min(15, Math.floor(maxMatches)));
+  const safeLimit = Math.max(1, Math.min(120, Math.floor(maxMatches)));
   const league = getLeagueInfo(slug)!;
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
 
-  const [teamsData, standingsRes] = await Promise.all([
-    getLeagueTeamsAndFixtures(slug),
-    fetchJsonCached<EspnStandingsResponse>(
-      `https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`
-    ).catch(() => null),
-  ]);
-
-  let totalGoalsInLeague = 0;
-  let totalGamesInLeague = 0;
-  for (const entry of standingsRes?.data.children?.[0]?.standings?.entries ?? []) {
-    totalGoalsInLeague += getStatNum(entry.stats, 'pointsFor') ?? 0;
-    totalGamesInLeague += getStatNum(entry.stats, 'gamesPlayed') ?? 0;
-  }
-  let leagueAvgHomeGoals = 1.48;
-  let leagueAvgAwayGoals = 1.18;
-  let usedLeagueBaselineFallback = true;
-  if (totalGamesInLeague > 0 && totalGoalsInLeague > 0) {
-    const avgPerTeam = totalGoalsInLeague / totalGamesInLeague;
-    leagueAvgHomeGoals = Number((avgPerTeam * 1.11).toFixed(3));
-    leagueAvgAwayGoals = Number((avgPerTeam * 0.89).toFixed(3));
-    usedLeagueBaselineFallback = false;
-  }
+  const teamsData = await getLeagueTeamsAndFixtures(slug);
 
   const teamInfoMap = new Map(teamsData.teams.map((t) => [t.id, t]));
-  const sampleTeams = teamsData.teams.slice(0, 8);
+  const sampleTeams = teamsData.teams;
   const scheduleEntries = await Promise.all(
     sampleTeams.map(async (t) => {
       const s = await fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${t.id}/schedule`).catch(
@@ -3590,7 +3650,7 @@ export async function runHistoricalWalkForwardBacktest(
   );
 
   const teamSchedules = new Map<string, EspnScheduleEvent[]>(scheduleEntries);
-  const existingIds = new Set(loadBacktestStore().records.map((r) => r.id));
+  const existingRecords = new Map(loadBacktestStore().records.map((r) => [r.id, r]));
 
   // Collect unique completed events
   const candidateMap = new Map<string, EspnScheduleEvent>();
@@ -3613,7 +3673,8 @@ export async function runHistoricalWalkForwardBacktest(
     if (newRecords.length >= safeLimit) break;
     const eventId = String(ev.id);
     const recId = makeBacktestRecordId(slug, eventId);
-    if (existingIds.has(recId)) {
+    const existingRecord = existingRecords.get(recId);
+    if (existingRecord?.recordOrigin === 'pre_kickoff_saved') {
       skippedDuplicateCount++;
       continue;
     }
@@ -3643,44 +3704,79 @@ export async function runHistoricalWalkForwardBacktest(
     if (!Number.isFinite(kickoffMs)) continue;
     const strictCutoffMs = kickoffMs - 60 * 60 * 1000;
 
-    const homePrior5 = buildPreMatchRecordsFromSchedule(
+    const historicalContext = buildAsOfLeagueContext(
+      Array.from(candidateMap.values()),
+      strictCutoffMs,
+      teamsData.teams.length
+    );
+    const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
       homeId,
-      strictCutoffMs
+      strictCutoffMs,
+      historicalContext.opponentPpgByTeamId,
+      20
     );
-    const awayPrior5 = buildPreMatchRecordsFromSchedule(
+    const awayPriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(awayId) ?? [],
       awayId,
-      strictCutoffMs
+      strictCutoffMs,
+      historicalContext.opponentPpgByTeamId,
+      1000
     );
+    const homePrior5 = homePriorAll.slice(-5);
+    const awayPrior5 = awayPriorAll.slice(-5);
     if (homePrior5.length < 3 || awayPrior5.length < 3) continue;
+
+    const homeSeasonOverall = computeSplitStats(homePriorAll);
+    const awaySeasonOverall = computeSplitStats(awayPriorAll);
+    const homeSeasonVenue = computeSplitStats(homePriorAll.filter((m) => m.isHome));
+    const awaySeasonVenue = computeSplitStats(awayPriorAll.filter((m) => !m.isHome));
+    const {
+      leagueAvgHomeGoals,
+      leagueAvgAwayGoals,
+      usedLeagueBaselineFallback,
+    } = historicalContext;
 
     const homeStrength = computeTeamStrengths({
       last5Matches: homePrior5,
       venueMatchesLast5: homePrior5.filter((m) => m.isHome),
-      seasonVenueSplit: null,
+      seasonVenueSplit: homeSeasonVenue,
+      seasonOverallSplit: homeSeasonOverall,
       leagueAvgScoredForVenue: leagueAvgHomeGoals,
       leagueAvgConcededForVenue: leagueAvgAwayGoals,
       congestionPenaltyFactor: 1.0,
+      venue: 'home',
     });
     const awayStrength = computeTeamStrengths({
       last5Matches: awayPrior5,
       venueMatchesLast5: awayPrior5.filter((m) => !m.isHome),
-      seasonVenueSplit: null,
+      seasonVenueSplit: awaySeasonVenue,
+      seasonOverallSplit: awaySeasonOverall,
       leagueAvgScoredForVenue: leagueAvgAwayGoals,
       leagueAvgConcededForVenue: leagueAvgHomeGoals,
       congestionPenaltyFactor: 1.0,
+      venue: 'away',
     });
 
-    const baselinePoisson = calculatePoissonPrediction({
-      homeAttackStrength: homeStrength.attackStrength,
-      homeDefenseStrength: homeStrength.defenseStrength,
-      awayAttackStrength: awayStrength.attackStrength,
-      awayDefenseStrength: awayStrength.defenseStrength,
+    const homeRank = historicalContext.rankByTeamId.get(homeId) ?? null;
+    const awayRank = historicalContext.rankByTeamId.get(awayId) ?? null;
+    const shrunkPrediction = calculateShrunkPoissonPrediction({
+      homeAttackStrength: homeStrength.rawAttackStrength,
+      homeDefenseStrength: homeStrength.rawDefenseStrength,
+      awayAttackStrength: awayStrength.rawAttackStrength,
+      awayDefenseStrength: awayStrength.rawDefenseStrength,
+      homeSampleMatches: homeSeasonOverall.played,
+      awaySampleMatches: awaySeasonOverall.played,
+      homeRank,
+      awayRank,
+      leagueSize: historicalContext.leagueSize,
       leagueAvgHomeGoals,
       leagueAvgAwayGoals,
       usedLeagueBaselineFallback,
     });
+    const rankAdjustedHome = shrunkPrediction.homeStrengths;
+    const rankAdjustedAway = shrunkPrediction.awayStrengths;
+    const baselinePoisson = shrunkPrediction.poisson;
 
     const [homeRed, awayRed] = await Promise.all([
       computePreMatchRedCardMultiplier(slug, homeId, homePrior5),
@@ -3695,10 +3791,10 @@ export async function runHistoricalWalkForwardBacktest(
 
     const adjustedPoisson = hasAbsAdj
       ? calculatePoissonPrediction({
-          homeAttackStrength: Number((homeStrength.attackStrength * homeRed.attackMultiplier).toFixed(3)),
-          homeDefenseStrength: Number((homeStrength.defenseStrength * homeRed.defenseMultiplier).toFixed(3)),
-          awayAttackStrength: Number((awayStrength.attackStrength * awayRed.attackMultiplier).toFixed(3)),
-          awayDefenseStrength: Number((awayStrength.defenseStrength * awayRed.defenseMultiplier).toFixed(3)),
+          homeAttackStrength: Number((rankAdjustedHome.attackStrength * homeRed.attackMultiplier).toFixed(3)),
+          homeDefenseStrength: Number((rankAdjustedHome.defenseStrength * homeRed.defenseMultiplier).toFixed(3)),
+          awayAttackStrength: Number((rankAdjustedAway.attackStrength * awayRed.attackMultiplier).toFixed(3)),
+          awayDefenseStrength: Number((rankAdjustedAway.defenseStrength * awayRed.defenseMultiplier).toFixed(3)),
           leagueAvgHomeGoals,
           leagueAvgAwayGoals,
           usedLeagueBaselineFallback,
@@ -3831,8 +3927,16 @@ export async function runHistoricalWalkForwardBacktest(
 
     const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
       leagueNameAr: league.nameAr,
-      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, homeStrength),
-      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, awayStrength),
+      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
+        ...rankAdjustedHome,
+        opponentQualityScore: homeStrength.opponentQualityScore,
+        opponentQualityLabel: homeStrength.opponentQualityLabel,
+      }),
+      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
+        ...rankAdjustedAway,
+        opponentQualityScore: awayStrength.opponentQualityScore,
+        opponentQualityLabel: awayStrength.opponentQualityLabel,
+      }),
       poisson: adjustedPoisson,
       baselinePoisson,
       absenceAdjustmentApplied: hasAbsAdj,
@@ -3868,6 +3972,20 @@ export async function runHistoricalWalkForwardBacktest(
       awayTeamNameAr: awayNameAr,
       awayTeamNameEn: awayEn,
       awayLogo: awayTeam?.logo || aComp.team?.logos?.[0]?.href || null,
+      strengthSnapshot: {
+        homeAttackStrength: homeStrength.rawAttackStrength,
+        homeDefenseStrength: homeStrength.rawDefenseStrength,
+        awayAttackStrength: awayStrength.rawAttackStrength,
+        awayDefenseStrength: awayStrength.rawDefenseStrength,
+        homeSampleMatches: homeSeasonOverall.played,
+        awaySampleMatches: awaySeasonOverall.played,
+        homeRank,
+        awayRank,
+        leagueSize: historicalContext.leagueSize,
+        leagueAvgHomeGoals,
+        leagueAvgAwayGoals,
+        usedLeagueBaselineFallback,
+      },
       baselinePoisson,
       adjustedPoisson,
       hasAbsenceAdjustment: hasAbsAdj,

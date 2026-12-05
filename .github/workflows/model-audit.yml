@@ -1,0 +1,28 @@
+name: Model Walk-Forward Audit
+
+on:
+  push:
+    branches:
+      - fix/model-calibration-walkforward-audit
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  historical-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run multi-league walk-forward audit
+        run: npx tsx scripts/modelWalkForwardAudit.ts
