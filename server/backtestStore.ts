@@ -116,17 +116,27 @@ export function insertHistoricalWalkForwardRecords(
 ): number {
   if (candidates.length === 0) return 0;
   const state = loadBacktestStore();
-  const existingIds = new Set(state.records.map((r) => r.id));
+  const existingIndexById = new Map(state.records.map((r, index) => [r.id, index]));
 
   let added = 0;
-  for (const c of candidates) {
-    if (existingIds.has(c.id)) continue;
-    existingIds.add(c.id);
-    state.records.push(c);
+  let refreshed = 0;
+  for (const candidate of candidates) {
+    const existingIndex = existingIndexById.get(candidate.id);
+    if (existingIndex !== undefined) {
+      // Refresh old walk-forward snapshots with the corrected as-of methodology,
+      // but never replace a genuine prediction saved before kickoff.
+      if (state.records[existingIndex].recordOrigin === 'historical_walk_forward') {
+        state.records[existingIndex] = candidate;
+        refreshed++;
+      }
+      continue;
+    }
+    existingIndexById.set(candidate.id, state.records.length);
+    state.records.push(candidate);
     added++;
   }
 
-  if (added > 0) {
+  if (added > 0 || refreshed > 0) {
     saveBacktestStore(state);
   }
   return added;
