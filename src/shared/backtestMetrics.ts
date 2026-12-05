@@ -19,6 +19,37 @@ export const ABSENCE_ATTACK_UNREPLACED_FACTOR = 0.5;
 export const ABSENCE_DEFENSE_UNREPLACED_FACTOR = 0.35;
 export const MIN_SAMPLE_FOR_TUNING = 30;
 
+export function buildCalibrationBuckets(
+  samples: Array<{ probabilityPct: number; hit: boolean }>
+): BacktestCalibrationMarket['buckets'] {
+  const buckets = Array.from({ length: 10 }, (_, index) => ({
+    lowerBoundPct: index * 10,
+    upperBoundPct: (index + 1) * 10,
+    sampleCount: 0,
+    probabilitySum: 0,
+    hits: 0,
+  }));
+  for (const sample of samples) {
+    if (!Number.isFinite(sample.probabilityPct) || sample.probabilityPct < 0 || sample.probabilityPct > 100) continue;
+    const bucketIndex = Math.min(9, Math.max(0, Math.floor(sample.probabilityPct / 10)));
+    const bucket = buckets[bucketIndex];
+    bucket.sampleCount++;
+    bucket.probabilitySum += sample.probabilityPct;
+    if (sample.hit) bucket.hits++;
+  }
+  return buckets.map((bucket) => ({
+    lowerBoundPct: bucket.lowerBoundPct,
+    upperBoundPct: bucket.upperBoundPct,
+    sampleCount: bucket.sampleCount,
+    averagePredictedPct: bucket.sampleCount > 0
+      ? Number((bucket.probabilitySum / bucket.sampleCount).toFixed(1))
+      : null,
+    observedHitPct: bucket.sampleCount > 0
+      ? Number(((bucket.hits / bucket.sampleCount) * 100).toFixed(1))
+      : null,
+  }));
+}
+
 function clampProb(p: number): number {
   return Math.max(1e-6, Math.min(1 - 1e-6, p));
 }
@@ -684,39 +715,14 @@ export function computeBacktestMetrics(
     { marketKey: 'btts' as const, labelAr: 'كلا الفريقين يسجلان', probability: (r: BacktestPredictionRecord) => r.adjustedPoisson.bttsYesProb, hit: (r: BacktestPredictionRecord) => r.actualResult?.btts === true },
   ];
 
-  const calibrationByMarket: BacktestCalibrationMarket[] = calibrationSpecs.map((spec) => {
-    const buckets = Array.from({ length: 10 }, (_, index) => ({
-      lowerBoundPct: index * 10,
-      upperBoundPct: (index + 1) * 10,
-      sampleCount: 0,
-      probabilitySum: 0,
-      hits: 0,
-    }));
-    for (const record of completed) {
-      const probability = spec.probability(record);
-      if (!Number.isFinite(probability)) continue;
-      const bucketIndex = Math.min(9, Math.max(0, Math.floor(probability / 10)));
-      const bucket = buckets[bucketIndex];
-      bucket.sampleCount++;
-      bucket.probabilitySum += probability;
-      if (spec.hit(record)) bucket.hits++;
-    }
-    return {
-      marketKey: spec.marketKey,
-      labelAr: spec.labelAr,
-      buckets: buckets.map((bucket) => ({
-        lowerBoundPct: bucket.lowerBoundPct,
-        upperBoundPct: bucket.upperBoundPct,
-        sampleCount: bucket.sampleCount,
-        averagePredictedPct: bucket.sampleCount > 0
-          ? Number((bucket.probabilitySum / bucket.sampleCount).toFixed(1))
-          : null,
-        observedHitPct: bucket.sampleCount > 0
-          ? Number(((bucket.hits / bucket.sampleCount) * 100).toFixed(1))
-          : null,
-      })),
-    };
-  });
+  const calibrationByMarket: BacktestCalibrationMarket[] = calibrationSpecs.map((spec) => ({
+    marketKey: spec.marketKey,
+    labelAr: spec.labelAr,
+    buckets: buildCalibrationBuckets(completed.map((record) => ({
+      probabilityPct: spec.probability(record),
+      hit: spec.hit(record),
+    }))),
+  }));
 
   return {
     totalRecords: records.length,
