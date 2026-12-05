@@ -353,7 +353,7 @@ export function computeSplitStats(matches: MatchRecord[]): SplitStats {
   };
 }
 
-export const TEAM_STRENGTH_SHRINKAGE_PRIOR_MATCHES = 8;
+export const TEAM_STRENGTH_SHRINKAGE_PRIOR_MATCHES = 12;
 
 /** Shrinks noisy team strength estimates toward league average (1.0) according to sample size. */
 export function shrinkTeamStrength(
@@ -524,7 +524,7 @@ export function computeTeamStrengths(input: StrengthInput): {
   );
 
   // Use the full available season sample, falling back to the actual recent sample when season data is absent.
-  // The prior of 8 matches was selected on the training segment and improved the untouched chronological holdout.
+  // The prior of 12 matches was selected on the training segment and improved the untouched chronological holdout.
   const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, seasonVenueSplit?.played ?? 0, last5Matches.length);
   const attackStrength = shrinkTeamStrength(rawAttackStrength, strengthSampleMatches);
   const defenseStrength = shrinkTeamStrength(rawDefenseStrength, strengthSampleMatches);
