@@ -20,20 +20,52 @@ import {
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
-import {
-  clearDailyHomeReport,
-  getMoroccoDateKey,
-  loadDailyHomeReport,
-  saveDailyHomeReport,
-} from './server/dailyHomeStore.ts';
+import { getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
 import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
-import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection } from './server/supabaseStore.ts';
+
+async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
+  if (getSupabaseStorageStatus().configured) {
+    try {
+      const cloudValue = await readSupabaseValue<T>(bucket, key);
+      if (cloudValue !== null) return cloudValue;
+    } catch (error) {
+      console.error('[Supabase Storage] Read failed; using local fallback without deleting cloud data:', error);
+    }
+  }
+  return localRead();
+}
+
+async function saveCloudAndLocal(bucket: string, key: string, value: unknown, localWrite: () => void): Promise<void> {
+  localWrite();
+  if (getSupabaseStorageStatus().configured) await writeSupabaseValue(bucket, key, value);
+}
+
+async function loadDailyHome(date: string) {
+  return loadCloudFirst('daily_home', date, () => loadDailyHomeReport(date));
+}
+async function saveDailyHome(report: Awaited<ReturnType<typeof generateDailyTop4Report>>) {
+  await saveCloudAndLocal('daily_home', report.date, report, () => saveDailyHomeReport(report));
+}
+async function loadAnalysis(date: string, matchKey: string): Promise<unknown | null> {
+  return loadCloudFirst('match_analysis', `${date}:${matchKey}`, () => loadMatchAnalysis(date, matchKey));
+}
+async function saveAnalysis(date: string, matchKey: string, analysis: unknown): Promise<void> {
+  await saveCloudAndLocal('match_analysis', `${date}:${matchKey}`, analysis, () => saveMatchAnalysis(date, matchKey, analysis));
+}
+async function loadSlip(date: string) {
+  return loadCloudFirst('betting_slips', date, () => loadBettingSlipReport(date));
+}
+async function saveSlip(report: Awaited<ReturnType<typeof generateBettingSlipReport>>) {
+  await saveCloudAndLocal('betting_slips', report.date, report, () => saveBettingSlipReport(report));
+}
 
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
 
 async function precomputeDailyHomeReport(date: string) {
-  const stored = loadDailyHomeReport(date);
+  const stored = await loadDailyHome(date);
   if (stored) return stored;
   if (activeDailyHomePrecompute?.date === date) return activeDailyHomePrecompute.promise;
 
@@ -46,10 +78,10 @@ async function precomputeDailyHomeReport(date: string) {
     // Opening a selected match later in the day therefore reuses its saved analysis.
     for (const match of report.selectedMatches) {
       if (!match.eventId || !match.preparedPrediction) continue;
-      saveMatchAnalysis(date, `prediction:event:${match.eventId}`, match.preparedPrediction);
+      await saveAnalysis(date, `prediction:event:${match.eventId}`, match.preparedPrediction);
     }
 
-    saveDailyHomeReport(report);
+    await saveDailyHome(report);
     console.info('[Daily Home Precompute] Saved prepared daily report', {
       date,
       selectedCount: report.selectedCount,
@@ -78,7 +110,6 @@ async function readPreparedDailyHomeReport(date: string) {
 }
 
 function startDailyHomeBackgroundScheduler() {
-  clearExpiredMatchAnalyses();
   let observedDate = getMoroccoDateKey();
   void precomputeDailyHomeReport(observedDate).catch((error) => {
     console.error('[Daily Home Precompute] Startup preparation failed:', error);
@@ -89,8 +120,6 @@ function startDailyHomeBackgroundScheduler() {
     if (currentDate !== observedDate) {
       observedDate = currentDate;
       lastDailyHomePrecomputeStartedAt = 0;
-      clearDailyHomeReport();
-      clearExpiredMatchAnalyses();
       void precomputeDailyHomeReport(currentDate).catch((error) => {
         console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
       });
@@ -100,10 +129,12 @@ function startDailyHomeBackgroundScheduler() {
     // Retry transient upstream failures in the background, never because a user opened the page.
     if (
       !activeDailyHomePrecompute &&
-      !loadDailyHomeReport(currentDate) &&
       Date.now() - lastDailyHomePrecomputeStartedAt >= 10 * 60 * 1000
     ) {
-      void precomputeDailyHomeReport(currentDate).catch((error) => {
+      void loadDailyHome(currentDate).then((saved) => {
+        if (!saved && !activeDailyHomePrecompute) return precomputeDailyHomeReport(currentDate);
+        return null;
+      }).catch((error) => {
         console.error('[Daily Home Precompute] Scheduled retry failed:', error);
       });
     }
@@ -146,6 +177,11 @@ async function startServer() {
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  // Storage connectivity check. Never returns keys or secret values.
+  app.get('/api/storage-status', async (_req, res) => {
+    res.json(await checkSupabaseStorageConnection());
   });
 
   // Server-side Gemini API connectivity check (never exposes GEMINI_KEY / GEMINI_API_KEY)
@@ -210,7 +246,7 @@ async function startServer() {
 
     const date = rawDate || getMoroccoDateKey();
     const storeKey = `htft:top-five:${date}`;
-    const saved = loadMatchAnalysis(date, storeKey) as
+    const saved = await loadAnalysis(date, storeKey) as
       | { date: string; totalMatches: number; rankedMatches: Array<{ eventId: string; topCode: string; probabilityPct: number }> }
       | null;
     if (saved) {
@@ -295,7 +331,7 @@ async function startServer() {
         for (const selected of rankedMatches) {
           const match = candidates.find((item) => item.eventId === selected.eventId);
           if (!match) continue;
-          const existing = loadMatchAnalysis(date, `htft:event:${match.eventId}`);
+          const existing = await loadAnalysis(date, `htft:event:${match.eventId}`);
           if (!existing) {
             const fullAnalysis = await analyzeMatchHtFtPrediction(
               match.competitionSlug,
@@ -306,7 +342,7 @@ async function startServer() {
                 knownUpcomingMatchDate: match.date,
               }
             );
-            saveMatchAnalysis(date, `htft:event:${match.eventId}`, fullAnalysis);
+            await saveAnalysis(date, `htft:event:${match.eventId}`, fullAnalysis);
           }
           job.progress += 1;
         }
@@ -316,7 +352,7 @@ async function startServer() {
           totalMatches: candidates.length,
           rankedMatches,
         };
-        saveMatchAnalysis(date, storeKey, report);
+        await saveAnalysis(date, storeKey, report);
         htFtTopFiveJobs.set(date, { status: 'ready', progress: job.total, total: job.total });
       } catch (error) {
         console.error('[HT/FT Top Five] Daily ranking failed:', error);
@@ -362,7 +398,7 @@ async function startServer() {
 
   // Read-only retrieval for a previously generated daily betting slip.
   // Returning to the slip page must never trigger a new analysis run.
-  app.get('/api/betting-slip/saved', (req, res) => {
+  app.get('/api/betting-slip/saved', async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -370,7 +406,7 @@ async function startServer() {
     }
 
     const requestedDate = rawDate || getMoroccoDateKey();
-    const report = loadBettingSlipReport(requestedDate);
+    const report = await loadSlip(requestedDate);
     res.setHeader('X-Betting-Slip-Cache', report ? 'persistent' : 'miss');
     res.json({ report });
   });
@@ -387,7 +423,7 @@ async function startServer() {
 
     try {
       if (!bypassCache) {
-        const savedReport = loadBettingSlipReport(requestedDate);
+        const savedReport = await loadSlip(requestedDate);
         if (savedReport) {
           res.setHeader('X-Betting-Slip-Cache', 'persistent');
           res.json(savedReport);
@@ -396,7 +432,7 @@ async function startServer() {
       }
 
       const report = await generateBettingSlipReport(requestedDate, bypassCache);
-      saveBettingSlipReport(report);
+      await saveSlip(report);
       res.setHeader('X-Betting-Slip-Cache', bypassCache ? 'refreshed' : 'generated');
       res.json(report);
     } catch (err) {
@@ -460,7 +496,7 @@ async function startServer() {
 
     try {
       if (!bypassCache) {
-        const saved = loadMatchAnalysis(analysisDate, matchKey);
+        const saved = await loadAnalysis(analysisDate, matchKey);
         if (saved) {
           res.setHeader('X-Match-Analysis-Cache', 'persistent');
           res.json(saved);
@@ -472,7 +508,7 @@ async function startServer() {
         knownUpcomingMatchId: eventId,
         knownUpcomingMatchDate: matchDate,
       });
-      saveMatchAnalysis(analysisDate, matchKey, prediction);
+      await saveAnalysis(analysisDate, matchKey, prediction);
       res.setHeader('X-Match-Analysis-Cache', bypassCache ? 'refreshed' : 'saved');
       res.json(prediction);
     } catch (err) {
@@ -530,7 +566,7 @@ async function startServer() {
         knownUpcomingMatchId: eventId,
         knownUpcomingMatchDate: matchDate,
       });
-      saveMatchAnalysis(analysisDate, matchKey, htft);
+      await saveAnalysis(analysisDate, matchKey, htft);
       res.setHeader('X-Match-Analysis-Cache', bypassCache ? 'refreshed' : 'saved');
       res.json(htft);
     } catch (err) {
