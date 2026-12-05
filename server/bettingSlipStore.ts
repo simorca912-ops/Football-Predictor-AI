@@ -91,6 +91,28 @@ export function loadBettingSlipReport(
   return entry.report;
 }
 
+/** Removes all betting slips whose Morocco-local day has ended. */
+export function clearExpiredBettingSlipReports(
+  now = Date.now(),
+  storePath = STORE_PATH
+): void {
+  const state = readState(storePath);
+  const currentDate = dateInMorocco(now);
+  let changed = false;
+  for (const [storedDate, entry] of Object.entries(state.reports)) {
+    if (
+      storedDate !== currentDate ||
+      !entry ||
+      !Number.isFinite(entry.expiresAt) ||
+      entry.expiresAt <= now
+    ) {
+      delete state.reports[storedDate];
+      changed = true;
+    }
+  }
+  if (changed) writeState(state, storePath);
+}
+
 export function saveBettingSlipReport(
   report: BettingSlipReport,
   now = Date.now(),
