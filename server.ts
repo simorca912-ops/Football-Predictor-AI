@@ -101,7 +101,7 @@ async function precomputeDailyHomeReport(date: string) {
 }
 
 async function readPreparedDailyHomeReport(date: string) {
-  const stored = loadDailyHomeReport(date);
+  const stored = await loadDailyHome(date);
   if (stored) return stored;
   if (activeDailyHomePrecompute?.date === date) {
     return activeDailyHomePrecompute.promise;
@@ -554,7 +554,7 @@ async function startServer() {
 
     try {
       if (!bypassCache) {
-        const saved = loadMatchAnalysis(analysisDate, matchKey);
+        const saved = await loadAnalysis(analysisDate, matchKey);
         if (saved) {
           res.setHeader('X-Match-Analysis-Cache', 'persistent');
           res.json(saved);
