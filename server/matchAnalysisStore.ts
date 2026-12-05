@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const STORE_PATH = path.resolve(DATA_DIR, 'match-analysis-reports.json');
-const STORE_VERSION = 3;
+const STORE_VERSION = 4;
 const TIME_ZONE = 'Africa/Casablanca';
 
 interface StoredAnalysis {
