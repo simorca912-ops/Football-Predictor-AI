@@ -162,12 +162,18 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
     await deleteExpiredSupabaseDailyData(currentDate);
     console.info('[Daily Storage Cleanup] Removed previous-day Supabase data', { currentDate });
   } catch (error) {
-    console.error('[Daily Storage Cleanup] Supabase cleanup failed; previous data was not confirmed deleted:', error);
+    console.error('[Daily Storage Cleanup] Supabase cleanup failed; refusing to mark the new day initialized:', error);
+    throw error;
   }
 }
 
+type DailyInitializationResult = {
+  report: Awaited<ReturnType<typeof precomputeDailyHomeReport>>;
+  slips: Awaited<ReturnType<typeof precomputeDailyBettingSlip>>;
+};
+
 let lastDailyInitializationDate: string | null = null;
-let activeDailyInitialization: { date: string; promise: Promise<Awaited<ReturnType<typeof precomputeDailyHomeReport>>> } | null = null;
+let activeDailyInitialization: { date: string; promise: Promise<DailyInitializationResult> } | null = null;
 
 /**
  * Idempotent daily entry point. The first request after Morocco's date changes
