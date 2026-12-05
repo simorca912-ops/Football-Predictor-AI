@@ -1621,12 +1621,12 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
     return {
       data,
       provider: 'groq',
-         modelUsed,
-         geminiCalls: geminiTracker.count,
-         groqCalls,
-         cloudflareCalls: 0,
-         openrouterCalls: 0,
-         fallbackOccurred: true,
+      modelUsed,
+      geminiCalls: geminiTracker.count,
+      groqCalls,
+      cloudflareCalls: 0,
+      openrouterCalls: 0,
+      fallbackOccurred: true,
       fallbackReason,
     };
   } catch (groqRawErr) {
@@ -1694,12 +1694,12 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
       return {
         data,
         provider: 'cloudflare',
-         modelUsed,
-         geminiCalls: geminiTracker.count,
-         groqCalls,
-         cloudflareCalls,
-         openrouterCalls: 0,
-         fallbackOccurred: true,
+        modelUsed,
+        geminiCalls: geminiTracker.count,
+        groqCalls,
+        cloudflareCalls,
+        openrouterCalls: 0,
+        fallbackOccurred: true,
         fallbackReason: cloudflareFallbackReason,
       };
     } catch (cloudflareRawErr) {
@@ -1736,9 +1736,15 @@ async function callPrimaryGeminiOrFallbackGroq<T>(params: {
         });
         params.validateResult?.(data);
         return {
-          data, provider: 'openrouter', modelUsed,
-          geminiCalls: geminiTracker.count, groqCalls, cloudflareCalls, openrouterCalls,
-           fallbackOccurred: true, fallbackReason: openrouterFallbackReason,
+          data,
+          provider: 'openrouter',
+          modelUsed,
+          geminiCalls: geminiTracker.count,
+          groqCalls,
+          cloudflareCalls,
+          openrouterCalls,
+          fallbackOccurred: true,
+          fallbackReason: openrouterFallbackReason,
         };
       } catch (openrouterRawErr) {
         const openrouterErr = openrouterRawErr instanceof OpenRouterAnalystError
