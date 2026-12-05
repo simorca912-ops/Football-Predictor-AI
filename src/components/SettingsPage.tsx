@@ -116,6 +116,15 @@ export function SettingsPage({
     void runcloudflareConnectionTest(false);
   }, [runGeminiConnectionTest, runGroqConnectionTest, runcloudflareConnectionTest]);
 
+  const runAllProviderTests = useCallback(async () => {
+    await Promise.all([
+      runGeminiConnectionTest(true),
+      runGroqConnectionTest(true),
+      runcloudflareConnectionTest(true),
+    ]);
+  }, [runGeminiConnectionTest, runGroqConnectionTest, runcloudflareConnectionTest]);
+
+
   const checkedTimeLabel = (() => {
     if (!geminiStatus?.checkedAt) return null;
     try {
@@ -170,7 +179,26 @@ export function SettingsPage({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={testingGemini || testingGroq || testingcloudflare}
+              onClick={() => void runAllProviderTests()}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-400 text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+            >
+              {(testingGemini || testingGroq || testingcloudflare) ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  <span>جارٍ فحص المحركات الثلاثة...</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>فحص جميع محركات الذكاء الاصطناعي</span>
+                </>
+              )}
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={testingGemini}
@@ -217,6 +245,7 @@ export function SettingsPage({
               {testingcloudflare ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
               <span>اختبار cloudflare</span>
             </button>
+            </div>
           </div>
         </div>
 
