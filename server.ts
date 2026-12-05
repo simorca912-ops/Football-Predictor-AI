@@ -797,7 +797,13 @@ async function startServer() {
         const saved = await loadAnalysis(analysisDate, matchKey);
         if (saved) {
           res.setHeader('X-Match-Analysis-Cache', 'persistent');
-          res.json(saved);
+          res.json({
+            ...(saved as Record<string, unknown>),
+            analysisAudit: {
+              probabilityEngine: 'Poisson',
+              cacheStatus: 'persistent',
+            },
+          });
           return;
         }
       }
@@ -807,8 +813,15 @@ async function startServer() {
         knownUpcomingMatchDate: matchDate,
       });
       await saveAnalysis(analysisDate, matchKey, prediction);
-      res.setHeader('X-Match-Analysis-Cache', bypassCache ? 'refreshed' : 'saved');
-      res.json(prediction);
+      const cacheStatus = bypassCache ? 'refreshed' : 'saved';
+      res.setHeader('X-Match-Analysis-Cache', cacheStatus);
+      res.json({
+        ...prediction,
+        analysisAudit: {
+          probabilityEngine: 'Poisson',
+          cacheStatus,
+        },
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
       console.error('[GET /api/predict] Failed:', { league, homeId, awayId, eventId, message: msg, err });
