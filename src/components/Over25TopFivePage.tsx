@@ -93,7 +93,7 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Over25To
       {loading && !report && (
         <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center">
           <Loader2 className="w-6 h-6 animate-spin text-orange-300 mx-auto" />
-          <p className="text-sm text-slate-300 mt-3">كنفحص مباريات اليوم ونحسب احتمالات الأهداف...</p>
+          <p className="text-sm text-slate-300 mt-3">المحرك الرياضي Poisson كيرتب مباريات اليوم ويحسب احتمالات الأهداف...</p>
         </div>
       )}
 
@@ -101,7 +101,7 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Over25To
         <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex items-center gap-3">
           <Loader2 className="w-5 h-5 animate-spin text-orange-300 shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-slate-100">التحليل ما زال خدام</p>
+            <p className="text-sm font-semibold text-slate-100">الفرز الإحصائي ديال المحرك الرياضي ما زال خدام</p>
             <p className="text-xs text-slate-400 mt-1">
               {report.progress ?? 0} من {report.total ?? 0} مباراة تم فحصها. الصفحة غادي تتحدّث تلقائياً.
             </p>
