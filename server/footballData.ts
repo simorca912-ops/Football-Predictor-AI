@@ -28,7 +28,6 @@ import {
   computeSplitStats,
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
-import { saveMatchAnalysis } from './matchAnalysisStore.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import {
   filterBacktestRecords,
@@ -4253,10 +4252,6 @@ export async function generateDailyTop4Report(
     };
 
     // First pass: select the 15 strongest evidence-qualified matches using Poisson only.
-    const firstPassReport = buildDailyTop4Report(reportInput);
-    const selectedEventIds = new Set(firstPassReport.selectedMatches.map((match) => match.eventId));
-    const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
-
     // Keep the daily pass Poisson/statistics-only. Full AI analysis runs only after a user opens a selected match.
     const report = buildDailyTop4Report(reportInput);
 
