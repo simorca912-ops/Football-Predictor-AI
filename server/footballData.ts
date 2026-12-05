@@ -1009,6 +1009,233 @@ async function fetchPitchApiXgForEvents(
   return result;
 }
 
+
+type UnderstatXgBySide = { homeXG: number; awayXG: number };
+type UnderstatMatchRecord = Record<string, unknown>;
+type UnderstatApiResponse = Record<string, unknown> | UnderstatMatchRecord[];
+
+const UNDERSTAT_LEAGUE_BY_ESPN_SLUG: Record<string, string> = {
+  'eng.1': 'EPL',
+  'esp.1': 'La_liga',
+  'ger.1': 'Bundesliga',
+  'ita.1': 'Serie_A',
+  'fra.1': 'Ligue_1',
+  'rus.1': 'RFPL',
+};
+const UNDERSTAT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const understatLeagueCache = new Map<string, {
+  expiresAt: number;
+  matches: UnderstatMatchRecord[];
+}>();
+const understatLeagueInFlight = new Map<string, Promise<UnderstatMatchRecord[]>>();
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function firstRecordValue(record: Record<string, unknown> | null, keys: string[]): unknown {
+  if (!record) return undefined;
+  for (const key of keys) {
+    if (record[key] !== undefined && record[key] !== null) return record[key];
+  }
+  return undefined;
+}
+
+function parseFiniteNumber(value: unknown): number | null {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getUnderstatResponseMatches(payload: UnderstatApiResponse): UnderstatMatchRecord[] {
+  if (Array.isArray(payload)) return payload;
+  const root = asRecord(payload);
+  const data = asRecord(root?.data);
+  const candidates = [
+    root?.matches, root?.fixtures, root?.items, root?.results,
+    Array.isArray(root?.data) ? root.data : undefined,
+    data?.matches, data?.fixtures, data?.items, data?.results,
+    Array.isArray(data?.data) ? data.data : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) {
+      return candidate.filter((item): item is UnderstatMatchRecord => Boolean(asRecord(item)));
+    }
+  }
+  return [];
+}
+
+function getUnderstatMatchDate(match: UnderstatMatchRecord): string | null {
+  const rawDate = firstRecordValue(match, ['date', 'datetime', 'kickoff', 'start_time', 'match_date']);
+  if (typeof rawDate === 'string' && rawDate.trim()) {
+    const parsed = new Date(rawDate);
+    return Number.isFinite(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : null;
+  }
+  const unix = parseFiniteNumber(firstRecordValue(match, ['date_unix', 'timestamp']));
+  if (unix !== null) {
+    const parsed = new Date(unix < 10_000_000_000 ? unix * 1000 : unix);
+    return Number.isFinite(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : null;
+  }
+  return null;
+}
+
+function getUnderstatTeamName(match: UnderstatMatchRecord, side: 'home' | 'away'): string {
+  const team = asRecord(firstRecordValue(match, side === 'home'
+    ? ['home_team', 'home', 'h']
+    : ['away_team', 'away', 'a']));
+  const direct = firstRecordValue(match, side === 'home'
+    ? ['home_team_name', 'home_name']
+    : ['away_team_name', 'away_name']);
+  const name = firstRecordValue(team, ['name', 'title', 'display_name', 'short_title']) ?? direct;
+  return typeof name === 'string' ? name : '';
+}
+
+function getUnderstatScore(match: UnderstatMatchRecord, side: 'home' | 'away'): number | null {
+  const score = asRecord(firstRecordValue(match, ['score', 'goals']));
+  const direct = firstRecordValue(match, side === 'home'
+    ? ['home_score', 'score_home']
+    : ['away_score', 'score_away']);
+  return parseFiniteNumber(firstRecordValue(score, side === 'home'
+    ? ['home', 'h', 'home_score']
+    : ['away', 'a', 'away_score']) ?? direct);
+}
+
+function getUnderstatXg(match: UnderstatMatchRecord, side: 'home' | 'away'): number | null {
+  const xg = asRecord(firstRecordValue(match, ['xg', 'xG', 'expected_goals']));
+  const direct = firstRecordValue(match, side === 'home'
+    ? ['home_xg', 'xg_home', 'home_expected_goals']
+    : ['away_xg', 'xg_away', 'away_expected_goals']);
+  const value = firstRecordValue(xg, side === 'home'
+    ? ['home', 'h', 'home_xg']
+    : ['away', 'a', 'away_xg']) ?? direct;
+  const parsed = parseFiniteNumber(value);
+  return parsed !== null && parsed >= 0 && parsed <= 15 ? parsed : null;
+}
+
+function getUnderstatSeason(dateValue: string): number | null {
+  const date = new Date(dateValue);
+  if (!Number.isFinite(date.getTime())) return null;
+  const year = date.getUTCFullYear();
+  return date.getUTCMonth() >= 6 ? year : year - 1;
+}
+
+async function fetchUnderstatLeagueMatches(
+  league: string,
+  season: number,
+  apiKey: string
+): Promise<UnderstatMatchRecord[]> {
+  const cacheKey = league + ':' + season;
+  const cached = understatLeagueCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.matches;
+  const existing = understatLeagueInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const request = (async () => {
+    const url = new URL('https://api.api.sh/understat/v1/league-matches');
+    url.searchParams.set('league', league);
+    url.searchParams.set('season', String(season));
+    url.searchParams.set('status', 'finished');
+    url.searchParams.set('raw', '1');
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'x-api-key': apiKey },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      throw new Error('API.SH Understat HTTP ' + response.status);
+    }
+    const payload = await response.json() as UnderstatApiResponse;
+    const matches = getUnderstatResponseMatches(payload);
+    if (matches.length === 0) {
+      throw new Error('API.SH Understat returned no readable match list');
+    }
+    understatLeagueCache.set(cacheKey, {
+      expiresAt: Date.now() + UNDERSTAT_CACHE_TTL_MS,
+      matches,
+    });
+    return matches;
+  })();
+
+  understatLeagueInFlight.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    understatLeagueInFlight.delete(cacheKey);
+  }
+}
+
+/**
+ * API.SH/Understat is the third and final xG fallback after ESPN and PitchAPI.
+ * Only exact UTC date, home/away team names and final scores are accepted.
+ * The API is limited to Understat's six supported leagues; unmatched data is ignored.
+ */
+async function fetchUnderstatXgForEvents(
+  events: EspnScheduleEvent[],
+  espnLeagueSlug: string
+): Promise<Map<string, UnderstatXgBySide>> {
+  const result = new Map<string, UnderstatXgBySide>();
+  const apiKey = process.env.APISH_API_KEY?.trim();
+  const understatLeague = UNDERSTAT_LEAGUE_BY_ESPN_SLUG[espnLeagueSlug];
+  if (!apiKey || !understatLeague || events.length === 0) return result;
+
+  const eventsBySeason = new Map<number, EspnScheduleEvent[]>();
+  for (const event of events) {
+    const season = getUnderstatSeason(event.date);
+    if (season === null) continue;
+    const group = eventsBySeason.get(season) ?? [];
+    group.push(event);
+    eventsBySeason.set(season, group);
+  }
+
+  const seasonResults = await Promise.all(
+    Array.from(eventsBySeason.entries()).map(async ([season, seasonEvents]) => {
+      try {
+        const matches = await fetchUnderstatLeagueMatches(understatLeague, season, apiKey);
+        return { seasonEvents, matches };
+      } catch (error) {
+        console.warn('[API.SH Understat xG] League lookup unavailable', {
+          league: understatLeague,
+          season,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return { seasonEvents, matches: [] as UnderstatMatchRecord[] };
+      }
+    })
+  );
+
+  for (const { seasonEvents, matches } of seasonResults) {
+    for (const event of seasonEvents) {
+      const comp = event.competitions?.[0];
+      const home = comp?.competitors?.find((item) => item.homeAway === 'home');
+      const away = comp?.competitors?.find((item) => item.homeAway === 'away');
+      if (!home?.team?.displayName || !away?.team?.displayName) continue;
+      const homeGoals = Number(home.score?.value ?? home.score?.displayValue ?? NaN);
+      const awayGoals = Number(away.score?.value ?? away.score?.displayValue ?? NaN);
+      if (!Number.isFinite(homeGoals) || !Number.isFinite(awayGoals)) continue;
+
+      const eventDate = new Date(event.date);
+      if (!Number.isFinite(eventDate.getTime())) continue;
+      const eventDateKey = eventDate.toISOString().slice(0, 10);
+      const homeName = normalizePitchApiTeamName(home.team.displayName);
+      const awayName = normalizePitchApiTeamName(away.team.displayName);
+      const candidates = matches.filter((match) =>
+        getUnderstatMatchDate(match) === eventDateKey &&
+        normalizePitchApiTeamName(getUnderstatTeamName(match, 'home')) === homeName &&
+        normalizePitchApiTeamName(getUnderstatTeamName(match, 'away')) === awayName &&
+        getUnderstatScore(match, 'home') === homeGoals &&
+        getUnderstatScore(match, 'away') === awayGoals
+      );
+      if (candidates.length !== 1) continue;
+
+      const homeXG = getUnderstatXg(candidates[0], 'home');
+      const awayXG = getUnderstatXg(candidates[0], 'away');
+      if (homeXG === null || awayXG === null) continue;
+      result.set(String(event.id), { homeXG, awayXG });
+    }
+  }
+  return result;
+}
+
 function extractHalfTimeGoalsFromSummary(
   summary: EspnSummaryResponse | null,
   teamId: string,
@@ -1263,6 +1490,7 @@ async function collectTeamData(params: {
   completedEvents: EspnScheduleEvent[];
   boxscoreFetchedCount: number;
   hasAnyXG: boolean;
+  usedUnderstatXg: boolean;
   scheduleFetchedAt: string;
   summaryFetchedAt: string | null;
   sourcesWithActualDataCount: number;
@@ -1398,9 +1626,27 @@ async function collectTeamData(params: {
     )
   );
   const pitchApiXgByEventId = await fetchPitchApiXgForEvents(last5Events);
+  const eventsMissingEspnXg = last5Events.filter((event, index) => {
+    const stats = summaryResults[index]?.data.boxscore?.teams ?? [];
+    const ourBox = stats.find((team) => String(team.team?.id) === String(teamId));
+    const opponentBox = stats.find((team) => String(team.team?.id) !== String(teamId));
+    return (
+      parseBoxStat(ourBox?.statistics, 'expectedGoals') === null ||
+      parseBoxStat(opponentBox?.statistics, 'expectedGoals') === null
+    );
+  });
+  const eventsMissingEspnAndPitchXg = eventsMissingEspnXg.filter((event) => {
+    const pitch = pitchApiXgByEventId.get(String(event.id));
+    return !pitch;
+  });
+  const understatXgByEventId = await fetchUnderstatXgForEvents(
+    eventsMissingEspnAndPitchXg,
+    slug
+  );
 
   let boxscoreFetchedCount = 0;
   let hasAnyXG = false;
+  let usedUnderstatXg = false;
   let summaryFetchedAt: string | null = null;
   let lastMatchLineup: TeamLineupInfo | null = null;
   const actualRecentLineups: TeamLineupInfo[] = [];
@@ -1465,6 +1711,14 @@ async function collectTeamData(params: {
       const pitchOpponentXG = isHome ? pitchXg.awayXG : pitchXg.homeXG;
       if (xG === null) xG = pitchTeamXG;
       if (xGA === null) xGA = pitchOpponentXG;
+    }
+    const understatXg = understatXgByEventId.get(String(ev.id));
+    if (understatXg) {
+      const understatTeamXG = isHome ? understatXg.homeXG : understatXg.awayXG;
+      const understatOpponentXG = isHome ? understatXg.awayXG : understatXg.homeXG;
+      if (xG === null) xG = understatTeamXG;
+      if (xGA === null) xGA = understatOpponentXG;
+      usedUnderstatXg = true;
     }
     if (xG !== null || xGA !== null) {
       hasAnyXG = true;
@@ -1862,6 +2116,7 @@ async function collectTeamData(params: {
     completedEvents,
     boxscoreFetchedCount,
     hasAnyXG,
+    usedUnderstatXg,
     scheduleFetchedAt,
     summaryFetchedAt,
     sourcesWithActualDataCount: multiSource.sourcesWithActualDataCount,
@@ -2512,8 +2767,8 @@ export async function analyzeMatchPrediction(
       available: homeCollected.hasAnyXG || awayCollected.hasAnyXG,
       detail:
         homeCollected.hasAnyXG || awayCollected.hasAnyXG
-          ? 'متوفرة من ESPN أو PitchAPI بعد مطابقة المباراة والنتيجة'
-          : 'غير متوفرة من المصادر المتصلة لهذه المباريات (يُستخدم نموذج بواسون من الأهداف الفعلية دون اختلاق xG)',
+          ? 'متوفرة من ESPN أو PitchAPI أو API.SH Understat بعد مطابقة المباراة والنتيجة'
+          : 'غير متوفرة من ESPN أو PitchAPI أو API.SH Understat لهذه المباريات (يُستخدم نموذج بواسون من الأهداف الفعلية دون اختلاق xG)',
     },
   ];
 
@@ -2558,9 +2813,9 @@ export async function analyzeMatchPrediction(
   if (!homeCollected.hasAnyXG && !awayCollected.hasAnyXG) {
     warnings.push({
       code: 'NO_XG',
-      title: 'بيانات xG / xGA غير متوفرة من ESPN أو PitchAPI',
+      title: 'بيانات xG / xGA غير متوفرة من ESPN أو PitchAPI أو API.SH Understat',
       message:
-        'لم تتوفر قيم xG / xGA مطابقة لهذه المباريات من ESPN أو PitchAPI. لم يتم اختلاق أي أرقام بديلة؛ يستمر نموذج بواسون بالاعتماد على الأهداف الفعلية وقوة الخصوم.',
+        'لم تتوفر قيم xG / xGA مطابقة لهذه المباريات من ESPN أو PitchAPI أو API.SH Understat. لم يتم اختلاق أي أرقام بديلة؛ يستمر نموذج بواسون بالاعتماد على الأهداف الفعلية وقوة الخصوم.',
       severity: 'warning',
     });
   }
@@ -2619,6 +2874,9 @@ export async function analyzeMatchPrediction(
   const fplRecord = fplHome?.hasActualResults ? fplHome : fplAway ?? fplHome;
 
   const sourcesUsed = ['ESPN Public Soccer API (site.api.espn.com)'];
+  if (homeCollected.usedUnderstatXg || awayCollected.usedUnderstatXg) {
+    sourcesUsed.push('API.SH Understat (xG / xGA)');
+  }
   if (fplRecord?.hasActualResults) {
     sourcesUsed.push('Official Premier League (FPL API)');
   }
