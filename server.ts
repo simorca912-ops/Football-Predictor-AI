@@ -467,8 +467,15 @@ async function startServer() {
     }
 
     const requestedDate = rawDate || getMoroccoDateKey();
-    const report = await loadSlip(requestedDate);
-    res.setHeader('X-Betting-Slip-Cache', report ? 'persistent' : 'miss');
+    const savedReport = await loadSlip(requestedDate);
+    const report = savedReport ??
+      (activeDailySlipPrecompute?.date === requestedDate
+        ? await activeDailySlipPrecompute.promise
+        : null);
+    res.setHeader(
+      'X-Betting-Slip-Cache',
+      savedReport ? 'persistent' : report ? 'background-precompute' : 'miss'
+    );
     res.json({ report });
   });
 
