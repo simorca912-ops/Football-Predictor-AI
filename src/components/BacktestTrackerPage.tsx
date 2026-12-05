@@ -77,7 +77,7 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
 
   const [historicalLeague, setHistoricalLeague] = useState<string>(defaultLeague || 'eng.1');
-  const [historicalCount, setHistoricalCount] = useState<number>(8);
+  const [historicalCount, setHistoricalCount] = useState<number>(100);
 
   const [report, setReport] = useState<BacktestSummaryMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -404,7 +404,7 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
               <span>تشغيل اختبار رجعي حقيقي (Walk-Forward Backtest) على مباريات منتهية</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              يحاكي التوقع قبل انطلاق كل مباراة منتهية باستخدام آخر 5 مباريات سابقة لتاريخها فقط (دون تسريب نتائج لاحقة)، ويقارنه بالنتيجة الرسمية.
+              يعيد بناء بيانات الدوري والفريق كما كانت قبل كل مباراة، ويستخدم آخر 5 مباريات مع سجل الموسم المتاح وقتها، دون استعمال ترتيب أو نتائج من المستقبل.
             </p>
           </div>
 
@@ -428,9 +428,10 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
               onChange={(e) => setHistoricalCount(Number(e.target.value))}
               className="min-h-[44px] bg-[#111827] border border-slate-700 rounded-xl px-3 text-xs text-slate-100 font-num cursor-pointer"
             >
-              <option value={5}>5 مباريات</option>
-              <option value={8}>8 مباريات</option>
-              <option value={12}>12 مباراة</option>
+              <option value={30}>30 مباراة</option>
+              <option value={60}>60 مباراة</option>
+              <option value={100}>100 مباراة</option>
+              <option value={120}>120 مباراة</option>
             </select>
 
             <button
