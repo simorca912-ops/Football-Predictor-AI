@@ -849,6 +849,18 @@ export interface BacktestSingleModelEval {
   absErrorAwayGoals: number;
 }
 
+export interface BacktestStrengthSnapshot {
+  homeAttackStrength: number;
+  homeDefenseStrength: number;
+  awayAttackStrength: number;
+  awayDefenseStrength: number;
+  homeSampleMatches: number;
+  awaySampleMatches: number;
+  leagueAvgHomeGoals: number;
+  leagueAvgAwayGoals: number;
+  usedLeagueBaselineFallback: boolean;
+}
+
 export interface BacktestPredictionRecord {
   id: string;
   recordOrigin: BacktestRecordOrigin;
@@ -866,6 +878,7 @@ export interface BacktestPredictionRecord {
   awayTeamNameAr: string;
   awayTeamNameEn: string;
   awayLogo: string | null;
+  strengthSnapshot?: BacktestStrengthSnapshot | null;
   baselinePoisson: PoissonPrediction;
   adjustedPoisson: PoissonPrediction;
   hasAbsenceAdjustment: boolean;
