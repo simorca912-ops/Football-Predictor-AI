@@ -15,6 +15,7 @@ import {
 import {
   analyzeBettingSlipBatchWithGeminiAI,
   analyzeMatchWithGeminiAI,
+  getGeminiUsageSnapshot,
   resetAiRuntimeStateForTesting,
   type AnalyzeMatchWithGeminiInput,
 } from '../server/geminiAnalyst.ts';
@@ -470,5 +471,108 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
     else process.env.GROQ_MODEL = prevModel;
     if (prevKey === undefined) delete process.env.GROQ_API_KEY;
     else process.env.GROQ_API_KEY = prevKey;
+  }
+});
+
+
+test('Gemini 429 falls through Groq and Cloudflare 429 to OpenRouter, with accurate provider and call telemetry', async () => {
+  resetAiRuntimeStateForTesting();
+  const prevGroqKey = process.env.GROQ_API_KEY;
+  const prevCloudflareToken = process.env.CLOUDFLARE_API_TOKEN;
+  const prevCloudflareAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const prevOpenRouterKey = process.env.OPENROUTER_API_KEY;
+  process.env.GROQ_API_KEY = 'gsk_test_dummy_key_for_unit_test';
+  process.env.CLOUDFLARE_API_TOKEN = 'cf_test_dummy_token';
+  process.env.CLOUDFLARE_ACCOUNT_ID = 'cf-test-account';
+  process.env.OPENROUTER_API_KEY = 'or_test_dummy_key_for_unit_test';
+
+  try {
+    const failingGeminiClient = {
+      models: {
+        generateContent: async () => {
+          const err = new Error('RESOURCE_EXHAUSTED: GenerateRequestsPerDayPerProjectPerModel-FreeTier');
+          (err as Error & { status?: number }).status = 429;
+          throw err;
+        },
+      },
+    } as unknown as GoogleGenAI;
+
+    const groqRateLimited: typeof fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'Rate limit reached' } }), { status: 429 });
+
+    const cloudflareRateLimited: typeof fetch = async () =>
+      new Response(JSON.stringify({ success: false, errors: [{ message: 'Rate limit exceeded' }] }), { status: 429 });
+
+    const openrouterOk: typeof fetch = async (_url, init) => {
+      const request = JSON.parse(String(init?.body ?? '{}')) as {
+        model?: string;
+        messages?: Array<{ role: string; content: string }>;
+      };
+      const contract = request.messages?.[0]?.content ?? '';
+      const output = contract.includes('"homeAttackEvaluation"')
+        ? {
+            homeAttackEvaluation: 'هجوم أرسنال قوي على أرضه.',
+            homeDefenseEvaluation: 'دفاع أرسنال متماسك.',
+            awayAttackEvaluation: 'هجوم إيفرتون محدود خارج الديار.',
+            awayDefenseEvaluation: 'دفاع إيفرتون يستقبل فرصاً.',
+            formAndOpponentQualityAnalysis: 'فارق واضح في آخر 5 مباريات.',
+            scoringAndConcedingPatterns: 'إيقاع أهداف منتظم للمضيف.',
+            absenceImpactAssessment: 'لا توجد غيابات مؤثرة.',
+            misleadingResultsAndGaps: 'البيانات متوفرة.',
+            strongerAttackComparisonAr: 'أرسنال أقوى هجومياً.',
+            strongerDefenseComparisonAr: 'أرسنال أقوى دفاعياً.',
+            venuePerformanceComparisonAr: 'أفضلية واضحة للمضيف على ملعبه.',
+            opponentStrengthComparisonAr: 'أرسنال واجه خصوماً أصعب.',
+            moreLikelyWinnerComparisonAr: 'أرسنال أقرب للفوز.',
+            expectedGoalsOutlookAr: 'قرابة 1.85 مقابل 0.90.',
+            estimatedLambdaHome: 1.85,
+            estimatedLambdaAway: 0.9,
+            dataConfidenceScore: 84,
+            dataConfidenceLabel: 'عالية',
+            sufficientData: true,
+          }
+        : {
+            selectedMarket: 'home_win',
+            shortExplanationAr: 'فوز أرسنال هو الخيار الأقوى وفق البيانات وبواسون.',
+            detailedReasoningAr: 'المضيف يتفوق هجومياً ودفاعياً.',
+            noBetReasonAr: '',
+            homeOrAwayWinNoteAr: 'فوز أرسنال مدعوم باحتمال مرتفع.',
+            over25NoteAr: 'خيار ثانوي.',
+            bttsYesNoteAr: 'متوسط.',
+          };
+      return new Response(
+        JSON.stringify({
+          model: request.model || 'openrouter/free',
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(output) } }],
+        }),
+        { status: 200 }
+      );
+    };
+
+    const report = await analyzeMatchWithGeminiAI(makeMatchInput('99003'), {
+      clientOverride: failingGeminiClient,
+      groqFetchOverride: groqRateLimited,
+      cloudflareFetchOverride: cloudflareRateLimited,
+      openrouterFetchOverride: openrouterOk,
+    });
+
+    assert.equal(report.provider, 'openrouter');
+    assert.ok(report.modelName);
+    assert.match(report.fallbackReason ?? '', /OpenRouter Free/);
+    const usage = getGeminiUsageSnapshot();
+    assert.ok((usage.groqTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.cloudflareTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.openrouterTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.openrouterSuccessfulCalls ?? 0) >= 1);
+  } finally {
+    resetAiRuntimeStateForTesting();
+    if (prevGroqKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = prevGroqKey;
+    if (prevCloudflareToken === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+    else process.env.CLOUDFLARE_API_TOKEN = prevCloudflareToken;
+    if (prevCloudflareAccount === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    else process.env.CLOUDFLARE_ACCOUNT_ID = prevCloudflareAccount;
+    if (prevOpenRouterKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = prevOpenRouterKey;
   }
 });
