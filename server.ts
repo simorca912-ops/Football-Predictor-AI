@@ -22,8 +22,8 @@ import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import { getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
 import { loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
-import { loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
-import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection } from './server/supabaseStore.ts';
+import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -109,20 +109,36 @@ async function readPreparedDailyHomeReport(date: string) {
   return null;
 }
 
+async function cleanupDailyStorage(currentDate: string): Promise<void> {
+  // Keep only today's local analysis cache and today's cloud rows.
+  clearExpiredMatchAnalyses();
+  if (!getSupabaseStorageStatus().configured) return;
+  try {
+    await deleteExpiredSupabaseDailyData(currentDate);
+    console.info('[Daily Storage Cleanup] Removed previous-day Supabase data', { currentDate });
+  } catch (error) {
+    console.error('[Daily Storage Cleanup] Supabase cleanup failed; previous data was not confirmed deleted:', error);
+  }
+}
+
 function startDailyHomeBackgroundScheduler() {
   let observedDate = getMoroccoDateKey();
-  void precomputeDailyHomeReport(observedDate).catch((error) => {
-    console.error('[Daily Home Precompute] Startup preparation failed:', error);
-  });
+  void cleanupDailyStorage(observedDate)
+    .then(() => precomputeDailyHomeReport(observedDate))
+    .catch((error) => {
+      console.error('[Daily Home Precompute] Startup preparation failed:', error);
+    });
 
   const dailyRolloverTimer = setInterval(() => {
     const currentDate = getMoroccoDateKey();
     if (currentDate !== observedDate) {
       observedDate = currentDate;
       lastDailyHomePrecomputeStartedAt = 0;
-      void precomputeDailyHomeReport(currentDate).catch((error) => {
-        console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
-      });
+      void cleanupDailyStorage(currentDate)
+        .then(() => precomputeDailyHomeReport(currentDate))
+        .catch((error) => {
+          console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
+        });
       return;
     }
 
