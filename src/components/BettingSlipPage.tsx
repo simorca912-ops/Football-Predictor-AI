@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpLeft,
@@ -34,6 +34,31 @@ export function BettingSlipPage({
   const [activeSlip, setActiveSlip] = useState<1 | 2>(1);
   const activeSelections = activeSlip === 1 ? (report?.selections ?? []) : (report?.selections2 ?? []);
   const activeCount = activeSlip === 1 ? (report?.selectedCount ?? 0) : (report?.selectedCount2 ?? 0);
+
+  useEffect(() => {
+    let active = true;
+    setReport(null);
+    setError(null);
+
+    const params = new URLSearchParams({ date: slipDate });
+    void safeFetchJson<{ report: BettingSlipReport | null }>(
+      `/api/betting-slip/saved?${params.toString()}`,
+      undefined,
+      'تعذر استرجاع ورقة الرهانات المحفوظة'
+    )
+      .then((result) => {
+        if (active) setReport(result.report);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'تعذر استرجاع الورقة المحفوظة');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [slipDate]);
 
   const handleGenerateSlip = async (refresh = false) => {
     setLoading(true);
