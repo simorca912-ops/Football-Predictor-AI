@@ -627,6 +627,30 @@ export async function verifyTeamAvailabilityAndLineups(
           }
         }
 
+        // Rank this team's attackers by verified season output so leading scorers
+        // are treated as key players even when their minutes sample is still small.
+        const goalScorerRanks = new Map<number, number>();
+        [...teamElements]
+          .filter((player) => player.goals_scored > 0)
+          .sort((a, b) =>
+            b.goals_scored - a.goals_scored ||
+            ((Number.parseFloat(b.expected_goals || '0') || 0) -
+              (Number.parseFloat(a.expected_goals || '0') || 0))
+          )
+          .forEach((player, index) => goalScorerRanks.set(player.id, index + 1));
+
+        const attackingContributionRanks = new Map<number, number>();
+        [...teamElements]
+          .filter((player) => player.goals_scored + player.assists > 0)
+          .sort((a, b) =>
+            (b.goals_scored + b.assists) - (a.goals_scored + a.assists) ||
+            ((Number.parseFloat(b.expected_goals || '0') || 0) +
+              (Number.parseFloat(b.expected_assists || '0') || 0)) -
+            ((Number.parseFloat(a.expected_goals || '0') || 0) +
+              (Number.parseFloat(a.expected_assists || '0') || 0))
+          )
+          .forEach((player, index) => attackingContributionRanks.set(player.id, index + 1));
+
         let trackedCount = 0;
         for (const el of teamElements) {
           const fullName = `${el.first_name} ${el.second_name}`.trim();
@@ -658,11 +682,25 @@ export async function verifyTeamAvailabilityAndLineups(
           const recentApp =
             findRecentAppearance(fullName, recentAppearanceMap) ??
             findRecentAppearance(el.web_name, recentAppearanceMap);
+          const goalScorerRank = goalScorerRanks.get(el.id) ?? null;
+          const contributionRank = attackingContributionRanks.get(el.id) ?? null;
+          const isTopScorer = goalScorerRank !== null && goalScorerRank <= 3;
+          const isTopAttackingContributor = contributionRank !== null && contributionRank <= 3;
           const isKey =
+            isTopScorer ||
+            isTopAttackingContributor ||
             el.minutes >= 360 ||
             el.starts >= 4 ||
             (recentApp !== null && recentApp.starts >= 3);
           const impParts: string[] = [];
+          if (goalScorerRank === 1) {
+            impParts.push(`هداف الفريق الأول: ${el.goals_scored} أهداف`);
+          } else if (isTopScorer) {
+            impParts.push(`ضمن أفضل 3 هدافين بالفريق: ${el.goals_scored} أهداف (الترتيب ${goalScorerRank})`);
+          }
+          if (isTopAttackingContributor) {
+            impParts.push(`ضمن أفضل 3 مساهمين هجومياً: ${el.goals_scored} أهداف + ${el.assists} تمريرات حاسمة`);
+          }
           if (el.minutes > 0) {
             impParts.push(`${el.starts} مشاركة أساسية · ${el.minutes} دقيقة`);
           }
