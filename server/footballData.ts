@@ -4257,36 +4257,7 @@ export async function generateDailyTop4Report(
     const selectedEventIds = new Set(firstPassReport.selectedMatches.map((match) => match.eventId));
     const selectedInputs = evaluatedMatches.filter(({ match }) => selectedEventIds.has(match.eventId));
 
-    // Second pass: call AI providers only for the selected 15, one match at a time.
-    // Each match uses the configured Gemini -> Groq -> cloudflare fallback chain.
-    for (const item of selectedInputs) {
-      try {
-        const aiPrediction = await analyzeMatchPrediction(
-          item.match.competitionSlug,
-          item.match.homeTeamId,
-          item.match.awayTeamId,
-          {
-            skipBacktestSave: true,
-            knownUpcomingMatchId: item.match.eventId,
-            knownUpcomingMatchDate: item.match.date,
-          }
-        );
-        item.prediction = aiPrediction;
-        console.info('[Daily Home Precompute] AI pass complete', {
-          date: cleanDate,
-          eventId: item.match.eventId,
-          aiProvider: aiPrediction.aiAnalysis?.provider ?? 'poisson',
-          aiAvailable: Boolean(aiPrediction.aiAnalysis),
-        });
-      } catch (err) {
-        console.warn('[Daily Home Precompute] AI pass failed; retaining verified Poisson result', {
-          eventId: item.match.eventId,
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
-    // Final ranking is recalculated from the saved AI-adjusted / Poisson fallback predictions.
+    // Keep the daily pass Poisson/statistics-only. Full AI analysis runs only after a user opens a selected match.
     const report = buildDailyTop4Report(reportInput);
 
     dailyTop4Cache.set(cleanDate, {
@@ -4311,7 +4282,8 @@ const bettingSlipInFlight = new Map<string, Promise<BettingSlipReport>>();
 
 export async function generateBettingSlipReport(
   dateInput?: string,
-  bypassCache = false
+  bypassCache = false,
+  deferAiAnalysis = false
 ): Promise<BettingSlipReport> {
   const cleanDate =
     dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
@@ -4399,15 +4371,7 @@ export async function generateBettingSlipReport(
     );
     await Promise.all(rawWorkers);
 
-    // Persist every successful daily-slip match analysis in the shared Morocco-day cache.
-    // This lets the regular match-analysis page reuse the exact same full prediction
-    // instead of collecting the same data and running the analysis again.
-    if (cleanDate === getMoroccoDateKey()) {
-      for (const { match, prediction } of rawCollectedMatches) {
-        saveMatchAnalysis(cleanDate, `prediction:event:${match.eventId}`, prediction);
-      }
-    }
-
+    // Shortlist generation never populates the full-analysis cache; match analysis is on demand.
     // Pre-screen and rank eligible matches before analyzing each selected match independently.
     const candidatePool: Array<{
       item: BettingSlipEvaluatedInput;
@@ -4467,7 +4431,7 @@ export async function generateBettingSlipReport(
       ...candidatePool.map((c) => c.item),
     ];
     let requireAiForSlip = false;
-    let aiStatus: HtFtAiStatus = { available: true, provider: 'gemini', errorMessage: null };
+    let aiStatus: HtFtAiStatus = { available: true, provider: deferAiAnalysis ? 'poisson' : 'gemini', errorMessage: null };
     let geminiUsage: BettingSlipReport['geminiUsage'] = {
       totalCandidateMatches: 0,
       cacheHitsCount: 0,
@@ -4480,11 +4444,11 @@ export async function generateBettingSlipReport(
       fallbackOccurred: false,
       fallbackReason: null,
       callOutcome: 'not_needed',
-      callMessage: 'لا توجد مباريات مرشحة مؤهلة لإرسالها إلى محرك التحليل الذكي.',
+      callMessage: deferAiAnalysis ? 'تم الفرز الإحصائي فقط؛ التحليل الذكي الكامل يبدأ عند فتح المباراة.' : 'لا توجد مباريات مرشحة مؤهلة لإرسالها إلى محرك التحليل الذكي.',
       sessionStats: getGeminiUsageSnapshot(),
     };
 
-    if (candidatePool.length > 0) {
+    if (candidatePool.length > 0 && !deferAiAnalysis) {
       const AI_CANDIDATE_LIMIT = 6;
       const aiTargets = candidatePool.slice(0, AI_CANDIDATE_LIMIT).map((c) => c.item);
       const overflowPool = candidatePool.slice(AI_CANDIDATE_LIMIT).map((c) => c.item);
@@ -4597,20 +4561,7 @@ export async function generateBettingSlipReport(
     report.aiStatus = aiStatus;
     report.geminiUsage = geminiUsage;
 
-    // The first pass stores raw Poisson analyses for reuse. Overwrite the selected
-    // fixtures with their final post-AI (or explicit Poisson fallback) predictions,
-    // so opening any match from either six-pick slip never reruns its analysis.
-    if (cleanDate === getMoroccoDateKey()) {
-      const selectedEventIds = new Set(
-        [...report.selections, ...report.selections2].map((selection) => selection.eventId)
-      );
-      for (const { match, prediction } of evaluatedMatches) {
-        if (selectedEventIds.has(match.eventId)) {
-          saveMatchAnalysis(cleanDate, `prediction:event:${match.eventId}`, prediction);
-        }
-      }
-    }
-
+    // Do not cache shortlist Poisson snapshots as full predictions. Opening a selected match performs fresh analysis.
     bettingSlipCache.set(cleanDate, {
       expiresAt: Date.now() + CACHE_TTL_MS,
       report,
