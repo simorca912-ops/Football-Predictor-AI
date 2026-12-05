@@ -61,6 +61,35 @@ async function saveSlip(report: Awaited<ReturnType<typeof generateBettingSlipRep
   await saveCloudAndLocal('betting_slips', report.date, report, () => saveBettingSlipReport(report));
 }
 
+let activeDailySlipPrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateBettingSlipReport>>> } | null = null;
+let lastDailySlipPrecomputeStartedAt = 0;
+
+async function precomputeDailyBettingSlip(date: string) {
+  const stored = await loadSlip(date);
+  if (stored && ((stored.selections?.length ?? 0) > 0 || (stored.selections2?.length ?? 0) > 0)) return stored;
+  if (activeDailySlipPrecompute?.date === date) return activeDailySlipPrecompute.promise;
+
+  lastDailySlipPrecomputeStartedAt = Date.now();
+  const promise = (async () => {
+    console.info('[Daily Betting Slip Precompute] Starting background preparation', { date });
+    const report = await generateBettingSlipReport(date, true);
+    await saveSlip(report);
+    console.info('[Daily Betting Slip Precompute] Saved prepared daily slips', {
+      date,
+      firstSlipCount: report.selectedCount,
+      secondSlipCount: report.selectedCount2,
+    });
+    return report;
+  })();
+
+  activeDailySlipPrecompute = { date, promise };
+  try {
+    return await promise;
+  } finally {
+    if (activeDailySlipPrecompute?.promise === promise) activeDailySlipPrecompute = null;
+  }
+}
+
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
 
@@ -125,9 +154,12 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
 function startDailyHomeBackgroundScheduler() {
   let observedDate = getMoroccoDateKey();
   void cleanupDailyStorage(observedDate)
-    .then(() => precomputeDailyHomeReport(observedDate))
+    .then(() => Promise.all([
+      precomputeDailyHomeReport(observedDate),
+      precomputeDailyBettingSlip(observedDate),
+    ]))
     .catch((error) => {
-      console.error('[Daily Home Precompute] Startup preparation failed:', error);
+      console.error('[Daily Precompute] Startup preparation failed:', error);
     });
 
   const dailyRolloverTimer = setInterval(() => {
@@ -136,14 +168,26 @@ function startDailyHomeBackgroundScheduler() {
       observedDate = currentDate;
       lastDailyHomePrecomputeStartedAt = 0;
       void cleanupDailyStorage(currentDate)
-        .then(() => precomputeDailyHomeReport(currentDate))
+        .then(() => Promise.all([
+          precomputeDailyHomeReport(currentDate),
+          precomputeDailyBettingSlip(currentDate),
+        ]))
         .catch((error) => {
-          console.error('[Daily Home Precompute] Daily rollover preparation failed:', error);
+          console.error('[Daily Precompute] Daily rollover preparation failed:', error);
         });
       return;
     }
 
     // Retry transient upstream failures in the background, never because a user opened the page.
+    if (
+      !activeDailySlipPrecompute &&
+      Date.now() - lastDailySlipPrecomputeStartedAt >= 10 * 60 * 1000
+    ) {
+      void precomputeDailyBettingSlip(currentDate).catch((error) => {
+        console.error('[Daily Betting Slip Precompute] Scheduled retry failed:', error);
+      });
+    }
+
     if (
       !activeDailyHomePrecompute &&
       Date.now() - lastDailyHomePrecomputeStartedAt >= 10 * 60 * 1000
