@@ -418,6 +418,8 @@ export interface TeamDetailedAnalysis {
   avgPossession: number | null;
   attackStrength: number;
   defenseStrength: number;
+  rawAttackStrength?: number;
+  rawDefenseStrength?: number;
   opponentQualityScore: number | null;
   opponentQualityLabel: string;
   recentFormSequence: ('W' | 'D' | 'L')[];
