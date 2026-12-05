@@ -20,7 +20,7 @@ import {
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
-import { getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
+import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
@@ -42,25 +42,29 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
   if (getSupabaseStorageStatus().configured) await writeSupabaseValue(bucket, key, value);
 }
 
+const MATCH_ANALYSIS_CACHE_VERSION = 2;
+const BETTING_SLIP_CACHE_VERSION = 2;
+
 async function loadDailyHome(date: string) {
-  return loadCloudFirst('daily_home', date, () => loadDailyHomeReport(date));
+  return loadCloudFirst('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${date}`, () => loadDailyHomeReport(date));
 }
 async function saveDailyHome(report: Awaited<ReturnType<typeof generateDailyTop4Report>>) {
-  await saveCloudAndLocal('daily_home', report.date, report, () => saveDailyHomeReport(report));
+  await saveCloudAndLocal('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${report.date}`, report, () => saveDailyHomeReport(report));
 }
 async function loadAnalysis(date: string, matchKey: string): Promise<unknown | null> {
-  return loadCloudFirst('match_analysis', `${date}:${matchKey}`, () => loadMatchAnalysis(date, matchKey));
+  const versionedKey = `v${MATCH_ANALYSIS_CACHE_VERSION}:${date}:${matchKey}`;
+  return loadCloudFirst('match_analysis', versionedKey, () => loadMatchAnalysis(date, `v${MATCH_ANALYSIS_CACHE_VERSION}:${matchKey}`));
 }
 async function saveAnalysis(date: string, matchKey: string, analysis: unknown): Promise<void> {
-  await saveCloudAndLocal('match_analysis', `${date}:${matchKey}`, analysis, () => saveMatchAnalysis(date, matchKey, analysis));
+  const versionedKey = `v${MATCH_ANALYSIS_CACHE_VERSION}:${date}:${matchKey}`;
+  await saveCloudAndLocal('match_analysis', versionedKey, analysis, () => saveMatchAnalysis(date, `v${MATCH_ANALYSIS_CACHE_VERSION}:${matchKey}`, analysis));
 }
 async function loadSlip(date: string) {
-  return loadCloudFirst('betting_slips', date, () => loadBettingSlipReport(date));
+  return loadCloudFirst('betting_slips', `v${BETTING_SLIP_CACHE_VERSION}:${date}`, () => loadBettingSlipReport(date));
 }
 async function saveSlip(report: Awaited<ReturnType<typeof generateBettingSlipReport>>) {
-  await saveCloudAndLocal('betting_slips', report.date, report, () => saveBettingSlipReport(report));
+  await saveCloudAndLocal('betting_slips', `v${BETTING_SLIP_CACHE_VERSION}:${report.date}`, report, () => saveBettingSlipReport(report));
 }
-
 let activeDailySlipPrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateBettingSlipReport>>> } | null = null;
 let lastDailySlipPrecomputeStartedAt = 0;
 
