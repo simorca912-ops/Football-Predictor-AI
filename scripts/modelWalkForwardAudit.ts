@@ -2,7 +2,7 @@ import {
   getBacktestReport,
   runHistoricalWalkForwardBacktest,
 } from '../server/footballData.ts';
-import { applyLeagueRankAdjustment, calculatePoissonPrediction, shrinkTeamStrength } from '../src/shared/poisson.ts';
+import { calculateShrunkPoissonPrediction } from '../src/shared/poisson.ts';
 
 
 const shrinkagePriors = [0, 2, 4, 6, 8, 12, 16, 24];
@@ -12,28 +12,20 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
     const snapshot = record.strengthSnapshot;
     const actual = record.actualResult;
     if (!snapshot || !actual) return null;
-    const homeRankAdjusted = applyLeagueRankAdjustment({
-      attackStrength: shrinkTeamStrength(snapshot.homeAttackStrength, snapshot.homeSampleMatches, priorMatches),
-      defenseStrength: shrinkTeamStrength(snapshot.homeDefenseStrength, snapshot.homeSampleMatches, priorMatches),
-      teamRank: snapshot.homeRank,
-      opponentRank: snapshot.awayRank,
+    const { poisson } = calculateShrunkPoissonPrediction({
+      homeAttackStrength: snapshot.homeAttackStrength,
+      homeDefenseStrength: snapshot.homeDefenseStrength,
+      awayAttackStrength: snapshot.awayAttackStrength,
+      awayDefenseStrength: snapshot.awayDefenseStrength,
+      homeSampleMatches: snapshot.homeSampleMatches,
+      awaySampleMatches: snapshot.awaySampleMatches,
+      homeRank: snapshot.homeRank,
+      awayRank: snapshot.awayRank,
       leagueSize: snapshot.leagueSize,
-    });
-    const awayRankAdjusted = applyLeagueRankAdjustment({
-      attackStrength: shrinkTeamStrength(snapshot.awayAttackStrength, snapshot.awaySampleMatches, priorMatches),
-      defenseStrength: shrinkTeamStrength(snapshot.awayDefenseStrength, snapshot.awaySampleMatches, priorMatches),
-      teamRank: snapshot.awayRank,
-      opponentRank: snapshot.homeRank,
-      leagueSize: snapshot.leagueSize,
-    });
-    const poisson = calculatePoissonPrediction({
-      homeAttackStrength: homeRankAdjusted.attackStrength,
-      homeDefenseStrength: homeRankAdjusted.defenseStrength,
-      awayAttackStrength: awayRankAdjusted.attackStrength,
-      awayDefenseStrength: awayRankAdjusted.defenseStrength,
       leagueAvgHomeGoals: snapshot.leagueAvgHomeGoals,
       leagueAvgAwayGoals: snapshot.leagueAvgAwayGoals,
       usedLeagueBaselineFallback: snapshot.usedLeagueBaselineFallback,
+      priorMatches,
     });
     const yHome = actual.outcome === '1' ? 1 : 0;
     const yDraw = actual.outcome === 'X' ? 1 : 0;
