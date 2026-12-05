@@ -212,3 +212,87 @@ test('Over 2.5 probability uses the combined Poisson goal rate and stays bounded
   assert.equal(poissonOver25ProbabilityPct(0, 0), 0);
   assert.throws(() => poissonOver25ProbabilityPct(-1, 1));
 });
+
+
+function makeXgStrengthMatch(index: number, xG: number | null, xGA: number | null) {
+  return {
+    id: `xg-${index}`,
+    date: `2026-11-${String(index + 1).padStart(2, '0')}`,
+    isHome: index % 2 === 0,
+    opponentId: `opponent-${index}`,
+    opponentNameEn: `Opponent ${index}`,
+    opponentNameAr: `خصم ${index}`,
+    opponentLogo: null,
+    opponentRank: null,
+    opponentPPG: null,
+    goalsFor: 1,
+    goalsAgainst: 1,
+    result: 'D' as const,
+    xG,
+    xGA,
+    shots: null,
+    shotsOnTarget: null,
+    possession: null,
+    redCards: null,
+  };
+}
+
+test('reliable paired recent xG and xGA gently adjust expected-goal strengths', () => {
+  const base = {
+    venueMatchesLast5: [],
+    seasonVenueSplit: null,
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.5,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const goalsOnly = computeTeamStrengths({
+    ...base,
+    last5Matches: Array.from({ length: 5 }, (_, i) => makeXgStrengthMatch(i, null, null)),
+  });
+  const reliableXg = computeTeamStrengths({
+    ...base,
+    last5Matches: [
+      makeXgStrengthMatch(0, 2.0, 0.5),
+      makeXgStrengthMatch(1, 2.0, 0.5),
+      makeXgStrengthMatch(2, 2.0, 0.5),
+      makeXgStrengthMatch(3, null, null),
+      makeXgStrengthMatch(4, null, null),
+    ],
+  });
+
+  assert.ok(reliableXg.rawAttackStrength > goalsOnly.rawAttackStrength);
+  assert.ok(reliableXg.rawDefenseStrength < goalsOnly.rawDefenseStrength);
+  // The xG signal is deliberately capped at a 25% blend, not allowed to dominate goals.
+  assert.ok(reliableXg.rawAttackStrength < 1.0);
+});
+
+test('recent xG is ignored when fewer than three paired xG/xGA matches are available', () => {
+  const base = {
+    venueMatchesLast5: [],
+    seasonVenueSplit: null,
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.5,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const goalsOnly = computeTeamStrengths({
+    ...base,
+    last5Matches: Array.from({ length: 5 }, (_, i) => makeXgStrengthMatch(i, null, null)),
+  });
+  const sparseXg = computeTeamStrengths({
+    ...base,
+    last5Matches: [
+      makeXgStrengthMatch(0, 2.0, 0.5),
+      makeXgStrengthMatch(1, 2.0, 0.5),
+      makeXgStrengthMatch(2, null, null),
+      makeXgStrengthMatch(3, null, null),
+      makeXgStrengthMatch(4, null, null),
+    ],
+  });
+
+  assert.equal(sparseXg.rawAttackStrength, goalsOnly.rawAttackStrength);
+  assert.equal(sparseXg.rawDefenseStrength, goalsOnly.rawDefenseStrength);
+});

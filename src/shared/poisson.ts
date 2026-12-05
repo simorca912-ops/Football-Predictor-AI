@@ -458,6 +458,10 @@ export function computeTeamStrengths(input: StrengthInput): {
   let weightSum = 0;
   let weightedGF = 0;
   let weightedGA = 0;
+  let weightedXG = 0;
+  let weightedXGA = 0;
+  let xgWeightSum = 0;
+  let xgMatchesUsed = 0;
   let oppPpgSum = 0;
   let oppPpgCount = 0;
   let weightedFormPoints = 0;
@@ -481,6 +485,15 @@ export function computeTeamStrengths(input: StrengthInput): {
 
     weightedGF += m.goalsFor * recencyW * oppFactorAttack;
     weightedGA += m.goalsAgainst * recencyW * oppFactorDefense;
+    if (
+      m.xG !== null && Number.isFinite(m.xG) && m.xG >= 0 &&
+      m.xGA !== null && Number.isFinite(m.xGA) && m.xGA >= 0
+    ) {
+      weightedXG += m.xG * recencyW * oppFactorAttack;
+      weightedXGA += m.xGA * recencyW * oppFactorDefense;
+      xgWeightSum += recencyW;
+      xgMatchesUsed += 1;
+    }
     weightedFormPoints += (m.result === 'W' ? 3 : m.result === 'D' ? 1 : 0) * recencyW;
     formWeightSum += recencyW;
     weightSum += recencyW;
@@ -535,11 +548,21 @@ export function computeTeamStrengths(input: StrengthInput): {
     ? 0.40 * recentAvgGA + 0.30 * venueAvgGA + 0.30 * seasonOverallSplit!.avgGoalsAgainst!
     : 0.55 * recentAvgGA + 0.45 * venueAvgGA;
 
+  // xG is a secondary signal for exact-goal expectations, not a replacement for
+  // actual scoring. Require at least 3 paired xG/xGA matches in the recent sample;
+  // otherwise retain the established goals-only calculation without imputing data.
+  const hasReliableRecentXg = xgMatchesUsed >= 3 && xgWeightSum > 0;
+  const xgBlendWeight = hasReliableRecentXg ? 0.25 : 0;
+  const recentXG = hasReliableRecentXg ? weightedXG / xgWeightSum : blendedGF;
+  const recentXGA = hasReliableRecentXg ? weightedXGA / xgWeightSum : blendedGA;
+  const expectedGoalsFor = (1 - xgBlendWeight) * blendedGF + xgBlendWeight * recentXG;
+  const expectedGoalsAgainst = (1 - xgBlendWeight) * blendedGA + xgBlendWeight * recentXGA;
+
   const baseScored = Math.max(0.6, leagueAvgScoredForVenue);
   const baseConceded = Math.max(0.6, leagueAvgConcededForVenue);
 
-  const rawAttack = (blendedGF / baseScored) * congestionPenaltyFactor;
-  const rawDefense = (blendedGA / baseConceded) / Math.max(0.9, congestionPenaltyFactor);
+  const rawAttack = (expectedGoalsFor / baseScored) * congestionPenaltyFactor;
+  const rawDefense = (expectedGoalsAgainst / baseConceded) / Math.max(0.9, congestionPenaltyFactor);
 
   const baseAttackStrength = 0.85 * rawAttack + 0.15;
   const baseDefenseStrength = 0.85 * rawDefense + 0.15;
