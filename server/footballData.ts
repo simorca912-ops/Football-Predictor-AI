@@ -3855,8 +3855,6 @@ export async function runHistoricalWalkForwardBacktest(
       avgPossession: null,
       attackStrength: str.attackStrength,
       defenseStrength: str.defenseStrength,
-      rawAttackStrength: str.rawAttackStrength,
-      rawDefenseStrength: str.rawDefenseStrength,
       opponentQualityScore: str.opponentQualityScore,
       opponentQualityLabel: str.opponentQualityLabel,
       recentFormSequence: mList.map((m) => m.result),
