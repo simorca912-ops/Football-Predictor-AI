@@ -78,7 +78,7 @@ async function precomputeDailyBettingSlip(date: string) {
   lastDailySlipPrecomputeStartedAt = Date.now();
   const promise = (async () => {
     console.info('[Daily Betting Slip Precompute] Starting background preparation', { date });
-    const report = await generateBettingSlipReport(date, true);
+    const report = await generateBettingSlipReport(date, true, true);
     await saveSlip(report);
     console.info('[Daily Betting Slip Precompute] Saved prepared daily slips', {
       date,
@@ -115,13 +115,7 @@ async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
     console.info('[Daily Home Precompute] Starting background preparation', { date });
     const report = await generateDailyTop4Report(date, true);
 
-    // Persist every prepared homepage prediction under the same key used by /api/predict.
-    // Opening a selected match later in the day therefore reuses its saved analysis.
-    for (const match of report.selectedMatches) {
-      if (!match.eventId || !match.preparedPrediction) continue;
-      await saveAnalysis(date, `prediction:event:${match.eventId}`, match.preparedPrediction);
-    }
-
+    // Store only the shortlist. Full match analysis is generated when the user opens a fixture.
     await saveDailyHome(report);
     console.info('[Daily Home Precompute] Saved prepared daily report', {
       date,
@@ -452,12 +446,7 @@ async function startServer() {
           expectedTotalGoals,
         }));
 
-        // Save the underlying verified Poisson analyses for reuse when a user opens a match.
-        for (const item of selected) {
-          await saveAnalysis(date, `prediction:event:${item.match.eventId}`, item.prediction);
-          job.progress += 1;
-        }
-
+        // Persist only the five-match shortlist. Opening a fixture runs its full analysis on demand.
         const report = { date, thresholdPct: 80, totalMatches: candidates.length, rankedMatches };
         await saveAnalysis(date, storeKey, report);
         over25TopFiveJobs.set(date, { status: 'ready', progress: job.progress, total: job.progress });
@@ -729,7 +718,7 @@ async function startServer() {
         }
       }
 
-      const report = await generateBettingSlipReport(requestedDate, bypassCache);
+      const report = await generateBettingSlipReport(requestedDate, bypassCache, true);
       await saveSlip(report);
       res.setHeader('X-Betting-Slip-Cache', bypassCache ? 'refreshed' : 'generated');
       res.json(report);
