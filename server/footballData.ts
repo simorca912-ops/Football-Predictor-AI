@@ -3692,7 +3692,7 @@ export async function runHistoricalWalkForwardBacktest(
       homeId,
       strictCutoffMs,
       historicalContext.opponentPpgByTeamId,
-      1000
+      20
     );
     const awayPriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(awayId) ?? [],
