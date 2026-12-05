@@ -277,7 +277,7 @@ export function BettingSlipPage({
               </span>
             </div>
 
-            {report.aiStatus && report.aiStatus.available && (report.aiStatus.provider === 'groq' || report.aiStatus.provider === 'cloudflare') && (
+            {report.aiStatus && report.aiStatus.available && (report.aiStatus.provider === 'groq' || report.aiStatus.provider === 'cloudflare' || report.aiStatus.provider === 'openrouter') && (
               <div
                 role="status"
                 className="bg-sky-950/25 border border-sky-700/50 rounded-xl px-3.5 py-2.5 text-xs text-sky-200 flex items-start gap-2"
@@ -285,7 +285,7 @@ export function BettingSlipPage({
                 <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'cloudflare' ? 'Cloudflare Workers AI' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
+                    تم التحويل تلقائياً إلى محرك {report.aiStatus.provider === 'openrouter' ? 'OpenRouter' : report.aiStatus.provider === 'cloudflare' ? 'Cloudflare Workers AI' : 'Groq الاحتياطي'} ({report.aiStatus.modelName || 'AI'})
                   </p>
                   {report.aiStatus.fallbackReason && (
                     <p className="text-[11px] text-sky-200/80 mt-0.5">
@@ -304,7 +304,7 @@ export function BettingSlipPage({
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
-                    تحذير: تعذر التحليل عبر Gemini وGroq وCloudflare Workers AI — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
+                    تحذير: تعذر التحليل عبر Gemini وGroq وCloudflare وOpenRouter — تم توليد هذه الورقة باستخدام نموذج Poisson الرياضي فقط
                   </p>
                   {report.aiStatus.errorMessage && (
                     <p className="text-[11px] text-amber-200/80 mt-0.5">
@@ -344,7 +344,7 @@ export function BettingSlipPage({
                         : report.geminiUsage.callOutcome === 'skipped_daily_quota'
                           ? 'توقّف وقائي (حد 429 اليومي)'
                           : report.geminiUsage.callOutcome === 'failed'
-                            ? 'فشلت المحركات الثلاثة (اعتماد Poisson فقط)'
+                            ? 'فشلت المحركات الاحتياطية (اعتماد Poisson فقط)'
                             : 'لم يلزم إرسال طلب'}
                   </span>
                 </div>
@@ -382,6 +382,12 @@ export function BettingSlipPage({
                     <span className="text-slate-400 block">طلبات Cloudflare Workers AI (الورقة)</span>
                     <span className="font-num font-bold text-violet-300">
                       {report.geminiUsage.cloudflareApiCallsMade ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+                    <span className="text-slate-400 block">طلبات OpenRouter (الورقة)</span>
+                    <span className="font-num font-bold text-amber-300">
+                      {report.geminiUsage.openrouterApiCallsMade ?? 0}
                     </span>
                   </div>
                   <div className="bg-[#111827] border border-slate-800/80 rounded-lg px-2.5 py-1.5">
