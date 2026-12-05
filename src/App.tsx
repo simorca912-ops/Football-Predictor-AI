@@ -149,6 +149,8 @@ export default function App() {
         if (ctx.date) {
           params.set('matchDate', ctx.date);
         }
+        // Opening a match must refresh legacy or previously prepared analyses.
+        params.set('refresh', 'true');
 
         const data = await safeFetchJson<PredictionResponse>(
           `/api/predict?${params.toString()}`,
@@ -170,18 +172,13 @@ export default function App() {
   const openMatchContext = useCallback(
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
+      // Show the prepared snapshot immediately, then replace it with a fresh server analysis.
       setPrediction(preparedPrediction ?? null);
       setPredictError(null);
-      setPredictLoading(!preparedPrediction);
+      setPredictLoading(true);
       setSubView('match-analysis');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (preparedPrediction) {
-        // Daily homepage matches already have their full analysis from the background pass.
-        // Reuse it directly instead of spending another AI request on click.
-        setPredictLoading(false);
-      } else {
-        void runPredictionForMatch(ctx);
-      }
+      void runPredictionForMatch(ctx);
     },
     [runPredictionForMatch]
   );
