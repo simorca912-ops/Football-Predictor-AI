@@ -3337,6 +3337,7 @@ export async function analyzeMatchPrediction(
     backtestSaved,
     headToHead,
     ...(aiAnalysis ? { aiAnalysis } : {}),
+    ...(aiFinalAnalysis ? { aiFinalAnalysis } : {}),
     ...(aiStatus ? { aiStatus } : {}),
   };
 }
@@ -4749,7 +4750,6 @@ export async function analyzeMatchHtFtPrediction(
     headToHead: basePrediction.headToHead,
     htFtMatrix: finalMatrix,
     aiAnalysis,
-    aiFinalAnalysis,
     aiStatus,
     warnings,
     sourcesUsed,
