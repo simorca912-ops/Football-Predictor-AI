@@ -372,7 +372,7 @@ export default function App() {
               }}
               onBack={() => setSubView('none')}
               onSwapTeams={handleSwapMatchTeams}
-              onRunAnalysis={() => void runPredictionForMatch(selectedMatch)}
+              onRunAnalysis={() => void runPredictionForMatch(selectedMatch, true)}
               showEnglishNames={preferences.showEnglishNames}
             />
 
