@@ -149,7 +149,7 @@ export default function App() {
         if (ctx.date) {
           params.set('matchDate', ctx.date);
         }
-        // Normal opens reuse the saved analysis for this Morocco day. Only explicit swaps force a rebuild.
+        // Normal opens reuse the saved analysis for this Morocco day. Explicit refresh actions bypass it.
         if (forceRefresh) params.set('refresh', 'true');
 
         const data = await safeFetchJson<PredictionResponse>(
@@ -372,7 +372,7 @@ export default function App() {
               }}
               onBack={() => setSubView('none')}
               onSwapTeams={handleSwapMatchTeams}
-              onRunAnalysis={() => void runPredictionForMatch(selectedMatch)}
+              onRunAnalysis={() => void runPredictionForMatch(selectedMatch, true)}
               showEnglishNames={preferences.showEnglishNames}
             />
 

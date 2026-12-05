@@ -179,6 +179,19 @@ export function MatchSelectionPage({
         </div>
       )}
 
+      {!loading && !error && hasPrediction && (
+        <div className="pt-4 border-t border-slate-800/80 flex justify-center">
+          <button
+            type="button"
+            onClick={onRunAnalysis}
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-slate-700 text-emerald-300 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            <span>إعادة التحليل بالبيانات والمحرك الحالي</span>
+          </button>
+        </div>
+      )}
+
       {!loading && !error && !hasPrediction && (
         <div className="pt-4 border-t border-slate-800/80 flex justify-center">
           <button
