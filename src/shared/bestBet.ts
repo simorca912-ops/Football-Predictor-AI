@@ -1,4 +1,5 @@
 import { buildUnifiedPoissonMatrix, poissonPmf } from './poisson.ts';
+import { getPredictionGuardReason } from './predictionGuards.ts';
 import type {
   BacktestActualResult,
   BacktestBestBetEval,
@@ -967,6 +968,18 @@ export function analyzeBestBet(params: {
       `مؤشر جودة بيانات التحليل منخفض (${dataQuality.score}%) ولا يسمح باعتماد ترشيح.`
     );
   }
+  if (top) {
+    const guardReason = getPredictionGuardReason({
+      marketKey: top.marketKey,
+      probabilityPct: top.poissonProbPct,
+      drawProbabilityPct: ftProbs.drawProb,
+      modelFormAlignmentPct: top.modelFormAlignmentPct,
+      empiricalProbabilityPct: top.empiricalProbPct,
+      lambdaHome: poisson.lambdaHome,
+      lambdaAway: poisson.lambdaAway,
+    });
+    if (guardReason) noBetReasons.push(guardReason);
+  }
   if (!top) {
     noBetReasons.push('لم تتوفر أسواق كافية قابلة للتحليل الإحصائي.');
   } else {
@@ -980,15 +993,6 @@ export function analyzeBestBet(params: {
         `حساسية السوق الأعلى للاعب مؤثر غير محسوم الجاهزية مرتفعة (±${top.keyPlayerSensitivityPct}%) مما يجعل النتيجة معلّقة بقرار التشكيلة.`
       );
     }
-    if (
-      top.empiricalProbPct !== null &&
-      Math.abs(top.poissonProbPct - top.empiricalProbPct) > 16
-    ) {
-      noBetReasons.push(
-        `تعارض واضح بين احتمال نموذج بواسون (${top.poissonProbPct}%) ومعدل آخر 5 مباريات (${top.empiricalProbPct}%).`
-      );
-    }
-
     const secondDistinctFamily = candidates.find(
       (c) => getMarketFamily(c.marketKey) !== getMarketFamily(top.marketKey)
     );
