@@ -70,7 +70,7 @@ export async function writeSupabaseValue(bucket: string, key: string, value: unk
 
 /** Deletes prior-day rows from the daily app buckets, retaining only the current Morocco day. */
 export async function deleteExpiredSupabaseDailyData(currentDate: string): Promise<void> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(currentDate)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(currentDate)) {
     throw new Error('Invalid current date for Supabase daily cleanup');
   }
 
