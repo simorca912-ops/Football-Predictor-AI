@@ -97,10 +97,16 @@ async function precomputeDailyBettingSlip(date: string) {
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
 
-async function precomputeDailyHomeReport(date: string) {
-  const stored = await loadDailyHome(date);
-  if (stored) return stored;
-  if (activeDailyHomePrecompute?.date === date) return activeDailyHomePrecompute.promise;
+async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
+  if (activeDailyHomePrecompute?.date === date) {
+    if (!forceRefresh) return activeDailyHomePrecompute.promise;
+    // Wait for an in-flight preparation, then deliberately rebuild it from current providers.
+    await activeDailyHomePrecompute.promise.catch(() => null);
+  }
+  if (!forceRefresh) {
+    const stored = await loadDailyHome(date);
+    if (stored) return stored;
+  }
 
   lastDailyHomePrecomputeStartedAt = Date.now();
   const promise = (async () => {
@@ -458,6 +464,36 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'تعذر قراءة التحليل اليومي المحفوظ';
       console.error('[GET /api/daily-top4] Read failed:', { date: requestedDate, message: msg, err });
       res.status(500).json({ error: `تعذر قراءة بيانات الصفحة الرئيسية: ${msg}` });
+    }
+  });
+
+  // Explicit refresh: rebuild today's 15-match homepage report and all prepared predictions
+  // using the current analysis pipeline, then replace the persisted daily snapshot.
+  app.post('/api/daily-top4/refresh', async (req, res) => {
+    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    const requestedDate = rawDate || getMoroccoDateKey();
+    if (requestedDate !== getMoroccoDateKey()) {
+      res.status(400).json({ error: 'يمكن تحديث قائمة مباريات اليوم الحالي فقط.' });
+      return;
+    }
+
+    try {
+      const report = await precomputeDailyHomeReport(requestedDate, true);
+      res.setHeader('X-Daily-Home-Cache', 'force-refreshed');
+      res.json(report);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر إعادة فحص مباريات اليوم';
+      console.error('[POST /api/daily-top4/refresh] Failed:', {
+        date: requestedDate,
+        message: msg,
+        err,
+      });
+      res.status(500).json({ error: `فشل تحديث مباريات اليوم: ${msg}` });
     }
   });
 
