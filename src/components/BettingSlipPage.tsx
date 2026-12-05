@@ -48,16 +48,20 @@ export function BettingSlipPage({
     )
       .then(async (result) => {
         if (!active) return;
-        if (result.report) {
+        const savedHasSelections =
+          (result.report?.selections?.length ?? 0) > 0 ||
+          (result.report?.selections2?.length ?? 0) > 0;
+        if (result.report && savedHasSelections) {
           setReport(result.report);
           return;
         }
 
-        // No saved slip for this date: generate it automatically on page entry.
+        // No usable saved slip for this date: generate it automatically on page entry.
         setLoading(true);
         try {
+          const generateParams = new URLSearchParams({ date: slipDate, refresh: 'true' });
           const generated = await safeFetchJson<BettingSlipReport>(
-            `/api/betting-slip?${params.toString()}`,
+            `/api/betting-slip?${generateParams.toString()}`,
             undefined,
             'تعذر توليد ورقة الرهانات تلقائياً'
           );
