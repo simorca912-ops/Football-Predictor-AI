@@ -3756,11 +3756,28 @@ export async function runHistoricalWalkForwardBacktest(
       venue: 'away',
     });
 
+    const homeRank = historicalContext.rankByTeamId.get(homeId) ?? null;
+    const awayRank = historicalContext.rankByTeamId.get(awayId) ?? null;
+    const rankAdjustedHome = applyLeagueRankAdjustment({
+      attackStrength: homeStrength.attackStrength,
+      defenseStrength: homeStrength.defenseStrength,
+      teamRank: homeRank,
+      opponentRank: awayRank,
+      leagueSize: historicalContext.leagueSize,
+    });
+    const rankAdjustedAway = applyLeagueRankAdjustment({
+      attackStrength: awayStrength.attackStrength,
+      defenseStrength: awayStrength.defenseStrength,
+      teamRank: awayRank,
+      opponentRank: homeRank,
+      leagueSize: historicalContext.leagueSize,
+    });
+
     const baselinePoisson = calculatePoissonPrediction({
-      homeAttackStrength: homeStrength.attackStrength,
-      homeDefenseStrength: homeStrength.defenseStrength,
-      awayAttackStrength: awayStrength.attackStrength,
-      awayDefenseStrength: awayStrength.defenseStrength,
+      homeAttackStrength: rankAdjustedHome.attackStrength,
+      homeDefenseStrength: rankAdjustedHome.defenseStrength,
+      awayAttackStrength: rankAdjustedAway.attackStrength,
+      awayDefenseStrength: rankAdjustedAway.defenseStrength,
       leagueAvgHomeGoals,
       leagueAvgAwayGoals,
       usedLeagueBaselineFallback,
@@ -3779,10 +3796,10 @@ export async function runHistoricalWalkForwardBacktest(
 
     const adjustedPoisson = hasAbsAdj
       ? calculatePoissonPrediction({
-          homeAttackStrength: Number((homeStrength.attackStrength * homeRed.attackMultiplier).toFixed(3)),
-          homeDefenseStrength: Number((homeStrength.defenseStrength * homeRed.defenseMultiplier).toFixed(3)),
-          awayAttackStrength: Number((awayStrength.attackStrength * awayRed.attackMultiplier).toFixed(3)),
-          awayDefenseStrength: Number((awayStrength.defenseStrength * awayRed.defenseMultiplier).toFixed(3)),
+          homeAttackStrength: Number((rankAdjustedHome.attackStrength * homeRed.attackMultiplier).toFixed(3)),
+          homeDefenseStrength: Number((rankAdjustedHome.defenseStrength * homeRed.defenseMultiplier).toFixed(3)),
+          awayAttackStrength: Number((rankAdjustedAway.attackStrength * awayRed.attackMultiplier).toFixed(3)),
+          awayDefenseStrength: Number((rankAdjustedAway.defenseStrength * awayRed.defenseMultiplier).toFixed(3)),
           leagueAvgHomeGoals,
           leagueAvgAwayGoals,
           usedLeagueBaselineFallback,
@@ -3915,8 +3932,8 @@ export async function runHistoricalWalkForwardBacktest(
 
     const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
       leagueNameAr: league.nameAr,
-      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, homeStrength),
-      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, awayStrength),
+      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, rankAdjustedHome),
+      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, rankAdjustedAway),
       poisson: adjustedPoisson,
       baselinePoisson,
       absenceAdjustmentApplied: hasAbsAdj,
@@ -3959,6 +3976,9 @@ export async function runHistoricalWalkForwardBacktest(
         awayDefenseStrength: awayStrength.rawDefenseStrength,
         homeSampleMatches: homeSeasonOverall.played,
         awaySampleMatches: awaySeasonOverall.played,
+        homeRank,
+        awayRank,
+        leagueSize: historicalContext.leagueSize,
         leagueAvgHomeGoals,
         leagueAvgAwayGoals,
         usedLeagueBaselineFallback,
