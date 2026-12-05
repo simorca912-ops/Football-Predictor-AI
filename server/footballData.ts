@@ -3611,35 +3611,14 @@ export async function runHistoricalWalkForwardBacktest(
   if (!isValidLeagueSlug(slug)) {
     throw new Error('الدوري المختار غير صالح');
   }
-  const safeLimit = Math.max(1, Math.min(15, Math.floor(maxMatches)));
+  const safeLimit = Math.max(1, Math.min(120, Math.floor(maxMatches)));
   const league = getLeagueInfo(slug)!;
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
 
-  const [teamsData, standingsRes] = await Promise.all([
-    getLeagueTeamsAndFixtures(slug),
-    fetchJsonCached<EspnStandingsResponse>(
-      `https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`
-    ).catch(() => null),
-  ]);
-
-  let totalGoalsInLeague = 0;
-  let totalGamesInLeague = 0;
-  for (const entry of standingsRes?.data.children?.[0]?.standings?.entries ?? []) {
-    totalGoalsInLeague += getStatNum(entry.stats, 'pointsFor') ?? 0;
-    totalGamesInLeague += getStatNum(entry.stats, 'gamesPlayed') ?? 0;
-  }
-  let leagueAvgHomeGoals = 1.48;
-  let leagueAvgAwayGoals = 1.18;
-  let usedLeagueBaselineFallback = true;
-  if (totalGamesInLeague > 0 && totalGoalsInLeague > 0) {
-    const avgPerTeam = totalGoalsInLeague / totalGamesInLeague;
-    leagueAvgHomeGoals = Number((avgPerTeam * 1.11).toFixed(3));
-    leagueAvgAwayGoals = Number((avgPerTeam * 0.89).toFixed(3));
-    usedLeagueBaselineFallback = false;
-  }
+  const teamsData = await getLeagueTeamsAndFixtures(slug);
 
   const teamInfoMap = new Map(teamsData.teams.map((t) => [t.id, t]));
-  const sampleTeams = teamsData.teams.slice(0, 8);
+  const sampleTeams = teamsData.teams;
   const scheduleEntries = await Promise.all(
     sampleTeams.map(async (t) => {
       const s = await fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${t.id}/schedule`).catch(
@@ -3650,7 +3629,7 @@ export async function runHistoricalWalkForwardBacktest(
   );
 
   const teamSchedules = new Map<string, EspnScheduleEvent[]>(scheduleEntries);
-  const existingIds = new Set(loadBacktestStore().records.map((r) => r.id));
+  const existingRecords = new Map(loadBacktestStore().records.map((r) => [r.id, r]));
 
   // Collect unique completed events
   const candidateMap = new Map<string, EspnScheduleEvent>();
@@ -3673,7 +3652,8 @@ export async function runHistoricalWalkForwardBacktest(
     if (newRecords.length >= safeLimit) break;
     const eventId = String(ev.id);
     const recId = makeBacktestRecordId(slug, eventId);
-    if (existingIds.has(recId)) {
+    const existingRecord = existingRecords.get(recId);
+    if (existingRecord?.recordOrigin === 'pre_kickoff_saved') {
       skippedDuplicateCount++;
       continue;
     }
@@ -3703,33 +3683,57 @@ export async function runHistoricalWalkForwardBacktest(
     if (!Number.isFinite(kickoffMs)) continue;
     const strictCutoffMs = kickoffMs - 60 * 60 * 1000;
 
-    const homePrior5 = buildPreMatchRecordsFromSchedule(
+    const historicalContext = buildAsOfLeagueContext(
+      Array.from(candidateMap.values()),
+      strictCutoffMs
+    );
+    const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
       homeId,
-      strictCutoffMs
+      strictCutoffMs,
+      historicalContext.opponentPpgByTeamId,
+      1000
     );
-    const awayPrior5 = buildPreMatchRecordsFromSchedule(
+    const awayPriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(awayId) ?? [],
       awayId,
-      strictCutoffMs
+      strictCutoffMs,
+      historicalContext.opponentPpgByTeamId,
+      1000
     );
+    const homePrior5 = homePriorAll.slice(-5);
+    const awayPrior5 = awayPriorAll.slice(-5);
     if (homePrior5.length < 3 || awayPrior5.length < 3) continue;
+
+    const homeSeasonOverall = computeSplitStats(homePriorAll);
+    const awaySeasonOverall = computeSplitStats(awayPriorAll);
+    const homeSeasonVenue = computeSplitStats(homePriorAll.filter((m) => m.isHome));
+    const awaySeasonVenue = computeSplitStats(awayPriorAll.filter((m) => !m.isHome));
+    const {
+      leagueAvgHomeGoals,
+      leagueAvgAwayGoals,
+      usedLeagueBaselineFallback,
+    } = historicalContext;
 
     const homeStrength = computeTeamStrengths({
       last5Matches: homePrior5,
       venueMatchesLast5: homePrior5.filter((m) => m.isHome),
-      seasonVenueSplit: null,
+      seasonVenueSplit: homeSeasonVenue,
+      seasonOverallSplit: homeSeasonOverall,
       leagueAvgScoredForVenue: leagueAvgHomeGoals,
       leagueAvgConcededForVenue: leagueAvgAwayGoals,
       congestionPenaltyFactor: 1.0,
+      venue: 'home',
     });
     const awayStrength = computeTeamStrengths({
       last5Matches: awayPrior5,
       venueMatchesLast5: awayPrior5.filter((m) => !m.isHome),
-      seasonVenueSplit: null,
+      seasonVenueSplit: awaySeasonVenue,
+      seasonOverallSplit: awaySeasonOverall,
       leagueAvgScoredForVenue: leagueAvgAwayGoals,
       leagueAvgConcededForVenue: leagueAvgHomeGoals,
       congestionPenaltyFactor: 1.0,
+      venue: 'away',
     });
 
     const baselinePoisson = calculatePoissonPrediction({
