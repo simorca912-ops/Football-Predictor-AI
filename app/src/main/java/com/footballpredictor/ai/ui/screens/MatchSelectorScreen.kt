@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.footballpredictor.ai.ui.components.AppUpdateCard
 import com.footballpredictor.ai.model.TeamSummary
 import com.footballpredictor.ai.model.UpcomingFixture
 import com.footballpredictor.ai.ui.PredictorUiState
@@ -209,6 +210,8 @@ fun MatchSelectorScreen(
                 }
             }
         }
+
+        AppUpdateCard()
 
         // Upcoming Fixtures Quick Pick
         if (!state.teamsLoading && state.upcomingFixtures.isNotEmpty()) {
