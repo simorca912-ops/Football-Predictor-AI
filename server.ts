@@ -360,6 +360,21 @@ async function startServer() {
     }
   });
 
+  // Read-only retrieval for a previously generated daily betting slip.
+  // Returning to the slip page must never trigger a new analysis run.
+  app.get('/api/betting-slip/saved', (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    const requestedDate = rawDate || getMoroccoDateKey();
+    const report = loadBettingSlipReport(requestedDate);
+    res.setHeader('X-Betting-Slip-Cache', report ? 'persistent' : 'miss');
+    res.json({ report });
+  });
+
   // Generate 6-match betting slip from real matches across 3 markets (Home Win, BTTS, Over 2.5)
   app.get('/api/betting-slip', async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
