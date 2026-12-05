@@ -921,6 +921,10 @@ function summarizeTeamRawFacts(team: TeamDetailedAnalysis, venue: 'home' | 'away
     last10AwaySplit: team.last10Away ?? team.last5Away,
     seasonHomeSplit: team.seasonHome,
     seasonAwaySplit: team.seasonAway,
+    seasonOverall: team.seasonOverall,
+    seasonGoalScoringAndConcedingNote: team.seasonOverall
+      ? `خلال الموسم: لعب ${team.seasonOverall.played} مباراة، سجل ${team.seasonOverall.goalsFor} هدفاً (معدل ${team.seasonOverall.avgGoalsFor} لكل مباراة)، واستقبل ${team.seasonOverall.goalsAgainst} هدفاً (معدل ${team.seasonOverall.avgGoalsAgainst} لكل مباراة).`
+      : 'إجمالي أهداف الموسم غير متوفر من المصدر، لا تخمّن الأرقام.',
     avgXG: team.avgXG,
     avgXGA: team.avgXGA,
     avgShots: team.avgShots,

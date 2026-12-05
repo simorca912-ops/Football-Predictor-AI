@@ -1347,6 +1347,51 @@ function parseSeasonSplit(
   };
 }
 
+function parseSeasonOverall(
+  stats: Array<{ name: string; value: number }> | undefined,
+  seasonHome: SplitStats | null,
+  seasonAway: SplitStats | null
+): SplitStats | null {
+  if (!stats || stats.length === 0) return null;
+  const played = getStatNum(stats, 'gamesPlayed') ?? getStatNum(stats, 'totalGamesPlayed');
+  const goalsFor = getStatNum(stats, 'pointsFor') ?? getStatNum(stats, 'totalPointsFor');
+  const goalsAgainst = getStatNum(stats, 'pointsAgainst') ?? getStatNum(stats, 'totalPointsAgainst');
+
+  if (played !== null && played > 0 && goalsFor !== null && goalsAgainst !== null) {
+    return {
+      played,
+      wins: getStatNum(stats, 'wins') ?? 0,
+      draws: getStatNum(stats, 'ties') ?? 0,
+      losses: getStatNum(stats, 'losses') ?? 0,
+      goalsFor,
+      goalsAgainst,
+      avgGoalsFor: Number((goalsFor / played).toFixed(2)),
+      avgGoalsAgainst: Number((goalsAgainst / played).toFixed(2)),
+      cleanSheets: 0,
+    };
+  }
+
+  // Safe fallback: combine the complete home and away season splits only when both exist.
+  if (seasonHome && seasonAway) {
+    const totalPlayed = seasonHome.played + seasonAway.played;
+    if (totalPlayed <= 0) return null;
+    const totalFor = seasonHome.goalsFor + seasonAway.goalsFor;
+    const totalAgainst = seasonHome.goalsAgainst + seasonAway.goalsAgainst;
+    return {
+      played: totalPlayed,
+      wins: seasonHome.wins + seasonAway.wins,
+      draws: seasonHome.draws + seasonAway.draws,
+      losses: seasonHome.losses + seasonAway.losses,
+      goalsFor: totalFor,
+      goalsAgainst: totalAgainst,
+      avgGoalsFor: Number((totalFor / totalPlayed).toFixed(2)),
+      avgGoalsAgainst: Number((totalAgainst / totalPlayed).toFixed(2)),
+      cleanSheets: seasonHome.cleanSheets + seasonAway.cleanSheets,
+    };
+  }
+  return null;
+}
+
 function extractLineupFromRosters(
   rosters: EspnRosterBlock[] | undefined,
   teamId: string,
@@ -1994,6 +2039,7 @@ async function collectTeamData(params: {
   const recordStats = rawTeam.record?.items?.[0]?.stats;
   const seasonHome = parseSeasonSplit(recordStats, 'home');
   const seasonAway = parseSeasonSplit(recordStats, 'away');
+  const seasonOverall = parseSeasonOverall(recordStats, seasonHome, seasonAway);
 
   const avgMetric = (getter: (m: MatchRecord) => number | null): number | null => {
     const vals = last5Matches.map(getter).filter((v): v is number => v !== null);
@@ -2014,6 +2060,7 @@ async function collectTeamData(params: {
       last5Matches,
       venueMatchesLast5,
       seasonVenueSplit,
+      seasonOverallSplit: seasonOverall,
       leagueAvgScoredForVenue,
       leagueAvgConcededForVenue,
       congestionPenaltyFactor: congestionFactor,
@@ -2079,6 +2126,7 @@ async function collectTeamData(params: {
       last5Away,
       seasonHome,
       seasonAway,
+      seasonOverall,
       avgXG: avgMetric((m) => m.xG),
       avgXGA: avgMetric((m) => m.xGA),
       avgShots: avgMetric((m) => m.shots),
@@ -3689,6 +3737,7 @@ export async function runHistoricalWalkForwardBacktest(
       last5Away: computeSplitStats(mList.filter((m) => !m.isHome)),
       seasonHome: null,
       seasonAway: null,
+      seasonOverall: null,
       avgXG: null,
       avgXGA: null,
       avgShots: null,
