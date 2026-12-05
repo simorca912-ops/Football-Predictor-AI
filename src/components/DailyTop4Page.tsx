@@ -119,15 +119,20 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
     return () => window.clearInterval(timer);
   }, []);
 
-  const loadReport = useCallback(async (dateStr: string) => {
+  const loadReport = useCallback(async (dateStr: string, forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const qs = new URLSearchParams({ date: dateStr });
       const data = await safeFetchJson<DailyTop4Report>(
-        `/api/daily-top4?${qs.toString()}`,
-        undefined,
-        'تعذر قراءة التحليل اليومي المحفوظ'
+        forceRefresh ? '/api/daily-top4/refresh' : `/api/daily-top4?${new URLSearchParams({ date: dateStr }).toString()}`,
+        forceRefresh
+          ? {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ date: dateStr }),
+            }
+          : undefined,
+        forceRefresh ? 'تعذر تحديث مباريات اليوم' : 'تعذر قراءة التحليل اليومي المحفوظ'
       );
       setReport(data);
     } catch (err) {
@@ -224,7 +229,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             <button
               type="button"
               disabled={loading}
-              onClick={() => loadReport(selectedDate)}
+              onClick={() => loadReport(selectedDate, true)}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -306,7 +311,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           </div>
           <button
             type="button"
-            onClick={() => loadReport(selectedDate)}
+            onClick={() => loadReport(selectedDate, true)}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             إعادة المحاولة
