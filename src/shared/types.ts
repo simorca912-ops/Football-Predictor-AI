@@ -1114,6 +1114,13 @@ export interface AiBettingAnalysisReport {
   };
 }
 
+export interface PredictionAuditMetadata {
+  /** The displayed 1X2 and goal probabilities are calculated by the mathematical Poisson engine. */
+  probabilityEngine: 'Poisson';
+  /** Describes whether this response was restored or calculated during this request. */
+  cacheStatus: 'persistent' | 'saved' | 'refreshed';
+}
+
 export interface PredictionResponse {
   league: LeagueInfo;
   home: TeamDetailedAnalysis;
@@ -1134,6 +1141,7 @@ export interface PredictionResponse {
   headToHead?: HeadToHeadSummary;
   aiAnalysis?: AiBettingAnalysisReport;
   aiStatus?: HtFtAiStatus;
+  analysisAudit?: PredictionAuditMetadata;
 }
 
 export interface DailyTop4ScoreBreakdown {
