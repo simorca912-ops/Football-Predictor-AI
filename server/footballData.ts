@@ -3100,7 +3100,14 @@ export async function analyzeMatchPrediction(
           updatedAt: aiFinalAnalysis.generatedAt,
         });
       } catch (finalError) {
+        const finalMessage = finalError instanceof Error ? finalError.message : 'تعذر إكمال المقارنة النهائية';
         console.warn('[Match Analysis Service] Final AI synthesis unavailable; keeping both independent analyses:', finalError);
+        warnings.push({
+          code: 'AI_FINAL_SYNTHESIS_UNAVAILABLE',
+          title: 'تحليل AI النهائي غير متاح حالياً',
+          message: `تعذر تشغيل طبقة المقارنة النهائية: ${finalMessage}. بقي تحليل Poisson والتحليل المستقل محفوظين دون تغيير.`,
+          severity: 'warning',
+        });
       }
     } catch (err) {
       const geminiErr =
