@@ -63,7 +63,8 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
         date: today,
         expectedSnapshotVersion: DAILY_HOME_SNAPSHOT_VERSION,
       });
-      // Keep the previous snapshot on disk until a complete current-version replacement is saved.
+      // Remove yesterday's or incompatible snapshot immediately so only today's data remains.
+      clearDailyHomeReport();
       return null;
     }
     return parsed.report;
