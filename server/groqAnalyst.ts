@@ -434,7 +434,7 @@ export async function verifyGroqConnection(options?: {
 
   const isEffectiveConfigured = configured || Boolean(options?.fetchOverride);
   const activeBlock = options?.fetchOverride ? null : getActiveGroqQuotaBlock();
-  if (!options?.bypassCache && activeBlock) {
+  if (activeBlock) {
     return {
       configured: isEffectiveConfigured,
       connected: false,

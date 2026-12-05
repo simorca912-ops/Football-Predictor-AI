@@ -500,7 +500,7 @@ export async function verifyGeminiConnection(options?: {
   }
 
   const activeBlock = getActiveDailyQuotaBlock();
-  if (!options?.bypassCache && activeBlock) {
+  if (activeBlock) {
     return {
       connected: false,
       configured: true,
