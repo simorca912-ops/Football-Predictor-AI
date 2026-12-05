@@ -46,8 +46,29 @@ export function BettingSlipPage({
       undefined,
       'تعذر استرجاع ورقة الرهانات المحفوظة'
     )
-      .then((result) => {
-        if (active) setReport(result.report);
+      .then(async (result) => {
+        if (!active) return;
+        if (result.report) {
+          setReport(result.report);
+          return;
+        }
+
+        // No saved slip for this date: generate it automatically on page entry.
+        setLoading(true);
+        try {
+          const generated = await safeFetchJson<BettingSlipReport>(
+            `/api/betting-slip?${params.toString()}`,
+            undefined,
+            'تعذر توليد ورقة الرهانات تلقائياً'
+          );
+          if (active) setReport(generated);
+        } catch (err) {
+          if (active) {
+            setError(err instanceof Error ? err.message : 'تعذر إعداد ورقة اليوم تلقائياً');
+          }
+        } finally {
+          if (active) setLoading(false);
+        }
       })
       .catch((err) => {
         if (active) {
@@ -226,9 +247,9 @@ export function BettingSlipPage({
       {/* Initial Ready State */}
       {!report && !loading && !error && (
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-2">
-          <p className="text-base font-bold text-slate-100">ورقة الرهانات جاهزة للتوليد</p>
+          <p className="text-base font-bold text-slate-100">جاري تجهيز ورقة الرهانات تلقائياً</p>
           <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
-            اضغط على «صاوب ليا جوج أوراق، كل وحدة من 6 رهانات» ليقوم النظام تلقائياً بتحليل مباريات {slipDate} وعرض التوقعات النهائية الجاهزة مباشرة دون الحاجة لفتح كل مباراة يدوياً.
+            النظام كيقلب تلقائياً على مباريات {slipDate} وكيحللها ويجهز أفضل الاختيارات. ما محتاج تضغط على حتى زر.
           </p>
         </section>
       )}
