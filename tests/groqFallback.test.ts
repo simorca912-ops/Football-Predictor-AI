@@ -560,10 +560,10 @@ test('Gemini 429 falls through Groq and Cloudflare 429 to OpenRouter, with accur
     assert.ok(report.modelName);
     assert.match(report.fallbackReason ?? '', /OpenRouter Free/);
     const usage = getGeminiUsageSnapshot();
-    assert.ok(usage.groqTotalApiCalls >= 1);
-    assert.ok(usage.cloudflareTotalApiCalls >= 1);
-    assert.ok(usage.openrouterTotalApiCalls >= 1);
-    assert.ok(usage.openrouterSuccessfulCalls >= 1);
+    assert.ok((usage.groqTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.cloudflareTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.openrouterTotalApiCalls ?? 0) >= 1);
+    assert.ok((usage.openrouterSuccessfulCalls ?? 0) >= 1);
   } finally {
     resetAiRuntimeStateForTesting();
     if (prevGroqKey === undefined) delete process.env.GROQ_API_KEY;
