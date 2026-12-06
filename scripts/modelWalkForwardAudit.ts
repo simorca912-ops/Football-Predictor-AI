@@ -97,7 +97,7 @@ function scoreRecords(records: typeof report.records, priorMatches: number) {
   };
 }
 
-const leagues = ['eng.1', 'esp.1', 'ger.1'];
+const leagues = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'];
 const failures: Array<{ league: string; error: string }> = [];
 
 for (const league of leagues) {
