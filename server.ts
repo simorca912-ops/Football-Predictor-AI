@@ -24,8 +24,8 @@ import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport, clearDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
-import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
-import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
+import { clearExpiredMatchAnalyses, clearMatchAnalysesForDate, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData, deleteSupabaseMatchAnalysesForDate } from './server/supabaseStore.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -666,7 +666,17 @@ async function startServer() {
 
     try {
       const report = await precomputeDailyHomeReport(requestedDate, true);
+      // A refreshed data snapshot invalidates same-day full match analyses so a later
+      // explicit analysis cannot silently reuse AI/statistical inputs from before refresh.
+      if (getSupabaseStorageStatus().configured) {
+        await deleteSupabaseMatchAnalysesForDate(requestedDate);
+      }
+      clearMatchAnalysesForDate(requestedDate);
+      for (const key of activePredictionRequests.keys()) {
+        if (key.startsWith(`${requestedDate}:`)) activePredictionRequests.delete(key);
+      }
       res.setHeader('X-Daily-Home-Cache', 'force-refreshed');
+      res.setHeader('X-Match-Analysis-Cache', 'invalidated');
       res.json(report);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر إعادة فحص مباريات اليوم';
