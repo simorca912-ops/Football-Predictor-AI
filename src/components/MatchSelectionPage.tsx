@@ -169,7 +169,7 @@ export function MatchSelectionPage({
         </div>
       )}
 
-      {!loading && error && (
+      {!loading && error && !isFinished && (
         <div
           role="alert"
           className="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"

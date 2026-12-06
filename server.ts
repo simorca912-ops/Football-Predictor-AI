@@ -1243,13 +1243,14 @@ async function startServer() {
   });
 
   // Read only the immutable genuine prediction saved before kickoff.
-  app.get('/api/backtest/fixture', (req, res) => {
+  app.get('/api/backtest/fixture', async (req, res) => {
     const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
     const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
     if (!isValidLeagueSlug(league) || !isValidNumericId(eventId)) {
       res.status(400).json({ error: 'معطيات المباراة غير صالحة.' });
       return;
     }
+    await syncCompletedBacktestResults();
     const record = loadBacktestStore().records.find((item) =>
       item.leagueSlug === league &&
       item.eventId === eventId &&

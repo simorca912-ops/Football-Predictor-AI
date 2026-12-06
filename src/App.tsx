@@ -184,6 +184,7 @@ export default function App() {
   const [predictError, setPredictError] = useState<string | null>(null);
   const [refreshConfirmation, setRefreshConfirmation] = useState<string | null>(null);
   const [savedPreKickoffRecord, setSavedPreKickoffRecord] = useState<BacktestPredictionRecord | null>(null);
+  const [savedPreKickoffLoading, setSavedPreKickoffLoading] = useState(false);
   const [historicalBacktestRecord, setHistoricalBacktestRecord] = useState<BacktestPredictionRecord | null>(null);
   const [historicalBacktestLoading, setHistoricalBacktestLoading] = useState(false);
   const [historicalBacktestError, setHistoricalBacktestError] = useState<string | null>(null);
@@ -317,7 +318,7 @@ export default function App() {
               '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
               undefined,
               'تعذر تحميل التوقع الأصلي المحفوظ'
-            ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null));
+            ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null)).finally(() => setSavedPreKickoffLoading(false));
           }
         }
         setPredictError(
@@ -334,6 +335,7 @@ export default function App() {
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
       setSavedPreKickoffRecord(null);
+      setSavedPreKickoffLoading(ctx.statusState === 'post' && Boolean(ctx.eventId));
       setHistoricalBacktestRecord(null);
       setHistoricalBacktestError(null);
       setHistoricalBacktestLoading(false);
@@ -342,7 +344,7 @@ export default function App() {
           '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
           undefined,
           'تعذر تحميل التوقع الأصلي المحفوظ'
-        ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null));
+        ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null)).finally(() => setSavedPreKickoffLoading(false));
       }
       // A prepared daily prediction is already the canonical saved analysis for today.
       // Reopening it must not trigger another provider request or analysis run.
@@ -597,6 +599,7 @@ export default function App() {
             {selectedMatch.statusState === 'post' && (
               <MatchBacktestPanel
                 savedRecord={savedPreKickoffRecord}
+                savedRecordLoading={savedPreKickoffLoading}
                 historicalRecord={historicalBacktestRecord}
                 error={historicalBacktestError}
               />

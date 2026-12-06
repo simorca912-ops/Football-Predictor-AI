@@ -2,6 +2,7 @@ import type { BacktestPredictionRecord } from '../shared/types.ts';
 
 interface MatchBacktestPanelProps {
   savedRecord: BacktestPredictionRecord | null;
+  savedRecordLoading: boolean;
   historicalRecord: BacktestPredictionRecord | null;
   error: string | null;
 }
@@ -47,7 +48,7 @@ function PredictionSnapshot({ record, title, historical = false }: {
         <div className="rounded-xl bg-[#090D16] p-3">
           <p className="text-xs text-slate-400 mb-1">الاختيار</p>
           <p className="text-sm font-bold text-slate-100">
-            {record.bestBet?.selectedMarketLabel ?? 'لا يوجد اختيار قوي'}
+            {record.bestBet?.marketLabel ?? 'لا يوجد اختيار قوي'}
           </p>
         </div>
         <div className="rounded-xl bg-[#090D16] p-3">
@@ -93,10 +94,14 @@ function PredictionSnapshot({ record, title, historical = false }: {
   );
 }
 
-export function MatchBacktestPanel({ savedRecord, historicalRecord, error }: MatchBacktestPanelProps) {
+export function MatchBacktestPanel({ savedRecord, savedRecordLoading, historicalRecord, error }: MatchBacktestPanelProps) {
   return (
     <div className="space-y-4">
-      {savedRecord ? (
+      {savedRecordLoading ? (
+        <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-300">
+          جاري البحث عن التوقع الأصلي ومزامنة النتيجة الرسمية...
+        </div>
+      ) : savedRecord ? (
         <PredictionSnapshot record={savedRecord} title="التوقع الحقيقي المحفوظ قبل المباراة" />
       ) : (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-100">
