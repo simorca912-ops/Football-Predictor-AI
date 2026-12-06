@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import test from 'node:test';
 import { buildDeterministicTeamComparison } from '../src/shared/teamComparisonFacts.ts';
 import type { TeamDetailedAnalysis } from '../src/shared/types.ts';
 
@@ -24,8 +25,7 @@ function makeTeam(
     avgGoalsFor,
     avgGoalsAgainst,
     cleanSheets: 2,
-  });
-  const empty = split(0, 0);
+    const empty = split(0, 0);
   return {
     team: { id: name, nameEn: name, nameAr: name, shortName: name, abbreviation: name.slice(0, 3), logo: null, color: null },
     leagueRank: null, leaguePoints: null,
@@ -46,38 +46,39 @@ function makeTeam(
   };
 }
 
-describe('deterministic team comparison facts', () => {
-  it('treats lower defensive strength as better and reports actual goals conceded', () => {
+// Regression coverage for deterministic comparison text.
+
+test('treats lower defensive strength as better and reports actual goals conceded', () => {
     const home = makeTeam('NAC Breda', 1.265, 0.933, 1.8, 1.1, 2.0, 3.2, 1.0, 1.5, 1.51);
     const away = makeTeam('FC Volendam', 0.953, 0.996, 1.2, 1.3, 1.1, 1.4, 1.3, 1.5, 1.45);
     const result = buildDeterministicTeamComparison(home, away, 2.5, 1.5);
-    expect(result.strongerDefenseAr).toContain('NAC Breda يتفوق');
-    expect(result.strongerDefenseAr).toContain('1.10');
-    expect(result.venuePerformanceEdgeAr).toContain('3.20');
-    expect(result.expectedGoalsOutlookAr).toContain('4.00');
+    assert.match(result.strongerDefenseAr, /NAC Breda يتفوق/);
+    assert.match(result.strongerDefenseAr, /1.10/);
+    assert.match(result.venuePerformanceEdgeAr, /3.20/);
+    assert.match(result.expectedGoalsOutlookAr, /4.00/);
   });
 
-  it('flags conflicting defensive strength and goals-conceded evidence instead of choosing a side', () => {
+test('flags conflicting defensive strength and goals-conceded evidence instead of choosing a side', () => {
     const home = makeTeam('Home', 1.2, 1.2, 1.5, 0.8, 1.5, 0.8, 1.0, 1.0, 1.4);
     const away = makeTeam('Away', 1.1, 0.9, 1.3, 1.4, 1.2, 1.1, 1.3, 1.4, 1.3);
     const result = buildDeterministicTeamComparison(home, away, 1.4, 1.1);
-    expect(result.strongerDefenseAr).toContain('متعارضة');
-    expect(result.strongerDefenseAr).toContain('لا نحسم الأفضلية');
+    assert.match(result.strongerDefenseAr, /متعارضة/);
+    assert.match(result.strongerDefenseAr, /لا نحسم الأفضلية/);
   });
 
-  it('does not invent opponent quality or a winner when data is missing', () => {
+test('does not invent opponent quality or a winner when data is missing', () => {
     const home = makeTeam('Home', 1, 1, 1.2, 1.1, 1.3, 1.2, 1.0, 1.0, null);
     const away = makeTeam('Away', 1, 1, 1.2, 1.1, 1.3, 1.2, 1.0, 1.0, null);
     const result = buildDeterministicTeamComparison(home, away, 1.2, 1.1);
-    expect(result.opponentStrengthComparisonAr).toContain('غير متاحة');
-    expect(result.moreLikelyWinnerAr).toContain('لا تتوفر');
+    assert.match(result.opponentStrengthComparisonAr, /غير متاحة/);
+    assert.match(result.moreLikelyWinnerAr, /لا تتوفر/);
   });
 
-  it('uses baseline Poisson winner probabilities when provided', () => {
+test('uses baseline Poisson winner probabilities when provided', () => {
     const home = makeTeam('Home', 1.2, 0.9, 1.5, 1.0, 1.5, 1.0, 1.0, 1.2, 1.5);
     const away = makeTeam('Away', 1.0, 1.0, 1.3, 1.2, 1.2, 1.2, 1.2, 1.2, 1.4);
     const result = buildDeterministicTeamComparison(home, away, 1.5, 1.2, { homeWinProb: 52, awayWinProb: 20 });
-    expect(result.moreLikelyWinnerAr).toContain('Home أقرب للفوز');
-    expect(result.moreLikelyWinnerAr).toContain('52.0%');
+    assert.match(result.moreLikelyWinnerAr, /Home أقرب للفوز/);
+    assert.match(result.moreLikelyWinnerAr, /52\.0%/);
   });
 });
