@@ -107,6 +107,11 @@ interface CacheEntry {
   data: unknown;
 }
 
+interface FreshDataFetchSession {
+  json: Map<string, Promise<{ data: unknown; fetchedAt: string }>>;
+  text: Map<string, Promise<{ text: string; fetchedAt: string }>>;
+}
+
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const cache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<{ data: unknown; fetchedAt: string }>>();
@@ -132,8 +137,11 @@ let catalogMetaCache: {
 async function fetchJsonCached<T>(
   url: string,
   headers?: Record<string, string>,
-  bypassCache = false
+  bypassCache = false,
+  freshSession?: FreshDataFetchSession
 ): Promise<{ data: T; fetchedAt: string }> {
+  const sessionRequest = freshSession?.json.get(url);
+  if (sessionRequest) return sessionRequest as Promise<{ data: T; fetchedAt: string }>;
   const now = Date.now();
   if (!bypassCache) {
     const cached = cache.get(url);
@@ -207,26 +215,31 @@ async function fetchJsonCached<T>(
       : new Error('تعذر الاتصال بمصدر البيانات الرياضي');
   })();
 
+  if (freshSession) freshSession.json.set(url, reqPromise as Promise<{ data: unknown; fetchedAt: string }>);
   if (!bypassCache) {
     inFlightRequests.set(url, reqPromise);
   }
   try {
     return await reqPromise;
   } finally {
-    inFlightRequests.delete(url);
+    if (inFlightRequests.get(url) === reqPromise) inFlightRequests.delete(url);
   }
 }
 
 async function fetchTextCached(
-  url: string
+  url: string,
+  bypassCache = false,
+  freshSession?: FreshDataFetchSession
 ): Promise<{ text: string; fetchedAt: string }> {
+  const sessionRequest = freshSession?.text.get(url);
+  if (sessionRequest) return sessionRequest;
   const now = Date.now();
   const cacheKey = `TEXT::${url}`;
-  const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
+  const cached = bypassCache ? undefined : cache.get(cacheKey);
+  if (!bypassCache && cached && cached.expiresAt > now) {
     return { text: cached.data as string, fetchedAt: cached.fetchedAt };
   }
-  const existing = inFlightRequests.get(cacheKey);
+  const existing = bypassCache ? undefined : inFlightRequests.get(cacheKey);
   if (existing) {
     const res = await existing;
     return { text: res.data as string, fetchedAt: res.fetchedAt };
@@ -251,12 +264,13 @@ async function fetchTextCached(
     return { data: text, fetchedAt };
   })();
 
-  inFlightRequests.set(cacheKey, reqPromise);
+  if (freshSession) freshSession.text.set(url, reqPromise);
+  if (!bypassCache) inFlightRequests.set(cacheKey, reqPromise);
   try {
     const res = await reqPromise;
     return { text: res.data as string, fetchedAt: res.fetchedAt };
   } finally {
-    inFlightRequests.delete(cacheKey);
+    if (inFlightRequests.get(cacheKey) === reqPromise) inFlightRequests.delete(cacheKey);
   }
 }
 
@@ -431,7 +445,13 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
   }
 }
 
-export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMatchesResponse> {
+export async function getDailyMatchesByDate(
+  dateInput?: string,
+  forceFreshData = false,
+  freshSession?: FreshDataFetchSession
+): Promise<DailyMatchesResponse> {
+  const fetchDailyJson = <T>(url: string) =>
+    fetchJsonCached<T>(url, undefined, forceFreshData, freshSession);
   const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: DAILY_HOME_TIMEZONE,
     year: 'numeric',
@@ -449,13 +469,13 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   let allScoreboardErr: string | null = null;
 
   const [scorepanelRes, allScoreboardRes, catalogMeta] = await Promise.all([
-    fetchJsonCached<EspnScorepanelResponse>(
+    fetchDailyJson<EspnScorepanelResponse>(
       `https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates=${yyyymmdd}`
     ).catch((err) => {
       scorepanelErr = err instanceof Error ? err.message : 'فشل الاتصال بـ scorepanel';
       return null;
     }),
-    fetchJsonCached<EspnScoreboardResponse>(
+    fetchDailyJson<EspnScoreboardResponse>(
       `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${yyyymmdd}`
     ).catch((err) => {
       allScoreboardErr = err instanceof Error ? err.message : 'فشل الاتصال بـ scoreboard';
@@ -491,7 +511,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const coreSlugs = SUPPORTED_LEAGUES.slice(0, 12);
     const leagueResults = await Promise.all(
       coreSlugs.map((lg) =>
-        fetchJsonCached<EspnScoreboardResponse>(
+        fetchDailyJson<EspnScoreboardResponse>(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/scoreboard?dates=${yyyymmdd}`
         )
           .then((res) => ({
@@ -646,7 +666,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         if (idx >= extraCap) break;
         const ev = extraEvents[idx];
         try {
-          const sum = await fetchJsonCached<EspnSummaryResponse>(
+          const sum = await fetchDailyJson<EspnSummaryResponse>(
             `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${ev.id}`
           );
           const lSlug = sum.data.header?.league?.slug || sum.data.leagues?.[0]?.slug || null;
@@ -1526,6 +1546,8 @@ function parseMatchMinute(clock?: { displayValue?: string; value?: number }): nu
 }
 
 async function collectTeamData(params: {
+  fetchJson: <T>(url: string, headers?: Record<string, string>) => Promise<{ data: T; fetchedAt: string }>;
+  fetchText: (url: string) => Promise<{ text: string; fetchedAt: string }>;
   slug: string;
   teamId: string;
   venue: 'home' | 'away';
@@ -1562,6 +1584,8 @@ async function collectTeamData(params: {
   hasCurrentRoster: boolean;
 }> {
   const {
+    fetchJson,
+    fetchText,
     slug,
     teamId,
     venue,
@@ -1582,16 +1606,16 @@ async function collectTeamData(params: {
 
   const [detailRes, allScheduleRes, leagueScheduleRes, upcomingScheduleRes, currentRosterRes] =
     await Promise.all([
-      fetchJsonCached<EspnTeamDetailResponse>(`${base}/teams/${teamId}`).catch(() =>
-        fetchJsonCached<EspnTeamDetailResponse>(`${allBase}/teams/${teamId}`)
+      fetchJson<EspnTeamDetailResponse>(`${base}/teams/${teamId}`).catch(() =>
+        fetchJson<EspnTeamDetailResponse>(`${allBase}/teams/${teamId}`)
       ),
-      fetchJsonCached<EspnScheduleResponse>(`${allBase}/teams/${teamId}/schedule`).catch(() => null),
-      fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${teamId}/schedule`).catch(() => null),
-      fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${teamId}/schedule?fixture=true`).catch(
+      fetchJson<EspnScheduleResponse>(`${allBase}/teams/${teamId}/schedule`).catch(() => null),
+      fetchJson<EspnScheduleResponse>(`${base}/teams/${teamId}/schedule`).catch(() => null),
+      fetchJson<EspnScheduleResponse>(`${base}/teams/${teamId}/schedule?fixture=true`).catch(
         () => ({ data: { events: [] } as EspnScheduleResponse, fetchedAt: new Date().toISOString() })
       ),
-      fetchJsonCached<EspnTeamRosterResponse>(`${base}/teams/${teamId}/roster`)
-        .catch(() => fetchJsonCached<EspnTeamRosterResponse>(`${allBase}/teams/${teamId}/roster`))
+      fetchJson<EspnTeamRosterResponse>(`${base}/teams/${teamId}/roster`)
+        .catch(() => fetchJson<EspnTeamRosterResponse>(`${allBase}/teams/${teamId}/roster`))
         .catch(() => null),
     ]);
 
@@ -1679,8 +1703,8 @@ async function collectTeamData(params: {
 
   const summaryResults = await Promise.all(
     last5Events.map((ev) =>
-      fetchJsonCached<EspnSummaryResponse>(`${allBase}/summary?event=${ev.id}`)
-        .catch(() => fetchJsonCached<EspnSummaryResponse>(`${base}/summary?event=${ev.id}`))
+      fetchJson<EspnSummaryResponse>(`${allBase}/summary?event=${ev.id}`)
+        .catch(() => fetchJson<EspnSummaryResponse>(`${base}/summary?event=${ev.id}`))
         .catch(() => null)
     )
   );
@@ -2309,6 +2333,8 @@ export async function analyzeMatchPrediction(
     skipAiAnalysis?: boolean;
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
+    forceFreshData?: boolean;
+    freshDataSession?: FreshDataFetchSession;
   }
 ): Promise<PredictionResponse> {
   if (!isValidLeagueSlug(slug)) {
@@ -2322,13 +2348,18 @@ export async function analyzeMatchPrediction(
   }
 
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
+  const forceFreshData = options?.forceFreshData === true;
+  const fetchAnalysisJson = <T>(url: string, headers?: Record<string, string>) =>
+    fetchJsonCached<T>(url, headers, forceFreshData, options?.freshDataSession);
+  const fetchAnalysisText = (url: string) =>
+    fetchTextCached(url, forceFreshData, options?.freshDataSession);
 
   const [standingsRes, injuriesRes, scoreboardRes] = await Promise.all([
-    fetchJsonCached<EspnStandingsResponse>(
+    fetchAnalysisJson<EspnStandingsResponse>(
       `https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`
     ).catch(() => null),
-    fetchJsonCached<EspnInjuriesResponse>(`${base}/injuries`).catch(() => null),
-    fetchJsonCached<EspnScoreboardResponse>(`${base}/scoreboard`).catch(() => null),
+    fetchAnalysisJson<EspnInjuriesResponse>(`${base}/injuries`).catch(() => null),
+    fetchAnalysisJson<EspnScoreboardResponse>(`${base}/scoreboard`).catch(() => null),
   ]);
 
   const discoveredLeagueName = scoreboardRes?.data.leagues?.[0]?.name;
@@ -2407,7 +2438,7 @@ export async function analyzeMatchPrediction(
   }
 
   if (!upcomingMatchId) {
-    const homeFixturesRes = await fetchJsonCached<EspnScheduleResponse>(
+    const homeFixturesRes = await fetchAnalysisJson<EspnScheduleResponse>(
       `${base}/teams/${homeId}/schedule?fixture=true`
     ).catch(() => null);
     for (const ev of homeFixturesRes?.data.events ?? []) {
@@ -2424,7 +2455,7 @@ export async function analyzeMatchPrediction(
   }
 
   const upcomingSummaryRes = upcomingMatchId
-    ? await fetchJsonCached<EspnSummaryResponse>(`${base}/summary?event=${upcomingMatchId}`).catch(() => null)
+    ? await fetchAnalysisJson<EspnSummaryResponse>(`${base}/summary?event=${upcomingMatchId}`).catch(() => null)
     : null;
 
   const summaryHeaderId = upcomingSummaryRes?.data.header?.id
@@ -2462,6 +2493,8 @@ export async function analyzeMatchPrediction(
 
   const [homeCollected, awayCollected] = await Promise.all([
     collectTeamData({
+      fetchJson: fetchAnalysisJson,
+      fetchText: fetchAnalysisText,
       slug,
       teamId: homeId,
       venue: 'home',
@@ -2477,6 +2510,8 @@ export async function analyzeMatchPrediction(
       summaryLastFiveGames: homeLastFive,
     }),
     collectTeamData({
+      fetchJson: fetchAnalysisJson,
+      fetchText: fetchAnalysisText,
       slug,
       teamId: awayId,
       venue: 'away',
@@ -4079,7 +4114,8 @@ async function runWithTimeout<T>(promise: Promise<T>, ms: number, label: string)
 
 export async function generateDailyTop4Report(
   dateInput?: string,
-  bypassCache = false
+  bypassCache = false,
+  forceFreshData = false
 ): Promise<DailyTop4Report> {
   const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: DAILY_HOME_TIMEZONE,
@@ -4105,7 +4141,10 @@ export async function generateDailyTop4Report(
   }
 
   const job = (async (): Promise<DailyTop4Report> => {
-    const dailyData = await getDailyMatchesByDate(cleanDate);
+    const freshDataSession: FreshDataFetchSession | undefined = forceFreshData
+      ? { json: new Map(), text: new Map() }
+      : undefined;
+    const dailyData = await getDailyMatchesByDate(cleanDate, forceFreshData, freshDataSession);
 
     // Strictly deduplicate both verified matches and unverified items by eventId so no match is ever double-counted
     const seenEventIds = new Set<string>();
@@ -4217,6 +4256,8 @@ export async function generateDailyTop4Report(
               skipAiAnalysis: true,
               knownUpcomingMatchId: m.eventId,
               knownUpcomingMatchDate: m.date,
+              forceFreshData,
+              freshDataSession,
             }),
             20000,
             `${m.homeTeamNameEn} vs ${m.awayTeamNameEn}`
