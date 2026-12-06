@@ -30,6 +30,7 @@ import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysi
 import { runSingleFlight } from './server/requestDeduplication.ts';
 import { buildQuota20Candidates, buildQuota20Report, type Quota20Report } from './src/shared/quota20.ts';
 import { getApiFootballQuota20Odds } from './server/quota20Odds.ts';
+import { reviewQuota20SlipWithAI } from './server/geminiAnalyst.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -825,6 +826,9 @@ async function startServer() {
     const cacheKey = `v1:${date}`;
 
     try {
+      const previousReport = refresh
+        ? await loadCloudFirst<Quota20Report>('quota20_slips', cacheKey, () => null)
+        : null;
       if (!refresh) {
         const memory = quota20MemoryCache.get(cacheKey);
         if (memory && memory.expiresAt > Date.now()) {
@@ -864,6 +868,57 @@ async function startServer() {
             oddsUnavailableReason: oddsResult.reason,
             targetOdds: 20,
           });
+
+          // Keep an existing review on explicit refresh. Otherwise review the whole final slip once.
+          if (previousReport?.aiReview) {
+            report.aiReview = previousReport.aiReview;
+            report.selections = report.selections.map((pick) => ({
+              ...pick,
+              aiReview: previousReport.selections.find((oldPick) => oldPick.eventId === pick.eventId && oldPick.marketKey === pick.marketKey)?.aiReview ?? null,
+            }));
+          } else if (report.selections.length > 0) {
+            const aiReview = await reviewQuota20SlipWithAI(report.selections.map((pick) => ({
+              eventId: pick.eventId,
+              competitionNameAr: pick.competitionNameAr,
+              homeTeamNameAr: pick.homeTeamNameAr,
+              awayTeamNameAr: pick.awayTeamNameAr,
+              marketKey: pick.marketKey,
+              marketLabelAr: pick.marketLabelAr,
+              poissonProbPct: pick.poissonProbPct,
+              lambdaHome: pick.lambdaHome,
+              lambdaAway: pick.lambdaAway,
+            })));
+            report.aiReview = {
+              status: aiReview.status,
+              provider: aiReview.provider,
+              modelName: aiReview.modelName,
+              fallbackOccurred: aiReview.fallbackOccurred,
+              fallbackReason: aiReview.fallbackReason,
+              errorMessage: aiReview.errorMessage,
+              reviewedAt: aiReview.reviewedAt,
+              apiCalls: aiReview.apiCalls,
+            };
+            const reviewsById = new Map(aiReview.reviews.map((review) => [review.eventId, review]));
+            report.selections = report.selections.map((pick) => {
+              const review = reviewsById.get(pick.eventId);
+              return {
+                ...pick,
+                aiReview: review ? {
+                  aiProbabilityPct: review.aiProbabilityPct,
+                  confidencePct: review.confidencePct,
+                  verdict: review.verdict,
+                  explanationAr: review.explanationAr,
+                } : null,
+              };
+            });
+          } else {
+            report.aiReview = {
+              status: 'not_needed', provider: null, modelName: null,
+              fallbackOccurred: false, fallbackReason: null, errorMessage: null,
+              reviewedAt: null, apiCalls: { gemini: 0, groq: 0, cloudflare: 0, openrouter: 0 },
+            };
+          }
+
           quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
           await saveCloudAndLocal('quota20_slips', cacheKey, report, () => {});
           return report;
