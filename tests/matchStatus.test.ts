@@ -44,8 +44,8 @@ test('fails closed when event or team identity does not match', () => {
 });
 
 test('does not assume pre-match when ESPN omits lifecycle state', () => {
-  const data = summary('pre');
-  delete data.header!.competitions![0].status!.type!.state;
+  const data = JSON.parse(JSON.stringify(summary('pre')));
+  delete data.header.competitions[0].status.type.state;
   const result = parseEspnMatchStatus(data, '12345', '10', '20');
   assert.equal(result.state, 'unknown');
 });
