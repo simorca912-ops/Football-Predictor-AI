@@ -51,3 +51,41 @@ test('extracts a valid JSON object wrapped in a Markdown code fence', async () =
 
   assert.deepEqual(result.data, { value: 9 });
 });
+
+
+test('retries when OpenRouter returns empty content with finish_reason=length', async () => {
+  let calls = 0;
+  const tokenBudgets: number[] = [];
+  const fetchOverride: typeof fetch = async (_input, init) => {
+    calls += 1;
+    const request = JSON.parse(String(init?.body));
+    tokenBudgets.push(request.max_tokens);
+    return calls === 1
+      ? responseWithContent('', 'length')
+      : responseWithContent('{"value": 11}');
+  };
+
+  const result = await callOpenRouterJson<{ value: number }>({
+    ...baseParams,
+    fetchOverride,
+  });
+
+  assert.deepEqual(result.data, { value: 11 });
+  assert.equal(calls, 2);
+  assert.ok(tokenBudgets[1] > tokenBudgets[0]);
+});
+
+test('does not retry an empty OpenRouter response unless finish_reason is length', async () => {
+  let calls = 0;
+  await assert.rejects(
+    callOpenRouterJson({
+      ...baseParams,
+      fetchOverride: async () => {
+        calls += 1;
+        return responseWithContent('', 'stop');
+      },
+    }),
+    /استجابة فارغة من OpenRouter/
+  );
+  assert.equal(calls, 1);
+});
