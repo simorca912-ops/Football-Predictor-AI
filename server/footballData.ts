@@ -2584,7 +2584,7 @@ export async function analyzeMatchPrediction(
     : baselinePoisson;
 
   const rawAdjustedPoisson = adjustedPoisson;
-  const learningProfile = buildPoissonLearningProfile(loadBacktestStore().records);
+  const learningProfile = await buildPoissonLearningProfile(loadBacktestStore().records);
   const poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
 
   const recalcReasons: string[] = [];
