@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { createApiRateLimiter, requireAdminApiToken } from './server/apiSecurity.ts';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -512,6 +513,14 @@ async function startServer() {
 
   app.use(express.json());
 
+  // Baseline protection for every API route plus tighter limits for expensive operations.
+  const apiRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 180 });
+  const predictionRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 12 });
+  const analysisBatchRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 6 });
+  const backtestRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 4 });
+  const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
+  app.use('/api', apiRateLimit);
+
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -579,7 +588,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/over25-top-five', async (req, res) => {
+  app.get('/api/over25-top-five', analysisBatchRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -715,7 +724,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/htft-top-five', async (req, res) => {
+  app.get('/api/htft-top-five', analysisBatchRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -890,7 +899,7 @@ async function startServer() {
 
   // Explicit refresh: rebuild today's 15-match homepage report and all prepared predictions
   // using the current analysis pipeline, then replace the persisted daily snapshot.
-  app.post('/api/daily-top4/refresh', async (req, res) => {
+  app.post('/api/daily-top4/refresh', analysisBatchRateLimit, async (req, res) => {
     const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -990,7 +999,7 @@ async function startServer() {
   });
 
   // Run match analysis & Poisson prediction
-  app.get('/api/predict', async (req, res) => {
+  app.get('/api/predict', predictionRateLimit, async (req, res) => {
     const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
     const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
     const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
@@ -1110,7 +1119,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/live-match-radar', async (req, res) => {
+  app.post('/api/live-match-radar', analysisBatchRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
     const leagueSlug = typeof body.leagueSlug === 'string' ? body.leagueSlug.trim() : '';
@@ -1150,7 +1159,7 @@ async function startServer() {
   });
 
   // Independent Half-Time / Full-Time (HT/FT) prediction endpoint
-  app.get('/api/htft-predict', async (req, res) => {
+  app.get('/api/htft-predict', predictionRateLimit, async (req, res) => {
     const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
     const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
     const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
@@ -1227,7 +1236,7 @@ async function startServer() {
   });
 
   // Roll back to a previously validated Poisson calibration profile.
-  app.post('/api/poisson-learning/rollback', async (req, res) => {
+  app.post('/api/poisson-learning/rollback', requireAdminApiToken, adminRateLimit, async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     const profileVersion = Number(body.profileVersion);
     if (!Number.isInteger(profileVersion) || profileVersion < 1) {
@@ -1262,7 +1271,7 @@ async function startServer() {
 
   // Optional historical preview for one finished fixture. This path never writes
   // to the genuine pre-kickoff prediction ledger.
-  app.post('/api/backtest/fixture', async (req, res) => {
+  app.post('/api/backtest/fixture', backtestRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const league = typeof body.league === 'string' ? body.league.trim() : '';
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
@@ -1319,7 +1328,7 @@ async function startServer() {
   });
 
   // Fetch real final scores for pending/incomplete saved pre-kickoff predictions
-  app.post('/api/backtest/sync', async (req, res) => {
+  app.post('/api/backtest/sync', requireAdminApiToken, adminRateLimit, async (req, res) => {
     try {
       const syncResult = await syncCompletedBacktestResults();
       const filters = parseBacktestFilters(
@@ -1335,7 +1344,7 @@ async function startServer() {
   });
 
   // Run authentic walk-forward backtest on finished real league fixtures
-  app.post('/api/backtest/historical', async (req, res) => {
+  app.post('/api/backtest/historical', requireAdminApiToken, backtestRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const league = typeof body.league === 'string' ? body.league.trim() : '';
     const countRaw = typeof body.count === 'number' ? body.count : Number(body.count ?? 8);
