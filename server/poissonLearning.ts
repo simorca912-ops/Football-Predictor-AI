@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue } from './supabaseStore.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildUnifiedPoissonMatrix } from '../src/shared/poisson.ts';
@@ -12,6 +13,8 @@ const SHRINKAGE_PRIOR = 30;
 const MAX_PROFILE_HISTORY = 20;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROFILE_STORE_PATH = path.resolve(__dirname, '..', 'data', 'poisson-learning-profiles.json');
+const PROFILE_BUCKET = 'poisson_learning';
+const PROFILE_KEY = 'validated_profiles_v1';
 
 export interface PoissonLearningProfile {
   active: boolean;
@@ -43,7 +46,7 @@ interface ProfileStore {
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
-function loadProfileStore(): ProfileStore {
+function loadLocalProfileStore(): ProfileStore {
   try {
     const parsed = JSON.parse(fs.readFileSync(PROFILE_STORE_PATH, 'utf8')) as Partial<ProfileStore>;
     return {
@@ -55,7 +58,7 @@ function loadProfileStore(): ProfileStore {
     return { activeProfileVersion: null, rollbackLockedUntilSampleSize: null, history: [] };
   }
 }
-function saveProfileStore(store: ProfileStore): void {
+function saveLocalProfileStore(store: ProfileStore): void {
   fs.mkdirSync(path.dirname(PROFILE_STORE_PATH), { recursive: true });
   const tmp = `${PROFILE_STORE_PATH}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmp, JSON.stringify({
@@ -65,12 +68,35 @@ function saveProfileStore(store: ProfileStore): void {
   }, null, 2), 'utf8');
   fs.renameSync(tmp, PROFILE_STORE_PATH);
 }
-function getStoredActiveProfile(): PoissonLearningProfile | null {
-  const store = loadProfileStore();
+async 
+async function loadProfileStore(): Promise<ProfileStore> {
+  if (getSupabaseStorageStatus().configured) {
+    const cloud = await readSupabaseValue<ProfileStore>(PROFILE_BUCKET, PROFILE_KEY);
+    if (cloud) return sanitizeProfileStore(cloud);
+  }
+  return loadLocalProfileStore();
+}
+function sanitizeProfileStore(value: Partial<ProfileStore>): ProfileStore {
+  return {
+    activeProfileVersion: Number.isInteger(value.activeProfileVersion) ? value.activeProfileVersion! : null,
+    rollbackLockedUntilSampleSize: Number.isFinite(value.rollbackLockedUntilSampleSize) ? Number(value.rollbackLockedUntilSampleSize) : null,
+    history: Array.isArray(value.history) ? value.history.filter((p) => p && Number.isInteger(p.profileVersion) && p.active) : [],
+  };
+}
+async function saveProfileStore(store: ProfileStore): Promise<void> {
+  const durable: ProfileStore = { ...store, history: store.history.slice(-MAX_PROFILE_HISTORY) };
+  if (getSupabaseStorageStatus().configured) {
+    await writeSupabaseValue(PROFILE_BUCKET, PROFILE_KEY, durable);
+  }
+  saveLocalProfileStore(durable);
+}
+
+async function getStoredActiveProfile(): Promise<PoissonLearningProfile | null> {
+  const store = await loadProfileStore();
   return store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
 }
-function persistValidatedProfile(profile: PoissonLearningProfile): PoissonLearningProfile {
-  const store = loadProfileStore();
+async function persistValidatedProfile(profile: PoissonLearningProfile): Promise<PoissonLearningProfile> {
+  const store = await loadProfileStore();
   const active = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
   if (active && store.rollbackLockedUntilSampleSize && profile.sampleSize < store.rollbackLockedUntilSampleSize) return active;
   if (store.rollbackLockedUntilSampleSize && profile.sampleSize >= store.rollbackLockedUntilSampleSize) store.rollbackLockedUntilSampleSize = null;
@@ -81,22 +107,22 @@ function persistValidatedProfile(profile: PoissonLearningProfile): PoissonLearni
   const versioned = { ...profile, profileVersion: nextVersion, createdAt: new Date().toISOString() };
   store.history.push(versioned);
   store.activeProfileVersion = nextVersion;
-  saveProfileStore(store);
+  await saveProfileStore(store);
   return versioned;
 }
-export function rollbackPoissonLearningProfile(profileVersion: number): PoissonLearningProfile | null {
+export async function rollbackPoissonLearningProfile(profileVersion: number): Promise<PoissonLearningProfile | null> {
   if (!Number.isInteger(profileVersion) || profileVersion < 1) return null;
-  const store = loadProfileStore();
+  const store = await loadProfileStore();
   const previousActive = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
   const target = store.history.find((p) => p.profileVersion === profileVersion && p.active);
   if (!target) return null;
   store.activeProfileVersion = target.profileVersion;
   store.rollbackLockedUntilSampleSize = (previousActive?.sampleSize ?? target.sampleSize) + 10;
-  saveProfileStore(store);
+  await saveProfileStore(store);
   return target;
 }
-function inactive(note: string, sampleSize: number): PoissonLearningProfile {
-  const previous = getStoredActiveProfile();
+async function inactive(note: string, sampleSize: number): Promise<PoissonLearningProfile> {
+  const previous = await getStoredActiveProfile();
   if (previous) {
     return { ...previous, sampleSize, note: `${note} كيبقى آخر إصدار مصادق عليه ${previous.profileVersion} فعالاً حتى يثبت بديل أفضل.` };
   }
@@ -162,7 +188,7 @@ function marketsDoNotRegress(baseline: MarketValidationMetrics, candidate: Marke
 }
 
 /** Uses a chronological holdout. The exact factors tested on the holdout are the factors deployed. */
-export function buildPoissonLearningProfile(records: BacktestPredictionRecord[]): PoissonLearningProfile {
+export async function buildPoissonLearningProfile(records: BacktestPredictionRecord[]): Promise<PoissonLearningProfile> {
   const completed = records.filter((record) =>
     record.recordOrigin === 'pre_kickoff_saved' && record.status === 'completed' &&
     record.actualResult !== null &&
@@ -172,7 +198,7 @@ export function buildPoissonLearningProfile(records: BacktestPredictionRecord[])
   ).sort((a, b) => new Date(a.predictedAt).getTime() - new Date(b.predictedAt).getTime());
 
   if (completed.length < MIN_COMPLETED_RECORDS) {
-    return inactive(`التعلم متوقف احترازياً: خاص على الأقل ${MIN_COMPLETED_RECORDS} مباراة مكتملة بتوقعات حقيقية قبل الانطلاق؛ المتوفر حالياً ${completed.length}.`, completed.length);
+    return await inactive(`التعلم متوقف احترازياً: خاص على الأقل ${MIN_COMPLETED_RECORDS} مباراة مكتملة بتوقعات حقيقية قبل الانطلاق؛ المتوفر حالياً ${completed.length}.`, completed.length);
   }
   const splitIndex = Math.floor(completed.length * 0.7);
   const training = completed.slice(0, splitIndex);
@@ -199,7 +225,7 @@ export function buildPoissonLearningProfile(records: BacktestPredictionRecord[])
   }
 
   // Do not refit on the holdout: production uses exactly the coefficients that passed validation.
-  const validated = persistValidatedProfile({
+  const validated = await persistValidatedProfile({
     active: true, version: 1, profileVersion: 0, createdAt: null, sampleSize: completed.length,
     trainingSize: training.length, validationSize: validation.length, homeFactor, awayFactor,
     baselineValidationMae: Number(baselineMae.toFixed(4)),
