@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BettingSlipReport } from '../src/shared/types.ts';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData } from '../src/shared/analysisDataMigrations.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +14,7 @@ const TIME_ZONE = 'Africa/Casablanca';
 interface StoredReport {
   expiresAt: number;
   report: BettingSlipReport;
+  analysisDataVersion?: number;
 }
 
 interface StoreState {
@@ -88,7 +90,17 @@ export function loadBettingSlipReport(
     }
     return null;
   }
-  return entry.report;
+  const migrated = migrateAnalysisData(
+    { version: entry.analysisDataVersion ?? 0, value: entry.report },
+    CURRENT_ANALYSIS_DATA_VERSION,
+    ANALYSIS_DATA_MIGRATIONS
+  );
+  if (migrated.version !== (entry.analysisDataVersion ?? 0)) {
+    entry.report = migrated.value;
+    entry.analysisDataVersion = migrated.version;
+    writeState(state, storePath);
+  }
+  return migrated.value;
 }
 
 /** Removes all betting slips whose Morocco-local day has ended. */
@@ -113,6 +125,24 @@ export function clearExpiredBettingSlipReports(
   if (changed) writeState(state, storePath);
 }
 
+export function migrateBettingSlipsForDate(date: string, storePath = STORE_PATH): number {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new Error('Invalid date for betting slip migration');
+  }
+  const state = readState(storePath);
+  const entry = state.reports[date];
+  if (!entry || (entry.analysisDataVersion ?? 0) >= CURRENT_ANALYSIS_DATA_VERSION) return 0;
+  const migrated = migrateAnalysisData(
+    { version: entry.analysisDataVersion ?? 0, value: entry.report },
+    CURRENT_ANALYSIS_DATA_VERSION,
+    ANALYSIS_DATA_MIGRATIONS
+  );
+  entry.report = migrated.value;
+  entry.analysisDataVersion = migrated.version;
+  writeState(state, storePath);
+  return 1;
+}
+
 export function saveBettingSlipReport(
   report: BettingSlipReport,
   now = Date.now(),
@@ -131,6 +161,7 @@ export function saveBettingSlipReport(
   state.reports[date] = {
     expiresAt: getMoroccoDayExpiry(date),
     report,
+    analysisDataVersion: CURRENT_ANALYSIS_DATA_VERSION,
   };
   writeState(state, storePath);
 }
