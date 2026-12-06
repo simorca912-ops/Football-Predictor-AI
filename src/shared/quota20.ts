@@ -54,6 +54,7 @@ export interface Quota20Candidate {
   lambdaAway: number;
   decimalOdds: number;
   bookmakerName: string;
+  aiReview?: Quota20AiPickReview | null;
 }
 
 export interface Quota20Report {
@@ -71,6 +72,7 @@ export interface Quota20Report {
   statusMessage: string;
   methodologyNote: string;
   generatedAt: string;
+  aiReview?: Quota20AiReviewSummary;
 }
 
 interface MarketProbability {
