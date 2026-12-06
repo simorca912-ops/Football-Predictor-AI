@@ -55,9 +55,9 @@ function marketSet(homeName: string, awayName: string, h: number, a: number): Ma
 function halfLambdas(data: PredictionResponse, poisson: PoissonPrediction) {
   const home = data.home.halfTimeStats;
   const away = data.away.halfTimeStats;
-  const firstHome = home?.available && away?.available && home.avg1HGoalsFor !== null && away.avg1HGoalsAgainst !== null
+  const firstHome = home?.available && away?.available && Number.isFinite(home.avg1HGoalsFor) && Number.isFinite(away.avg1HGoalsAgainst)
     ? (home.avg1HGoalsFor! + away.avg1HGoalsAgainst!) / 2 : null;
-  const firstAway = home?.available && away?.available && away.avg1HGoalsFor !== null && home.avg1HGoalsAgainst !== null
+  const firstAway = home?.available && away?.available && Number.isFinite(away.avg1HGoalsFor) && Number.isFinite(home.avg1HGoalsAgainst)
     ? (away.avg1HGoalsFor! + home.avg1HGoalsAgainst!) / 2 : null;
   if (firstHome === null || firstAway === null) return null;
   const fhTotal = firstHome + firstAway;
@@ -151,7 +151,7 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
   rows[0][1].poisson = data.poisson.drawProb;
   rows[0][2].poisson = data.poisson.awayWinProb;
   rows[1][0].poisson = base?.over15Prob ?? rows[1][0].poisson;
-  rows[1][1].poisson = base?.under15Prob ?? (100 - (base?.over15Prob ?? 0));
+  rows[1][1].poisson = base?.under15Prob ?? rows[1][1].poisson;
   rows[1][2].poisson = data.poisson.over25Prob;
   rows[1][3].poisson = base?.under25Prob ?? (100 - data.poisson.over25Prob);
   rows[1][4].poisson = base ? 100 - base.under35Prob : rows[1][4].poisson;
