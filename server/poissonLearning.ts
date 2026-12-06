@@ -70,11 +70,15 @@ function saveLocalProfileStore(store: ProfileStore): void {
 }
 async function loadProfileStore(): Promise<ProfileStore> {
   if (getSupabaseStorageStatus().configured) {
-    const cloud = await readSupabaseValue<ProfileStore>(PROFILE_BUCKET, PROFILE_KEY);
-    if (cloud) return sanitizeProfileStore(cloud);
-    const local = loadLocalProfileStore();
-    if (local.history.length > 0) await writeSupabaseValue(PROFILE_BUCKET, PROFILE_KEY, local);
-    return local;
+    try {
+      const cloud = await readSupabaseValue<ProfileStore>(PROFILE_BUCKET, PROFILE_KEY);
+      if (cloud) return sanitizeProfileStore(cloud);
+      const local = loadLocalProfileStore();
+      if (local.history.length > 0) await writeSupabaseValue(PROFILE_BUCKET, PROFILE_KEY, local);
+      return local;
+    } catch (error) {
+      console.error('[Poisson Learning] Supabase read/migration failed; using local snapshot without changing the active calibration:', error);
+    }
   }
   return loadLocalProfileStore();
 }
@@ -115,8 +119,20 @@ async function persistValidatedProfile(profile: PoissonLearningProfile): Promise
     const versioned = { ...profile, profileVersion: nextVersion, createdAt: new Date().toISOString() };
     store.history.push(versioned);
     store.activeProfileVersion = nextVersion;
-    await saveProfileStore(store);
-    return versioned;
+    try {
+      await saveProfileStore(store);
+      return versioned;
+    } catch (error) {
+      console.error('[Poisson Learning] Durable profile save failed; refusing to activate an unpersisted calibration:', error);
+      return {
+        ...profile,
+        active: false,
+        profileVersion: 0,
+        homeFactor: 1,
+        awayFactor: 1,
+        note: 'تعذر حفظ إصدار التصحيح بشكل دائم في Supabase؛ بقي Poisson الأصلي فعالاً دون تغيير.',
+      };
+    }
   });
 }
 export async function rollbackPoissonLearningProfile(profileVersion: number): Promise<PoissonLearningProfile | null> {
