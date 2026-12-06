@@ -334,6 +334,7 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
     } as unknown as GoogleGenAI;
 
     const groqModelsSeen: string[] = [];
+    let singleMatchGroqCalls = 0;
     const mockGroqFetch: typeof fetch = async (_url, init) => {
       const parsedBody = JSON.parse(String(init?.body ?? '{}')) as {
         model?: string;
@@ -343,6 +344,7 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
       const sysMsg = parsedBody.messages?.[0]?.content ?? '';
 
       if (sysMsg.includes('homeAttackEvaluation')) {
+        singleMatchGroqCalls += 1;
         return new Response(
           JSON.stringify({
             choices: [
@@ -368,6 +370,13 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
                     dataConfidenceScore: 84,
                     dataConfidenceLabel: 'عالية',
                     sufficientData: true,
+                    selectedMarket: 'home_win',
+                    shortExplanationAr: 'أفضلية واضحة لفوز المضيف.',
+                    detailedReasoningAr: 'المضيف يتفوق هجومياً ودفاعياً.',
+                    noBetReasonAr: '',
+                    homeOrAwayWinNoteAr: 'فوز المضيف مدعوم باحتمال مرتفع.',
+                    over25NoteAr: 'خيار ثانوي.',
+                    bttsYesNoteAr: 'متوسط.',
                   }),
                 },
               },
@@ -444,6 +453,7 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
     assert.equal(singleReport.provider, 'groq');
     assert.equal(singleReport.modelName, 'openai/gpt-oss-120b');
     assert.equal(singleReport.stage2Decision.selectedMarketKey, 'home_win');
+    assert.equal(singleMatchGroqCalls, 1, 'a single match must use one successful AI request after provider fallback');
 
     // Verify Poisson calculations remain strictly mathematical & untouched for lambdas (1.85, 0.9)
     const expectedPoisson = buildUnifiedPoissonMatrix(1.85, 0.9, 14);
@@ -460,7 +470,7 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
     assert.equal(batchRes.usage.fallbackOccurred, true);
     assert.equal(batchRes.reportsByEventId.get('99002')?.modelName, 'openai/gpt-oss-120b');
 
-    assert.ok(groqModelsSeen.length >= 3);
+    assert.ok(groqModelsSeen.length >= 2);
     for (const usedModel of groqModelsSeen) {
       assert.equal(usedModel, 'openai/gpt-oss-120b');
       assert.notEqual(usedModel, 'llama-3.3-70b-versatile');
