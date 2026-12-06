@@ -37,6 +37,7 @@ export interface MarketValidationMetrics {
 }
 interface ProfileStore {
   activeProfileVersion: number | null;
+  rollbackLockedUntilSampleSize?: number | null;
   history: PoissonLearningProfile[];
 }
 function clamp(value: number, min: number, max: number): number {
@@ -58,6 +59,7 @@ function saveProfileStore(store: ProfileStore): void {
   const tmp = `${PROFILE_STORE_PATH}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmp, JSON.stringify({
     activeProfileVersion: store.activeProfileVersion,
+    rollbackLockedUntilSampleSize: store.rollbackLockedUntilSampleSize ?? null,
     history: store.history.slice(-MAX_PROFILE_HISTORY),
   }, null, 2), 'utf8');
   fs.renameSync(tmp, PROFILE_STORE_PATH);
@@ -68,7 +70,9 @@ function getStoredActiveProfile(): PoissonLearningProfile | null {
 }
 function persistValidatedProfile(profile: PoissonLearningProfile): PoissonLearningProfile {
   const store = loadProfileStore();
-  const active = getStoredActiveProfile();
+  const active = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
+  if (active && store.rollbackLockedUntilSampleSize && profile.sampleSize < store.rollbackLockedUntilSampleSize) return active;
+  if (store.rollbackLockedUntilSampleSize && profile.sampleSize >= store.rollbackLockedUntilSampleSize) store.rollbackLockedUntilSampleSize = null;
   if (active && active.homeFactor === profile.homeFactor && active.awayFactor === profile.awayFactor) {
     return active;
   }
@@ -82,9 +86,11 @@ function persistValidatedProfile(profile: PoissonLearningProfile): PoissonLearni
 export function rollbackPoissonLearningProfile(profileVersion: number): PoissonLearningProfile | null {
   if (!Number.isInteger(profileVersion) || profileVersion < 1) return null;
   const store = loadProfileStore();
+  const previousActive = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
   const target = store.history.find((p) => p.profileVersion === profileVersion && p.active);
   if (!target) return null;
   store.activeProfileVersion = target.profileVersion;
+  store.rollbackLockedUntilSampleSize = (previousActive?.sampleSize ?? target.sampleSize) + 10;
   saveProfileStore(store);
   return target;
 }
