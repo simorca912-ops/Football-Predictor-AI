@@ -144,6 +144,20 @@ function MarketCard({ row }: { row: MarketRow }) {
 export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse; onBack: () => void }) {
   const homeName=data.home.team.nameAr, awayName=data.away.team.nameAr;
   const rows=marketSet(homeName,awayName,data.poisson.lambdaHome,data.poisson.lambdaAway);
+  // Reuse the exact original Poisson percentages for markets already exposed by the engine.
+  // The new matrix calculation is reserved for additional combined markets.
+  const base = data.poisson.unifiedMarkets;
+  rows[0][0].poisson = data.poisson.homeWinProb;
+  rows[0][1].poisson = data.poisson.drawProb;
+  rows[0][2].poisson = data.poisson.awayWinProb;
+  rows[1][0].poisson = base?.over15Prob ?? rows[1][0].poisson;
+  rows[1][1].poisson = base?.under15Prob ?? (100 - (base?.over15Prob ?? 0));
+  rows[1][2].poisson = data.poisson.over25Prob;
+  rows[1][3].poisson = base?.under25Prob ?? (100 - data.poisson.over25Prob);
+  rows[1][4].poisson = base ? 100 - base.under35Prob : rows[1][4].poisson;
+  rows[1][5].poisson = base?.under35Prob ?? rows[1][5].poisson;
+  rows[2][0].poisson = data.poisson.bttsYesProb;
+  rows[2][1].poisson = data.poisson.bttsNoProb;
   const half=halfLambdas(data,data.poisson);
   addHalfMarkets(rows,homeName,awayName,half);
   attachAi(rows,data.aiAnalysis?.aiPoisson,half,data.poisson);
