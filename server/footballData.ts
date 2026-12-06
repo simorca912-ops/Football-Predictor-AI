@@ -3719,17 +3719,19 @@ async function computePreMatchRedCardMultiplier(
  */
 export async function runHistoricalWalkForwardBacktest(
   slug: string,
-  maxMatches = 8
+  maxMatches = 8,
+  options?: { targetEventId?: string; persist?: boolean }
 ): Promise<{
   league: LeagueInfo;
   addedCount: number;
   skippedDuplicateCount: number;
   evaluatedFixtures: number;
+  previewRecord?: BacktestPredictionRecord | null;
 }> {
   if (!isValidLeagueSlug(slug)) {
     throw new Error('الدوري المختار غير صالح');
   }
-  const safeLimit = Math.max(1, Math.min(120, Math.floor(maxMatches)));
+  const safeLimit = options?.targetEventId ? 1 : Math.max(1, Math.min(120, Math.floor(maxMatches)));
   const league = getLeagueInfo(slug)!;
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
 
@@ -3759,9 +3761,9 @@ export async function runHistoricalWalkForwardBacktest(
     }
   }
 
-  const sortedCompleted = Array.from(candidateMap.values()).sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
+  const sortedCompleted = Array.from(candidateMap.values())
+    .filter((event) => !options?.targetEventId || String(event.id) === options.targetEventId)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const newRecords: BacktestPredictionRecord[] = [];
   let skippedDuplicateCount = 0;
@@ -3771,7 +3773,7 @@ export async function runHistoricalWalkForwardBacktest(
     const eventId = String(ev.id);
     const recId = makeBacktestRecordId(slug, eventId);
     const existingRecord = existingRecords.get(recId);
-    if (existingRecord?.recordOrigin === 'pre_kickoff_saved') {
+    if (!options?.targetEventId && existingRecord?.recordOrigin === 'pre_kickoff_saved') {
       skippedDuplicateCount++;
       continue;
     }
@@ -3804,7 +3806,8 @@ export async function runHistoricalWalkForwardBacktest(
     const historicalContext = buildAsOfLeagueContext(
       Array.from(candidateMap.values()),
       strictCutoffMs,
-      teamsData.teams.length
+      // Targeted previews must not inherit the current season's team count.
+      options?.targetEventId ? 0 : teamsData.teams.length
     );
     const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
@@ -4103,17 +4106,21 @@ export async function runHistoricalWalkForwardBacktest(
     });
   }
 
-  const addedCount = insertHistoricalWalkForwardRecords(newRecords);
-  if (addedCount > 0) {
-    await persistBacktestStoreToCloud().catch((error) => {
-      console.error('[Backtest Store] Cloud persistence failed after historical backtest:', error);
-    });
+  let addedCount = 0;
+  if (options?.persist !== false) {
+    addedCount = insertHistoricalWalkForwardRecords(newRecords);
+    if (addedCount > 0) {
+      await persistBacktestStoreToCloud().catch((error) => {
+        console.error('[Backtest Store] Cloud persistence failed after historical backtest:', error);
+      });
+    }
   }
   return {
     league,
     addedCount,
     skippedDuplicateCount,
     evaluatedFixtures: newRecords.length,
+    ...(options?.persist === false ? { previewRecord: newRecords[0] ?? null } : {}),
   };
 }
 

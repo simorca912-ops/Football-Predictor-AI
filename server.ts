@@ -1242,6 +1242,67 @@ async function startServer() {
     res.json({ success: true, profile, message: 'تم تفعيل إصدار Poisson السابق.' });
   });
 
+  // Read only the immutable genuine prediction saved before kickoff.
+  app.get('/api/backtest/fixture', async (req, res) => {
+    const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
+    const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
+    if (!isValidLeagueSlug(league) || !isValidNumericId(eventId)) {
+      res.status(400).json({ error: 'معطيات المباراة غير صالحة.' });
+      return;
+    }
+    await syncCompletedBacktestResults();
+    const record = loadBacktestStore().records.find((item) =>
+      item.leagueSlug === league &&
+      item.eventId === eventId &&
+      item.recordOrigin === 'pre_kickoff_saved'
+    ) ?? null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ record });
+  });
+
+  // Optional historical preview for one finished fixture. This path never writes
+  // to the genuine pre-kickoff prediction ledger.
+  app.post('/api/backtest/fixture', async (req, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const league = typeof body.league === 'string' ? body.league.trim() : '';
+    const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
+    const homeId = typeof body.homeId === 'string' ? body.homeId.trim() : '';
+    const awayId = typeof body.awayId === 'string' ? body.awayId.trim() : '';
+    if (!isValidLeagueSlug(league) || !isValidNumericId(eventId) ||
+        !isValidNumericId(homeId) || !isValidNumericId(awayId) || homeId === awayId) {
+      res.status(400).json({ error: 'معطيات المباراة غير صالحة لإجراء Backtest.' });
+      return;
+    }
+    try {
+      const status = await getMatchStatusByEventId(league, eventId, homeId, awayId);
+      if (status.state !== 'post') {
+        res.status(409).json({ error: 'يتوفر Backtest الفردي للمباريات المنتهية والمؤكدة فقط.' });
+        return;
+      }
+      const result = await runHistoricalWalkForwardBacktest(league, 1, {
+        targetEventId: eventId,
+        persist: false,
+      });
+      if (!result.previewRecord) {
+        res.status(422).json({
+          error: 'تعذر إنشاء Backtest تاريخي موثوق: لا توجد بيانات سابقة كافية قبل انطلاق المباراة.',
+        });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        record: result.previewRecord,
+        label: 'تحليل تاريخي، ماشي توقع حي',
+        methodology: 'استُعملت المباريات المكتملة قبل موعد انطلاق المباراة فقط، واستُبعدت نتيجة المباراة المستهدفة وكل المباريات اللاحقة.',
+        savedToPredictionHistory: false,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر إنشاء التحليل التاريخي';
+      console.error('[POST /api/backtest/fixture] Failed:', { league, eventId, message: msg, err });
+      res.status(500).json({ error: 'فشل Backtest التاريخي: ' + msg });
+    }
+  });
+
   // Get backtesting & accuracy tracker report
   app.get('/api/backtest', async (req, res) => {
     try {
