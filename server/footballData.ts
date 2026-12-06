@@ -3532,7 +3532,9 @@ function buildPreMatchRecordsFromSchedule(
   teamId: string,
   cutoffMs: number,
   opponentPpgByTeamId: ReadonlyMap<string, number> = new Map(),
-  limit = 5
+  limit = 5,
+  priorBufferMs = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS,
+  auditCounts?: Record<string, Set<string>>
 ): MatchRecord[] {
   const prior = events
     .filter((ev) => {
@@ -3540,13 +3542,17 @@ function buildPreMatchRecordsFromSchedule(
       if (!comp?.status?.type?.completed) return false;
       const t = new Date(ev.date).getTime();
       const statusLabel = [comp.status?.type?.detail, comp.status?.type?.shortDetail].filter(Boolean).join(' ');
-      return isEligibleCompletedPriorFixture(t, cutoffMs, true, statusLabel);
+      return isEligibleCompletedPriorFixture(t, cutoffMs, true, statusLabel, priorBufferMs);
     })
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-Math.max(1, limit));
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const safeLimit = Math.max(1, limit);
+  if (auditCounts && prior.length > safeLimit) {
+    for (const event of prior.slice(0, prior.length - safeLimit)) auditCounts.cap?.add(String(event.id));
+  }
+  const selectedPrior = prior.slice(-safeLimit);
 
   const records: MatchRecord[] = [];
-  for (const ev of prior) {
+  for (const ev of selectedPrior) {
     const comp = ev.competitions?.[0];
     if (!comp?.competitors) continue;
     const ourComp = comp.competitors.find((c) => String(c.id) === String(teamId));
@@ -3586,7 +3592,8 @@ function buildPreMatchRecordsFromSchedule(
 function buildAsOfLeagueContext(
   events: EspnScheduleEvent[],
   cutoffMs: number,
-  leagueSizeHint: number
+  leagueSizeHint: number,
+  priorBufferMs = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS
 ): {
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
@@ -3604,7 +3611,7 @@ function buildAsOfLeagueContext(
     const comp = event.competitions?.[0];
     const kickoff = new Date(event.date).getTime();
     const statusLabel = [comp?.status?.type?.detail, comp?.status?.type?.shortDetail].filter(Boolean).join(' ');
-    if (!comp || !isEligibleCompletedPriorFixture(kickoff, cutoffMs, Boolean(comp.status?.type?.completed), statusLabel)) continue;
+    if (!comp || !isEligibleCompletedPriorFixture(kickoff, cutoffMs, Boolean(comp.status?.type?.completed), statusLabel, priorBufferMs)) continue;
     const home = comp.competitors?.find((c) => c.homeAway === 'home');
     const away = comp.competitors?.find((c) => c.homeAway === 'away');
     if (!home || !away) continue;
@@ -3727,13 +3734,14 @@ async function computePreMatchRedCardMultiplier(
 export async function runHistoricalWalkForwardBacktest(
   slug: string,
   maxMatches = 8,
-  options?: { targetEventId?: string; persist?: boolean }
+  options?: { targetEventId?: string; persist?: boolean; audit?: { priorBufferMs: number; homeHistoryLimit: number; excludedByReason: Record<string, Set<string>> } }
 ): Promise<{
   league: LeagueInfo;
   addedCount: number;
   skippedDuplicateCount: number;
   evaluatedFixtures: number;
   previewRecord?: BacktestPredictionRecord | null;
+  previewRecords?: BacktestPredictionRecord[];
 }> {
   if (!isValidLeagueSlug(slug)) {
     throw new Error('الدوري المختار غير صالح');
@@ -3811,27 +3819,45 @@ export async function runHistoricalWalkForwardBacktest(
     // ESPN exposes completion state but not a trustworthy final-whistle timestamp.
     // Keep a conservative six-hour gap so fixtures that may still have been in progress
     // at the target kickoff are excluded from every historical input.
-    const strictCutoffMs = kickoffMs - BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS;
+    const priorBufferMs = options?.audit?.priorBufferMs ?? BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS;
+    const strictCutoffMs = kickoffMs - priorBufferMs;
+    if (options?.audit) {
+      for (const events of teamSchedules.values()) for (const candidate of events) {
+        const candidateComp = candidate.competitions?.[0];
+        const candidateId = String(candidate.id);
+        const label = [candidateComp?.status?.type?.detail, candidateComp?.status?.type?.shortDetail].filter(Boolean).join(' ');
+        const candidateTime = new Date(candidate.date).getTime();
+        if (/postpon|suspend|abandon|cancel/i.test(label)) options.audit.excludedByReason.delayed?.add(candidateId);
+        else if (!candidateComp?.status?.type?.completed) options.audit.excludedByReason.incomplete?.add(candidateId);
+        else if (!Number.isFinite(candidateTime)) options.audit.excludedByReason.invalid_date?.add(candidateId);
+        else if (candidateTime < kickoffMs && candidateTime >= kickoffMs - priorBufferMs) options.audit.excludedByReason.time_buffer?.add(candidateId);
+      }
+    }
 
     const historicalContext = buildAsOfLeagueContext(
       Array.from(candidateMap.values()),
       kickoffMs,
       // Targeted previews must not inherit the current season's team count.
-      options?.targetEventId ? 0 : teamsData.teams.length
+      options?.targetEventId ? 0 : teamsData.teams.length,
+      priorBufferMs
     );
     const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
       homeId,
       kickoffMs,
       historicalContext.opponentPpgByTeamId,
-      1000
+      options?.audit?.homeHistoryLimit ?? 1000,
+      priorBufferMs,
+      options?.audit?.excludedByReason
     );
     const awayPriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(awayId) ?? [],
       awayId,
       kickoffMs,
       historicalContext.opponentPpgByTeamId,
-      1000
+      1000,
+      priorBufferMs,
+      options?.audit?.excludedByReason
     );
     const homePrior5 = homePriorAll.slice(-5);
     const awayPrior5 = awayPriorAll.slice(-5);
@@ -4130,7 +4156,7 @@ export async function runHistoricalWalkForwardBacktest(
     addedCount,
     skippedDuplicateCount,
     evaluatedFixtures: newRecords.length,
-    ...(options?.persist === false ? { previewRecord: newRecords[0] ?? null } : {}),
+    ...(options?.persist === false ? { previewRecord: newRecords[0] ?? null, previewRecords: newRecords } : {}),
   };
 }
 
