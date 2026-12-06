@@ -844,9 +844,8 @@ async function startServer() {
       let job = quota20InFlight.get(cacheKey);
       if (!job || refresh) {
         job = (async () => {
-          const savedBase = refresh ? null : await loadSlip(date);
-          const baseReport = savedBase ?? await generateBettingSlipReport(date, refresh, true);
-          if (!savedBase) await saveSlip(baseReport);
+          // Build a fresh Poisson-only diagnostic snapshot without touching the existing daily slips.
+          const baseReport = await generateBettingSlipReport(date, refresh, true);
           const dailyData = await getDailyMatchesByDate(date);
           const candidates = buildQuota20Candidates(baseReport.internalDiagnostics ?? [], dailyData.matches, 75);
           const oddsResult = await getApiFootballQuota20Odds(date, dailyData.matches, refresh);
@@ -855,7 +854,7 @@ async function startServer() {
             candidates,
             oddsByEvent: oddsResult.oddsByEvent,
             oddsFetchedAt: oddsResult.fetchedAt,
-            oddsUnavailableReason: oddsResult.available ? oddsResult.reason : oddsResult.reason,
+            oddsUnavailableReason: oddsResult.reason,
             targetOdds: 20,
           });
           quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
