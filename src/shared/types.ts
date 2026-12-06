@@ -1121,7 +1121,25 @@ export interface PredictionAuditMetadata {
   cacheStatus: 'persistent' | 'saved' | 'refreshed';
 }
 
+export interface DixonColesMarketProbabilities {
+  home: number; draw: number; away: number;
+  o15: number; u15: number; o25: number; u25: number; o35: number; u35: number;
+  btts: number; noBtts: number; homeScore: number; awayScore: number;
+  homeOver15: number; homeUnder15: number; awayOver15: number; awayUnder15: number;
+  hwO25: number; hwU25: number; hwU35: number; awO25: number; awU25: number; awU35: number;
+}
+
+export interface DixonColesMarketModel {
+  available: boolean;
+  rho: number | null;
+  sampleSize: number;
+  lowScoreSampleSize: number;
+  note: string;
+  markets: DixonColesMarketProbabilities | null;
+}
+
 export interface PredictionResponse {
+  enhancedMarketModel?: DixonColesMarketModel;
   league: LeagueInfo;
   home: TeamDetailedAnalysis;
   away: TeamDetailedAnalysis;
