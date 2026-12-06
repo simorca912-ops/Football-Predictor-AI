@@ -34,3 +34,12 @@ export function getPredictionGuardReason(input: PredictionGuardInput): string | 
   }
   return null;
 }
+
+
+/** Manual comparisons without a verified fixture ID must not auto-register as official fixtures. */
+export function shouldDiscoverUpcomingFixture(options?: {
+  knownUpcomingMatchId?: string;
+  allowFixtureDiscovery?: boolean;
+}): boolean {
+  return !options?.knownUpcomingMatchId && options?.allowFixtureDiscovery !== false;
+}

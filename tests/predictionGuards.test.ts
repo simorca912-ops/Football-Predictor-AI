@@ -13,3 +13,19 @@ test('rejects weak form alignment for AI and non-AI recommendations alike', () =
 test('rejects a large disagreement between Poisson and recent-match evidence', () => { assert.match(getPredictionGuardReason({ ...base, empiricalProbabilityPct: 50 }) ?? '', /تعارض واضح/); });
 test('does not apply the winner-vs-draw gate to goal markets', () => { assert.equal(getPredictionGuardReason({ ...base, marketKey: 'over_25', probabilityPct: 58, drawProbabilityPct: 55 }), null); });
 test('rejects a winner whose expected-goal direction contradicts the selected team', () => { assert.match(getPredictionGuardReason({ ...base, lambdaHome: 0.8, lambdaAway: 1.9 }) ?? '', /لا تدعم فوز الفريق المضيف/); });
+
+
+import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
+
+test('manual requests without eventId do not auto-discover an official fixture when disabled', () => {
+  assert.equal(shouldDiscoverUpcomingFixture({ allowFixtureDiscovery: false }), false);
+});
+
+test('normal scheduled analyses may still discover a fixture by default', () => {
+  assert.equal(shouldDiscoverUpcomingFixture(), true);
+  assert.equal(shouldDiscoverUpcomingFixture({ allowFixtureDiscovery: true }), true);
+});
+
+test('an explicitly supplied eventId never triggers fixture auto-discovery', () => {
+  assert.equal(shouldDiscoverUpcomingFixture({ knownUpcomingMatchId: '123456' }), false);
+});

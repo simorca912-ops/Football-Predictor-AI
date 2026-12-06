@@ -1124,6 +1124,9 @@ export interface PredictionAuditMetadata {
   probabilityEngine: 'Poisson';
   /** Describes whether this response was restored or calculated during this request. */
   cacheStatus: 'persistent' | 'saved' | 'refreshed';
+  fixtureClassification?: 'official' | 'unofficial';
+  officialRecordEligible?: boolean;
+  fixtureLabelAr?: string;
 }
 
 export interface DixonColesMarketProbabilities {
