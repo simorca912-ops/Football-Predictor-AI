@@ -74,6 +74,12 @@ test('learned correction is gated by chronological holdout improvement', () => {
   assert.ok(profile.homeFactor > 1);
   assert.ok(profile.awayFactor > 1);
   assert.ok((profile.calibratedValidationMae ?? Infinity) < (profile.baselineValidationMae ?? 0));
+  assert.ok(profile.profileVersion >= 1);
+  assert.ok(profile.baselineMarkets && profile.calibratedMarkets);
+  assert.ok(profile.calibratedMarkets!.brier1X2 <= profile.baselineMarkets!.brier1X2 * 1.01 + 0.0001);
+  assert.ok(profile.calibratedMarkets!.logLoss1X2 <= profile.baselineMarkets!.logLoss1X2 * 1.01 + 0.0001);
+  assert.ok(profile.calibratedMarkets!.brierOver25 <= profile.baselineMarkets!.brierOver25 * 1.01 + 0.0001);
+  assert.ok(profile.calibratedMarkets!.brierBtts <= profile.baselineMarkets!.brierBtts * 1.01 + 0.0001);
 });
 
 test('calibration rebuilds all Poisson markets from the corrected lambdas', () => {
@@ -87,9 +93,9 @@ test('calibration rebuilds all Poisson markets from the corrected lambdas', () =
     usedLeagueBaselineFallback: false,
   });
   const adjusted = applyPoissonLearningProfile(original, {
-    active: true, version: 1, sampleSize: 50, trainingSize: 35, validationSize: 15,
+    active: true, version: 1, profileVersion: 1, createdAt: new Date().toISOString(), sampleSize: 50, trainingSize: 35, validationSize: 15,
     homeFactor: 1.05, awayFactor: 0.95, baselineValidationMae: 0.8,
-    calibratedValidationMae: 0.7, note: 'test',
+    calibratedValidationMae: 0.7, baselineMarkets: null, calibratedMarkets: null, note: 'test',
   });
   assert.notEqual(adjusted.lambdaHome, original.lambdaHome);
   assert.notEqual(adjusted.lambdaAway, original.lambdaAway);
@@ -108,9 +114,9 @@ test('inactive calibration leaves the original Poisson prediction untouched', ()
     usedLeagueBaselineFallback: false,
   });
   const adjusted = applyPoissonLearningProfile(original, {
-    active: false, version: 1, sampleSize: 0, trainingSize: 0, validationSize: 0,
+    active: false, version: 1, profileVersion: 0, createdAt: null, sampleSize: 0, trainingSize: 0, validationSize: 0,
     homeFactor: 1, awayFactor: 1, baselineValidationMae: null,
-    calibratedValidationMae: null, note: 'inactive',
+    calibratedValidationMae: null, baselineMarkets: null, calibratedMarkets: null, note: 'inactive',
   });
   assert.deepEqual(adjusted, original);
 });
