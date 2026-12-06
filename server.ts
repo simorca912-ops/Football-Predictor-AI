@@ -25,7 +25,8 @@ import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport, clearDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, migrateBettingSlipsForDate, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, migrateMatchAnalysesForDate, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
-import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData, listSupabaseValuesByKeyPattern } from './server/supabaseStore.ts';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData, migrateDailyMatchCollection, type AnalysisDataMigration } from './src/shared/analysisDataMigrations.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -147,6 +148,68 @@ async function readPreparedDailyHomeReport(date: string) {
   return null;
 }
 
+async function migrateSupabaseDailyAnalysisData(date: string): Promise<number> {
+  if (!getSupabaseStorageStatus().configured) return 0;
+  const scopes = [
+    { bucket: 'daily_home', pattern: `*:${date}` },
+    { bucket: 'betting_slips', pattern: `*:${date}` },
+    { bucket: 'match_analysis', pattern: `*:${date}:*` },
+  ] as const;
+  let migratedCount = 0;
+
+  for (const scope of scopes) {
+    const rows = await listSupabaseValuesByKeyPattern<unknown>(scope.bucket, scope.pattern);
+    for (const row of rows) {
+      if (!row.value || typeof row.value !== 'object' || Array.isArray(row.value)) continue;
+      const payload = row.value as Record<string, unknown>;
+      const previousVersion = typeof payload.analysisDataVersion === 'number'
+        ? payload.analysisDataVersion
+        : 0;
+      if (previousVersion >= CURRENT_ANALYSIS_DATA_VERSION) continue;
+
+      const migrated = migrateAnalysisData(
+        { version: previousVersion, value: payload },
+        CURRENT_ANALYSIS_DATA_VERSION,
+        ANALYSIS_DATA_MIGRATIONS as readonly AnalysisDataMigration<Record<string, unknown>>[]
+      );
+      let nextPayload: Record<string, unknown> = {
+        ...migrated.value,
+        analysisDataVersion: migrated.version,
+      };
+
+      if (scope.bucket === 'daily_home' && Array.isArray(nextPayload.selectedMatches)) {
+        nextPayload = migrateDailyMatchCollection(
+          nextPayload as Record<string, unknown> & { selectedMatches: Array<Record<string, unknown>> },
+          CURRENT_ANALYSIS_DATA_VERSION,
+          ANALYSIS_DATA_MIGRATIONS as readonly AnalysisDataMigration<Record<string, unknown>>[]
+        );
+      }
+
+      if (scope.bucket === 'betting_slips') {
+        for (const field of ['selections', 'selections2'] as const) {
+          const selections = nextPayload[field];
+          if (!Array.isArray(selections)) continue;
+          nextPayload[field] = selections.map((selection) => {
+            if (!selection || typeof selection !== 'object' || Array.isArray(selection)) return selection;
+            const item = selection as Record<string, unknown>;
+            const itemVersion = typeof item.analysisDataVersion === 'number' ? item.analysisDataVersion : 0;
+            const itemMigration = migrateAnalysisData(
+              { version: itemVersion, value: item },
+              CURRENT_ANALYSIS_DATA_VERSION,
+              ANALYSIS_DATA_MIGRATIONS as readonly AnalysisDataMigration<Record<string, unknown>>[]
+            );
+            return { ...itemMigration.value, analysisDataVersion: itemMigration.version };
+          });
+        }
+      }
+
+      await writeSupabaseValue(scope.bucket, row.key, nextPayload);
+      migratedCount += 1;
+    }
+  }
+  return migratedCount;
+}
+
 async function cleanupDailyStorage(currentDate: string): Promise<void> {
   // Keep only today's local analysis cache and today's cloud rows.
   clearExpiredMatchAnalyses();
@@ -192,11 +255,13 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
 
   const promise = (async () => {
     await cleanupDailyStorage(date);
+    const migratedCloudRecords = await migrateSupabaseDailyAnalysisData(date);
     const migratedMatchAnalyses = migrateMatchAnalysesForDate(date);
     const migratedBettingSlips = migrateBettingSlipsForDate(date);
-    if (migratedMatchAnalyses > 0 || migratedBettingSlips > 0) {
+    if (migratedCloudRecords > 0 || migratedMatchAnalyses > 0 || migratedBettingSlips > 0) {
       console.info('[Analysis Data Migration] Migrated saved same-day analysis data', {
         date,
+        cloudRecords: migratedCloudRecords,
         matchAnalyses: migratedMatchAnalyses,
         bettingSlips: migratedBettingSlips,
       });
