@@ -93,11 +93,16 @@ test('calibration rebuilds all Poisson markets from the corrected lambdas', () =
     leagueAvgAwayGoals: 1.18,
     usedLeagueBaselineFallback: false,
   });
-  const adjusted = applyPoissonLearningProfile(original, {
-    active: true, version: 1, profileVersion: 1, createdAt: new Date().toISOString(), sampleSize: 50, trainingSize: 35, validationSize: 15,
+  const profile = {
+    active: true, version: 1 as const, profileVersion: 1, createdAt: new Date().toISOString(), sampleSize: 50, trainingSize: 35, validationSize: 15,
     homeFactor: 1.05, awayFactor: 0.95, baselineValidationMae: 0.8,
     calibratedValidationMae: 0.7, baselineMarkets: null, calibratedMarkets: null, note: 'test',
-  });
+  };
+  const originalSnapshot = structuredClone(original);
+  const adjusted = applyPoissonLearningProfile(original, profile);
+  const repeated = applyPoissonLearningProfile(original, profile);
+  assert.deepEqual(repeated, adjusted, 'reapplying calibration to the raw Poisson snapshot must not compound factors');
+  assert.deepEqual(original, originalSnapshot, 'the raw Poisson snapshot must remain unchanged');
   assert.notEqual(adjusted.lambdaHome, original.lambdaHome);
   assert.notEqual(adjusted.lambdaAway, original.lambdaAway);
   assert.notEqual(adjusted.over25Prob, original.over25Prob);
