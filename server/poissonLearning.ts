@@ -204,7 +204,7 @@ export async function buildPoissonLearningProfile(records: BacktestPredictionRec
   const training = completed.slice(0, splitIndex);
   const validation = completed.slice(splitIndex);
   if (training.length < 24 || validation.length < MIN_VALIDATION_RECORDS) {
-    return inactive('عينة التدريب أو الاختبار المستقل غير كافية لتفعيل التصحيح.', completed.length);
+    return await inactive('عينة التدريب أو الاختبار المستقل غير كافية لتفعيل التصحيح.', completed.length);
   }
 
   const homeFactor = getTrainingFactor(training, 'home');
@@ -221,7 +221,7 @@ export async function buildPoissonLearningProfile(records: BacktestPredictionRec
   const improvesMarkets = marketsDoNotRegress(baselineMarkets, calibratedMarkets);
 
   if (!improvesGoals || !improvesMarkets) {
-    return inactive('التصحيح المقترح لم يحقق تحسناً كافياً في خطأ الأهداف مع الحفاظ على Brier Score وLog Loss لأسواق 1X2 وBTTS وOver 2.5؛ لم يتم تفعيل تصحيح جديد.', completed.length);
+    return await inactive('التصحيح المقترح لم يحقق تحسناً كافياً في خطأ الأهداف مع الحفاظ على Brier Score وLog Loss لأسواق 1X2 وBTTS وOver 2.5؛ لم يتم تفعيل تصحيح جديد.', completed.length);
   }
 
   // Do not refit on the holdout: production uses exactly the coefficients that passed validation.
