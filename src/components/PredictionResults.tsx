@@ -1261,7 +1261,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
             <div>
               <h3 className="text-lg font-bold text-slate-50 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>تحليل الذكاء الاصطناعي ومقارنة الأسواق الثلاثة</span>
+                <span>مراجعة الذكاء الاصطناعي للبيانات والغيابات</span>
               </h3>
               <p className="text-xs text-slate-400 mt-0.5 font-num">
                 النموذج: <span dir="ltr">{aiAnalysis.modelName}</span> · تحديث{' '}
@@ -1284,76 +1284,15 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
                 </span>
               </div>
               <div className="bg-[#090D16] border border-slate-800 rounded-xl px-3 py-2 text-right">
-                <span className="text-slate-400 block text-[11px]">تقدير λ بالذكاء الاصطناعي</span>
-                <span className="font-num font-bold text-slate-100" dir="ltr">
-                  {aiAnalysis.stage1RawAnalysis.estimatedLambdaHome.toFixed(2)} -{' '}
-                  {aiAnalysis.stage1RawAnalysis.estimatedLambdaAway.toFixed(2)}
-                </span>
+                <span className="text-slate-400 block text-[11px]">دور الذكاء الاصطناعي</span>
+                <span className="text-xs font-bold text-slate-100">الوقائع والغيابات والتشكيلة فقط</span>
               </div>
             </div>
           </div>
 
-          {/* AI Poisson vs Baseline Statistical Poisson */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="bg-[#090D16]/80 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
-              <span className="text-slate-400 font-medium">بواسون الإحصائي المرجعي (قبل AI)</span>
-              <span className="font-num text-slate-200" dir="ltr">
-                λ {recalculation.baselinePoisson.lambdaHome.toFixed(2)} -{' '}
-                {recalculation.baselinePoisson.lambdaAway.toFixed(2)} ·{' '}
-                {recalculation.baselinePoisson.homeWinProb}% / {recalculation.baselinePoisson.drawProb}% /{' '}
-                {recalculation.baselinePoisson.awayWinProb}%
-              </span>
-            </div>
-            <div className="bg-[#090D16]/80 border border-emerald-500/35 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
-              <span className="text-emerald-400 font-semibold">بواسون المعتمد (حساب رياضي بالكود)</span>
-              <span className="font-num text-emerald-300 font-bold" dir="ltr">
-                λ {aiAnalysis.aiPoisson.lambdaHome.toFixed(2)} -{' '}
-                {aiAnalysis.aiPoisson.lambdaAway.toFixed(2)} ·{' '}
-                {aiAnalysis.aiPoisson.homeWinProb}% / {aiAnalysis.aiPoisson.drawProb}% /{' '}
-                {aiAnalysis.aiPoisson.awayWinProb}%
-              </span>
-            </div>
-          </div>
-
-          {/* Stage 2 Final Decision Summary */}
-          <div
-            className={`rounded-xl p-4 border space-y-2.5 ${
-              aiAnalysis.stage2Decision.hasRecommendation
-                ? 'bg-emerald-950/20 border-emerald-500/35'
-                : 'bg-amber-950/20 border-amber-500/35'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Scale
-                  className={`w-4 h-4 shrink-0 ${
-                    aiAnalysis.stage2Decision.hasRecommendation ? 'text-emerald-400' : 'text-amber-300'
-                  }`}
-                  aria-hidden="true"
-                />
-                <h4 className="text-sm font-bold text-slate-50">
-                  {aiAnalysis.stage2Decision.hasRecommendation &&
-                  aiAnalysis.stage2Decision.selectedMarketLabelAr
-                    ? `القرار النهائي (المرحلة 2): ${aiAnalysis.stage2Decision.selectedMarketLabelAr}`
-                    : 'القرار النهائي (المرحلة 2): لا توجد توصية رهان مبررة'}
-                </h4>
-              </div>
-              {aiAnalysis.stage2Decision.hasRecommendation &&
-                aiAnalysis.stage2Decision.aiEstimatedProbPct !== null && (
-                  <span className="font-num text-sm font-bold text-emerald-300">
-                    احتمال التوقع: {aiAnalysis.stage2Decision.aiEstimatedProbPct}%
-                  </span>
-                )}
-            </div>
-
-            {aiAnalysis.stage2Decision.noBetReasonAr && (
-              <p className="text-xs text-amber-200 leading-relaxed">
-                {aiAnalysis.stage2Decision.noBetReasonAr}
-              </p>
-            )}
-            <p className="text-xs text-slate-200 leading-relaxed">
-              {aiAnalysis.stage2Decision.detailedReasoningAr ||
-                aiAnalysis.stage2Decision.shortExplanationAr}
+          <div className="rounded-xl border border-sky-500/25 bg-sky-950/15 p-3.5">
+            <p className="text-xs text-sky-200 leading-relaxed">
+              الذكاء الاصطناعي لا يحسب λ ولا احتمالات الأسواق ولا يختار الرهان. جميع الأرقام والاحتمالات والنتائج الدقيقة مصدرها محرك Poisson البرمجي، أما AI فيلخص المعلومات المتاحة ويشير إلى النواقص والغيابات والتشكيلة.
             </p>
           </div>
 
