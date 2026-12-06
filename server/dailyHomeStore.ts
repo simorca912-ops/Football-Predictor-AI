@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { DailyTop4Report } from '../src/shared/types.ts';
-import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateDailyMatchCollection, type AnalysisDataMigration } from './analysisDataMigrations.ts';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateDailyMatchCollection, type AnalysisDataMigration } from '../src/shared/analysisDataMigrations.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
