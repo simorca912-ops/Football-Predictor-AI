@@ -1258,7 +1258,7 @@ function finalizeAiMatchReport(
   const lambdaAway = input.baselinePoisson?.lambdaAway ?? input.leagueAvgAwayGoals;
   const dataConfidenceScore = Math.max(
     0,
-    Math.min(100, Math.round(input.dataQualityScore ?? Number(stage1.dataConfidenceScore) || 50))
+    Math.min(100, Math.round(input.dataQualityScore ?? (Number(stage1.dataConfidenceScore) || 50)))
   );
   const dataConfidenceLabel = input.dataQualityLabel ||
     normalizeConfidenceLabel(stage1.dataConfidenceLabel || '', dataConfidenceScore);
@@ -1300,13 +1300,6 @@ function finalizeAiMatchReport(
   const bestWinnerProb =
     bestWinnerKey === 'home_win' ? markets.homeWinProb : markets.awayWinProb;
 
-  const validMarkets: Array<Stage2GeminiOutput['selectedMarket']> = [
-    'home_win',
-    'away_win',
-    'over_25',
-    'btts_yes',
-    'none',
-  ];
   // Market selection is deterministic and belongs to the Poisson/Best Bet code, never the AI.
   let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = 'none';
 
