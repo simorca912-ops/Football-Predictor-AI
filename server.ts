@@ -118,7 +118,7 @@ async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
   lastDailyHomePrecomputeStartedAt = Date.now();
   const promise = (async () => {
     console.info('[Daily Home Precompute] Starting background preparation', { date });
-    const report = await generateDailyTop4Report(date, true);
+    const report = await generateDailyTop4Report(date, true, forceRefresh);
 
     // Store only the shortlist. Full match analysis is generated when the user opens a fixture.
     await saveDailyHome(report);
