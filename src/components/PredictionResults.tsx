@@ -788,7 +788,10 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
 
   const markets = [
     { label: 'أكثر من 1.5 هدف (Over 1.5)', value: poisson.over15Prob, color: 'bg-emerald-400' },
+    { label: 'أقل من 1.5 هدف (Under 1.5)', value: poisson.unifiedMarkets?.under15Prob ?? Number((100 - poisson.over15Prob).toFixed(1)), color: 'bg-sky-400' },
     { label: 'أكثر من 2.5 هدف (Over 2.5)', value: poisson.over25Prob, color: 'bg-emerald-400' },
+    { label: 'أقل من 2.5 هدف (Under 2.5)', value: poisson.unifiedMarkets?.under25Prob ?? Number((100 - poisson.over25Prob).toFixed(1)), color: 'bg-sky-400' },
+    { label: 'أكثر من 3.5 هدف (Over 3.5)', value: poisson.unifiedMarkets?.over35Prob ?? Number((100 - poisson.under35Prob).toFixed(1)), color: 'bg-emerald-400' },
     { label: 'أقل من 3.5 هدف (Under 3.5)', value: poisson.under35Prob, color: 'bg-sky-400' },
     { label: 'كلا الفريقين يسجل: نعم (BTTS Yes)', value: poisson.bttsYesProb, color: 'bg-emerald-400' },
     { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400' },
@@ -1261,7 +1264,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
               </span>
             </div>
             <div className="bg-[#090D16]/80 border border-emerald-500/35 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
-              <span className="text-emerald-400 font-semibold">بواسون المعتمد (تقدير AI)</span>
+              <span className="text-emerald-400 font-semibold">بواسون المعتمد (حساب رياضي بالكود)</span>
               <span className="font-num text-emerald-300 font-bold" dir="ltr">
                 λ {aiAnalysis.aiPoisson.lambdaHome.toFixed(2)} -{' '}
                 {aiAnalysis.aiPoisson.lambdaAway.toFixed(2)} ·{' '}
