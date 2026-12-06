@@ -296,3 +296,31 @@ test('recent xG is ignored when fewer than three paired xG/xGA matches are avail
   assert.equal(sparseXg.rawAttackStrength, goalsOnly.rawAttackStrength);
   assert.equal(sparseXg.rawDefenseStrength, goalsOnly.rawDefenseStrength);
 });
+
+
+test('ten-match recency weights give newer results more influence than older results', () => {
+  const matches = Array.from({ length: 10 }, (_, index) => ({
+    ...makeXgStrengthMatch(index, null, null),
+    goalsFor: index === 9 ? 4 : 0,
+    goalsAgainst: 0,
+    result: index === 9 ? 'W' as const : 'L' as const,
+  }));
+  const base = {
+    last5Matches: matches.slice(-5),
+    last10Matches: matches,
+    venueMatchesLast5: [],
+    venueMatchesLast10: [],
+    seasonVenueSplit: null,
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.5,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const weighted = computeTeamStrengths(base);
+  const reverse = computeTeamStrengths({
+    ...base,
+    last10Matches: [...matches].reverse(),
+  });
+  assert.ok(weighted.rawAttackStrength > reverse.rawAttackStrength);
+});
