@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from '../server/poissonLearning.ts';
+import { loadBacktestStore, saveBacktestStore, upsertPreKickoffPrediction } from '../server/backtestStore.ts';
 import { calculatePoissonPrediction } from '../src/shared/poisson.ts';
 import type { BacktestPredictionRecord } from '../src/shared/types.ts';
 
@@ -52,24 +53,24 @@ function record(index: number, homeLambda: number, awayLambda: number, homeGoals
   };
 }
 
-test('learning stays disabled until a sufficient real pre-kickoff sample exists', () => {
-  const profile = buildPoissonLearningProfile(Array.from({ length: 20 }, (_, i) => record(i, 1.2, 1.0, 2, 1)));
+test('learning stays disabled until a sufficient real pre-kickoff sample exists', async () => {
+  const profile = await buildPoissonLearningProfile(Array.from({ length: 20 }, (_, i) => record(i, 1.2, 1.0, 2, 1)));
   assert.equal(profile.active, false);
   assert.equal(profile.homeFactor, 1);
   assert.match(profile.note, /على الأقل/);
 });
 
-test('learning ignores historical walk-forward rows and incomplete records', () => {
+test('learning ignores historical walk-forward rows and incomplete records', async () => {
   const rows = Array.from({ length: 45 }, (_, i) => record(i, 1.2, 1.0, 1, 1));
   rows[0].recordOrigin = 'historical_walk_forward';
   rows[1].status = 'pending';
-  const profile = buildPoissonLearningProfile(rows);
+  const profile = await buildPoissonLearningProfile(rows);
   assert.equal(profile.sampleSize, 43);
 });
 
-test('learned correction is gated by chronological holdout improvement', () => {
+test('learned correction is gated by chronological holdout improvement', async () => {
   const rows = Array.from({ length: 60 }, (_, i) => record(i, 1.1, 0.9, 1.8, 1.5));
-  const profile = buildPoissonLearningProfile(rows);
+  const profile = await buildPoissonLearningProfile(rows);
   assert.equal(profile.active, true);
   assert.ok(profile.homeFactor > 1);
   assert.ok(profile.awayFactor > 1);
@@ -119,4 +120,36 @@ test('inactive calibration leaves the original Poisson prediction untouched', ()
     calibratedValidationMae: null, baselineMarkets: null, calibratedMarkets: null, note: 'inactive',
   });
   assert.deepEqual(adjusted, original);
+});
+
+
+test('first pre-kickoff prediction snapshot is immutable when the match is re-analyzed', () => {
+  const previous = loadBacktestStore();
+  const id = `snapshot-immutability::${Date.now()}`;
+  try {
+    const first = record(9001, 1.1, 0.9, 1, 0);
+    first.id = id;
+    first.eventId = id;
+    first.matchDate = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    first.predictedAt = new Date().toISOString();
+    first.status = 'pending';
+    first.actualResult = null;
+    first.recordOrigin = 'pre_kickoff_saved';
+    const changed = structuredClone(first);
+    changed.adjustedPoisson = calculatePoissonPrediction({
+      homeAttackStrength: 2, homeDefenseStrength: 1,
+      awayAttackStrength: 0.5, awayDefenseStrength: 1,
+      leagueAvgHomeGoals: 1.48, leagueAvgAwayGoals: 1.18,
+      usedLeagueBaselineFallback: false,
+    });
+    changed.rawAdjustedPoisson = changed.adjustedPoisson;
+    assert.deepEqual(upsertPreKickoffPrediction(first), { saved: true, alreadyTracked: false });
+    assert.deepEqual(upsertPreKickoffPrediction(changed), { saved: false, alreadyTracked: true });
+    const stored = loadBacktestStore().records.find((item) => item.id === id);
+    assert.ok(stored);
+    assert.deepEqual(stored!.adjustedPoisson, first.adjustedPoisson);
+    assert.deepEqual(stored!.rawAdjustedPoisson, first.rawAdjustedPoisson);
+  } finally {
+    saveBacktestStore(previous);
+  }
 });
