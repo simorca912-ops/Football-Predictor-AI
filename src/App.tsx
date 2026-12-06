@@ -41,6 +41,57 @@ import type {
 
 type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'betting-markets' | 'daily-top4' | 'backtest';
 
+const MATCH_ANALYSIS_LOCAL_CACHE_KEY = 'simou-kora-match-analysis-v1';
+
+function getMoroccoAnalysisDate(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Casablanca',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function getLocalPredictionKey(ctx: SelectedMatchContext): string {
+  return ctx.eventId && /^\d+$/.test(ctx.eventId)
+    ? `event:${ctx.eventId}`
+    : `teams:${ctx.leagueSlug}:${ctx.homeTeamId}:${ctx.awayTeamId}:${ctx.date?.slice(0, 10) ?? 'undated'}`;
+}
+
+function loadLocalPrediction(ctx: SelectedMatchContext): PredictionResponse | null {
+  try {
+    const today = getMoroccoAnalysisDate();
+    const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse> };
+    if (saved.date !== today) {
+      localStorage.removeItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+      return null;
+    }
+    return saved.analyses?.[getLocalPredictionKey(ctx)] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalPrediction(ctx: SelectedMatchContext, prediction: PredictionResponse): void {
+  try {
+    const today = getMoroccoAnalysisDate();
+    const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+    const saved = raw
+      ? JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse> }
+      : {};
+    const analyses: Record<string, PredictionResponse> =
+      saved.date === today && saved.analyses ? saved.analyses : {};
+    analyses[getLocalPredictionKey(ctx)] = prediction;
+    localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify({ date: today, analyses }));
+  } catch {
+    // The server-side same-day cache remains available if browser storage is unavailable.
+  }
+}
+
 export default function App() {
   const [preferences, setPreferences] = useState<UserPreferences>(() => loadUserPreferences());
   const [activeTab, setActiveTab] = useState<BottomNavTab>('home');
@@ -137,7 +188,6 @@ export default function App() {
       if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
       setPredictLoading(true);
       setPredictError(null);
-      setPrediction(null);
       setRefreshConfirmation(null);
 
       try {
@@ -165,6 +215,7 @@ export default function App() {
           }
         );
         setPrediction(data);
+        saveLocalPrediction(ctx, data);
         if (forceRefresh) {
           const refreshedAt = new Date().toLocaleString('ar-MA');
           setRefreshConfirmation(
@@ -189,7 +240,9 @@ export default function App() {
       setSelectedMatch(ctx);
       // A prepared daily prediction is already the canonical saved analysis for today.
       // Reopening it must not trigger another provider request or analysis run.
-      setPrediction(preparedPrediction ?? null);
+      const restoredPrediction = preparedPrediction ?? loadLocalPrediction(ctx);
+      setPrediction(restoredPrediction);
+      if (preparedPrediction) saveLocalPrediction(ctx, preparedPrediction);
       setPredictError(null);
       // Selecting a fixture only opens its details. AI analysis starts only
       // after the user explicitly presses "بدء تحليل الرهان".
@@ -394,7 +447,8 @@ export default function App() {
               }}
               onBack={() => setSubView('none')}
               onSwapTeams={handleSwapMatchTeams}
-              onRunAnalysis={() => void runPredictionForMatch(selectedMatch, true)}
+              onRunAnalysis={() => void runPredictionForMatch(selectedMatch, false)}
+              onRefreshAnalysis={() => void runPredictionForMatch(selectedMatch, true)}
               showEnglishNames={preferences.showEnglishNames}
             />
 

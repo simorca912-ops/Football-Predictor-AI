@@ -28,6 +28,7 @@ import {
   computeSplitStats,
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
+import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import {
   filterBacktestRecords,
@@ -3120,7 +3121,21 @@ export async function analyzeMatchPrediction(
     }
   }
 
-  const historicalMarketStats = computeHistoricalMarketStats(loadBacktestStore().records);
+  const backtestRecords = loadBacktestStore().records;
+  const historicalMarketStats = computeHistoricalMarketStats(backtestRecords);
+  const dixonColesSamples = backtestRecords
+    .filter((record) => record.status === 'completed' && record.actualResult && record.leagueSlug === league.slug)
+    .map((record) => ({
+      lambdaHome: record.adjustedPoisson.lambdaHome,
+      lambdaAway: record.adjustedPoisson.lambdaAway,
+      homeGoals: record.actualResult!.homeGoals,
+      awayGoals: record.actualResult!.awayGoals,
+    }));
+  const enhancedMarketModel = buildDixonColesMarketModel(
+    poisson.lambdaHome,
+    poisson.lambdaAway,
+    dixonColesSamples
+  );
 
   const { bestBet, probabilityValidation } = analyzeBestBet({
     leagueNameAr: league.nameAr,
@@ -3308,6 +3323,7 @@ export async function analyzeMatchPrediction(
     home,
     away,
     poisson,
+    enhancedMarketModel,
     recalculation,
     uncertainKeyPlayerScenarios,
     bestBet,
