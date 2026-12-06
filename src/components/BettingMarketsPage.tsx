@@ -3,7 +3,7 @@ import type { PredictionResponse, PoissonPrediction } from '../shared/types.ts';
 import { calculateTeamHalfMarketProbabilities, splitLambdaByHalf } from '../shared/halfMarketCalculations.ts';
 
 type ScoreEvent = (homeGoals: number, awayGoals: number) => boolean;
-type MarketRow = { key: string; label: string; poisson: number | null; ai: number | null };
+type MarketRow = { key: string; label: string; poisson: number | null; ai: number | null; enhanced?: number | null };
 
 function pmf(k: number, lambda: number): number {
   if (lambda <= 0) return k === 0 ? 1 : 0;
@@ -231,9 +231,10 @@ const groups = [
 function MarketCard({ row }: { row: MarketRow }) {
   return <article className="rounded-xl border border-slate-700/80 bg-[#111b2c] p-3 min-w-0">
     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed min-h-9">{row.label}</p>
-    <div className="mt-2 flex items-end justify-between gap-2">
-      <div><span className="block text-[10px] text-slate-400">Poisson</span><strong className="font-num text-xl text-sky-400">{row.poisson === null ? 'غير متاح' : `${row.poisson}%`}</strong></div>
-      {row.ai !== null && <div className="text-left"><span className="block text-[10px] text-emerald-300">AI</span><strong className="font-num text-lg text-emerald-400">{row.ai}%</strong></div>}
+    <div className="mt-2 grid grid-cols-3 gap-1.5 items-end">
+      <div className="min-w-0"><span className="block text-[9px] text-slate-400">Poisson</span><strong className="font-num text-base sm:text-xl text-sky-400">{row.poisson === null ? '—' : `${row.poisson}%`}</strong></div>
+      <div className="min-w-0"><span className="block text-[9px] text-amber-300">محسّن</span><strong className="font-num text-base sm:text-xl text-amber-300">{row.enhanced == null ? '—' : `${row.enhanced}%`}</strong></div>
+      {row.ai !== null ? <div className="min-w-0 text-left"><span className="block text-[9px] text-emerald-300">AI</span><strong className="font-num text-base sm:text-lg text-emerald-400">{row.ai}%</strong></div> : <div />}
     </div>
   </article>;
 }
@@ -243,6 +244,17 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
   const awayName = data.away.team.nameAr;
   const rows = marketSet(homeName, awayName, data.poisson.lambdaHome, data.poisson.lambdaAway);
   const base = data.poisson.unifiedMarkets;
+  const enhanced = data.enhancedMarketModel?.available ? data.enhancedMarketModel.markets : null;
+  if (enhanced) {
+    const enhancedValues: Record<string, number> = {
+      home: enhanced.home, draw: enhanced.draw, away: enhanced.away,
+      o15: enhanced.o15, u15: enhanced.u15, o25: enhanced.o25, u25: enhanced.u25,
+      o35: enhanced.o35, u35: enhanced.u35, btts: enhanced.btts, nobtts: enhanced.noBtts,
+      'hw-o25': enhanced.hwO25, 'hw-u25': enhanced.hwU25, 'hw-u35': enhanced.hwU35,
+      'aw-o25': enhanced.awO25, 'aw-u25': enhanced.awU25, 'aw-u35': enhanced.awU35,
+    };
+    rows.flat().forEach((row) => { row.enhanced = enhancedValues[row.key] ?? null; });
+  }
   rows[0][0].poisson = data.poisson.homeWinProb;
   rows[0][1].poisson = data.poisson.drawProb;
   rows[0][2].poisson = data.poisson.awayWinProb;
@@ -265,10 +277,10 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
     <button onClick={onBack} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#111827] px-4 py-2.5 text-sm text-slate-200"><ArrowRight className="h-4 w-4"/>العودة إلى تحليل المباراة</button>
     <header className="rounded-2xl border border-slate-700 bg-gradient-to-br from-[#17243a] to-[#0c1321] p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-slate-400">{data.league.nameAr}</p><h1 className="mt-1 text-xl font-extrabold text-white">🎯 أسواق الرهان</h1><p className="mt-1 text-sm text-slate-300">{homeName} <span className="text-slate-500">ضد</span> {awayName}</p></div><Sparkles className="h-8 w-8 text-emerald-400"/></div>
-      <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: حساب رياضي مجاني</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?'AI: تحليل محفوظ مع المباراة':'AI: غير متاح لهذا التحليل'}</span></div>
+      <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: الحساب الأصلي</span><span className={`rounded-full px-3 py-1.5 ${enhanced?'bg-amber-400/10 text-amber-200':'bg-slate-700/60 text-slate-400'}`}>{enhanced?'Dixon-Coles: معايرة تاريخية متاحة':'Dixon-Coles: عينة تاريخية غير كافية'}</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?'AI: تحليل محفوظ مع المباراة':'AI: غير متاح لهذا التحليل'}</span></div>
     </header>
     {!halves && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">أسواق الشوطين ظاهرة، لكن نسبها غير متاحة لأن بيانات الأهداف حسب الأشواط غير مكتملة. لم نخمن أي نسبة.</div>}
     {groups.map((group,index)=>{const Icon=group.icon;const marketRows=rows[index];return <section key={group.title} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1422] p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="h-4 w-4 text-emerald-400"/>{group.title}</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{marketRows?.map(row=><MarketCard key={row.key} row={row}/>)}</div></section>})}
-    <footer className="flex items-start gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/20 p-4 text-xs leading-relaxed text-slate-300"><Lightbulb className="h-5 w-5 shrink-0 text-amber-300"/><p>نسب Poisson محسوبة من توزيع الأهداف، ونسب AI مشتقة من توقعاته المحفوظة ضمن نفس تحليل المباراة. احتمالات الفوز في أحد الشوطين محسوبة كاحتمال الفوز في الشوط الأول أو الثاني على الأقل، مع افتراض استقلال توزيع هدفي الشوطين. هذه احتمالات نموذجية وليست ضماناً للنتيجة أو أسعار مراهنات.</p></footer>
+    <footer className="flex items-start gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/20 p-4 text-xs leading-relaxed text-slate-300"><Lightbulb className="h-5 w-5 shrink-0 text-amber-300"/><p>Poisson هو الحساب الأصلي ولا تتغير نسبه. «محسّن» هو توزيع Dixon-Coles مستقل يعاير ترابط النتائج المنخفضة من مباريات مكتملة سابقة في نفس الدوري، ولا يظهر إلا عند كفاية العينة. الأسواق الخاصة بالأشواط لا تتوفر لها معايرة Dixon-Coles هنا. نسب AI مأخوذة من التحليل المحفوظ ولا تطلب اتصالاً جديداً. هذه احتمالات نموذجية وليست ضماناً للنتيجة.</p></footer>
   </div>;
 }
