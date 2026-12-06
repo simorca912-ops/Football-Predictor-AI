@@ -93,6 +93,20 @@ export function loadMatchAnalysis(
   return entry.analysis ?? null;
 }
 
+/** Removes all saved analyses for one Morocco-local day after source data is refreshed. */
+export function clearMatchAnalysesForDate(
+  date: string,
+  storePath = STORE_PATH
+): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('Invalid date for match analysis invalidation');
+  }
+  const state = readState(storePath);
+  if (!state.days[date]) return;
+  delete state.days[date];
+  writeState(state, storePath);
+}
+
 /** Removes analyses from earlier Morocco days, including when the app rolls over at midnight. */
 export function clearExpiredMatchAnalyses(now = Date.now(), storePath = STORE_PATH): void {
   const state = readState(storePath);

@@ -28,6 +28,7 @@ import { TeamLogo } from './TeamLogo.tsx';
 interface DailyTop4PageProps {
   initialDate: string;
   onOpenMatchAnalysis: (match: DailyMatchItem, preparedPrediction?: PredictionResponse) => void;
+  onAfterRefresh?: () => void;
 }
 
 type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
@@ -99,7 +100,7 @@ const BREAKDOWN_LABELS: Array<{
   { key: 'sourceConsistency10', label: 'تحقق المصادر وعدم التناقض', max: 10 },
 ];
 
-export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4PageProps) {
+export function DailyTop4Page({ initialDate, onOpenMatchAnalysis, onAfterRefresh }: DailyTop4PageProps) {
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [report, setReport] = useState<DailyTop4Report | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -135,12 +136,13 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         forceRefresh ? 'تعذر تحديث مباريات اليوم' : 'تعذر قراءة التحليل اليومي المحفوظ'
       );
       setReport(data);
+      if (forceRefresh) onAfterRefresh?.();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onAfterRefresh]);
 
   useEffect(() => {
     loadReport(selectedDate);
