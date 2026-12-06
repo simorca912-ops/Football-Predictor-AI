@@ -1139,6 +1139,7 @@ export interface DixonColesMarketModel {
   lowScoreSampleSize: number;
   note: string;
   markets: DixonColesMarketProbabilities | null;
+  topCorrectScores?: CorrectScorePrediction[] | null;
 }
 
 export interface PredictionResponse {
