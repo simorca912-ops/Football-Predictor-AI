@@ -511,8 +511,8 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json());
-
+  // Apply request throttling before parsing JSON bodies to limit parser abuse as well.
+  // Keep request payloads small; prediction inputs are IDs and compact options only.
   // Baseline protection for every API route plus tighter limits for expensive operations.
   const apiRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 180 });
   const predictionRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 12 });
@@ -523,6 +523,7 @@ async function startServer() {
   const backtestRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 4 });
   const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
   app.use('/api', apiRateLimit);
+  app.use(express.json({ limit: '100kb' }));
 
   // Health check
   app.get('/api/health', (_req, res) => {
