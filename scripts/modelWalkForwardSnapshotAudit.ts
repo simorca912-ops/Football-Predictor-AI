@@ -20,7 +20,9 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     headers: Array.from(response.headers.entries()),
     bodyBase64: Buffer.from(await response.clone().arrayBuffer()).toString('base64'),
   };
-  snapshot.set(url, saved);
+  // Do not freeze transient throttling/server errors; the caller's retry must
+  // be able to reach ESPN again before the snapshot is considered complete.
+  if (response.ok || (response.status !== 429 && response.status < 500)) snapshot.set(url, saved);
   return toResponse(saved);
 };
 
