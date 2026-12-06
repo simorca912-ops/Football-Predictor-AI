@@ -6,6 +6,17 @@
  * AI providers or fetch external data. A migration may return null when the
  * saved payload does not contain enough source data to safely derive a field.
  */
+export const CURRENT_ANALYSIS_DATA_VERSION = 1;
+
+/**
+ * Version 1 marks the first migration-aware cache format. It intentionally
+ * preserves all existing values. Future calculation/market additions must
+ * register a real deterministic transform and increment the version.
+ */
+export const ANALYSIS_DATA_MIGRATIONS: readonly AnalysisDataMigration<unknown>[] = [
+  { fromVersion: 0, toVersion: 1, migrate: (value) => value },
+];
+
 export interface AnalysisDataMigration<T> {
   fromVersion: number;
   toVersion: number;
