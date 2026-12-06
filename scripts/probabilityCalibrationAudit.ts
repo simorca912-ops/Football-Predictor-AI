@@ -138,7 +138,7 @@ const results = markets.map((market) => {
     trainedLeagueModels: ['eng.1', 'esp.1', 'ger.1'].filter((league) => models.has(`${league}::${market}`)).length,
     trainingCountsByLeague: Object.fromEntries(['eng.1', 'esp.1', 'ger.1'].map((league) => [league, modelCounts[`${league}::${market}`] ?? 0])),
     holdout: { poisson: raw, isotonic: isotonic, leagueAverage: leagueAverage },
-    highConfidenceRawAtLeast65Pct: { poisson: highRaw, isotonic, leagueAverage: highLeagueAverage },
+    highConfidenceRawAtLeast65Pct: { poisson: highRaw, isotonic: highIsotonic, leagueAverage: highLeagueAverage },
     calibrationBands: calibrationBands(holdoutSamples),
     improvedVsRawOnBothMetrics: improvedVsRaw,
     improvedVsLeagueAverageOnBothMetrics: improvedVsLeague,
