@@ -895,7 +895,24 @@ async function startServer() {
     }
   });
 
-  // Manual live match radar. This endpoint fetches ESPN directly and never calls AI providers.
+  // Manual live match analysis. Each refresh fetches fresh match data and persists an independent snapshot.
+  app.get('/api/live-match-radar', async (req, res) => {
+    const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
+    if (!/^\\d{1,12}$/.test(eventId)) {
+      res.status(400).json({ error: 'معرّف المباراة غير صالح' });
+      return;
+    }
+    try {
+      const date = getMoroccoDateKey();
+      const saved = await loadAnalysis(date, `live-radar:event:${eventId}`) as { snapshots?: unknown[] } | null;
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ history: Array.isArray(saved?.snapshots) ? saved.snapshots : [] });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحميل التحليلات المباشرة المحفوظة';
+      res.status(500).json({ error: message });
+    }
+  });
+
   app.post('/api/live-match-radar', async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
@@ -906,10 +923,15 @@ async function startServer() {
     const lambdaAway = Number(body.lambdaAway);
     try {
       const snapshot = await fetchLiveMatchRadar({ eventId, leagueSlug, homeTeamId, awayTeamId, lambdaHome, lambdaAway });
+      const date = getMoroccoDateKey();
+      const matchKey = `live-radar:event:${eventId}`;
+      const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
+      const history = [snapshot, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
+      await saveAnalysis(date, matchKey, { eventId, snapshots: history });
       res.setHeader('Cache-Control', 'no-store');
-      res.json(snapshot);
+      res.json({ snapshot, history });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'تعذر تحديث إحصائيات المباراة';
+      const message = err instanceof Error ? err.message : 'تعذر تحديث تحليل المباراة';
       res.status(400).json({ error: message });
     }
   });
