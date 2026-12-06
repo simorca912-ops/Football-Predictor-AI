@@ -206,6 +206,12 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
                         <p className="text-[10px] text-slate-400">Poisson</p>
                         <p className="font-num text-lg font-bold text-emerald-300">{pick.poissonProbPct.toFixed(1)}%</p>
                       </div>
+                      {pick.aiReview && (
+                        <div>
+                          <p className="text-[10px] text-slate-400">مراجعة AI</p>
+                          <p className="font-num text-lg font-bold text-green-300">{pick.aiReview.aiProbabilityPct.toFixed(1)}%</p>
+                        </div>
+                      )}
                       <div>
                         <p className="text-[10px] text-slate-400">الكوطا</p>
                         <p className="font-num text-lg font-bold text-slate-100">{pick.decimalOdds.toFixed(2)}</p>
@@ -213,6 +219,13 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
                       </div>
                     </div>
                   </div>
+                  {pick.aiReview && (
+                    <p className="rounded-lg border border-green-900/60 bg-green-950/20 p-2 text-xs text-green-200">
+                      {pick.aiReview.verdict === 'supports' ? 'يدعم الاختيار' : pick.aiReview.verdict === 'caution' ? 'حذر' : 'لا يدعم الاختيار'}
+                      {' · ثقة AI '}{pick.aiReview.confidencePct}%
+                      {' · '}{pick.aiReview.explanationAr}
+                    </p>
+                  )}
                 </article>
               ))}
             </section>
@@ -222,6 +235,15 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
             </section>
           )}
 
+          {report.aiReview && (
+            <p className="text-[11px] leading-relaxed text-green-300/90">
+              {report.aiReview.status === 'reviewed'
+                ? `مراجعة AI جماعية: ${report.aiReview.provider} · ${report.aiReview.modelName ?? 'الموديل غير محدد'} · طلب واحد للورقة.`
+                : report.aiReview.status === 'unavailable'
+                  ? `مراجعة AI غير متاحة حالياً، الورقة باقية باحتمالات Poisson فقط. ${report.aiReview.errorMessage ?? ''}`
+                  : 'لا توجد اختيارات تستدعي مراجعة AI.'}
+            </p>
+          )}
           <p className="text-[11px] leading-relaxed text-slate-500">{report.methodologyNote}</p>
           <p className="text-[11px] leading-relaxed text-amber-300/80">
             احتمالات Poisson تقديرية وليست ضماناً للفوز. احتمال نجاح الورقة الكاملة أقل من احتمال كل اختيار منفرداً.
