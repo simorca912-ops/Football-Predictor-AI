@@ -11,6 +11,7 @@ import {
   generateDailyTop4Report,
   getBacktestReport,
   getDailyMatchesByDate,
+  getMatchStatusByEventId,
   getLeagueTeamsAndFixtures,
   isValidLeagueSlug,
   isValidNumericId,
@@ -993,6 +994,39 @@ async function startServer() {
     const bypassCache = req.query.refresh === 'true';
 
     try {
+      // Verify the exact fixture from a fresh ESPN summary before serving even a saved prediction.
+      if (eventId) {
+        let matchStatus;
+        try {
+          matchStatus = await getMatchStatusByEventId(league, eventId, homeId, awayId);
+        } catch (statusError) {
+          console.warn('[GET /api/predict] Fixture status verification failed; blocking stale pre-match analysis:', {
+            league, eventId, message: statusError instanceof Error ? statusError.message : String(statusError),
+          });
+          res.status(503).json({ error: 'تعذر التحقق من حالة المباراة من ESPN الآن. لم نعرض توقعاً قديماً على أنه تحليل محدث. حاول التحديث لاحقاً.' });
+          return;
+        }
+
+        if (matchStatus.state === 'post') {
+          const scoreText = matchStatus.homeScore !== null && matchStatus.awayScore !== null
+            ? `النتيجة النهائية: ${matchStatus.homeScore}-${matchStatus.awayScore}.`
+            : 'أكد المصدر أن المباراة انتهت، لكن النتيجة غير متاحة حالياً.';
+          res.status(409).json({ error: `المباراة انتهت. ${scoreText} تم إيقاف توقع ما قبل المباراة.`, matchStatus });
+          return;
+        }
+        if (matchStatus.state === 'in') {
+          const scoreText = matchStatus.homeScore !== null && matchStatus.awayScore !== null
+            ? `النتيجة الحالية: ${matchStatus.homeScore}-${matchStatus.awayScore}.`
+            : 'النتيجة الحالية غير متاحة.';
+          res.status(409).json({ error: `المباراة جارية. ${scoreText} توقع ما قبل المباراة ليس تحليلاً مباشراً. استعمل التحديث المباشر.`, matchStatus });
+          return;
+        }
+        if (matchStatus.state !== 'pre') {
+          res.status(503).json({ error: 'حالة المباراة غير مؤكدة من ESPN. أوقفنا التحليل لتجنب عرض توقع قديم أو غير صحيح.' });
+          return;
+        }
+      }
+
       const requestKey = `${analysisDate}:${matchKey}:${bypassCache ? 'refresh' : 'normal'}`;
       const result = await runSingleFlight(activePredictionRequests, requestKey, async () => {
         if (!bypassCache) {

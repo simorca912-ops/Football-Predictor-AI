@@ -30,6 +30,7 @@ import {
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
+import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import {
   filterBacktestRecords,
   insertHistoricalWalkForwardRecords,
@@ -707,6 +708,23 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     competitions,
     matches,
   };
+}
+
+
+/** Fetch the selected fixture status from ESPN without trusting the shared source cache. */
+export async function getMatchStatusByEventId(
+  slug: string,
+  eventId: string,
+  homeTeamId: string,
+  awayTeamId: string
+): Promise<MatchStatusSnapshot> {
+  if (!isValidLeagueSlug(slug) || !/^\d{1,12}$/.test(eventId) ||
+      !/^\d{1,12}$/.test(homeTeamId) || !/^\d{1,12}$/.test(awayTeamId)) {
+    throw new Error('معرفات المباراة غير صالحة للتحقق من الحالة');
+  }
+  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/summary?event=${encodeURIComponent(eventId)}`;
+  const response = await fetchJsonCached<EspnSummaryResponse>(url, undefined, true);
+  return parseEspnMatchStatus(response.data, eventId, homeTeamId, awayTeamId, response.fetchedAt);
 }
 
 interface EspnStandingsResponse {
