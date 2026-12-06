@@ -764,6 +764,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     home,
     away,
     poisson,
+    enhancedMarketModel,
     recalculation,
     uncertainKeyPlayerScenarios,
     bestBet,
@@ -1203,6 +1204,41 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
           </div>
         )}
       </section>
+
+      {/* Empirically calibrated Dixon-Coles low-score correction */}
+      {enhancedMarketModel && (
+        <section className="bg-[#111827] border border-sky-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-100">تصحيح Dixon-Coles للنتائج المنخفضة</h3>
+            <span className="text-[11px] text-sky-300 font-num">
+              {enhancedMarketModel.available ? `ρ = ${enhancedMarketModel.rho}` : 'غير متاح'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">{enhancedMarketModel.note}</p>
+          {enhancedMarketModel.available && enhancedMarketModel.markets && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: 'فوز المضيف', value: enhancedMarketModel.markets.home },
+                { label: 'تعادل', value: enhancedMarketModel.markets.draw },
+                { label: 'فوز الضيف', value: enhancedMarketModel.markets.away },
+                { label: 'Over 2.5', value: enhancedMarketModel.markets.o25 },
+                { label: 'Under 2.5', value: enhancedMarketModel.markets.u25 },
+                { label: 'Over 3.5', value: enhancedMarketModel.markets.o35 },
+                { label: 'Under 3.5', value: enhancedMarketModel.markets.u35 },
+                { label: 'BTTS', value: enhancedMarketModel.markets.btts },
+              ].map((item) => (
+                <div key={item.label} className="bg-[#090D16] border border-slate-800 rounded-lg p-2.5">
+                  <p className="text-[11px] text-slate-400">{item.label}</p>
+                  <p className="text-sm font-bold text-sky-200 font-num mt-1">{item.value}%</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[10px] text-slate-500">
+            العينة: {enhancedMarketModel.sampleSize} مباراة مكتملة، منها {enhancedMarketModel.lowScoreSampleSize} بنتائج منخفضة. هذا تصحيح إضافي ولا يستبدل Poisson الأساسي عند غياب عينة كافية.
+          </p>
+        </section>
+      )}
 
       {/* Best Bet Section */}
       <BestBetSection bestBet={bestBet} hasAiAnalysis={Boolean(aiAnalysis)} />
