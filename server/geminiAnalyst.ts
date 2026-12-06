@@ -1012,8 +1012,8 @@ interface Stage1GeminiOutput {
   opponentStrengthComparisonAr: string;
   moreLikelyWinnerComparisonAr: string;
   expectedGoalsOutlookAr: string;
-  estimatedLambdaHome: number;
-  estimatedLambdaAway: number;
+  estimatedLambdaHome?: number;
+  estimatedLambdaAway?: number;
   dataConfidenceScore: number;
   dataConfidenceLabel: string;
   sufficientData: boolean;
@@ -1090,14 +1090,6 @@ const STAGE1_SCHEMA = {
       type: Type.STRING,
       description: 'ملخص موجز بالعربية حول عدد الأهداف المتوقع أن يسجلها كل فريق.',
     },
-    estimatedLambdaHome: {
-      type: Type.NUMBER,
-      description: 'تقدير الأهداف المتوقعة للمضيف (λ Home) كرقم بين 0.25 و 4.20.',
-    },
-    estimatedLambdaAway: {
-      type: Type.NUMBER,
-      description: 'تقدير الأهداف المتوقعة للضيف (λ Away) كرقم بين 0.25 و 4.20.',
-    },
     dataConfidenceScore: {
       type: Type.INTEGER,
       description: 'درجة جودة واكتمال البيانات من 0 إلى 100 (لا تعني احتمال الفوز).',
@@ -1126,8 +1118,6 @@ const STAGE1_SCHEMA = {
     'opponentStrengthComparisonAr',
     'moreLikelyWinnerComparisonAr',
     'expectedGoalsOutlookAr',
-    'estimatedLambdaHome',
-    'estimatedLambdaAway',
     'dataConfidenceScore',
     'dataConfidenceLabel',
     'sufficientData',
@@ -1211,6 +1201,8 @@ export interface AnalyzeMatchWithGeminiInput {
   eventId?: string | null;
   matchDate?: string | null;
   baselinePoisson?: PoissonPrediction;
+  dataQualityScore?: number;
+  dataQualityLabel?: string;
   baselineHtFtMatrix?: HtFtMatrixSummary;
 }
 
@@ -1260,26 +1252,16 @@ function finalizeAiMatchReport(
   provider: AiProvider = 'gemini',
   fallbackReason: string | null = null
 ): AiBettingAnalysisReport {
-  const lambdaHome = Number(
-    Math.max(
-      0.25,
-      Math.min(4.2, Number(stage1.estimatedLambdaHome) || input.leagueAvgHomeGoals)
-    ).toFixed(2)
-  );
-  const lambdaAway = Number(
-    Math.max(
-      0.25,
-      Math.min(4.2, Number(stage1.estimatedLambdaAway) || input.leagueAvgAwayGoals)
-    ).toFixed(2)
-  );
+  // AI is not a numerical prediction engine. The only lambdas accepted here
+  // are produced by the deterministic server-side Poisson pipeline.
+  const lambdaHome = input.baselinePoisson?.lambdaHome ?? input.leagueAvgHomeGoals;
+  const lambdaAway = input.baselinePoisson?.lambdaAway ?? input.leagueAvgAwayGoals;
   const dataConfidenceScore = Math.max(
     0,
-    Math.min(100, Math.round(Number(stage1.dataConfidenceScore) || 50))
+    Math.min(100, Math.round(input.dataQualityScore ?? Number(stage1.dataConfidenceScore) || 50))
   );
-  const dataConfidenceLabel = normalizeConfidenceLabel(
-    stage1.dataConfidenceLabel || '',
-    dataConfidenceScore
-  );
+  const dataConfidenceLabel = input.dataQualityLabel ||
+    normalizeConfidenceLabel(stage1.dataConfidenceLabel || '', dataConfidenceScore);
   const minCompletedMatches = Math.min(
     input.home.last5Matches.length,
     input.away.last5Matches.length
@@ -1325,11 +1307,8 @@ function finalizeAiMatchReport(
     'btts_yes',
     'none',
   ];
-  let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = validMarkets.includes(
-    stage2.selectedMarket
-  )
-    ? stage2.selectedMarket
-    : 'none';
+  // Market selection is deterministic and belongs to the Poisson/Best Bet code, never the AI.
+  let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = 'none';
 
   if (!sufficientData || dataConfidenceScore < 45) {
     normalizedSelected = 'none';
@@ -1903,13 +1882,12 @@ export async function analyzeMatchWithGeminiAI(
   const job = (async (): Promise<AiBettingAnalysisReport> => {
     const combinedSystemInstruction = `أنت محلل كرة قدم إحصائي وصانع قرار واحد. أنجز التقييم الكروي واختيار السوق في استجابة واحدة فقط.
 القواعد:
-1. اعتمد حصراً على البيانات الحقيقية المرسلة: آخر النتائج، أهداف الموسم المسجلة والمستقبلة، أداء الأرض والخارج، قوة الخصوم، الترتيب، الغيابات المؤكدة، الراحة والمواجهات المباشرة.
-2. لا تخترع بيانات. اذكر النواقص بوضوح، ولا تعتبر المعلومة الغائبة صفراً.
-3. قيّم هجوم ودفاع الفريقين، الفورمة مع وزن قوة الخصوم، أداء المضيف في أرضه والضيف خارج أرضه، الغيابات المؤكدة والنتائج المضللة.
-4. قدّر estimatedLambdaHome وestimatedLambdaAway من الوقائع ومتوسط الدوري فقط، بين 0.25 و4.20.
-5. بعد تقدير الأهداف، قارن داخلياً أسواق home_win وaway_win وover_25 وbtts_yes. اختر فوز المضيف أو الضيف فقط إذا كان احتمال فوزه أعلى من الآخر. لا تفرض اختياراً.
-6. اختر none إذا كانت البيانات غير كافية، أو الثقة أقل من 45، أو لا يوجد سوق مدعوم بشكل معقول. جودة البيانات ليست احتمال الفوز.
-7. لا تستخدم الكوط. أعد جميع حقول JSON المطلوبة في استجابة واحدة، بالعربية الواضحة.`;
+1. دورك يقتصر على استخراج وتلخيص الوقائع المرسلة: النتائج، أهداف الموسم، أداء الأرض والخارج، قوة الخصوم، الترتيب، الغيابات والتشكيلة والمصادر.
+2. لا تخترع أرقاماً أو إصابات أو مصادر. إذا كانت المعلومة غير موجودة فقل إنها غير متاحة.
+3. لا تحسب lambda أو xG المتوقع، ولا تحسب أي احتمال، ولا تختار سوقاً أو فائزاً. هذه مسؤولية كود Poisson فقط.
+4. لا تعتبر غياب الخبر دليلاً على أن جميع اللاعبين متاحون.
+5. اذكر بوضوح أي نقص أو تعارض في بيانات التشكيلة والغيابات.
+6. لا تستخدم الكوط. أعد التقييم الوصفي والحقائق فقط بالعربية، واجعل selectedMarket = none.`;
 
     let combinedRes: {
       data: CombinedMatchAiOutput;
