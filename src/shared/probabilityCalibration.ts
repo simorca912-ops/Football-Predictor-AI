@@ -112,3 +112,53 @@ export function binarySampleFromResult(
         : (actual.btts ? 1 : 0),
   };
 }
+
+export interface PlattCalibrator {
+  slope: number;
+  intercept: number;
+  sampleSize: number;
+}
+
+/** Regularized Platt scaling on the logit of the original probability. */
+export function fitPlattCalibrator(
+  samples: BinaryCalibrationSample[],
+  regularization = 0.05
+): PlattCalibrator | null {
+  const valid = samples.filter((s) =>
+    Number.isFinite(s.probability) && s.probability >= 0 && s.probability <= 1 &&
+    (s.outcome === 0 || s.outcome === 1)
+  );
+  if (valid.length < 40 || new Set(valid.map((s) => s.outcome)).size < 2) return null;
+
+  const logit = (p: number) => {
+    const value = clampProbability(p);
+    return Math.log(value / (1 - value));
+  };
+  const sigmoid = (z: number) => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, z))));
+  let slope = 1;
+  let intercept = 0;
+  const rate = 0.05;
+  for (let iteration = 0; iteration < 3000; iteration++) {
+    let gradSlope = regularization * (slope - 1);
+    let gradIntercept = regularization * intercept;
+    for (const sample of valid) {
+      const x = logit(sample.probability);
+      const error = sigmoid(slope * x + intercept) - sample.outcome;
+      gradSlope += error * x / valid.length;
+      gradIntercept += error / valid.length;
+    }
+    slope -= rate * gradSlope;
+    intercept -= rate * gradIntercept;
+    slope = Math.max(0.05, Math.min(5, slope));
+    intercept = Math.max(-3, Math.min(3, intercept));
+  }
+  if (!Number.isFinite(slope) || !Number.isFinite(intercept)) return null;
+  return { slope, intercept, sampleSize: valid.length };
+}
+
+export function applyPlattCalibrator(probability: number, model: PlattCalibrator): number {
+  const p = clampProbability(probability);
+  const logit = Math.log(p / (1 - p));
+  const z = Math.max(-20, Math.min(20, model.slope * logit + model.intercept));
+  return clampProbability(1 / (1 + Math.exp(-z)));
+}
