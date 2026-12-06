@@ -28,6 +28,9 @@ import { clearExpiredMatchAnalyses, loadMatchAnalysis, migrateMatchAnalysesForDa
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData, listSupabaseValuesByKeyPattern } from './server/supabaseStore.ts';
 import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData, migrateDailyMatchCollection, type AnalysisDataMigration } from './src/shared/analysisDataMigrations.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
+import { buildQuota20Candidates, buildQuota20Report, type Quota20Report } from './src/shared/quota20.ts';
+import { getApiFootballQuota20Odds } from './server/quota20Odds.ts';
+import { reviewQuota20SlipWithAI } from './server/geminiAnalyst.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -47,6 +50,9 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
 }
 
 const activePredictionRequests = new Map<string, Promise<{ prediction: unknown; cacheStatus: 'persistent' | 'saved' | 'refreshed' }>>();
+const quota20MemoryCache = new Map<string, { expiresAt: number; report: Quota20Report }>();
+const quota20InFlight = new Map<string, Promise<Quota20Report>>();
+const QUOTA20_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 
 const MATCH_ANALYSIS_CACHE_VERSION = 6;
 const BETTING_SLIP_CACHE_VERSION = 5;
@@ -804,6 +810,155 @@ async function startServer() {
       console.error('[GET /api/betting-slip] Failed:', { date: requestedDate, message: msg, err });
       res.status(500).json({ error: `فشل توليد ورقة الرهانات: ${msg}` });
     }
+  });
+
+  // Generate a separate Poisson-first quota 20 slip. This reuses the saved Poisson shortlist
+  // and never starts an AI request. Odds are checked only after one market is fixed per match.
+  app.get('/api/quota20', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+
+    const date = rawDate || getMoroccoDateKey();
+    const refresh = req.query.refresh === 'true';
+    const cacheKey = `v1:${date}`;
+
+    try {
+      const previousReport = refresh
+        ? await loadCloudFirst<Quota20Report>('quota20_slips', cacheKey, () => null)
+        : null;
+      if (!refresh) {
+        const memory = quota20MemoryCache.get(cacheKey);
+        if (memory && memory.expiresAt > Date.now()) {
+          res.setHeader('X-Quota20-Cache', 'memory');
+          res.json(memory.report);
+          return;
+        }
+        const saved = await loadCloudFirst<Quota20Report>('quota20_slips', cacheKey, () => null);
+        if (saved) {
+          quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report: saved });
+          res.setHeader('X-Quota20-Cache', 'persistent');
+          res.json(saved);
+          return;
+        }
+      }
+
+      let job = quota20InFlight.get(cacheKey);
+      if (!job || refresh) {
+        job = (async () => {
+          // Build a fresh Poisson-only diagnostic snapshot without touching the existing daily slips.
+          const baseReport = await generateBettingSlipReport(date, refresh, true);
+          const dailyData = await getDailyMatchesByDate(date);
+          const candidates = buildQuota20Candidates(baseReport.internalDiagnostics ?? [], dailyData.matches, 75);
+          const oddsResult = candidates.length > 0
+            ? await getApiFootballQuota20Odds(date, dailyData.matches, refresh)
+            : {
+                available: false,
+                fetchedAt: null,
+                oddsByEvent: new Map(),
+                reason: 'لم يتم طلب الكوطات لأنه لا توجد مباريات بلغت حد Poisson الأدنى',
+              };
+          const report = buildQuota20Report({
+            date,
+            candidates,
+            oddsByEvent: oddsResult.oddsByEvent,
+            oddsFetchedAt: oddsResult.fetchedAt,
+            oddsUnavailableReason: oddsResult.reason,
+            targetOdds: 20,
+          });
+
+          // Keep an existing review on explicit refresh. Otherwise review the whole final slip once.
+          if (previousReport?.aiReview) {
+            report.aiReview = previousReport.aiReview;
+            report.selections = report.selections.map((pick) => ({
+              ...pick,
+              aiReview: previousReport.selections.find((oldPick) => oldPick.eventId === pick.eventId && oldPick.marketKey === pick.marketKey)?.aiReview ?? null,
+            }));
+          } else if (report.selections.length > 0) {
+            const aiReview = await reviewQuota20SlipWithAI(report.selections.map((pick) => ({
+              eventId: pick.eventId,
+              competitionNameAr: pick.competitionNameAr,
+              homeTeamNameAr: pick.homeTeamNameAr,
+              awayTeamNameAr: pick.awayTeamNameAr,
+              marketKey: pick.marketKey,
+              marketLabelAr: pick.marketLabelAr,
+              poissonProbPct: pick.poissonProbPct,
+              lambdaHome: pick.lambdaHome,
+              lambdaAway: pick.lambdaAway,
+              aiReviewFacts: pick.aiReviewFacts,
+            })));
+            report.aiReview = {
+              status: aiReview.status,
+              provider: aiReview.provider,
+              modelName: aiReview.modelName,
+              fallbackOccurred: aiReview.fallbackOccurred,
+              fallbackReason: aiReview.fallbackReason,
+              errorMessage: aiReview.errorMessage,
+              reviewedAt: aiReview.reviewedAt,
+              apiCalls: aiReview.apiCalls,
+            };
+            const reviewsById = new Map(aiReview.reviews.map((review) => [review.eventId, review]));
+            report.selections = report.selections.map((pick) => {
+              const review = reviewsById.get(pick.eventId);
+              return {
+                ...pick,
+                aiReview: review ? {
+                  aiProbabilityPct: review.aiProbabilityPct,
+                  confidencePct: review.confidencePct,
+                  verdict: review.verdict,
+                  explanationAr: review.explanationAr,
+                } : null,
+              };
+            });
+          } else {
+            report.aiReview = {
+              status: 'not_needed', provider: null, modelName: null,
+              fallbackOccurred: false, fallbackReason: null, errorMessage: null,
+              reviewedAt: null, apiCalls: { gemini: 0, groq: 0, cloudflare: 0, openrouter: 0 },
+            };
+          }
+
+          report.selections = report.selections.map(({ aiReviewFacts: _privateFacts, ...pick }) => pick);
+          quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
+          await saveCloudAndLocal('quota20_slips', cacheKey, report, () => {});
+          return report;
+        })();
+        quota20InFlight.set(cacheKey, job);
+      }
+
+      try {
+        const report = await job;
+        res.setHeader('X-Quota20-Cache', refresh ? 'refreshed' : 'generated');
+        res.json(report);
+      } finally {
+        if (quota20InFlight.get(cacheKey) === job) quota20InFlight.delete(cacheKey);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'تعذر إعداد ورقة الكوطا 20';
+      console.error('[GET /api/quota20] Failed:', { date, message: msg, err });
+      res.status(500).json({ error: `فشل إعداد ورقة الكوطا 20: ${msg}` });
+    }
+  });
+
+  // Read-only retrieval for the prepared quota 20 slip.
+  app.get('/api/quota20/saved', async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+    const date = rawDate || getMoroccoDateKey();
+    const key = `v1:${date}`;
+    const memory = quota20MemoryCache.get(key);
+    if (memory && memory.expiresAt > Date.now()) {
+      res.json({ report: memory.report });
+      return;
+    }
+    const report = await loadCloudFirst<Quota20Report>('quota20_slips', key, () => null);
+    if (report) quota20MemoryCache.set(key, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
+    res.json({ report });
   });
 
   // Get teams & upcoming fixtures for a league

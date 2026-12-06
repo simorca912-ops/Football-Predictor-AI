@@ -17,6 +17,7 @@ import { callOpenRouterJson, resolveOpenRouterConfig, OpenRouterAnalystError } f
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
+  BettingSlipAiReviewFacts,
   AiProvider,
   BettingSlipGeminiUsage,
   BettingSlipMarketKey,
@@ -2331,6 +2332,152 @@ export async function analyzeBettingSlipBatchWithGeminiAI(
     errorCode: successCount === 0 ? lastErrorCode : undefined,
     errorMessage: successCount === 0 ? lastErrorMessage : null,
   };
+}
+
+
+export interface Quota20AiReviewInput {
+  eventId: string;
+  competitionNameAr: string;
+  homeTeamNameAr: string;
+  awayTeamNameAr: string;
+  marketKey: string;
+  marketLabelAr: string;
+  poissonProbPct: number;
+  lambdaHome: number;
+  lambdaAway: number;
+  aiReviewFacts?: BettingSlipAiReviewFacts;
+}
+
+export interface Quota20AiReviewOutput {
+  status: 'reviewed' | 'unavailable' | 'not_needed';
+  provider: AiProvider | null;
+  modelName: string | null;
+  fallbackOccurred: boolean;
+  fallbackReason: string | null;
+  errorMessage: string | null;
+  reviewedAt: string | null;
+  apiCalls: { gemini: number; groq: number; cloudflare: number; openrouter: number };
+  reviews: Array<Quota20AiReviewInput & {
+    aiProbabilityPct: number;
+    confidencePct: number;
+    verdict: 'supports' | 'caution' | 'reject';
+    explanationAr: string;
+  }>;
+}
+
+/** One request for the entire quota-20 slip, with the existing sequential provider fallback. */
+export async function reviewQuota20SlipWithAI(
+  picks: Quota20AiReviewInput[],
+  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
+): Promise<Quota20AiReviewOutput> {
+  const emptyCalls = { gemini: 0, groq: 0, cloudflare: 0, openrouter: 0 };
+  if (picks.length === 0) {
+    return { status: 'not_needed', provider: null, modelName: null, fallbackOccurred: false, fallbackReason: null, errorMessage: null, reviewedAt: null, apiCalls: emptyCalls, reviews: [] };
+  }
+
+  const schema = {
+    type: Type.OBJECT,
+    properties: {
+      reviews: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            eventId: { type: Type.STRING },
+            marketKey: { type: Type.STRING },
+            aiProbabilityPct: { type: Type.NUMBER },
+            confidencePct: { type: Type.INTEGER },
+            verdict: { type: Type.STRING, enum: ['supports', 'caution', 'reject'] },
+            explanationAr: { type: Type.STRING },
+          },
+          required: ['eventId', 'marketKey', 'aiProbabilityPct', 'confidencePct', 'verdict', 'explanationAr'],
+        },
+      },
+    },
+    required: ['reviews'],
+  };
+
+  const systemInstruction = `أنت مراجع مستقل لاختيارات ورقة الكوطا 20. راجع كل اختيار كما هو، ولا تغيّر المباراة أو السوق أو ترتيب الورقة.
+احتمال Poisson المرفق محسوب مسبقاً وهو مرجع ثابت لا يجوز تعديله أو إعادة كتابته. أعطِ احتمالاً مستقلاً خاصاً بتقييمك للحدث نفسه، وليس تصحيحاً لـ Poisson.
+لا تستنتج من الكوطا أو السعر احتمال الفوز، ولا تستخدمها لرفع أو خفض تقديرك. راجع آخر 5 مباريات، قوة الخصوم، ترتيب الفريق، أهداف الموسم، أداء الأرض/الخارج والغيابات المؤكدة والتشكيلة إذا توفرت في facts. لا تخترع فورمة أو إصابات أو ترتيباً غير موجود في المدخلات.
+لكل اختيار أعد نفس eventId وmarketKey، ونسبة مستقلة بين 0 و100، وثقة بين 0 و100، وحكماً supports أو caution أو reject، وسبباً قصيراً بالعربية. إذا كانت البيانات قليلة، اخفض الثقة وقل ذلك بوضوح. أعد جميع الاختيارات مرة واحدة داخل reviews وبصيغة JSON فقط.`;
+
+  try {
+    const result = await callPrimaryGeminiOrFallbackGroq<{
+      reviews: Array<{
+        eventId: string;
+        marketKey: string;
+        aiProbabilityPct: number;
+        confidencePct: number;
+        verdict: 'supports' | 'caution' | 'reject';
+        explanationAr: string;
+      }>;
+    }>({
+      callKind: 'batch_slip',
+      matchCount: picks.length,
+      contextLabel: 'quota20-single-batch-review',
+      systemInstruction,
+      schemaContractInstruction: 'أعد JSON بالمخطط المطلوب، ويجب أن يحتوي على عنصر واحد بالضبط لكل eventId في المدخلات.',
+      contents: JSON.stringify({ picks }),
+      responseSchema: schema,
+      timeoutMs: MAX_EXTENDABLE_GEMINI_TIMEOUT_MS,
+      maxAttempts: 1,
+      validateResult: (data) => {
+        const rows = Array.isArray(data?.reviews) ? data.reviews : [];
+        if (rows.length !== picks.length) throw new Error('عدد مراجعات AI لا يطابق عدد اختيارات الورقة.');
+        const expected = new Map(picks.map((pick) => [pick.eventId, pick.marketKey]));
+        const seen = new Set<string>();
+        for (const row of rows) {
+          const id = String(row?.eventId ?? '');
+          if (!expected.has(id) || seen.has(id) || expected.get(id) !== row.marketKey) {
+            throw new Error('رد AI يحتوي على مباراة مكررة أو سوق مختلف عن الاختيار الثابت.');
+          }
+          if (!Number.isFinite(row.aiProbabilityPct) || row.aiProbabilityPct < 0 || row.aiProbabilityPct > 100 ||
+              !Number.isFinite(row.confidencePct) || row.confidencePct < 0 || row.confidencePct > 100 ||
+              !['supports', 'caution', 'reject'].includes(row.verdict) ||
+              typeof row.explanationAr !== 'string' || !row.explanationAr.trim()) {
+            throw new Error('رد AI يحتوي على تقييم غير صالح.');
+          }
+          seen.add(id);
+        }
+      },
+      clientOverride: options?.clientOverride,
+      groqFetchOverride: options?.groqFetchOverride,
+      cloudflareFetchOverride: options?.cloudflareFetchOverride,
+      openrouterFetchOverride: options?.openrouterFetchOverride,
+    });
+    const byId = new Map(result.data.reviews.map((row) => [row.eventId, row]));
+    const reviews = picks.map((pick) => ({ ...pick, ...byId.get(pick.eventId)! }));
+    return {
+      status: 'reviewed',
+      provider: result.provider,
+      modelName: result.modelUsed,
+      fallbackOccurred: result.fallbackOccurred,
+      fallbackReason: result.fallbackReason,
+      errorMessage: null,
+      reviewedAt: new Date().toISOString(),
+      apiCalls: { gemini: result.geminiCalls, groq: result.groqCalls, cloudflare: result.cloudflareCalls, openrouter: result.openrouterCalls },
+      reviews,
+    };
+  } catch (error) {
+    const failure = error instanceof OrchestratedAiFailure ? error : null;
+    return {
+      status: 'unavailable',
+      provider: null,
+      modelName: null,
+      fallbackOccurred: Boolean(failure?.fallbackReason),
+      fallbackReason: failure?.fallbackReason ?? null,
+      errorMessage: error instanceof Error ? error.message : 'تعذر إكمال مراجعة الذكاء الاصطناعي.',
+      reviewedAt: new Date().toISOString(),
+      apiCalls: failure ? {
+        gemini: failure.geminiCalls,
+        groq: failure.groqCalls,
+        cloudflare: failure.cloudflareCalls,
+        openrouter: failure.openrouterCalls,
+      } : emptyCalls,
+      reviews: [],
+    };
+  }
 }
 
 export interface HtFtAiCacheEntry {

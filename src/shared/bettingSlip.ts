@@ -3,6 +3,7 @@ import { verifyMatchPoissonAudit } from './dailyTop4.ts';
 import { buildSeasonHomeRecordNote, buildUnifiedPoissonMatrix } from './poisson.ts';
 import { getPredictionGuardReason } from './predictionGuards.ts';
 import type {
+  BettingSlipAiReviewTeamFacts,
   BettingSlipMarketKey,
   BettingSlipMatchDiagnostic,
   BettingSlipReport,
@@ -162,9 +163,48 @@ export function buildBettingSlipReport(params: {
     const bttsYesProbPct = ft.bttsYesProb;
 
     // Helper to build and store internal diagnostic entry
+    const summarizeAiReviewTeamFacts = (team: typeof home): BettingSlipAiReviewTeamFacts => ({
+      teamNameAr: team.team.nameAr,
+      leagueRank: team.leagueRank,
+      leaguePoints: team.leaguePoints,
+      recentFormSequence: team.recentFormSequence,
+      recentFormPoints: team.recentFormPoints,
+      seasonOverall: team.seasonOverall,
+      seasonHome: team.seasonHome,
+      seasonAway: team.seasonAway,
+      last5: team.last5Matches.slice(0, 5).map((item) => ({
+        date: item.date,
+        opponentNameEn: item.opponentNameEn,
+        opponentRank: item.opponentRank,
+        isHome: item.isHome,
+        goalsFor: item.goalsFor,
+        goalsAgainst: item.goalsAgainst,
+        result: item.result,
+        xG: item.xG,
+        xGA: item.xGA,
+      })),
+      confirmedAbsences: team.verifiedPlayers
+        .filter((player) => player.finalStatus === 'confirmed_injury' || player.finalStatus === 'suspended')
+        .map((player) => ({
+          playerName: player.playerName,
+          position: player.position,
+          status: player.finalStatus as 'confirmed_injury' | 'suspended',
+          isKeyPlayer: player.isKeyPlayer,
+        })),
+      officialLineupConfirmed: team.officialLineupVerification.officialConfirmed,
+    });
+
     const pushDiagnostic = (entry: BettingSlipMatchDiagnostic) => {
-      diagnosticMap.set(entry.eventId, entry);
-      internalDiagnostics.push(entry);
+      const enriched = {
+        ...entry,
+        aiReviewFacts: {
+          home: summarizeAiReviewTeamFacts(home),
+          away: summarizeAiReviewTeamFacts(away),
+          dataQualityScore: dataQuality.score,
+        },
+      };
+      diagnosticMap.set(enriched.eventId, enriched);
+      internalDiagnostics.push(enriched);
     };
 
     // 1. Exclude insufficient recent matches
