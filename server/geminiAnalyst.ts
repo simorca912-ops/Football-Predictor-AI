@@ -1260,8 +1260,10 @@ function finalizeAiMatchReport(
     0,
     Math.min(100, Math.round(input.dataQualityScore ?? (Number(stage1.dataConfidenceScore) || 50)))
   );
-  const dataConfidenceLabel = input.dataQualityLabel ||
-    normalizeConfidenceLabel(stage1.dataConfidenceLabel || '', dataConfidenceScore);
+  const dataConfidenceLabel = normalizeConfidenceLabel(
+    input.dataQualityLabel || stage1.dataConfidenceLabel || '',
+    dataConfidenceScore
+  );
   const minCompletedMatches = Math.min(
     input.home.last5Matches.length,
     input.away.last5Matches.length
@@ -1302,14 +1304,6 @@ function finalizeAiMatchReport(
 
   // Market selection is deterministic and belongs to the Poisson/Best Bet code, never the AI.
   let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = 'none';
-
-  if (!sufficientData || dataConfidenceScore < 45) {
-    normalizedSelected = 'none';
-  } else if (normalizedSelected === 'home_win' && markets.awayWinProb > markets.homeWinProb) {
-    normalizedSelected = 'none';
-  } else if (normalizedSelected === 'away_win' && markets.homeWinProb > markets.awayWinProb) {
-    normalizedSelected = 'none';
-  }
 
   const probMap: Partial<Record<BettingSlipMarketKey, number>> = {
     home_win: markets.homeWinProb,
