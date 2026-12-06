@@ -95,6 +95,21 @@ export async function deleteExpiredSupabaseDailyData(currentDate: string): Promi
   }
 }
 
+
+export async function listSupabaseValuesByKeyPattern<T>(
+  bucket: string,
+  keyPattern: string
+): Promise<Array<{ key: string; value: T }>> {
+  const query = new URLSearchParams({
+    bucket: `eq.${bucket}`,
+    key: `like.${keyPattern}`,
+    select: 'key,value',
+    limit: '1000',
+  });
+  const response = await request(`?${query.toString()}`, { method: 'GET' });
+  return (await response.json()) as Array<{ key: string; value: T }>;
+}
+
 export async function checkSupabaseStorageConnection() {
   const status = getSupabaseStorageStatus();
   if (!status.configured) {

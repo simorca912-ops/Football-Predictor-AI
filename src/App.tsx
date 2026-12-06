@@ -19,6 +19,7 @@ import { PredictionResults } from './components/PredictionResults.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
 import { buildCompetitionMeta, SUPPORTED_LEAGUES } from './shared/arabicNames.ts';
 import { safeFetchJson } from './shared/safeFetchJson.ts';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData } from './shared/analysisDataMigrations.ts';
 import {
   getIsoDateOffset,
   loadFavoriteLeagues,
@@ -60,17 +61,64 @@ function getLocalPredictionKey(ctx: SelectedMatchContext): string {
     : `teams:${ctx.leagueSlug}:${ctx.homeTeamId}:${ctx.awayTeamId}:${ctx.date?.slice(0, 10) ?? 'undated'}`;
 }
 
+function migrateLocalPredictionCacheValue(saved: {
+  date?: string;
+  analyses?: Record<string, PredictionResponse>;
+  analysisDataVersion?: number;
+}): { date?: string; analyses?: Record<string, PredictionResponse>; analysisDataVersion: number } {
+  const previousVersion = saved.analysisDataVersion ?? 0;
+  if (previousVersion >= CURRENT_ANALYSIS_DATA_VERSION) {
+    return { ...saved, analysisDataVersion: previousVersion };
+  }
+  const analyses: Record<string, PredictionResponse> = {};
+  for (const [key, prediction] of Object.entries(saved.analyses ?? {})) {
+    const migrated = migrateAnalysisData(
+      { version: previousVersion, value: prediction },
+      CURRENT_ANALYSIS_DATA_VERSION,
+      ANALYSIS_DATA_MIGRATIONS
+    );
+    analyses[key] = migrated.value as PredictionResponse;
+  }
+  const result = { ...saved, analyses, analysisDataVersion: CURRENT_ANALYSIS_DATA_VERSION };
+  try {
+    localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify(result));
+  } catch {
+    // Keep the in-memory migrated value even if browser storage is unavailable.
+  }
+  return result;
+}
+
+function migrateLocalPredictionCache(): void {
+  try {
+    const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as {
+      date?: string;
+      analyses?: Record<string, PredictionResponse>;
+      analysisDataVersion?: number;
+    };
+    if (saved.date !== getMoroccoAnalysisDate()) {
+      localStorage.removeItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+      return;
+    }
+    migrateLocalPredictionCacheValue(saved);
+  } catch {
+    // A malformed browser cache is ignored; the server-side saved analysis remains available.
+  }
+}
+
 function loadLocalPrediction(ctx: SelectedMatchContext): PredictionResponse | null {
   try {
     const today = getMoroccoAnalysisDate();
     const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
     if (!raw) return null;
-    const saved = JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse> };
+    const saved = JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse>; analysisDataVersion?: number };
     if (saved.date !== today) {
       localStorage.removeItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
       return null;
     }
-    return saved.analyses?.[getLocalPredictionKey(ctx)] ?? null;
+    const migrated = migrateLocalPredictionCacheValue(saved);
+    return migrated.analyses?.[getLocalPredictionKey(ctx)] ?? null;
   } catch {
     return null;
   }
@@ -81,18 +129,21 @@ function saveLocalPrediction(ctx: SelectedMatchContext, prediction: PredictionRe
     const today = getMoroccoAnalysisDate();
     const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
     const saved = raw
-      ? JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse> }
+      ? JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse>; analysisDataVersion?: number }
       : {};
     const analyses: Record<string, PredictionResponse> =
       saved.date === today && saved.analyses ? saved.analyses : {};
     analyses[getLocalPredictionKey(ctx)] = prediction;
-    localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify({ date: today, analyses }));
+    localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify({ date: today, analyses, analysisDataVersion: CURRENT_ANALYSIS_DATA_VERSION }));
   } catch {
     // The server-side same-day cache remains available if browser storage is unavailable.
   }
 }
 
 export default function App() {
+  useEffect(() => {
+    migrateLocalPredictionCache();
+  }, []);
   const [preferences, setPreferences] = useState<UserPreferences>(() => loadUserPreferences());
   const [activeTab, setActiveTab] = useState<BottomNavTab>('home');
   const [subView, setSubView] = useState<SubView>('none');

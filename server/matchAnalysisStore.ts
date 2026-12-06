@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData } from '../src/shared/analysisDataMigrations.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +14,7 @@ interface StoredAnalysis {
   expiresAt: number;
   savedAt: string;
   analysis: unknown;
+  analysisDataVersion?: number;
 }
 
 interface StoreState {
@@ -90,7 +92,49 @@ export function loadMatchAnalysis(
     }
     return null;
   }
-  return entry.analysis ?? null;
+  const migrated = migrateAnalysisData(
+    { version: entry.analysisDataVersion ?? 0, value: entry.analysis ?? null },
+    CURRENT_ANALYSIS_DATA_VERSION,
+    ANALYSIS_DATA_MIGRATIONS
+  );
+  if (migrated.version !== (entry.analysisDataVersion ?? 0)) {
+    entry.analysis = migrated.value;
+    entry.analysisDataVersion = migrated.version;
+    writeState(state, storePath);
+  }
+  return migrated.value;
+}
+
+/**
+ * Migrates every saved analysis for the current day once per data-version bump.
+ * The existing payload is retained; registered migrations transform only fields
+ * whose derivation is deterministic from already stored data.
+ */
+export function migrateMatchAnalysesForDate(
+  date: string,
+  storePath = STORE_PATH
+): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('Invalid date for match analysis migration');
+  }
+  const state = readState(storePath);
+  const entries = state.days[date];
+  if (!entries) return 0;
+  let migratedCount = 0;
+  for (const entry of Object.values(entries)) {
+    const previousVersion = entry.analysisDataVersion ?? 0;
+    if (previousVersion >= CURRENT_ANALYSIS_DATA_VERSION) continue;
+    const migrated = migrateAnalysisData(
+      { version: previousVersion, value: entry.analysis ?? null },
+      CURRENT_ANALYSIS_DATA_VERSION,
+      ANALYSIS_DATA_MIGRATIONS
+    );
+    entry.analysis = migrated.value;
+    entry.analysisDataVersion = migrated.version;
+    migratedCount += 1;
+  }
+  if (migratedCount > 0) writeState(state, storePath);
+  return migratedCount;
 }
 
 /** Removes analyses from earlier Morocco days, including when the app rolls over at midnight. */
@@ -147,6 +191,7 @@ export function saveMatchAnalysis(
     expiresAt: getMatchAnalysisExpiry(date),
     savedAt: new Date(now).toISOString(),
     analysis,
+    analysisDataVersion: CURRENT_ANALYSIS_DATA_VERSION,
   };
   writeState(state, storePath);
 }
