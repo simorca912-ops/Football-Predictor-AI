@@ -14,6 +14,7 @@ import {
 } from './groqAnalyst.ts';
 import { callCloudflareJson, resolveCloudflareConfig } from './cloudflareAnalyst.ts';
 import { callOpenRouterJson, resolveOpenRouterConfig, OpenRouterAnalystError } from './openrouterAnalyst.ts';
+import { buildDeterministicTeamComparison } from '../src/shared/teamComparisonFacts.ts';
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
@@ -1395,6 +1396,19 @@ function finalizeAiMatchReport(
     },
   ];
 
+  const factualTeamComparison = buildDeterministicTeamComparison(
+    input.home,
+    input.away,
+    lambdaHome,
+    lambdaAway,
+    input.baselinePoisson
+      ? {
+          homeWinProb: input.baselinePoisson.homeWinProb,
+          awayWinProb: input.baselinePoisson.awayWinProb,
+        }
+      : null
+  );
+
   return {
     provider,
     modelName: modelUsed || (provider === 'groq' ? DEFAULT_GROQ_MODEL : GEMINI_MODEL),
@@ -1409,14 +1423,9 @@ function finalizeAiMatchReport(
       scoringAndConcedingPatterns: stage1.scoringAndConcedingPatterns || '',
       absenceImpactAssessment: stage1.absenceImpactAssessment || '',
       misleadingResultsAndGaps: stage1.misleadingResultsAndGaps || '',
-      teamComparison: {
-        strongerAttackAr: stage1.strongerAttackComparisonAr || '',
-        strongerDefenseAr: stage1.strongerDefenseComparisonAr || '',
-        venuePerformanceEdgeAr: stage1.venuePerformanceComparisonAr || '',
-        opponentStrengthComparisonAr: stage1.opponentStrengthComparisonAr || '',
-        moreLikelyWinnerAr: stage1.moreLikelyWinnerComparisonAr || '',
-        expectedGoalsOutlookAr: stage1.expectedGoalsOutlookAr || '',
-      },
+      // These comparisons are generated from structured match facts, not free-form AI prose.
+      // This prevents inverted defensive metrics and unsupported home/away claims.
+      teamComparison: factualTeamComparison,
       estimatedLambdaHome: lambdaHome,
       estimatedLambdaAway: lambdaAway,
       dataConfidenceScore,
