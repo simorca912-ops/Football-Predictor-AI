@@ -625,10 +625,20 @@ export function computeTeamStrengths(input: StrengthInput): {
   };
 }
 
+export const MAX_UNVALIDATED_WIN_PROBABILITY_PCT = 75;
+
+/**
+ * Builds one coherent scoreline distribution for every market.
+ * When a raw 1X2 win probability exceeds the conservative ceiling, all scoreline
+ * cells are reweighted by outcome class so exact scores, totals, BTTS and 1X2
+ * remain internally consistent. A bypass is reserved for a separately validated
+ * exceptional-case calibration profile; it is never inferred by the AI.
+ */
 export function buildUnifiedPoissonMatrix(
   lambdaHome: number,
   lambdaAway: number,
-  maxGoals = 14
+  maxGoals = 14,
+  options: { allowExceptionalWinProbability?: boolean } = {}
 ): {
   markets: FullTimeMatrixProbs;
   topCorrectScores: CorrectScorePrediction[];
@@ -650,34 +660,67 @@ export function buildUnifiedPoissonMatrix(
   let expectedGoalsSum = 0;
 
   const scoreProbs: CorrectScorePrediction[] = [];
+  let rawHomeWin = 0;
+  let rawAwayWin = 0;
+  let rawMass = 0;
 
   for (let h = 0; h <= maxGoals; h++) {
     const ph = poissonPmf(h, lambdaHome);
     for (let a = 0; a <= maxGoals; a++) {
-      const pa = poissonPmf(a, lambdaAway);
-      const p = ph * pa;
-      totalMass += p;
-      expectedGoalsSum += (h + a) * p;
-
-      if (h > a) homeWin += p;
-      else if (h === a) draw += p;
-      else awayWin += p;
-
-      const totalGoals = h + a;
-      if (totalGoals >= 2) over15 += p;
-      if (totalGoals >= 3) over25 += p;
-      if (totalGoals >= 4) over35 += p;
-
-      if (h === 0) homeZeroGoals += p;
-      if (a === 0) awayZeroGoals += p;
-      if (h >= 1) homeScore1Plus += p;
-      if (a >= 1) awayScore1Plus += p;
-      if (h >= 1 && a >= 1) bttsYes += p;
-      if (h >= 2) homeOver15 += p;
-      if (a >= 2) awayOver15 += p;
-
+      const p = ph * poissonPmf(a, lambdaAway);
+      rawMass += p;
+      if (h > a) rawHomeWin += p;
+      else if (h < a) rawAwayWin += p;
       scoreProbs.push({ homeGoals: h, awayGoals: a, probability: p });
     }
+  }
+
+  let winCeilingApplied = false;
+  if (!options.allowExceptionalWinProbability) {
+    const rawHomePct = rawMass > 0 ? (rawHomeWin / rawMass) * 100 : 0;
+    const rawAwayPct = rawMass > 0 ? (rawAwayWin / rawMass) * 100 : 0;
+    const dominantSide = rawHomePct > rawAwayPct ? 'home' : 'away';
+    const dominantPct = Math.max(rawHomePct, rawAwayPct);
+    if (dominantPct > MAX_UNVALIDATED_WIN_PROBABILITY_PCT) {
+      const dominantMass = dominantSide === 'home' ? rawHomeWin : rawAwayWin;
+      const otherMass = Math.max(0, rawMass - dominantMass);
+      if (dominantMass > 0 && otherMass > 0) {
+        const dominantScale = (MAX_UNVALIDATED_WIN_PROBABILITY_PCT / 100) * rawMass / dominantMass;
+        const otherScale = ((100 - MAX_UNVALIDATED_WIN_PROBABILITY_PCT) / 100) * rawMass / otherMass;
+        for (const score of scoreProbs) {
+          const isDominantWin = dominantSide === 'home'
+            ? score.homeGoals > score.awayGoals
+            : score.awayGoals > score.homeGoals;
+          score.probability *= isDominantWin ? dominantScale : otherScale;
+        }
+        winCeilingApplied = true;
+      }
+    }
+  }
+
+  for (const score of scoreProbs) {
+    const h = score.homeGoals;
+    const a = score.awayGoals;
+    const p = score.probability;
+    totalMass += p;
+    expectedGoalsSum += (h + a) * p;
+
+    if (h > a) homeWin += p;
+    else if (h === a) draw += p;
+    else awayWin += p;
+
+    const totalGoals = h + a;
+    if (totalGoals >= 2) over15 += p;
+    if (totalGoals >= 3) over25 += p;
+    if (totalGoals >= 4) over35 += p;
+
+    if (h === 0) homeZeroGoals += p;
+    if (a === 0) awayZeroGoals += p;
+    if (h >= 1) homeScore1Plus += p;
+    if (a >= 1) awayScore1Plus += p;
+    if (h >= 1 && a >= 1) bttsYes += p;
+    if (h >= 2) homeOver15 += p;
+    if (a >= 2) awayOver15 += p;
   }
 
   const norm = totalMass > 0 ? totalMass : 1;
@@ -689,13 +732,10 @@ export function buildUnifiedPoissonMatrix(
 
   const over15Prob = toPct(over15);
   const under15Prob = Number(Math.max(0, 100 - over15Prob).toFixed(1));
-
   const over25Prob = toPct(over25);
   const under25Prob = Number(Math.max(0, 100 - over25Prob).toFixed(1));
-
   const over35Prob = toPct(over35);
   const under35Prob = Number(Math.max(0, 100 - over35Prob).toFixed(1));
-
   const bttsYesProb = toPct(bttsYes);
   const bttsNoProb = Number(Math.max(0, 100 - bttsYesProb).toFixed(1));
 
@@ -703,10 +743,8 @@ export function buildUnifiedPoissonMatrix(
   const awayScore1PlusProb = toPct(awayScore1Plus);
   const homeZeroGoalsProb = toPct(homeZeroGoals);
   const awayZeroGoalsProb = toPct(awayZeroGoals);
-
   const homeOver15Prob = toPct(homeOver15);
   const homeUnder15Prob = Number(Math.max(0, 100 - homeOver15Prob).toFixed(1));
-
   const awayOver15Prob = toPct(awayOver15);
   const awayUnder15Prob = Number(Math.max(0, 100 - awayOver15Prob).toFixed(1));
 
@@ -720,7 +758,7 @@ export function buildUnifiedPoissonMatrix(
     topCorrectScores.reduce((sum, s) => sum + s.probability, 0).toFixed(1)
   );
 
-  const rawMatrixMassPct = Number((Math.min(1, totalMass) * 100).toFixed(2));
+  const rawMatrixMassPct = Number((Math.min(1, rawMass) * 100).toFixed(2));
   const truncationResidualPct = Number(Math.max(0, 100 - rawMatrixMassPct).toFixed(2));
   const expectedTotalGoals = Number((expectedGoalsSum / norm).toFixed(2));
 
@@ -750,6 +788,8 @@ export function buildUnifiedPoissonMatrix(
       expectedTotalGoals,
       homeZeroGoalsProb,
       awayZeroGoalsProb,
+      winCeilingApplied,
+      maxWinProbabilityPct: MAX_UNVALIDATED_WIN_PROBABILITY_PCT,
     },
     topCorrectScores,
   };
