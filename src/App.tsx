@@ -15,7 +15,8 @@ import { LeaguesPage } from './components/LeaguesPage.tsx';
 import {
   MatchSelectionPage,
   type SelectedMatchContext,
-} from './components/MatchSelectionPage.tsx';
+ } from './components/MatchSelectionPage.tsx';
+import { MatchBacktestPanel } from './components/MatchBacktestPanel.tsx';
 import { PredictionResults } from './components/PredictionResults.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
 import { buildCompetitionMeta, SUPPORTED_LEAGUES } from './shared/arabicNames.ts';
@@ -35,6 +36,7 @@ import {
 import type {
   DailyMatchesResponse,
   DailyMatchItem,
+  BacktestPredictionRecord,
   LeagueInfo,
   PredictionResponse,
   TeamSummary,
@@ -181,6 +183,10 @@ export default function App() {
   const [predictLoading, setPredictLoading] = useState<boolean>(false);
   const [predictError, setPredictError] = useState<string | null>(null);
   const [refreshConfirmation, setRefreshConfirmation] = useState<string | null>(null);
+  const [savedPreKickoffRecord, setSavedPreKickoffRecord] = useState<BacktestPredictionRecord | null>(null);
+  const [historicalBacktestRecord, setHistoricalBacktestRecord] = useState<BacktestPredictionRecord | null>(null);
+  const [historicalBacktestLoading, setHistoricalBacktestLoading] = useState(false);
+  const [historicalBacktestError, setHistoricalBacktestError] = useState<string | null>(null);
 
   const [favoriteMatches, setFavoriteMatches] = useState<DailyMatchItem[]>(() =>
     loadFavoriteMatches()
@@ -255,6 +261,13 @@ export default function App() {
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext, forceRefresh = false) => {
       if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
+      if (ctx.statusState === 'post' || ctx.statusState === 'in') {
+        setPrediction(null);
+        setPredictError(ctx.statusState === 'post'
+          ? 'المباراة انتهت. اعرض التوقع الأصلي من سجل التوقعات أو استعمل Backtest للتحليل التاريخي.'
+          : 'المباراة جارية. لا يمكن إنشاء توقع ما قبل المباراة بعد انطلاقها.');
+        return;
+      }
       setPredictLoading(true);
       setPredictError(null);
       setRefreshConfirmation(null);
@@ -299,6 +312,13 @@ export default function App() {
         if (err instanceof SafeFetchError && err.status === 409) {
           setPrediction(null);
           removeLocalPrediction(ctx);
+          if (ctx.eventId && /^\\d+$/.test(ctx.eventId)) {
+            void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
+              '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
+              undefined,
+              'تعذر تحميل التوقع الأصلي المحفوظ'
+            ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null));
+          }
         }
         setPredictError(
           err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
@@ -313,9 +333,22 @@ export default function App() {
   const openMatchContext = useCallback(
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
+      setSavedPreKickoffRecord(null);
+      setHistoricalBacktestRecord(null);
+      setHistoricalBacktestError(null);
+      setHistoricalBacktestLoading(false);
+      if (ctx.statusState === 'post' && ctx.eventId && /^\\d+$/.test(ctx.eventId)) {
+        void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
+          '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
+          undefined,
+          'تعذر تحميل التوقع الأصلي المحفوظ'
+        ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null));
+      }
       // A prepared daily prediction is already the canonical saved analysis for today.
       // Reopening it must not trigger another provider request or analysis run.
-      const restoredPrediction = preparedPrediction ?? loadLocalPrediction(ctx);
+      const restoredPrediction = ctx.statusState === 'post' || ctx.statusState === 'in'
+        ? null
+        : preparedPrediction ?? loadLocalPrediction(ctx);
       setPrediction(restoredPrediction);
       if (preparedPrediction) saveLocalPrediction(ctx, preparedPrediction);
       setPredictError(null);
@@ -382,6 +415,34 @@ export default function App() {
     [openMatchContext]
   );
 
+  const runFixtureHistoricalBacktest = useCallback(async () => {
+    if (!selectedMatch || selectedMatch.statusState !== 'post' || !selectedMatch.eventId || !/^\\d+$/.test(selectedMatch.eventId)) return;
+    setHistoricalBacktestLoading(true);
+    setHistoricalBacktestError(null);
+    setHistoricalBacktestRecord(null);
+    try {
+      const data = await safeFetchJson<{ record: BacktestPredictionRecord }>(
+        '/api/backtest/fixture',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            league: selectedMatch.leagueSlug,
+            eventId: selectedMatch.eventId,
+            homeId: selectedMatch.homeTeamId,
+            awayId: selectedMatch.awayTeamId,
+          }),
+        },
+        'تعذر إجراء Backtest التاريخي'
+      );
+      setHistoricalBacktestRecord(data.record);
+    } catch (err) {
+      setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إجراء Backtest التاريخي');
+    } finally {
+      setHistoricalBacktestLoading(false);
+    }
+  }, [selectedMatch]);
+
   const handleSwapMatchTeams = useCallback(() => {
     if (!selectedMatch) return;
     const swapped: SelectedMatchContext = {
@@ -398,6 +459,9 @@ export default function App() {
     };
     setSelectedMatch(swapped);
     setPrediction(null);
+    setSavedPreKickoffRecord(null);
+    setHistoricalBacktestRecord(null);
+    setHistoricalBacktestError(null);
     setPredictError(null);
     setPredictLoading(false);
     setRefreshConfirmation(null);
@@ -513,6 +577,9 @@ export default function App() {
               loading={predictLoading}
               error={predictError}
               hasPrediction={Boolean(prediction)}
+              isFinished={selectedMatch.statusState === 'post'}
+              backtestLoading={historicalBacktestLoading}
+              onRunBacktest={() => void runFixtureHistoricalBacktest()}
               refreshConfirmation={refreshConfirmation}
               isFavorite={favoriteMatchIds.has(selectedMatch.eventId)}
               onToggleFavorite={() => {
@@ -526,6 +593,14 @@ export default function App() {
               onRefreshAnalysis={() => void runPredictionForMatch(selectedMatch, true)}
               showEnglishNames={preferences.showEnglishNames}
             />
+
+            {selectedMatch.statusState === 'post' && (
+              <MatchBacktestPanel
+                savedRecord={savedPreKickoffRecord}
+                historicalRecord={historicalBacktestRecord}
+                error={historicalBacktestError}
+              />
+            )}
 
             {/* PAGE 4: BETTING ANALYSIS & FINAL PREDICTION DISPLAY */}
             {prediction && !predictLoading && (

@@ -28,6 +28,9 @@ interface MatchSelectionPageProps {
   loading: boolean;
   error: string | null;
   hasPrediction: boolean;
+  isFinished: boolean;
+  backtestLoading: boolean;
+  onRunBacktest: () => void;
   refreshConfirmation: string | null;
   isFavorite: boolean;
   onToggleFavorite: () => void;
@@ -43,6 +46,9 @@ export function MatchSelectionPage({
   loading,
   error,
   hasPrediction,
+  isFinished,
+  backtestLoading,
+  onRunBacktest,
   refreshConfirmation,
   isFavorite,
   onToggleFavorite,
@@ -183,7 +189,23 @@ export function MatchSelectionPage({
         </div>
       )}
 
-      {!loading && !error && hasPrediction && (
+      {!loading && isFinished && (
+        <div className="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3">
+          <p className="text-center text-sm font-semibold text-slate-300">
+            انتهت المباراة. لن يتم إنشاء توقع جديد أو تغيير التوقع المحفوظ قبل انطلاقها.
+          </p>
+          <button
+            type="button"
+            onClick={onRunBacktest}
+            disabled={backtestLoading}
+            className="min-h-[46px] px-6 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-60 text-slate-950 text-sm font-bold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {backtestLoading ? 'جاري إعداد التحليل التاريخي...' : 'Backtest · تحليل تاريخي'}
+          </button>
+        </div>
+      )}
+
+      {!loading && !isFinished && !error && hasPrediction && (
         <div className="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3">
           <button
             type="button"
@@ -201,7 +223,7 @@ export function MatchSelectionPage({
         </div>
       )}
 
-      {!loading && !error && !hasPrediction && (
+      {!loading && !isFinished && !error && !hasPrediction && (
         <div className="pt-4 border-t border-slate-800/80 flex justify-center">
           <button
             type="button"
