@@ -718,8 +718,8 @@ export async function getMatchStatusByEventId(
   homeTeamId: string,
   awayTeamId: string
 ): Promise<MatchStatusSnapshot> {
-  if (!isValidLeagueSlug(slug) || !/^\\d{1,12}$/.test(eventId) ||
-      !/^\\d{1,12}$/.test(homeTeamId) || !/^\\d{1,12}$/.test(awayTeamId)) {
+  if (!isValidLeagueSlug(slug) || !/^\d{1,12}$/.test(eventId) ||
+      !/^\d{1,12}$/.test(homeTeamId) || !/^\d{1,12}$/.test(awayTeamId)) {
     throw new Error('معرفات المباراة غير صالحة للتحقق من الحالة');
   }
   const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/summary?event=${encodeURIComponent(eventId)}`;
