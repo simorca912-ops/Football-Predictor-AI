@@ -99,9 +99,9 @@ test('quota 20 uses only exact candidate market odds and approaches the target w
   const candidates = ['a', 'b', 'c', 'd', 'e'].map(base);
   const oddsByEvent = new Map<string, Partial<Record<Quota20MarketKey, Quota20OddsQuote>>>([
     ['a', { home_win: { decimalOdds: 1.8, bookmakerName: 'Book A' } }],
-    ['b', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
-    ['c', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
-    ['d', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
+    ['b', { home_win: { decimalOdds: 1.8, bookmakerName: 'Book A' } }],
+    ['c', { home_win: { decimalOdds: 1.8, bookmakerName: 'Book A' } }],
+    ['d', { home_win: { decimalOdds: 1.8, bookmakerName: 'Book A' } }],
     ['e', { home_win: { decimalOdds: 1.9, bookmakerName: 'Book B' } }],
   ]);
   const report = buildQuota20Report({
