@@ -69,7 +69,19 @@ function halfLambdas(data: PredictionResponse, poisson: PoissonPrediction) {
 }
 
 function addHalfMarkets(rows: MarketRow[][], home: string, away: string, lambdas: ReturnType<typeof halfLambdas>) {
-  if (!lambdas) return;
+  if (!lambdas) {
+    const unavailable = (tag: string) => rows.push([
+      {key:`${tag}-o05`,label:'أكثر من 0.5 هدف',poisson:null,ai:null},
+      {key:`${tag}-u05`,label:'أقل من 0.5 هدف',poisson:null,ai:null},
+      {key:`${tag}-o15`,label:'أكثر من 1.5 هدف',poisson:null,ai:null},
+      {key:`${tag}-u15`,label:'أقل من 1.5 هدف',poisson:null,ai:null},
+      {key:`${tag}-home-score`,label:`${home} يسجل`,poisson:null,ai:null},
+      {key:`${tag}-away-score`,label:`${away} يسجل`,poisson:null,ai:null},
+    ]);
+    unavailable('fh');
+    unavailable('sh');
+    return;
+  }
   const half = (h:number,a:number,tag:string) => {
     const p = (test: ScoreEvent) => probability(h,a,test);
     rows.push([
@@ -142,7 +154,7 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-slate-400">{data.league.nameAr}</p><h1 className="mt-1 text-xl font-extrabold text-white">🎯 أسواق الرهان</h1><p className="mt-1 text-sm text-slate-300">{homeName} <span className="text-slate-500">ضد</span> {awayName}</p></div><Sparkles className="h-8 w-8 text-emerald-400"/></div>
       <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: حساب رياضي مجاني</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?'AI: تحليل محفوظ مع المباراة':'AI: غير متاح لهذا التحليل'}</span></div>
     </header>
-    {!half && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">أسواق الشوطين ستظهر عندما تتوفر بيانات الأهداف حسب الأشواط. لم نخمن نسباً عند غياب البيانات.</div>}
+    {!half && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">أسواق الشوطين ظاهرة، لكن نسبها غير متاحة لأن بيانات الأهداف حسب الأشواط غير مكتملة. لم نخمن أي نسبة.</div>}
     {groups.map((group,index)=>{const Icon=group.icon;const marketRows=rows[index];return <section key={group.title} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1422] p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="h-4 w-4 text-emerald-400"/>{group.title}</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{marketRows?.map(row=><MarketCard key={row.key} row={row}/>)}</div></section>})}
     <footer className="flex items-start gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/20 p-4 text-xs leading-relaxed text-slate-300"><Lightbulb className="h-5 w-5 shrink-0 text-amber-300"/><p>نسب Poisson محسوبة من توزيع الأهداف، ونسب AI مشتقة من توقعاته المحفوظة ضمن نفس تحليل المباراة. هذه احتمالات نموذجية وليست ضماناً للنتيجة أو أسعار مراهنات.</p></footer>
   </div>;
