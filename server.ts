@@ -1187,9 +1187,9 @@ async function startServer() {
   });
 
   // Explain the current automatic Poisson learning state and its evidence.
-  app.get('/api/poisson-learning', (_req, res) => {
+  app.get('/api/poisson-learning', async (_req, res) => {
     try {
-      const profile = buildPoissonLearningProfile(loadBacktestStore().records);
+      const profile = await buildPoissonLearningProfile(loadBacktestStore().records);
       res.json({ profile, source: 'completed genuine pre-kickoff predictions', engine: 'Poisson' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحميل تقرير تعلم Poisson';
@@ -1198,14 +1198,14 @@ async function startServer() {
   });
 
   // Roll back to a previously validated Poisson calibration profile.
-  app.post('/api/poisson-learning/rollback', (req, res) => {
+  app.post('/api/poisson-learning/rollback', async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     const profileVersion = Number(body.profileVersion);
     if (!Number.isInteger(profileVersion) || profileVersion < 1) {
       res.status(400).json({ error: 'يجب تحديد رقم إصدار تصحيح صالح للرجوع إليه.' });
       return;
     }
-    const profile = rollbackPoissonLearningProfile(profileVersion);
+    const profile = await rollbackPoissonLearningProfile(profileVersion);
     if (!profile) {
       res.status(404).json({ error: 'الإصدار المطلوب غير موجود في سجل تصحيحات Poisson.' });
       return;
