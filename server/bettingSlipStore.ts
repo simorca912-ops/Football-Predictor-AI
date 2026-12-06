@@ -126,7 +126,7 @@ export function clearExpiredBettingSlipReports(
 }
 
 export function migrateBettingSlipsForDate(date: string, storePath = STORE_PATH): number {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Invalid date for betting slip migration');
   }
   const state = readState(storePath);
@@ -137,7 +137,7 @@ export function migrateBettingSlipsForDate(date: string, storePath = STORE_PATH)
     CURRENT_ANALYSIS_DATA_VERSION,
     ANALYSIS_DATA_MIGRATIONS
   );
-  entry.report = migrated.value;
+  entry.report = migrated.value as BettingSlipReport;
   entry.analysisDataVersion = migrated.version;
   writeState(state, storePath);
   return 1;
