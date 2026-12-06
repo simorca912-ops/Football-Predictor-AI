@@ -78,6 +78,19 @@ function formatTimestampAr(iso: string): string {
   }
 }
 
+function formatClockTimeAr(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('ar-MA', {
+      timeZone: 'Africa/Casablanca',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(11, 16);
+  }
+}
+
 function qualityColorClass(score: number): string {
   if (score >= 82) return 'text-emerald-400';
   if (score >= 70) return 'text-sky-400';
@@ -235,6 +248,12 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>{loading ? 'جارٍ تحميل القائمة...' : 'تحديث القائمة'}</span>
             </button>
+            {report?.generatedAt && !loading && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-300 whitespace-nowrap" title={formatTimestampAr(report.generatedAt)}>
+                <Clock className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                <span>آخر تحديث: <b className="text-emerald-300 tabular-nums">{formatClockTimeAr(report.generatedAt)}</b></span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -282,12 +301,41 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 {report.selectedCount} / 15
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                آخر تحديث: {formatKickoffAr(report.generatedAt)}
+                آخر تحديث: {formatTimestampAr(report.generatedAt)}
               </p>
             </div>
           </div>
         )}
       </section>
+
+      {!loading && report?.refreshSummary && (
+        <section className="bg-[#111827] border border-slate-800 rounded-2xl px-4 py-3 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span>نتيجة آخر تحديث للبيانات</span>
+            <span className="text-slate-500 font-normal tabular-nums" dir="ltr">{formatClockTimeAr(report.refreshSummary.checkedAt)}</span>
+          </div>
+          {report.refreshSummary.firstRefresh ? (
+            <p className="text-xs text-slate-400">تم تحديث البيانات. لا توجد لقطة سابقة للمقارنة.</p>
+          ) : report.refreshSummary.changedMatches.length === 0 ? (
+            <p className="text-xs text-slate-400">ما كاين حتى تغيير مؤثر في الاختيارات أو النسب أو التشكيلات والغيابات المؤكدة.</p>
+          ) : (
+            <>
+              <p className="text-xs text-slate-400">
+                تم رصد تغييرات في {report.refreshSummary.changedMatches.length} مباراة، وبقيت {report.refreshSummary.unchangedCount} مباراة دون تغيير مؤثر.
+              </p>
+              <ul className="space-y-1.5">
+                {report.refreshSummary.changedMatches.slice(0, 6).map((item) => (
+                  <li key={item.eventId} className="text-xs text-slate-300">
+                    <span className="font-semibold text-slate-100">{item.matchTitleAr}:</span>{' '}
+                    {item.changes.join(' · ')}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       {/* Loading State */}
       {loading && (

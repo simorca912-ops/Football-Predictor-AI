@@ -29,6 +29,8 @@ import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkS
 import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData, migrateDailyMatchCollection, type AnalysisDataMigration } from './src/shared/analysisDataMigrations.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
 import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
+import { invalidateFootballDataCache } from './server/footballData.ts';
+import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -104,6 +106,110 @@ async function precomputeDailyBettingSlip(date: string) {
 let activeDailyHomePrecompute: { date: string; promise: Promise<Awaited<ReturnType<typeof generateDailyTop4Report>>> } | null = null;
 let lastDailyHomePrecomputeStartedAt = 0;
 
+function buildDailyHomeRefreshSummary(
+  previous: DailyTop4Report | null,
+  current: DailyTop4Report
+): DailyTop4RefreshSummary {
+  const previousMatches = previous?.selectedMatches ?? [];
+  const previousById = new Map(previousMatches.map((match) => [match.eventId, match]));
+  const currentIds = new Set(current.selectedMatches.map((match) => match.eventId));
+  const changedMatches: DailyTop4RefreshSummary['changedMatches'] = [];
+  let unchangedCount = 0;
+  let enteredTop15Count = 0;
+  let leftTop15Count = 0;
+
+  for (const match of current.selectedMatches) {
+    const oldMatch = previousById.get(match.eventId);
+    if (!oldMatch) {
+      enteredTop15Count += 1;
+      changedMatches.push({
+        eventId: match.eventId,
+        matchTitleAr: match.matchTitleAr,
+        changes: ['دخلت المباراة ضمن أفضل 15 بعد إعادة الفحص'],
+      });
+      continue;
+    }
+
+    const changes: string[] = [];
+    if (oldMatch.rank !== match.rank) changes.push(`تغير الترتيب من ${oldMatch.rank} إلى ${match.rank}`);
+    if (oldMatch.selectedMarketKey !== match.selectedMarketKey) {
+      changes.push(`تغير الاختيار من «${oldMatch.selectedMarketLabel}» إلى «${match.selectedMarketLabel}»`);
+    }
+    if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
+      changes.push(`تغيرت نسبة بواسون من ${oldMatch.poissonProbPct.toFixed(1)}% إلى ${match.poissonProbPct.toFixed(1)}%`);
+    }
+
+    const poissonProbabilityLabels = [
+      ['homeWinProb', 'فوز المحلي'],
+      ['drawProb', 'التعادل'],
+      ['awayWinProb', 'فوز الضيف'],
+      ['over15Prob', 'أكثر من 1.5 هدف'],
+      ['over25Prob', 'أكثر من 2.5 هدف'],
+      ['under25Prob', 'أقل من 2.5 هدف'],
+      ['under35Prob', 'أقل من 3.5 هدف'],
+      ['bttsYesProb', 'الفريقان يسجلان'],
+      ['bttsNoProb', 'الفريقان لا يسجلان'],
+      ['homeScore1PlusProb', 'المحلي يسجل هدفاً على الأقل'],
+      ['awayScore1PlusProb', 'الضيف يسجل هدفاً على الأقل'],
+    ] as const;
+    for (const [key, label] of poissonProbabilityLabels) {
+      const before = oldMatch.poissonAudit[key];
+      const after = match.poissonAudit[key];
+      if (Math.abs(before - after) >= 0.1) {
+        changes.push(`احتمال ${label}: ${before.toFixed(1)}% ← ${after.toFixed(1)}%`);
+      }
+    }
+    if (Math.abs(oldMatch.lambdaHome - match.lambdaHome) >= 0.01) {
+      changes.push(`الأهداف المتوقعة للمحلي: ${oldMatch.lambdaHome.toFixed(2)} ← ${match.lambdaHome.toFixed(2)}`);
+    }
+    if (Math.abs(oldMatch.lambdaAway - match.lambdaAway) >= 0.01) {
+      changes.push(`الأهداف المتوقعة للضيف: ${oldMatch.lambdaAway.toFixed(2)} ← ${match.lambdaAway.toFixed(2)}`);
+    }
+    if (Math.abs(oldMatch.poissonAudit.expectedTotalGoalsMatrix - match.poissonAudit.expectedTotalGoalsMatrix) >= 0.01) {
+      changes.push(`مجموع الأهداف المتوقع: ${oldMatch.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)} ← ${match.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)}`);
+    }
+    if (oldMatch.injuryAndLineupSummary.hasOfficialLineups !== match.injuryAndLineupSummary.hasOfficialLineups) {
+      changes.push(match.injuryAndLineupSummary.hasOfficialLineups ? 'ظهرت التشكيلة الرسمية' : 'لم تعد التشكيلة الرسمية متاحة في آخر فحص');
+    }
+    if (oldMatch.injuryAndLineupSummary.confirmedOutCount !== match.injuryAndLineupSummary.confirmedOutCount) {
+      changes.push(`تغير عدد الغيابات المؤكدة من ${oldMatch.injuryAndLineupSummary.confirmedOutCount} إلى ${match.injuryAndLineupSummary.confirmedOutCount}`);
+    }
+    if (
+      JSON.stringify(oldMatch.injuryAndLineupSummary.homeAbsences) !== JSON.stringify(match.injuryAndLineupSummary.homeAbsences) ||
+      JSON.stringify(oldMatch.injuryAndLineupSummary.awayAbsences) !== JSON.stringify(match.injuryAndLineupSummary.awayAbsences) ||
+      JSON.stringify(oldMatch.injuryAndLineupSummary.keyAbsencesNotes) !== JSON.stringify(match.injuryAndLineupSummary.keyAbsencesNotes) ||
+      oldMatch.injuryAndLineupSummary.lineupStatus !== match.injuryAndLineupSummary.lineupStatus
+    ) {
+      changes.push('تبدلت معلومات الغيابات أو حالة التشكيلة');
+    }
+
+    if (changes.length > 0) changedMatches.push({ eventId: match.eventId, matchTitleAr: match.matchTitleAr, changes });
+    else unchangedCount += 1;
+  }
+
+  for (const oldMatch of previousMatches) {
+    if (currentIds.has(oldMatch.eventId)) continue;
+    leftTop15Count += 1;
+    const statusChanged = current.finishedOrLiveMatches.some((match) => match.eventId === oldMatch.eventId);
+    changedMatches.push({
+      eventId: oldMatch.eventId,
+      matchTitleAr: oldMatch.matchTitleAr,
+      changes: [statusChanged
+        ? 'لم تعد مباراة قادمة، لأنها بدأت أو انتهت حسب حالة المصدر'
+        : 'خرجت من أفضل 15 بعد إعادة الترتيب'],
+    });
+  }
+
+  return {
+    checkedAt: current.generatedAt,
+    firstRefresh: !previous,
+    changedMatches,
+    unchangedCount,
+    enteredTop15Count,
+    leftTop15Count,
+  };
+}
+
 async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
   if (activeDailyHomePrecompute?.date === date) {
     if (!forceRefresh) return activeDailyHomePrecompute.promise;
@@ -115,10 +221,15 @@ async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
     if (stored) return stored;
   }
 
+  const previousReport = forceRefresh ? await loadDailyHome(date) : null;
   lastDailyHomePrecomputeStartedAt = Date.now();
   const promise = (async () => {
-    console.info('[Daily Home Precompute] Starting background preparation', { date });
-    const report = await generateDailyTop4Report(date, true);
+    console.info('[Daily Home Precompute] Starting background preparation', { date, forceRefresh });
+    if (forceRefresh) invalidateFootballDataCache();
+    const generatedReport = await generateDailyTop4Report(date, true);
+    const report = forceRefresh
+      ? { ...generatedReport, refreshSummary: buildDailyHomeRefreshSummary(previousReport, generatedReport) }
+      : generatedReport;
 
     // Store only the shortlist. Full match analysis is generated when the user opens a fixture.
     await saveDailyHome(report);

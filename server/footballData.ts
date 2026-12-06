@@ -110,6 +110,7 @@ interface CacheEntry {
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const cache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<{ data: unknown; fetchedAt: string }>>();
+let cacheGeneration = 0;
 
 export function isValidLeagueSlug(slug: string): boolean {
   return /^[a-z0-9][a-z0-9._-]{1,64}$/i.test(slug);
@@ -129,6 +130,14 @@ let catalogMetaCache: {
   data: { totalCatalogLeaguesCount: number; catalogPagesFetched: number };
 } | null = null;
 
+/** Clear source-response caches before an explicit homepage refresh. */
+export function invalidateFootballDataCache(): void {
+  cacheGeneration += 1;
+  cache.clear();
+  inFlightRequests.clear();
+  catalogMetaCache = null;
+}
+
 async function fetchJsonCached<T>(
   url: string,
   headers?: Record<string, string>,
@@ -146,6 +155,7 @@ async function fetchJsonCached<T>(
     }
   }
 
+  const requestGeneration = cacheGeneration;
   const reqPromise = (async () => {
     const retryDelaysMs = [0, 450];
     let lastError: unknown = null;
@@ -190,7 +200,9 @@ async function fetchJsonCached<T>(
           throw new Error(`بيانات JSON غير صالحة من مصدر البيانات الرياضي (HTTP ${res.status})`);
         }
         const fetchedAt = new Date().toISOString();
-        cache.set(url, { expiresAt: Date.now() + CACHE_TTL_MS, fetchedAt, data });
+        if (requestGeneration === cacheGeneration) {
+          cache.set(url, { expiresAt: Date.now() + CACHE_TTL_MS, fetchedAt, data });
+        }
         return { data, fetchedAt };
       } catch (err) {
         lastError = err;
@@ -213,7 +225,7 @@ async function fetchJsonCached<T>(
   try {
     return await reqPromise;
   } finally {
-    inFlightRequests.delete(url);
+    if (inFlightRequests.get(url) === reqPromise) inFlightRequests.delete(url);
   }
 }
 
@@ -232,6 +244,7 @@ async function fetchTextCached(
     return { text: res.data as string, fetchedAt: res.fetchedAt };
   }
 
+  const requestGeneration = cacheGeneration;
   const reqPromise = (async () => {
     const res = await fetch(url, {
       headers: {
@@ -247,7 +260,9 @@ async function fetchTextCached(
 
     const text = await res.text();
     const fetchedAt = new Date().toISOString();
-    cache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, fetchedAt, data: text });
+    if (requestGeneration === cacheGeneration) {
+      cache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, fetchedAt, data: text });
+    }
     return { data: text, fetchedAt };
   })();
 
@@ -256,7 +271,7 @@ async function fetchTextCached(
     const res = await reqPromise;
     return { text: res.data as string, fetchedAt: res.fetchedAt };
   } finally {
-    inFlightRequests.delete(cacheKey);
+    if (inFlightRequests.get(cacheKey) === reqPromise) inFlightRequests.delete(cacheKey);
   }
 }
 
