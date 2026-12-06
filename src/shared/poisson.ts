@@ -117,8 +117,9 @@ export function computePlayerHypotheticalMultipliers(p: {
     }
   }
 
-  attDelta = Math.min(0.12, attDelta);
-  defDelta = Math.min(0.12, defDelta);
+  // A single confirmed absence can never move an attacking/defensive input by more than 10%.
+  attDelta = Math.min(0.10, attDelta);
+  defDelta = Math.min(0.10, defDelta);
 
   return {
     attDelta,
@@ -289,8 +290,10 @@ export function computeAbsenceImpact(params: {
     }
   }
 
-  const attackMultiplier = Number(Math.max(0.82, Math.min(1.0, attackFactorProduct)).toFixed(3));
-  const defenseMultiplier = Number(Math.max(1.0, Math.min(1.2, defenseFactorProduct)).toFixed(3));
+  // Aggregate player and official-lineup adjustments are capped at ±10% per team.
+  // This prevents multiple absences from compounding into an implausibly large lambda shift.
+  const attackMultiplier = Number(Math.max(0.90, Math.min(1.0, attackFactorProduct)).toFixed(3));
+  const defenseMultiplier = Number(Math.max(1.0, Math.min(1.10, defenseFactorProduct)).toFixed(3));
 
   const hasMathChange = attackMultiplier !== 1.0 || defenseMultiplier !== 1.0;
 
@@ -427,7 +430,9 @@ export function calculateShrunkPoissonPrediction(input: ShrunkPoissonInput): {
 
 export interface StrengthInput {
   last5Matches: MatchRecord[];
+  last10Matches?: MatchRecord[];
   venueMatchesLast5: MatchRecord[];
+  venueMatchesLast10?: MatchRecord[];
   seasonVenueSplit: SplitStats | null;
   seasonOverallSplit?: SplitStats | null;
   leagueAvgScoredForVenue: number;
@@ -446,7 +451,9 @@ export function computeTeamStrengths(input: StrengthInput): {
 } {
   const {
     last5Matches,
+    last10Matches,
     venueMatchesLast5,
+    venueMatchesLast10,
     seasonVenueSplit,
     seasonOverallSplit,
     leagueAvgScoredForVenue,
@@ -468,11 +475,14 @@ export function computeTeamStrengths(input: StrengthInput): {
   let formWeightSum = 0;
 
   // last5Matches is assembled oldest-to-newest from the schedule, so newer results receive larger weights.
-  const recencyBase = [0.75, 0.85, 0.95, 1.1, 1.25];
-  const n = last5Matches.length;
+  const recentMatches = (last10Matches?.length ? last10Matches : last5Matches).slice(-10);
+  const n = recentMatches.length;
 
-  last5Matches.forEach((m, idx) => {
-    const recencyW = n <= 5 ? recencyBase[Math.max(0, 5 - n + idx)] : 1;
+  // Exponential decay over up to ten matches: newest=1, each older match=0.82^age.
+  // The chronological order is oldest-to-newest in the ESPN schedule collector.
+  recentMatches.forEach((m, idx) => {
+    const age = n - 1 - idx;
+    const recencyW = Math.pow(0.82, age);
     let oppFactorAttack = 1.0;
     let oppFactorDefense = 1.0;
     if (m.opponentPPG !== null && Number.isFinite(m.opponentPPG)) {
@@ -505,14 +515,19 @@ export function computeTeamStrengths(input: StrengthInput): {
   let venueAvgGF = recentAvgGF;
   let venueAvgGA = recentAvgGA;
 
-  const recentVenuePlayed = venueMatchesLast5.length;
+  const recentVenueMatches = (venueMatchesLast10?.length ? venueMatchesLast10 : venueMatchesLast5).slice(-10);
+  const recentVenuePlayed = recentVenueMatches.length;
+  const venueWeightSum = recentVenueMatches.reduce((sum, _match, idx) =>
+    sum + Math.pow(0.82, recentVenuePlayed - 1 - idx), 0);
   const recentVenueGF =
     recentVenuePlayed > 0
-      ? venueMatchesLast5.reduce((s, m) => s + m.goalsFor, 0) / recentVenuePlayed
+      ? recentVenueMatches.reduce((sum, match, idx) =>
+          sum + match.goalsFor * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
   const recentVenueGA =
     recentVenuePlayed > 0
-      ? venueMatchesLast5.reduce((s, m) => s + m.goalsAgainst, 0) / recentVenuePlayed
+      ? recentVenueMatches.reduce((sum, match, idx) =>
+          sum + match.goalsAgainst * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
 
   if (
