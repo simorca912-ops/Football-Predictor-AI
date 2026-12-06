@@ -33,6 +33,8 @@ import { runSingleFlight } from './server/requestDeduplication.ts';
 import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
+import { buildPoissonLearningProfile } from './server/poissonLearning.ts';
+import { loadBacktestStore } from './server/backtestStore.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -608,7 +610,6 @@ async function startServer() {
                   knownUpcomingMatchId: match.eventId,
                   knownUpcomingMatchDate: match.date,
                   skipAiAnalysis: true,
-                  skipBacktestSave: true,
                 }
               );
               // This shortlist is stricter than general match analysis: require complete
@@ -1182,6 +1183,17 @@ async function startServer() {
         err,
       });
       res.status(500).json({ error: `تعذر إكمال توقع الشوط الأول والنتيجة النهائية: ${msg}` });
+    }
+  });
+
+  // Explain the current automatic Poisson learning state and its evidence.
+  app.get('/api/poisson-learning', (_req, res) => {
+    try {
+      const profile = buildPoissonLearningProfile(loadBacktestStore().records);
+      res.json({ profile, source: 'completed genuine pre-kickoff predictions', engine: 'Poisson' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحميل تقرير تعلم Poisson';
+      res.status(500).json({ error: message });
     }
   });
 
