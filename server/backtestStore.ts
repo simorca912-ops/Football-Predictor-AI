@@ -92,14 +92,10 @@ export function upsertPreKickoffPrediction(
     if (existing.status === 'completed' || existing.actualResult !== null) {
       return { saved: false, alreadyTracked: true };
     }
-    // Preserve original predictedAt timestamp while refreshing pre-kickoff Poisson probabilities if updated before kickoff
-    state.records[idx] = {
-      ...candidate,
-      predictedAt: existing.predictedAt,
-      recordOrigin: 'pre_kickoff_saved',
-    };
-    saveBacktestStore(state);
-    return { saved: true, alreadyTracked: true };
+    // The first genuine pre-kickoff snapshot is immutable. Daily homepage,
+    // Over 2.5, and manual analysis may revisit the same fixture; never replace
+    // the prediction that will later be scored against the official result.
+    return { saved: false, alreadyTracked: true };
   }
 
   state.records.push(candidate);

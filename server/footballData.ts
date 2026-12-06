@@ -29,6 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import {
@@ -2582,7 +2583,9 @@ export async function analyzeMatchPrediction(
       })
     : baselinePoisson;
 
-  let poisson = adjustedPoisson;
+  const rawAdjustedPoisson = adjustedPoisson;
+  const learningProfile = await buildPoissonLearningProfile(loadBacktestStore().records);
+  const poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
 
   const recalcReasons: string[] = [];
   if (home.absenceImpact.keyAbsencesImpactNotes.length > 0) {
@@ -2600,17 +2603,20 @@ export async function analyzeMatchPrediction(
 
   const recalculation: RecalculationComparison = {
     recalculated,
-    reason: recalculated
-      ? recalcReasons.join(' | ') || 'تم تعديل معاملات القوة رياضياً بناءً على الغيابات الحديثة المؤكدة وتغييرات التشكيلة الرسمية.'
-      : home.absenceImpact.verified || away.absenceImpact.verified
-        ? hasUnconfirmedCases
-          ? 'بيانات غير كافية أو قيد الشك — جميع الحالات المرصودة إما قديمة أو بدون تأكيد من مصدرين مستقلين، لذلك لم يُعدّل نموذج Poisson.'
-          : 'تم التحقق من المصادر المتاحة ولا توجد غيابات حديثة مؤكدة تتطلب إعادة احتساب نموذج Poisson.'
-        : 'لم يتم العثور على أخبار حديثة أو نتائج إصابات مسترجعة — لذلك لم يُعدّل نموذج Poisson.',
+    reason: [
+      recalculated
+        ? recalcReasons.join(' | ') || 'تم تعديل معاملات القوة رياضياً بناءً على الغيابات الحديثة المؤكدة وتغييرات التشكيلة الرسمية.'
+        : home.absenceImpact.verified || away.absenceImpact.verified
+          ? hasUnconfirmedCases
+            ? 'بيانات غير كافية أو قيد الشك — جميع الحالات المرصودة إما قديمة أو بدون تأكيد من مصدرين مستقلين، لذلك لم يُعدّل نموذج Poisson.'
+            : 'تم التحقق من المصادر المتاحة ولا توجد غيابات حديثة مؤكدة تتطلب إعادة احتساب نموذج Poisson.'
+          : 'لم يتم العثور على أخبار حديثة أو نتائج إصابات مسترجعة — لذلك لم يُعدّل نموذج Poisson.',
+      learningProfile.active ? learningProfile.note : null,
+    ].filter((part): part is string => Boolean(part)).join(' | '),
     baselinePoisson,
-    adjustedPoisson,
-    lambdaHomeDelta: Number((adjustedPoisson.lambdaHome - baselinePoisson.lambdaHome).toFixed(2)),
-    lambdaAwayDelta: Number((adjustedPoisson.lambdaAway - baselinePoisson.lambdaAway).toFixed(2)),
+    adjustedPoisson: poisson,
+    lambdaHomeDelta: Number((poisson.lambdaHome - baselinePoisson.lambdaHome).toFixed(2)),
+    lambdaAwayDelta: Number((poisson.lambdaAway - baselinePoisson.lambdaAway).toFixed(2)),
   };
 
   // Build 2-scenario Poisson comparisons ONLY for uncertain influential (key) players — NEVER merge without reliable multi-source participation probability
@@ -3283,7 +3289,7 @@ export async function analyzeMatchPrediction(
       alreadyTracked: false,
       eventId: upcomingMatchId,
       matchDate: upcomingMatchDate,
-      note: 'فحص جماعي يومي — يُحفظ التوقع في سجل اختبار الدقة عند فتح التحليل الفردي للمباراة.',
+      note: 'هذا المسار مستثنى من سجل التقييم؛ تُحفظ توقعات الصفحة الرئيسية وأفضل 5 والتحليل الفردي فقط.',
     };
   } else if (upcomingMatchId && upcomingMatchDate) {
     const kickoffMs = new Date(upcomingMatchDate).getTime();
@@ -3310,7 +3316,15 @@ export async function analyzeMatchPrediction(
         awayTeamNameEn: away.team.nameEn,
         awayLogo: away.team.logo,
         baselinePoisson,
-        adjustedPoisson,
+        adjustedPoisson: poisson,
+        rawAdjustedPoisson,
+        learningCalibration: learningProfile.active ? {
+          version: 1,
+          homeFactor: learningProfile.homeFactor,
+          awayFactor: learningProfile.awayFactor,
+          sampleSize: learningProfile.sampleSize,
+          appliedAt: nowIso,
+        } : null,
         hasAbsenceAdjustment: hasAbsAdj,
         attackUnreplacedFactor: ABSENCE_ATTACK_UNREPLACED_FACTOR,
         defenseUnreplacedFactor: ABSENCE_DEFENSE_UNREPLACED_FACTOR,
@@ -3327,10 +3341,10 @@ export async function analyzeMatchPrediction(
         eventId: upcomingMatchId,
         matchDate: upcomingMatchDate,
         note: saveOutcome.saved
-          ? saveOutcome.alreadyTracked
-            ? 'المباراة محفوظة مسبقاً في سجل اختبار الدقة (لم تُحتسب مرتين) وتم تحديث توقع ما قبل الانطلاق وأفضل رهان.'
-            : 'تم حفظ التوقع وأفضل رهان تلقائياً قبل انطلاق المباراة في سجل «اختبار دقة التوقعات» لمقارنته لاحقاً بالنتيجة الحقيقية.'
-          : 'المباراة مسجلة مسبقاً بنتيجتها النهائية ولم تُعد كتابتها.',
+          ? 'تم حفظ أول توقع وأفضل اختيار قبل انطلاق المباراة لمقارنتهما لاحقاً بالنتيجة الرسمية.'
+          : saveOutcome.alreadyTracked
+            ? 'المباراة محفوظة مسبقاً؛ تم الحفاظ على أول توقع قبل الانطلاق دون استبداله أو احتسابه مرة أخرى.'
+            : 'لم يُحفظ التوقع لأن موعد انطلاق المباراة قد حلّ بالفعل أو تعذر التحقق من توقيتها.',
       };
     } else {
       backtestSaved = {
@@ -3369,6 +3383,15 @@ export async function analyzeMatchPrediction(
     sourcesUsed,
     sourceRecords,
     backtestSaved,
+    poissonLearning: {
+      active: learningProfile.active,
+      sampleSize: learningProfile.sampleSize,
+      homeFactor: learningProfile.homeFactor,
+      awayFactor: learningProfile.awayFactor,
+      baselineValidationMae: learningProfile.baselineValidationMae,
+      calibratedValidationMae: learningProfile.calibratedValidationMae,
+      note: learningProfile.note,
+    },
     headToHead,
     ...(aiAnalysis ? { aiAnalysis } : {}),
     ...(aiStatus ? { aiStatus } : {}),
@@ -4246,7 +4269,6 @@ export async function generateDailyTop4Report(
         try {
           const prediction = await runWithTimeout(
             analyzeMatchPrediction(m.competitionSlug, m.homeTeamId, m.awayTeamId, {
-              skipBacktestSave: true,
               skipAiAnalysis: true,
               knownUpcomingMatchId: m.eventId,
               knownUpcomingMatchDate: m.date,

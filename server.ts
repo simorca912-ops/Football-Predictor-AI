@@ -33,6 +33,8 @@ import { runSingleFlight } from './server/requestDeduplication.ts';
 import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
+import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
+import { loadBacktestStore } from './server/backtestStore.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -608,7 +610,6 @@ async function startServer() {
                   knownUpcomingMatchId: match.eventId,
                   knownUpcomingMatchDate: match.date,
                   skipAiAnalysis: true,
-                  skipBacktestSave: true,
                 }
               );
               // This shortlist is stricter than general match analysis: require complete
@@ -1183,6 +1184,33 @@ async function startServer() {
       });
       res.status(500).json({ error: `تعذر إكمال توقع الشوط الأول والنتيجة النهائية: ${msg}` });
     }
+  });
+
+  // Explain the current automatic Poisson learning state and its evidence.
+  app.get('/api/poisson-learning', async (_req, res) => {
+    try {
+      const profile = await buildPoissonLearningProfile(loadBacktestStore().records);
+      res.json({ profile, source: 'completed genuine pre-kickoff predictions', engine: 'Poisson' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحميل تقرير تعلم Poisson';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Roll back to a previously validated Poisson calibration profile.
+  app.post('/api/poisson-learning/rollback', async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    const profileVersion = Number(body.profileVersion);
+    if (!Number.isInteger(profileVersion) || profileVersion < 1) {
+      res.status(400).json({ error: 'يجب تحديد رقم إصدار تصحيح صالح للرجوع إليه.' });
+      return;
+    }
+    const profile = await rollbackPoissonLearningProfile(profileVersion);
+    if (!profile) {
+      res.status(404).json({ error: 'الإصدار المطلوب غير موجود في سجل تصحيحات Poisson.' });
+      return;
+    }
+    res.json({ success: true, profile, message: 'تم تفعيل إصدار Poisson السابق.' });
   });
 
   // Get backtesting & accuracy tracker report
