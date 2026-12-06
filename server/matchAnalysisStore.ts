@@ -115,7 +115,7 @@ export function migrateMatchAnalysesForDate(
   storePath = STORE_PATH
 ): number {
   if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
-    throw new Error('Invalid date for match analysis migration');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
   }
   const state = readState(storePath);
   const entries = state.days[date];
