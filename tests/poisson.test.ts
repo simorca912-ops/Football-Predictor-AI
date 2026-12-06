@@ -337,3 +337,21 @@ test('confirmed player absence multipliers are capped at ten percent', () => {
   assert.ok(impact.attDelta <= 0.10);
   assert.ok(impact.defDelta <= 0.10);
 });
+
+test('unvalidated 1X2 win probabilities are capped at 75% with a coherent reweighted score matrix', () => {
+  const guarded = buildUnifiedPoissonMatrix(4.2, 0.25);
+  assert.ok(guarded.markets.homeWinProb <= 75);
+  assert.equal(guarded.markets.homeWinProb, 75);
+  assert.equal(guarded.markets.winCeilingApplied, true);
+  assert.equal(Number((guarded.markets.homeWinProb + guarded.markets.drawProb + guarded.markets.awayWinProb).toFixed(1)), 100);
+  assert.equal(Number((guarded.markets.over25Prob + guarded.markets.under25Prob).toFixed(1)), 100);
+  assert.ok(guarded.markets.expectedTotalGoals !== undefined);
+});
+
+test('exceptional win probability requires an explicit validated override', () => {
+  const exceptional = buildUnifiedPoissonMatrix(4.2, 0.25, 14, {
+    allowExceptionalWinProbability: true,
+  });
+  assert.ok(exceptional.markets.homeWinProb > 75);
+  assert.equal(exceptional.markets.winCeilingApplied, false);
+});
