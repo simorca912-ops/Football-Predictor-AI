@@ -517,6 +517,9 @@ async function startServer() {
   const apiRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 180 });
   const predictionRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 12 });
   const analysisBatchRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 6 });
+  const topFivePollingRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 60 });
+  const statusProbeRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 10 });
+  const matchesRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 30 });
   const backtestRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 4 });
   const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
   app.use('/api', apiRateLimit);
@@ -527,33 +530,33 @@ async function startServer() {
   });
 
   // Storage connectivity check. Never returns keys or secret values.
-  app.get('/api/storage-status', async (_req, res) => {
+  app.get('/api/storage-status', statusProbeRateLimit, async (_req, res) => {
     res.json(await checkSupabaseStorageConnection());
   });
 
   // Server-side Gemini API connectivity check (never exposes GEMINI_KEY / GEMINI_API_KEY)
-  app.get('/api/gemini-status', async (req, res) => {
+  app.get('/api/gemini-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyGeminiConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side Groq API connectivity check (never exposes GROQ_API_KEY)
-  app.get('/api/groq-status', async (req, res) => {
+  app.get('/api/groq-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyGroqConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side Cloudflare Workers AI connectivity check (never exposes CLOUDFLARE_API_TOKEN)
-  app.get('/api/cloudflare-status', async (req, res) => {
+  app.get('/api/cloudflare-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyCloudflareConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side OpenRouter Free fallback connectivity check (never exposes OPENROUTER_API_KEY)
-  app.get('/api/openrouter-status', async (_req, res) => {
+  app.get('/api/openrouter-status', statusProbeRateLimit, async (_req, res) => {
     res.json(await verifyOpenRouterConnection());
   });
 
@@ -563,7 +566,7 @@ async function startServer() {
   });
 
   // Fetch all global matches & auto-discovered competitions for a given date (YYYY-MM-DD)
-  app.get('/api/matches', async (req, res) => {
+  app.get('/api/matches', matchesRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -588,7 +591,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/over25-top-five', analysisBatchRateLimit, async (req, res) => {
+  app.get('/api/over25-top-five', topFivePollingRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -724,7 +727,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/htft-top-five', analysisBatchRateLimit, async (req, res) => {
+  app.get('/api/htft-top-five', topFivePollingRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -856,7 +859,7 @@ async function startServer() {
   });
 
   // First app entry after Morocco's date changes initializes the new daily dataset exactly once.
-  app.get('/api/daily/initialize', async (req, res) => {
+  app.get('/api/daily/initialize', analysisBatchRateLimit, async (req, res) => {
     const requestedDate = getMoroccoDateKey();
     try {
       const initialized = await initializeDailyData(requestedDate);
