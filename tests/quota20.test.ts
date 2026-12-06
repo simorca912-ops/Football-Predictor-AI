@@ -74,7 +74,7 @@ test('quota 20 carries factual review context without changing its Poisson proba
     teamNameAr: 'المحلي',
     leagueRank: 2,
     leaguePoints: 40,
-    recentFormSequence: ['W', 'W', 'D', 'W', 'L'] as const,
+    recentFormSequence: ['W', 'W', 'D', 'W', 'L'] as ('W' | 'D' | 'L')[],
     recentFormPoints: 10,
     seasonOverall: null,
     seasonHome: null,
