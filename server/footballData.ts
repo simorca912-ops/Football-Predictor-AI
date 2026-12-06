@@ -29,6 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import {
@@ -2582,7 +2583,9 @@ export async function analyzeMatchPrediction(
       })
     : baselinePoisson;
 
-  let poisson = adjustedPoisson;
+  const rawAdjustedPoisson = adjustedPoisson;
+  const learningProfile = buildPoissonLearningProfile(loadBacktestStore().records);
+  const poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
 
   const recalcReasons: string[] = [];
   if (home.absenceImpact.keyAbsencesImpactNotes.length > 0) {
@@ -2608,9 +2611,9 @@ export async function analyzeMatchPrediction(
           : 'تم التحقق من المصادر المتاحة ولا توجد غيابات حديثة مؤكدة تتطلب إعادة احتساب نموذج Poisson.'
         : 'لم يتم العثور على أخبار حديثة أو نتائج إصابات مسترجعة — لذلك لم يُعدّل نموذج Poisson.',
     baselinePoisson,
-    adjustedPoisson,
-    lambdaHomeDelta: Number((adjustedPoisson.lambdaHome - baselinePoisson.lambdaHome).toFixed(2)),
-    lambdaAwayDelta: Number((adjustedPoisson.lambdaAway - baselinePoisson.lambdaAway).toFixed(2)),
+    adjustedPoisson: poisson,
+    lambdaHomeDelta: Number((poisson.lambdaHome - baselinePoisson.lambdaHome).toFixed(2)),
+    lambdaAwayDelta: Number((poisson.lambdaAway - baselinePoisson.lambdaAway).toFixed(2)),
   };
 
   // Build 2-scenario Poisson comparisons ONLY for uncertain influential (key) players — NEVER merge without reliable multi-source participation probability
@@ -3310,7 +3313,15 @@ export async function analyzeMatchPrediction(
         awayTeamNameEn: away.team.nameEn,
         awayLogo: away.team.logo,
         baselinePoisson,
-        adjustedPoisson,
+        adjustedPoisson: poisson,
+        rawAdjustedPoisson,
+        learningCalibration: learningProfile.active ? {
+          version: 1,
+          homeFactor: learningProfile.homeFactor,
+          awayFactor: learningProfile.awayFactor,
+          sampleSize: learningProfile.sampleSize,
+          appliedAt: nowIso,
+        } : null,
         hasAbsenceAdjustment: hasAbsAdj,
         attackUnreplacedFactor: ABSENCE_ATTACK_UNREPLACED_FACTOR,
         defenseUnreplacedFactor: ABSENCE_DEFENSE_UNREPLACED_FACTOR,
