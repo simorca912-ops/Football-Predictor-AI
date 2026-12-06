@@ -798,6 +798,11 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400' },
   ];
 
+  const displayedCorrectScores =
+    enhancedMarketModel?.available && enhancedMarketModel.topCorrectScores?.length
+      ? enhancedMarketModel.topCorrectScores
+      : poisson.topCorrectScores;
+
   const restAdvantageText = (() => {
     const hDays = home.congestion.daysSinceLastMatch;
     const aDays = away.congestion.daysSinceLastMatch;
@@ -1124,7 +1129,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
           </div>
 
           <div className="divide-y divide-slate-800/80 flex-1 flex flex-col justify-center">
-            {poisson.topCorrectScores.map((cs, index) => (
+            {displayedCorrectScores.map((cs, index) => (
               <div
                 key={`${cs.homeGoals}-${cs.awayGoals}`}
                 className="py-3.5 flex items-center justify-between gap-4"
