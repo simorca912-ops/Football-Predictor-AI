@@ -794,8 +794,8 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     { label: 'أقل من 2.5 هدف (Under 2.5)', value: poisson.unifiedMarkets?.under25Prob ?? Number((100 - poisson.over25Prob).toFixed(1)), color: 'bg-sky-400' },
     { label: 'أكثر من 3.5 هدف (Over 3.5)', value: poisson.unifiedMarkets?.over35Prob ?? Number((100 - poisson.under35Prob).toFixed(1)), color: 'bg-emerald-400' },
     { label: 'أقل من 3.5 هدف (Under 3.5)', value: poisson.under35Prob, color: 'bg-sky-400' },
-    { label: 'كلا الفريقين يسجل: نعم (BTTS Yes)', value: poisson.bttsYesProb, color: 'bg-emerald-400' },
-    { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400' },
+    { label: 'كلا الفريقين يسجل: نعم (BTTS Yes)', value: poisson.bttsYesProb, color: 'bg-emerald-400', confidenceNote: 'ثقة ضعيفة حالياً: لم يثبت الاختبار التاريخي وجود أفضلية واضحة لهذا السوق.' },
+    { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400', confidenceNote: 'ثقة ضعيفة حالياً: لم يثبت الاختبار التاريخي وجود أفضلية واضحة لهذا السوق.' },
   ];
 
   const displayedCorrectScores =
@@ -1116,6 +1116,9 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
                   <div className="h-2 bg-[#090D16] rounded-full overflow-hidden">
                     <div style={{ width: `${m.value}%` }} className={`h-full rounded-full ${m.color}`} />
                   </div>
+                  {'confidenceNote' in m && m.confidenceNote && (
+                    <p className="text-[10px] text-amber-300">{m.confidenceNote}</p>
+                  )}
                 </div>
               ))}
             </div>
