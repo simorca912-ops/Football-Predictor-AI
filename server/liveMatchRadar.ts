@@ -11,6 +11,7 @@ export interface LiveMatchRadarSnapshot {
   markets: { homeWin: number | null; draw: number | null; awayWin: number | null; over25: number | null; btts: number | null };
   recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
+  analysisMode: 'pre_match' | 'live' | 'too_late' | 'finished' | 'unavailable';
 }
 type EspnStat = { name?: string; displayValue?: string };
 type EspnSummary = {
@@ -113,29 +114,42 @@ export async function fetchLiveMatchRadar(input: {
   const liveLambdaAway = hasLiveXg
     ? input.lambdaAway * 0.65 + (away.expectedGoals! / elapsedFraction) * 0.35
     : input.lambdaAway;
+  const tooLate = state === 'in' && minute !== null && minute >= 85;
   const markets = state === 'in' && minute !== null && home.score !== null && away.score !== null
     ? liveMarketProbabilities(home.score, away.score, liveLambdaHome, liveLambdaAway, minute)
-    : { homeWin: null, draw: null, awayWin: null, over25: null, btts: null };
+    : state === 'pre'
+      ? liveMarketProbabilities(0, 0, input.lambdaHome, input.lambdaAway, 0)
+      : { homeWin: null, draw: null, awayWin: null, over25: null, btts: null };
   const settledOver25 = home.score !== null && away.score !== null && home.score + away.score >= 3;
   const settledBtts = home.score !== null && away.score !== null && home.score > 0 && away.score > 0;
   const candidates = [
     { label: 'فوز المحلي', probability: markets.homeWin },
+    { label: 'التعادل', probability: markets.draw },
     { label: 'فوز الضيف', probability: markets.awayWin },
     ...(settledOver25 ? [] : [{ label: 'أكثر من 2.5 هدف', probability: markets.over25 }]),
     ...(settledBtts ? [] : [{ label: 'الفريقان يسجلان', probability: markets.btts }]),
   ].filter((item): item is { label: string; probability: number } => item.probability !== null);
   const strongest = candidates.sort((a, b) => b.probability - a.probability)[0];
-  const recommendation = state === 'in' && strongest && strongest.probability >= 65
-    ? { label: strongest.label, probability: strongest.probability, reason: 'أعلى سوق غير محسوم في هذه اللقطة، وتجاوز عتبة 65%.' }
+  const recommendation = !tooLate && (state === 'in' || state === 'pre') && strongest && strongest.probability >= 65
+    ? { label: strongest.label, probability: strongest.probability, reason: state === 'pre' ? 'أقوى اختيار قبل البداية وفق احتمالات Poisson الأصلية.' : 'أعلى سوق غير محسوم وفق النتيجة والوقت المتبقي.' }
     : null;
   return {
     eventId, source: 'ESPN', fetchedAt: new Date().toISOString(), state, clock, minute, home, away,
     dataQuality: { available, possible, percent, label: percent >= 70 ? 'جيدة' : percent >= 40 ? 'متوسطة' : 'محدودة' },
     markets, recommendation,
-    calculationNote: state !== 'in' ? 'لا توجد احتمالات مباشرة لأن المباراة ليست جارية.' :
-      minute === null ? 'لم يوفر المصدر دقيقة لعب موثوقة، لذلك لم نحسب احتمالات مباشرة.' :
-      hasLiveXg
-        ? 'حُسبت احتمالات اللقطة من النتيجة الحالية والوقت المتبقي، مع مزج توقع Poisson الأصلي (65%) ومعدل xG الحي المرصود (35%).'
-        : 'حُسبت احتمالات اللقطة من النتيجة الحالية والوقت المتبقي وتوقع Poisson الأصلي. إحصائيات الضغط معروضة كمؤشرات مستقلة لأن xG الحي غير متوفر.'
+    calculationNote: tooLate
+      ? 'توقف التحليل لأن المباراة وصلت إلى آخر خمس دقائق تقريباً، لتجنب تقديم اختيار متأخر.'
+      : state === 'pre'
+        ? 'تحليل قبل المباراة مبني على توقع Poisson الأصلي والمعطيات المحفوظة في التحليل، دون تغيير نسب Poisson الأصلية.'
+        : state === 'post'
+          ? 'المباراة انتهت، لذلك لا نقدم اختياراً مباشراً جديداً.'
+          : state !== 'in'
+            ? 'حالة المباراة غير واضحة من المصدر، لذلك لم نقدم توقعاً جديداً.'
+            : minute === null
+              ? 'لم يوفر المصدر دقيقة لعب موثوقة، لذلك لم نحسب احتمالات مباشرة.'
+              : hasLiveXg
+                ? 'حُسبت احتمالات اللقطة من النتيجة الحالية والوقت المتبقي، مع مزج توقع Poisson الأصلي (65%) ومعدل xG الحي المرصود (35%).'
+                : 'حُسبت احتمالات اللقطة من النتيجة الحالية والوقت المتبقي وتوقع Poisson الأصلي.',
+    analysisMode: tooLate ? 'too_late' : state === 'pre' ? 'pre_match' : state === 'in' ? 'live' : state === 'post' ? 'finished' : 'unavailable'
   };
 }
