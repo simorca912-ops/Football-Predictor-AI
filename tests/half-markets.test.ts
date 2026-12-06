@@ -67,3 +67,33 @@ test('symmetric team inputs produce symmetric both-halves markets', () => {
   assert.equal(values[4], values[6]);
   assert.equal(values[5], values[7]);
 });
+
+test('winning either half is the complement of not winning each independent half', () => {
+  const values = calculateTeamHalfMarketProbabilities(0.9, 0.4, 0.6, 0.8);
+  const winProbability = (homeLambda: number, awayLambda: number) => {
+    let result = 0;
+    const mass = (goals: number, lambda: number) => {
+      let factorial = 1;
+      for (let i = 2; i <= goals; i += 1) factorial *= i;
+      return Math.exp(-lambda) * Math.pow(lambda, goals) / factorial;
+    };
+    for (let home = 0; home <= 12; home += 1) {
+      for (let away = 0; away <= 12; away += 1) {
+        if (home > away) result += mass(home, homeLambda) * mass(away, awayLambda);
+      }
+    }
+    return Number((result * 100).toFixed(1));
+  };
+  const first = winProbability(0.9, 0.4);
+  const second = winProbability(0.6, 0.8);
+  const expected = Number((100 - (100 - first) * (100 - second) / 100).toFixed(1));
+
+  assert.equal(values[4], expected);
+  assert.equal(values[5], Number((100 - expected).toFixed(1)));
+});
+
+test('zero expected goals produce zero scoring and 100% no-scoring probabilities', () => {
+  const values = calculateTeamHalfMarketProbabilities(0, 0, 0, 0);
+
+  assert.deepEqual(values, [0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100]);
+});
