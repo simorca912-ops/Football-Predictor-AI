@@ -9,10 +9,11 @@ export function isEligibleCompletedPriorFixture(
   fixtureKickoffMs: number,
   targetKickoffMs: number,
   completed: boolean,
-  statusLabel = ''
+  statusLabel = '',
+  bufferMs = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS
 ): boolean {
   if (!completed || !Number.isFinite(fixtureKickoffMs) || !Number.isFinite(targetKickoffMs)) return false;
-  if (fixtureKickoffMs >= targetKickoffMs - BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS) return false;
+  if (fixtureKickoffMs >= targetKickoffMs - bufferMs) return false;
   if (/postpon|suspend|abandon|cancel/i.test(statusLabel)) return false;
   return true;
 }
