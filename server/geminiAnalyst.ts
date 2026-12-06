@@ -1266,7 +1266,7 @@ function finalizeAiMatchReport(
     input.home.last5Matches.length,
     input.away.last5Matches.length
   );
-  const sufficientData = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
+  const sufficientData = minCompletedMatches >= 3 && dataConfidenceScore >= 45;
 
   // Independent mathematical Poisson matrix computed from lambdas (Poisson engine untouched)
   const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
