@@ -117,3 +117,13 @@ test('Dixon-Coles model includes corrected exact scores only when historical cal
   const unavailable = buildDixonColesMarketModel(1.5, 1.1, trainingSamples().slice(0, 30));
   assert.equal(unavailable.topCorrectScores, null);
 });
+
+test('Dixon-Coles market and exact-score distribution also obey the 75 percent win ceiling', () => {
+  const markets = calculateDixonColesMarketProbabilities(4.2, 0.25, 0);
+  const scores = calculateDixonColesTopCorrectScores(4.2, 0.25, 0);
+  assert.ok(markets);
+  assert.ok(scores);
+  assert.ok(markets.home <= 75);
+  assert.equal(markets.home, 75);
+  assert.equal(scores.length, 5);
+});
