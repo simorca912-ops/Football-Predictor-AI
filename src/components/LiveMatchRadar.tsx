@@ -14,6 +14,7 @@ interface LiveSnapshot {
   markets: { homeWin: number | null; draw: number | null; awayWin: number | null; over25: number | null; btts: number | null };
   recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
+  lineupContext?: { homeOfficial: boolean; awayOfficial: boolean; homeFormation: string | null; awayFormation: string | null; homeStartersCount: number; awayStartersCount: number };
 }
 interface LiveMatchRadarProps { match: SelectedMatchContext; prediction: PredictionResponse; }
 const pct = (value: number | null) => value === null ? 'غير متاح' : `${value.toFixed(1)}%`;
@@ -46,7 +47,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
       const response = await fetch('/api/live-match-radar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          eventId: match.eventId, leagueSlug: match.leagueSlug,
+          eventId: match.eventId, leagueSlug: match.leagueSlug, matchDate: match.date,
           homeTeamId: match.homeTeamId, awayTeamId: match.awayTeamId,
           lambdaHome: prediction.poisson.lambdaHome, lambdaAway: prediction.poisson.lambdaAway,
         }),
@@ -64,8 +65,9 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
     ['فوز الضيف', snapshot.markets.awayWin], ['أكثر من 2.5', snapshot.markets.over25],
     ['الفريقان يسجلان', snapshot.markets.btts],
   ] : [];
-  const lineupConfirmed = prediction.home.officialLineupVerification.officialConfirmed &&
-    prediction.away.officialLineupVerification.officialConfirmed;
+  const lineupStatus = snapshot?.lineupContext
+    ? 'المحلي: ' + (snapshot.lineupContext.homeOfficial ? 'رسمية' : 'غير مؤكدة') + '، الضيف: ' + (snapshot.lineupContext.awayOfficial ? 'رسمية' : 'غير مؤكدة')
+    : 'لم يتم تحديث التشكيلة بعد';
 
   return <section className="rounded-2xl border border-cyan-500/30 bg-[#101a29] p-4 sm:p-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -80,7 +82,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
       </div>
       <div className="rounded-xl bg-slate-950/60 p-3">
         <p className="text-xs text-slate-300">{snapshot.analysisMode === 'pre_match' ? 'تحليل قبل المباراة' : snapshot.analysisMode === 'live' ? 'تحليل أثناء المباراة' : snapshot.analysisMode === 'too_late' ? 'توقف التحليل: بقيت دقائق قليلة' : snapshot.analysisMode === 'finished' ? 'المباراة انتهت' : 'تعذر تحديد حالة المباراة'}</p>
-        <p className="mt-1 text-xs text-slate-400">التشكيلة الرسمية: {lineupConfirmed ? 'مؤكدة في بيانات التحليل' : 'غير مؤكدة، لذلك لم نفترض تشكيلة غير متوفرة'}</p>
+        <p className="mt-1 text-xs text-slate-400">التشكيلة الرسمية: {lineupStatus}</p>
       </div>
       {snapshot.recommendation
         ? <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3"><p className="text-xs text-emerald-300">الاختيار الأقوى حالياً</p><p className="mt-1 font-bold text-white">{snapshot.recommendation.label} · {pct(snapshot.recommendation.probability)}</p><p className="mt-1 text-xs text-slate-300">{snapshot.recommendation.reason}</p></div>
