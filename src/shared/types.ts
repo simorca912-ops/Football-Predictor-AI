@@ -1103,7 +1103,7 @@ export interface AiBettingAnalysisReport {
     estimatedLambdaHome: number;
     estimatedLambdaAway: number;
     dataConfidenceScore: number;
-    dataConfidenceLabel: 'عالية' | 'متوسطة' | 'محدودة';
+    dataConfidenceLabel: 'عالية' | 'متوسطة' | 'ضعيفة';
     sufficientData: boolean;
   };
   aiPoisson: PoissonPrediction;
@@ -1385,7 +1385,7 @@ export interface BettingSlipSelection {
   statisticalSupportScore: number;
   dataQualityScore: number;
   dataConfidenceScore?: number;
-  dataConfidenceLabel?: 'عالية' | 'متوسطة' | 'محدودة';
+  dataConfidenceLabel?: 'عالية' | 'متوسطة' | 'ضعيفة';
   aiPowered?: boolean;
   aiProvider?: AiProvider | 'poisson';
   aiModelName?: string | null;
@@ -1549,7 +1549,7 @@ export interface HtFtAiAnalysis {
     estimatedLambdaHome2H: number;
     estimatedLambdaAway2H: number;
     dataConfidenceScore: number;
-    dataConfidenceLabel: 'عالية' | 'متوسطة' | 'محدودة';
+    dataConfidenceLabel: 'عالية' | 'متوسطة' | 'ضعيفة';
     sufficientData: boolean;
   };
   stage2Decision: {
