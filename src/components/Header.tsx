@@ -17,6 +17,7 @@ export function Header({
     { id: 'home', label: 'الرئيسية' },
     { id: 'leagues', label: 'الدوريات' },
     { id: 'betting-slip', label: 'ورقة الرهانات' },
+    { id: 'quota20', label: 'كوطا 20' },
     { id: 'htft', label: 'الشوط/النهاية' },
     { id: 'favorites', label: 'المفضلة' },
     { id: 'settings', label: 'الإعدادات' },
