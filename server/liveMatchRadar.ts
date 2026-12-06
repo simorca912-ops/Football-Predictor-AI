@@ -14,7 +14,7 @@ export interface LiveMatchRadarSnapshot {
 }
 type EspnStat = { name?: string; displayValue?: string };
 type EspnSummary = {
-  header?: { competitions?: Array<{ status?: { type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { displayName?: string } }> }> };
+  header?: { competitions?: Array<{ status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { displayName?: string } }> }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: EspnStat[] }> };
 };
 function statValue(stats: EspnStat[] | undefined, names: string[]): number | null {
@@ -76,9 +76,12 @@ export async function fetchLiveMatchRadar(input: {
   if (!homeComp || !awayComp) throw new Error('لم يتم العثور على طرفي المباراة في تحديث ESPN');
   const status = competition?.status?.type;
   const state = status?.completed ? 'post' : status?.state === 'in' ? 'in' : status?.state === 'pre' ? 'pre' : 'unknown';
-  const clock = status?.shortDetail || status?.detail || null;
-  const minuteMatch = clock?.match(/(\d{1,3})(?:\+\d+)?['′]?/);
-  const minute = minuteMatch ? Math.min(120, Number(minuteMatch[1])) : null;
+  const clock = status?.shortDetail || competition?.status?.displayClock || status?.detail || null;
+  const minuteMatch = clock?.match(/(\d{1,3})(?:\+(\d{1,2}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
+  const clockMatch = minuteMatch ? null : clock?.match(/(?:^|\\s)(\d{1,2}):([0-5]\d)(?:$|\\s)/);
+  const minute = minuteMatch
+    ? Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0))
+    : clockMatch ? Math.min(120, Number(clockMatch[1])) : null;
   const homeScore = Number.parseInt(String(homeComp.score ?? ''), 10);
   const awayScore = Number.parseInt(String(awayComp.score ?? ''), 10);
   const homeBox = summary.boxscore?.teams?.find((team) => String(team.team?.id) === homeTeamId);
@@ -97,7 +100,7 @@ export async function fetchLiveMatchRadar(input: {
   });
   const home = mapStats(homeTeamId, homeComp.team?.displayName || 'Home', homeScore, homeBox?.statistics);
   const away = mapStats(awayTeamId, awayComp.team?.displayName || 'Away', awayScore, awayBox?.statistics);
-  const fields = ['possession', 'shots', 'shotsOnTarget', 'corners', 'expectedGoals', 'yellowCards', 'redCards'] as const;
+  const fields = ['possession', 'shots', 'shotsOnTarget', 'corners', 'dangerousAttacks', 'expectedGoals', 'yellowCards', 'redCards'] as const;
   const available = fields.reduce((sum, key) => sum + Number(home[key] !== null) + Number(away[key] !== null), 0);
   const possible = fields.length * 2;
   const percent = Math.round(available / possible * 100);

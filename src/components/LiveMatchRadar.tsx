@@ -53,7 +53,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   };
   const statRows = [
     ['الاستحواذ', 'possession', '%'], ['التسديدات', 'shots', ''], ['على المرمى', 'shotsOnTarget', ''],
-    ['الركنيات', 'corners', ''], ['الأهداف المتوقعة xG', 'expectedGoals', ''], ['البطاقات الصفراء', 'yellowCards', ''], ['الحمراء', 'redCards', ''],
+    ['الركنيات', 'corners', ''], ['الهجمات الخطيرة', 'dangerousAttacks', ''], ['الأهداف المتوقعة xG', 'expectedGoals', ''], ['البطاقات الصفراء', 'yellowCards', ''], ['الحمراء', 'redCards', ''],
   ] as const;
   const marketRows = snapshot ? [
     ['فوز المحلي', snapshot.markets.homeWin], ['تعادل', snapshot.markets.draw],
