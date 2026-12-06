@@ -45,8 +45,12 @@ test('each yes/no team market pair sums to exactly 100.0%', () => {
 
 test('scoring in both halves uses the product of the two team-specific scoring chances', () => {
   const values = calculateTeamHalfMarketProbabilities(0.8, 0.5, 0.6, 0.7);
-  const expectedHome = Number((((1 - Math.exp(-0.8)) * (1 - Math.exp(-0.6))) * 100).toFixed(1));
-  const expectedAway = Number((((1 - Math.exp(-0.5)) * (1 - Math.exp(-0.7))) * 100).toFixed(1));
+  const homeFirstChance = Number(((1 - Math.exp(-0.8)) * 100).toFixed(1));
+  const homeSecondChance = Number(((1 - Math.exp(-0.6)) * 100).toFixed(1));
+  const awayFirstChance = Number(((1 - Math.exp(-0.5)) * 100).toFixed(1));
+  const awaySecondChance = Number(((1 - Math.exp(-0.7)) * 100).toFixed(1));
+  const expectedHome = Number((homeFirstChance * homeSecondChance / 100).toFixed(1));
+  const expectedAway = Number((awayFirstChance * awaySecondChance / 100).toFixed(1));
 
   assert.equal(values[0], expectedHome);
   assert.equal(values[2], expectedAway);
