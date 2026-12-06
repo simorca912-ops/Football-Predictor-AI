@@ -1,4 +1,4 @@
-import type { DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
+import type { CorrectScorePrediction, DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
 
 export interface DixonColesTrainingSample {
   lambdaHome: number;
@@ -166,6 +166,38 @@ export function calculateDixonColesMarketProbabilities(
   };
 }
 
+export function calculateDixonColesTopCorrectScores(
+  lambdaHome: number,
+  lambdaAway: number,
+  rho: number,
+  maxGoals = 18
+): CorrectScorePrediction[] | null {
+  if (!Number.isFinite(lambdaHome) || lambdaHome <= 0 ||
+      !Number.isFinite(lambdaAway) || lambdaAway <= 0 ||
+      !Number.isFinite(rho) || Math.abs(rho) > 0.15) return null;
+  const cells: Array<{ homeGoals: number; awayGoals: number; probability: number }> = [];
+  let totalMass = 0;
+  for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals += 1) {
+    const homeP = poissonPmf(homeGoals, lambdaHome);
+    for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals += 1) {
+      const tau = dixonColesTau(homeGoals, awayGoals, lambdaHome, lambdaAway, rho);
+      const probability = homeP * poissonPmf(awayGoals, lambdaAway) * tau;
+      if (!Number.isFinite(probability) || probability < 0) return null;
+      totalMass += probability;
+      cells.push({ homeGoals, awayGoals, probability });
+    }
+  }
+  if (!Number.isFinite(totalMass) || totalMass <= 0) return null;
+  return cells
+    .sort((a, b) => b.probability - a.probability)
+    .slice(0, 5)
+    .map((cell) => ({
+      homeGoals: cell.homeGoals,
+      awayGoals: cell.awayGoals,
+      probability: Number(((cell.probability / totalMass) * 100).toFixed(1)),
+    }));
+}
+
 export function buildDixonColesMarketModel(
   lambdaHome: number,
   lambdaAway: number,
@@ -182,6 +214,7 @@ export function buildDixonColesMarketModel(
       lowScoreSampleSize,
       note: 'التصحيح التاريخي غير متاح: نحتاج 60 مباراة مكتملة على الأقل، منها 20 نتيجة منخفضة الأهداف صالحة للمعايرة. بقيت نسب Poisson الأصلية كما هي.',
       markets: null,
+      topCorrectScores: null,
     };
   }
 
@@ -194,6 +227,19 @@ export function buildDixonColesMarketModel(
       lowScoreSampleSize: estimate.lowScoreSampleSize,
       note: 'تعذر تطبيع توزيع Dixon-Coles لهذه المباراة؛ لم تُعرض نسبة بديلة.',
       markets: null,
+      topCorrectScores: null,
+    };
+  }
+  const topCorrectScores = calculateDixonColesTopCorrectScores(lambdaHome, lambdaAway, estimate.rho);
+  if (!topCorrectScores) {
+    return {
+      available: false,
+      rho: null,
+      sampleSize: estimate.sampleSize,
+      lowScoreSampleSize: estimate.lowScoreSampleSize,
+      note: 'تعذر حساب النتائج الدقيقة المصححة؛ بقيت نسب Poisson الأصلية مرجعاً.',
+      markets: null,
+      topCorrectScores: null,
     };
   }
   return {
@@ -201,7 +247,8 @@ export function buildDixonColesMarketModel(
     rho: estimate.rho,
     sampleSize: estimate.sampleSize,
     lowScoreSampleSize: estimate.lowScoreSampleSize,
-    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. لم يتغير محرك Poisson الأصلي.`,
+    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. تم تصحيح 0-0 و1-0 و0-1 و1-1 فقط، وبقيت قيم λ الأساسية دون تدخل AI.`,
     markets,
+    topCorrectScores,
   };
 }
