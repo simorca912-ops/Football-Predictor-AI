@@ -4,7 +4,6 @@ import { BacktestTrackerPage } from './components/BacktestTrackerPage.tsx';
 import { BettingAnalysisPage } from './components/BettingAnalysisPage.tsx';
 import { BettingMarketsPage } from './components/BettingMarketsPage.tsx';
 import { BettingSlipPage } from './components/BettingSlipPage.tsx';
-import { Quota20Page } from './components/Quota20Page.tsx';
 import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
 import { DailyTop4Page } from './components/DailyTop4Page.tsx';
 import { FavoritesPage } from './components/FavoritesPage.tsx';
@@ -527,8 +526,6 @@ export default function App() {
             onOpenMatchAnalysis={handleSelectDailyMatch}
             showEnglishNames={preferences.showEnglishNames}
           />
-        ) : activeTab === 'quota20' ? (
-          <Quota20Page initialDate={selectedDate} showEnglishNames={preferences.showEnglishNames} />
         ) : activeTab === 'htft' ? (
           /* INDEPENDENT PAGE: HT/FT PREDICTION ("توقع الشوط الأول والنتيجة النهائية") */
           <HtFtPredictionPage
