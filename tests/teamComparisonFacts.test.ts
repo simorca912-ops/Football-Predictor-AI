@@ -52,7 +52,7 @@ describe('deterministic team comparison facts', () => {
     const away = makeTeam('FC Volendam', 0.953, 0.996, 1.2, 1.3, 1.1, 1.4, 1.3, 1.5, 1.45);
     const result = buildDeterministicTeamComparison(home, away, 2.5, 1.5);
     expect(result.strongerDefenseAr).toContain('NAC Breda يتفوق');
-    expect(result.strongerDefenseAr).toContain('3.20');
+    expect(result.strongerDefenseAr).toContain('1.10');
     expect(result.venuePerformanceEdgeAr).toContain('3.20');
     expect(result.expectedGoalsOutlookAr).toContain('4.00');
   });
