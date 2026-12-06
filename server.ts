@@ -898,7 +898,7 @@ async function startServer() {
   // Manual live match analysis. Each refresh fetches fresh match data and persists an independent snapshot.
   app.get('/api/live-match-radar', async (req, res) => {
     const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
-    if (!/^\\d{1,12}$/.test(eventId)) {
+    if (!/^\d{1,12}$/.test(eventId)) {
       res.status(400).json({ error: 'معرّف المباراة غير صالح' });
       return;
     }
