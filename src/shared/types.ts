@@ -1364,6 +1364,41 @@ export interface BettingSlipSelection {
   rawDailyMatch: DailyMatchItem;
 }
 
+export interface BettingSlipAiReviewTeamFacts {
+  teamNameAr: string;
+  leagueRank: number | null;
+  leaguePoints: number | null;
+  recentFormSequence: ('W' | 'D' | 'L')[];
+  recentFormPoints: number;
+  seasonOverall: SplitStats | null;
+  seasonHome: SplitStats | null;
+  seasonAway: SplitStats | null;
+  last5: Array<{
+    date: string;
+    opponentNameEn: string;
+    opponentRank: number | null;
+    isHome: boolean;
+    goalsFor: number;
+    goalsAgainst: number;
+    result: 'W' | 'D' | 'L';
+    xG: number | null;
+    xGA: number | null;
+  }>;
+  confirmedAbsences: Array<{
+    playerName: string;
+    position: string | null;
+    status: 'confirmed_injury' | 'suspended';
+    isKeyPlayer: boolean;
+  }>;
+  officialLineupConfirmed: boolean;
+}
+
+export interface BettingSlipAiReviewFacts {
+  home: BettingSlipAiReviewTeamFacts;
+  away: BettingSlipAiReviewTeamFacts;
+  dataQualityScore: number;
+}
+
 export interface BettingSlipMatchDiagnostic {
   eventId: string;
   matchLabel: string;
@@ -1383,6 +1418,7 @@ export interface BettingSlipMatchDiagnostic {
   selectedMarketLabelAr: string | null;
   selectedProbPct: number | null;
   selectionReason: string;
+  aiReviewFacts?: BettingSlipAiReviewFacts;
 }
 
 export interface BettingSlipGeminiUsage {
