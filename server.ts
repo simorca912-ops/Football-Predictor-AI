@@ -919,8 +919,6 @@ async function startServer() {
     const leagueSlug = typeof body.leagueSlug === 'string' ? body.leagueSlug.trim() : '';
     const homeTeamId = typeof body.homeTeamId === 'string' ? body.homeTeamId.trim() : '';
     const awayTeamId = typeof body.awayTeamId === 'string' ? body.awayTeamId.trim() : '';
-    const lambdaHome = Number(body.lambdaHome);
-    const lambdaAway = Number(body.lambdaAway);
     try {
       const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
       // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
