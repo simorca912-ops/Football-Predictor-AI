@@ -1159,6 +1159,7 @@ export interface PredictionResponse {
   sourcesUsed: string[];
   sourceRecords: DataSourceRecord[];
   backtestSaved?: BacktestSavedNotice;
+  poissonLearning?: { active: boolean; sampleSize: number; homeFactor: number; awayFactor: number; baselineValidationMae: number | null; calibratedValidationMae: number | null; note: string };
   headToHead?: HeadToHeadSummary;
   aiAnalysis?: AiBettingAnalysisReport;
   aiStatus?: HtFtAiStatus;
