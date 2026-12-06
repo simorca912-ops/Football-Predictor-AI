@@ -19,7 +19,7 @@ import {
 import { PredictionResults } from './components/PredictionResults.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
 import { buildCompetitionMeta, SUPPORTED_LEAGUES } from './shared/arabicNames.ts';
-import { safeFetchJson } from './shared/safeFetchJson.ts';
+import { SafeFetchError, safeFetchJson } from './shared/safeFetchJson.ts';
 import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData } from './shared/analysisDataMigrations.ts';
 import {
   getIsoDateOffset,
@@ -138,6 +138,23 @@ function saveLocalPrediction(ctx: SelectedMatchContext, prediction: PredictionRe
     localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify({ date: today, analyses, analysisDataVersion: CURRENT_ANALYSIS_DATA_VERSION }));
   } catch {
     // The server-side same-day cache remains available if browser storage is unavailable.
+  }
+}
+
+function removeLocalPrediction(ctx: SelectedMatchContext): void {
+  try {
+    const raw = localStorage.getItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as {
+      date?: string;
+      analyses?: Record<string, PredictionResponse>;
+      analysisDataVersion?: number;
+    };
+    if (saved.date !== getMoroccoAnalysisDate() || !saved.analyses) return;
+    delete saved.analyses[getLocalPredictionKey(ctx)];
+    localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify(saved));
+  } catch {
+    // Ignore browser-storage failures; the server still blocks finished fixtures.
   }
 }
 
@@ -277,6 +294,12 @@ export default function App() {
           );
         }
       } catch (err) {
+        // A server 409 means the fixture was verified as live or finished.
+        // Remove any cached pre-match prediction so it cannot remain visible.
+        if (err instanceof SafeFetchError && err.status === 409) {
+          setPrediction(null);
+          removeLocalPrediction(ctx);
+        }
         setPredictError(
           err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
         );
