@@ -3171,8 +3171,16 @@ export async function analyzeMatchPrediction(
 
   const backtestRecords = loadBacktestStore().records;
   const historicalMarketStats = computeHistoricalMarketStats(backtestRecords);
+  const targetKickoffMs = Date.parse(upcomingMatchDate ?? nowIso);
   const dixonColesSamples = backtestRecords
-    .filter((record) => record.status === 'completed' && record.actualResult && record.leagueSlug === league.slug)
+    .filter((record) =>
+      record.recordOrigin === 'pre_kickoff_saved' &&
+      record.status === 'completed' &&
+      record.actualResult &&
+      record.leagueSlug === league.slug &&
+      Number.isFinite(Date.parse(record.matchDate)) &&
+      Date.parse(record.matchDate) < (Number.isFinite(targetKickoffMs) ? targetKickoffMs : Date.now())
+    )
     .map((record) => ({
       lambdaHome: record.adjustedPoisson.lambdaHome,
       lambdaAway: record.adjustedPoisson.lambdaAway,
