@@ -22,6 +22,7 @@ import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
 import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
+import { getOver25TopFiveDataQualityReason } from './src/shared/over25TopFiveQuality.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport, clearDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, migrateBettingSlipsForDate, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, migrateMatchAnalysesForDate, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
@@ -609,9 +610,20 @@ async function startServer() {
                   skipBacktestSave: true,
                 }
               );
-              // Reject thin samples instead of allowing a high model number to masquerade as confidence.
-              if (prediction.home.last5Matches.length < 3 || prediction.away.last5Matches.length < 3) return null;
-              if ((prediction.home.seasonOverall?.played ?? 0) < 5 || (prediction.away.seasonOverall?.played ?? 0) < 5) return null;
+              // This shortlist is stricter than general match analysis: require complete
+              // recent/season goal evidence and a data-derived league baseline.
+              const qualityReason = getOver25TopFiveDataQualityReason({
+                home: prediction.home,
+                away: prediction.away,
+                poisson: prediction.poisson,
+              });
+              if (qualityReason) {
+                console.info('[Over 2.5 Top Five] Skipped fixture with insufficient data quality', {
+                  eventId: match.eventId,
+                  reason: qualityReason,
+                });
+                return null;
+              }
               const lambdaTotal = prediction.poisson.lambdaHome + prediction.poisson.lambdaAway;
               if (!Number.isFinite(lambdaTotal) || lambdaTotal <= 0) return null;
               const probabilityPct = poissonOver25ProbabilityPct(
