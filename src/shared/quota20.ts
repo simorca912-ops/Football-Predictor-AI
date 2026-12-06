@@ -1,4 +1,4 @@
-import type { BettingSlipMatchDiagnostic, DailyMatchItem } from './types.ts';
+import type { BettingSlipAiReviewFacts, BettingSlipMatchDiagnostic, DailyMatchItem } from './types.ts';
 
 export type Quota20MarketKey =
   | 'home_win'
@@ -55,6 +55,7 @@ export interface Quota20Candidate {
   decimalOdds: number;
   bookmakerName: string;
   aiReview?: Quota20AiPickReview | null;
+  aiReviewFacts?: BettingSlipAiReviewFacts;
 }
 
 export interface Quota20Report {
@@ -190,6 +191,7 @@ export function buildQuota20Candidates(
       poissonProbPct: best.probabilityPct,
       lambdaHome: diagnostic.lambdaHome,
       lambdaAway: diagnostic.lambdaAway,
+      aiReviewFacts: diagnostic.aiReviewFacts,
     });
   }
 
