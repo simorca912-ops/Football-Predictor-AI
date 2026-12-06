@@ -12,7 +12,7 @@ interface Row {
   actualOneXtwo: 0 | 1 | 2;
 }
 interface BinarySample { probability: number; outcome: Outcome }
-interface LossPair { poisson: number; leagueAverage: number }
+interface LossPair { poisson: number; leagueAverage: number; logPoisson: number; logLeague: number }
 
 const leagues = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'];
 const labels: Record<Market, string> = {
@@ -131,54 +131,38 @@ function scorePairs(losses: LossPair[]) {
     brierImprovement: null, logLossImprovement: null, brierImprovement95CI: null, logLossImprovement95CI: null,
     assessment: 'غير كافٍ',
   };
-  const mean = (key: keyof LossPair) => losses.reduce((sum, item) => sum + item[key], 0) / losses.length;
-  // Deterministic paired bootstrap: positive improvement means Poisson has lower loss.
-  let seed = 0x5f3759df;
-  const random = () => {
-    seed = (1664525 * seed + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const bootstrap = (key: keyof LossPair) => {
+  const mean = (key: 'poisson' | 'leagueAverage' | 'logPoisson' | 'logLeague') =>
+    losses.reduce((sum, item) => sum + item[key], 0) / losses.length;
+  const bootstrapCI = (poissonKey: 'poisson' | 'logPoisson', baselineKey: 'leagueAverage' | 'logLeague', initialSeed: number) => {
+    let seed = initialSeed >>> 0;
+    const random = () => {
+      seed = (1664525 * seed + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
     const draws: number[] = [];
     for (let iteration = 0; iteration < 2000; iteration++) {
       let total = 0;
       for (let i = 0; i < losses.length; i++) {
         const item = losses[Math.floor(random() * losses.length)];
-        total += item.leagueAverage - item.poisson;
+        total += item[baselineKey] - item[poissonKey];
       }
       draws.push(total / losses.length);
     }
     draws.sort((a, b) => a - b);
     return [draws[Math.floor(draws.length * 0.025)], draws[Math.floor(draws.length * 0.975)]];
   };
-  const brierPairs = losses.map((item) => ({ poisson: item.poisson, leagueAverage: item.leagueAverage }));
-  const brierCI = bootstrap('poisson');
-  // Separate deterministic stream for log-loss CI.
-  seed = 0x1234abcd;
-  const logPairs = losses.map((item) => ({ poisson: item.logPoisson, leagueAverage: item.logLeague }));
-  const logCI = (() => {
-    const draws: number[] = [];
-    for (let iteration = 0; iteration < 2000; iteration++) {
-      let total = 0;
-      for (let i = 0; i < logPairs.length; i++) {
-        const item = logPairs[Math.floor(random() * logPairs.length)];
-        total += item.leagueAverage - item.poisson;
-      }
-      draws.push(total / logPairs.length);
-    }
-    draws.sort((a, b) => a - b);
-    return [draws[Math.floor(draws.length * 0.025)], draws[Math.floor(draws.length * 0.975)]];
-  })();
+  const brierCI = bootstrapCI('poisson', 'leagueAverage', 0x5f3759df);
+  const logCI = bootstrapCI('logPoisson', 'logLeague', 0x1234abcd);
   const brierImprovement = mean('leagueAverage') - mean('poisson');
-  const logLossImprovement = losses.reduce((sum, item) => sum + item.logLeague - item.logPoisson, 0) / losses.length;
+  const logLossImprovement = mean('logLeague') - mean('logPoisson');
   const bothPositive = brierCI[0] > 0 && logCI[0] > 0;
   const bothNegative = brierCI[1] < 0 && logCI[1] < 0;
   return {
     count: losses.length,
     poissonBrier: Number(mean('poisson').toFixed(6)),
     leagueBrier: Number(mean('leagueAverage').toFixed(6)),
-    poissonLogLoss: Number((losses.reduce((sum, item) => sum + item.logPoisson, 0) / losses.length).toFixed(6)),
-    leagueLogLoss: Number((losses.reduce((sum, item) => sum + item.logLeague, 0) / losses.length).toFixed(6)),
+    poissonLogLoss: Number(mean('logPoisson').toFixed(6)),
+    leagueLogLoss: Number(mean('logLeague').toFixed(6)),
     brierImprovement: Number(brierImprovement.toFixed(6)),
     logLossImprovement: Number(logLossImprovement.toFixed(6)),
     brierImprovement95CI: brierCI.map((v) => Number(v.toFixed(6))),
