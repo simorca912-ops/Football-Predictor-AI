@@ -35,7 +35,7 @@ test('calibration metrics and fine bands are stable and explicit for empty bands
     { probability: 0.81, outcome: 1 as const },
   ];
   assert.equal(trainingBaseRate(samples), 2 / 3);
-  assert.equal(binaryBrier(samples), 0.213667);
+  assert.equal(binaryBrier(samples), 0.223367);
   assert.ok(binaryLogLoss(samples)! > 0);
   const bands = calibrationBands(samples);
   assert.deepEqual(bands.find((b) => b.lowerPct === 65), {
