@@ -848,7 +848,14 @@ async function startServer() {
           const baseReport = await generateBettingSlipReport(date, refresh, true);
           const dailyData = await getDailyMatchesByDate(date);
           const candidates = buildQuota20Candidates(baseReport.internalDiagnostics ?? [], dailyData.matches, 75);
-          const oddsResult = await getApiFootballQuota20Odds(date, dailyData.matches, refresh);
+          const oddsResult = candidates.length > 0
+            ? await getApiFootballQuota20Odds(date, dailyData.matches, refresh)
+            : {
+                available: false,
+                fetchedAt: null,
+                oddsByEvent: new Map(),
+                reason: 'لم يتم طلب الكوطات لأنه لا توجد مباريات بلغت حد Poisson الأدنى',
+              };
           const report = buildQuota20Report({
             date,
             candidates,
