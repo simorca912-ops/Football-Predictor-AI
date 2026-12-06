@@ -26,6 +26,7 @@ import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, sa
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
 import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
+import { runSingleFlight } from './server/requestDeduplication.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -43,6 +44,8 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
   localWrite();
   if (getSupabaseStorageStatus().configured) await writeSupabaseValue(bucket, key, value);
 }
+
+const activePredictionRequests = new Map<string, Promise<{ prediction: unknown; cacheStatus: 'persistent' | 'saved' | 'refreshed' }>>();
 
 const MATCH_ANALYSIS_CACHE_VERSION = 6;
 const BETTING_SLIP_CACHE_VERSION = 5;
@@ -782,33 +785,32 @@ async function startServer() {
     const bypassCache = req.query.refresh === 'true';
 
     try {
-      if (!bypassCache) {
-        const saved = await loadAnalysis(analysisDate, matchKey);
-        if (saved) {
-          res.setHeader('X-Match-Analysis-Cache', 'persistent');
-          res.json({
-            ...(saved as Record<string, unknown>),
-            analysisAudit: {
-              probabilityEngine: 'Poisson',
-              cacheStatus: 'persistent',
-            },
-          });
-          return;
+      const requestKey = `${analysisDate}:${matchKey}:${bypassCache ? 'refresh' : 'normal'}`;
+      const result = await runSingleFlight(activePredictionRequests, requestKey, async () => {
+        if (!bypassCache) {
+          const saved = await loadAnalysis(analysisDate, matchKey);
+          if (saved) {
+            return { prediction: saved, cacheStatus: 'persistent' as const };
+          }
         }
-      }
 
-      const prediction = await analyzeMatchPrediction(league, homeId, awayId, {
-        knownUpcomingMatchId: eventId,
-        knownUpcomingMatchDate: matchDate,
+        const prediction = await analyzeMatchPrediction(league, homeId, awayId, {
+          knownUpcomingMatchId: eventId,
+          knownUpcomingMatchDate: matchDate,
+        });
+        await saveAnalysis(analysisDate, matchKey, prediction);
+        return {
+          prediction,
+          cacheStatus: bypassCache ? 'refreshed' as const : 'saved' as const,
+        };
       });
-      await saveAnalysis(analysisDate, matchKey, prediction);
-      const cacheStatus = bypassCache ? 'refreshed' : 'saved';
-      res.setHeader('X-Match-Analysis-Cache', cacheStatus);
+
+      res.setHeader('X-Match-Analysis-Cache', result.cacheStatus);
       res.json({
-        ...prediction,
+        ...(result.prediction as Record<string, unknown>),
         analysisAudit: {
           probabilityEngine: 'Poisson',
-          cacheStatus,
+          cacheStatus: result.cacheStatus,
         },
       });
     } catch (err) {
