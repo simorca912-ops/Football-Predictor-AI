@@ -1,42 +1,48 @@
 import { getBacktestReport, runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 import { calculateShrunkPoissonPrediction } from '../src/shared/poisson.ts';
-import {
-  applyIsotonicCalibrator,
-  applyPlattCalibrator,
-  binaryBrier,
-  binaryLogLoss,
-  calibrationBands,
-  fitIsotonicCalibrator,
-  fitPlattCalibrator,
-  trainingBaseRate,
-  type BinaryCalibrationSample,
-  type IsotonicCalibrator,
-  type PlattCalibrator,
-} from '../src/shared/probabilityCalibration.ts';
 
-type Market = 'draw' | 'away' | 'btts';
+type Market = 'homeWin' | 'draw' | 'awayWin' | 'over25' | 'btts';
+type Outcome = 0 | 1;
 interface Row {
   league: string;
   date: number;
   probabilities: Record<Market, number>;
-  outcomes: Record<Market, 0 | 1>;
+  outcomes: Record<Market, Outcome>;
+  oneXtwo: [number, number, number];
+  actualOneXtwo: 0 | 1 | 2;
 }
-const markets: Market[] = ['draw', 'away', 'btts'];
-const labels: Record<Market, string> = { draw: 'التعادل', away: 'فوز الضيف', btts: 'BTTS' };
+interface BinarySample { probability: number; outcome: Outcome }
+interface LossPair { poisson: number; leagueAverage: number }
+
+const leagues = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'];
+const labels: Record<Market, string> = {
+  homeWin: 'فوز المضيف',
+  draw: 'التعادل',
+  awayWin: 'فوز الضيف',
+  over25: 'Over 2.5',
+  btts: 'BTTS',
+};
 const failures: Array<{ league: string; error: string }> = [];
 
-for (const league of ['eng.1', 'esp.1', 'ger.1']) {
+for (const league of leagues) {
   try {
-    await runHistoricalWalkForwardBacktest(league, 120);
+    const result = await runHistoricalWalkForwardBacktest(league, 120);
+    console.log('[POISSON_AUDIT_LEAGUE]', JSON.stringify({
+      league,
+      evaluatedFixtures: result.evaluatedFixtures,
+      addedCount: result.addedCount,
+      skippedDuplicateCount: result.skippedDuplicateCount,
+    }));
   } catch (error) {
     failures.push({ league, error: error instanceof Error ? error.message : String(error) });
+    console.error('[POISSON_AUDIT_LEAGUE_FAILED]', JSON.stringify(failures[failures.length - 1]));
   }
 }
 
 const report = getBacktestReport({ origin: 'historical_walk_forward' });
 const rows: Row[] = report.records
   .filter((record) => record.status === 'completed' && record.actualResult && record.strengthSnapshot)
-  .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime())
+  .sort((a, b) => Date.parse(a.matchDate) - Date.parse(b.matchDate))
   .flatMap((record) => {
     const snapshot = record.strengthSnapshot!;
     const actual = record.actualResult!;
@@ -55,131 +61,210 @@ const rows: Row[] = report.records
       usedLeagueBaselineFallback: snapshot.usedLeagueBaselineFallback,
       priorMatches: 12,
     });
+    const oneXtwoRaw = [
+      poisson.homeWinProb / 100,
+      poisson.drawProb / 100,
+      poisson.awayWinProb / 100,
+    ] as [number, number, number];
+    const oneXtwoSum = oneXtwoRaw.reduce((sum, value) => sum + value, 0);
+    if (!Number.isFinite(oneXtwoSum) || oneXtwoSum <= 0) return [];
+    const oneXtwo = oneXtwoRaw.map((value) => value / oneXtwoSum) as [number, number, number];
+    const actualOneXtwo: 0 | 1 | 2 = actual.outcome === '1' ? 0 : actual.outcome === 'X' ? 1 : 2;
     return [{
       league: record.leagueSlug,
       date: Date.parse(record.matchDate),
       probabilities: {
-        draw: poisson.drawProb / 100,
-        away: poisson.awayWinProb / 100,
+        homeWin: oneXtwo[0],
+        draw: oneXtwo[1],
+        awayWin: oneXtwo[2],
+        over25: poisson.over25Prob / 100,
         btts: poisson.bttsYesProb / 100,
       },
       outcomes: {
+        homeWin: actual.outcome === '1' ? 1 : 0,
         draw: actual.outcome === 'X' ? 1 : 0,
-        away: actual.outcome === '2' ? 1 : 0,
+        awayWin: actual.outcome === '2' ? 1 : 0,
+        over25: actual.totalGoals >= 3 ? 1 : 0,
         btts: actual.btts ? 1 : 0,
       },
+      oneXtwo,
+      actualOneXtwo,
     }];
   });
 
 const splitIndex = Math.floor(rows.length * 0.7);
 const training = rows.slice(0, splitIndex);
 const holdout = rows.slice(splitIndex);
-const models = new Map<string, IsotonicCalibrator>();
-const plattModels = new Map<string, PlattCalibrator>();
-const baseRates = new Map<string, number>();
-const modelCounts: Record<string, number> = {};
+const marketKeys: Market[] = ['homeWin', 'draw', 'awayWin', 'over25', 'btts'];
 
-for (const league of ['eng.1', 'esp.1', 'ger.1']) {
-  const leagueTraining = training.filter((row) => row.league === league);
-  for (const market of markets) {
-    const samples: BinaryCalibrationSample[] = leagueTraining.map((row) => ({
-      probability: row.probabilities[market],
-      outcome: row.outcomes[market],
-    }));
-    const key = `${league}::${market}`;
-    const model = fitIsotonicCalibrator(samples);
-    if (model) models.set(key, model);
-    const platt = fitPlattCalibrator(samples);
-    if (platt) plattModels.set(key, platt);
-    const rate = trainingBaseRate(samples);
-    if (rate !== null) baseRates.set(key, rate);
-    modelCounts[key] = samples.length;
+const leagueRates = new Map<string, Record<Market, number>>();
+const leagueOneXtwoRates = new Map<string, [number, number, number]>();
+for (const league of leagues) {
+  const sample = training.filter((row) => row.league === league);
+  if (!sample.length) continue;
+  const rates = {} as Record<Market, number>;
+  for (const market of marketKeys) {
+    rates[market] = sample.reduce((sum, row) => sum + row.outcomes[market], 0) / sample.length;
   }
+  leagueRates.set(league, rates);
+  leagueOneXtwoRates.set(league, [
+    sample.filter((row) => row.actualOneXtwo === 0).length / sample.length,
+    sample.filter((row) => row.actualOneXtwo === 1).length / sample.length,
+    sample.filter((row) => row.actualOneXtwo === 2).length / sample.length,
+  ]);
 }
 
-function metric(rowsToScore: Row[], market: Market, kind: 'raw' | 'isotonic' | 'platt' | 'league_base', highOnly = false) {
-  const samples: BinaryCalibrationSample[] = [];
-  for (const row of rowsToScore) {
-    const raw = row.probabilities[market];
-    if (highOnly && raw < 0.65) continue;
-    const key = `${row.league}::${market}`;
-    const model = models.get(key);
-    const platt = plattModels.get(key);
-    const base = baseRates.get(key);
-    const probability = kind === 'raw' ? raw
-      : kind === 'isotonic' ? (model ? applyIsotonicCalibrator(raw, model) : raw)
-        : kind === 'platt' ? (platt ? applyPlattCalibrator(raw, platt) : raw)
-          : (base ?? raw);
-    samples.push({ probability, outcome: row.outcomes[market] });
-  }
+const clamp = (p: number) => Math.max(1e-6, Math.min(1 - 1e-6, p));
+function binaryMetrics(samples: BinarySample[]) {
+  if (!samples.length) return { count: 0, brier: null as number | null, logLoss: null as number | null };
+  const brier = samples.reduce((sum, s) => sum + (clamp(s.probability) - s.outcome) ** 2, 0) / samples.length;
+  const logLoss = samples.reduce((sum, s) => {
+    const p = clamp(s.probability);
+    return sum - (s.outcome ? Math.log(p) : Math.log(1 - p));
+  }, 0) / samples.length;
+  return { count: samples.length, brier: Number(brier.toFixed(6)), logLoss: Number(logLoss.toFixed(6)) };
+}
+
+function scorePairs(losses: LossPair[]) {
+  if (!losses.length) return {
+    count: 0, poissonBrier: null, leagueBrier: null, poissonLogLoss: null, leagueLogLoss: null,
+    brierImprovement: null, logLossImprovement: null, brierImprovement95CI: null, logLossImprovement95CI: null,
+    assessment: 'غير كافٍ',
+  };
+  const mean = (key: keyof LossPair) => losses.reduce((sum, item) => sum + item[key], 0) / losses.length;
+  // Deterministic paired bootstrap: positive improvement means Poisson has lower loss.
+  let seed = 0x5f3759df;
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const bootstrap = (key: keyof LossPair) => {
+    const draws: number[] = [];
+    for (let iteration = 0; iteration < 2000; iteration++) {
+      let total = 0;
+      for (let i = 0; i < losses.length; i++) {
+        const item = losses[Math.floor(random() * losses.length)];
+        total += item.leagueAverage - item.poisson;
+      }
+      draws.push(total / losses.length);
+    }
+    draws.sort((a, b) => a - b);
+    return [draws[Math.floor(draws.length * 0.025)], draws[Math.floor(draws.length * 0.975)]];
+  };
+  const brierPairs = losses.map((item) => ({ poisson: item.poisson, leagueAverage: item.leagueAverage }));
+  const brierCI = bootstrap('poisson');
+  // Separate deterministic stream for log-loss CI.
+  seed = 0x1234abcd;
+  const logPairs = losses.map((item) => ({ poisson: item.logPoisson, leagueAverage: item.logLeague }));
+  const logCI = (() => {
+    const draws: number[] = [];
+    for (let iteration = 0; iteration < 2000; iteration++) {
+      let total = 0;
+      for (let i = 0; i < logPairs.length; i++) {
+        const item = logPairs[Math.floor(random() * logPairs.length)];
+        total += item.leagueAverage - item.poisson;
+      }
+      draws.push(total / logPairs.length);
+    }
+    draws.sort((a, b) => a - b);
+    return [draws[Math.floor(draws.length * 0.025)], draws[Math.floor(draws.length * 0.975)]];
+  })();
+  const brierImprovement = mean('leagueAverage') - mean('poisson');
+  const logLossImprovement = losses.reduce((sum, item) => sum + item.logLeague - item.logPoisson, 0) / losses.length;
+  const bothPositive = brierCI[0] > 0 && logCI[0] > 0;
+  const bothNegative = brierCI[1] < 0 && logCI[1] < 0;
   return {
-    count: samples.length,
-    brier: binaryBrier(samples),
-    logLoss: binaryLogLoss(samples),
+    count: losses.length,
+    poissonBrier: Number(mean('poisson').toFixed(6)),
+    leagueBrier: Number(mean('leagueAverage').toFixed(6)),
+    poissonLogLoss: Number((losses.reduce((sum, item) => sum + item.logPoisson, 0) / losses.length).toFixed(6)),
+    leagueLogLoss: Number((losses.reduce((sum, item) => sum + item.logLeague, 0) / losses.length).toFixed(6)),
+    brierImprovement: Number(brierImprovement.toFixed(6)),
+    logLossImprovement: Number(logLossImprovement.toFixed(6)),
+    brierImprovement95CI: brierCI.map((v) => Number(v.toFixed(6))),
+    logLossImprovement95CI: logCI.map((v) => Number(v.toFixed(6))),
+    assessment: bothPositive ? 'edge إحصائي مدعوم في المقياسين'
+      : bothNegative ? 'Poisson أضعف من متوسط الدوري'
+        : 'لا يوجد دليل كافٍ على edge؛ الفرق قد يكون من تقلب العينة',
   };
 }
 
-const results = markets.map((market) => {
-  const raw = metric(holdout, market, 'raw');
-  const isotonic = metric(holdout, market, 'isotonic');
-  const platt = metric(holdout, market, 'platt');
-  const leagueAverage = metric(holdout, market, 'league_base');
-  const highRaw = metric(holdout, market, 'raw', true);
-  const highIsotonic = metric(holdout, market, 'isotonic', true);
-  const highPlatt = metric(holdout, market, 'platt', true);
-  const highLeagueAverage = metric(holdout, market, 'league_base', true);
-  const improvedVsRaw = isotonic.brier !== null && isotonic.logLoss !== null &&
-    raw.brier !== null && raw.logLoss !== null &&
-    isotonic.brier < raw.brier && isotonic.logLoss < raw.logLoss;
-  const improvedVsLeague = isotonic.brier !== null && isotonic.logLoss !== null &&
-    leagueAverage.brier !== null && leagueAverage.logLoss !== null &&
-    isotonic.brier < leagueAverage.brier && isotonic.logLoss < leagueAverage.logLoss;
-  const highImprovedVsRaw = highIsotonic.brier !== null && highIsotonic.logLoss !== null &&
-    highRaw.brier !== null && highRaw.logLoss !== null &&
-    highIsotonic.brier < highRaw.brier && highIsotonic.logLoss < highRaw.logLoss;
-  const plattImprovedVsRaw = platt.brier !== null && platt.logLoss !== null && raw.brier !== null && raw.logLoss !== null &&
-    platt.brier < raw.brier && platt.logLoss < raw.logLoss;
-  const plattImprovedVsLeague = platt.brier !== null && platt.logLoss !== null && leagueAverage.brier !== null && leagueAverage.logLoss !== null &&
-    platt.brier < leagueAverage.brier && platt.logLoss < leagueAverage.logLoss;
-  const highPlattImprovedVsRaw = highPlatt.brier !== null && highPlatt.logLoss !== null && highRaw.brier !== null && highRaw.logLoss !== null &&
-    highPlatt.brier < highRaw.brier && highPlatt.logLoss < highRaw.logLoss;
-  const holdoutSamples: BinaryCalibrationSample[] = holdout.map((row) => ({
+const perMarket = marketKeys.map((market) => {
+  const samples: BinarySample[] = holdout.map((row) => ({
     probability: row.probabilities[market],
     outcome: row.outcomes[market],
   }));
+  const baselineSamples: BinarySample[] = holdout.map((row) => ({
+    probability: leagueRates.get(row.league)?.[market] ?? 0.5,
+    outcome: row.outcomes[market],
+  }));
+  const poissonMetrics = binaryMetrics(samples);
+  const leagueMetrics = binaryMetrics(baselineSamples);
+  const paired: Array<LossPair & { logPoisson: number; logLeague: number }> = holdout.map((row) => {
+    const p = clamp(row.probabilities[market]);
+    const base = clamp(leagueRates.get(row.league)?.[market] ?? 0.5);
+    return {
+      poisson: (p - row.outcomes[market]) ** 2,
+      leagueAverage: (base - row.outcomes[market]) ** 2,
+      logPoisson: -(row.outcomes[market] ? Math.log(p) : Math.log(1 - p)),
+      logLeague: -(row.outcomes[market] ? Math.log(base) : Math.log(1 - base)),
+    };
+  });
+  const scores = scorePairs(paired);
   return {
     market: labels[market],
-    trainingCount: training.length,
-    holdoutCount: holdout.length,
-    trainedLeagueModels: ['eng.1', 'esp.1', 'ger.1'].filter((league) => models.has(`${league}::${market}`)).length,
-    trainingCountsByLeague: Object.fromEntries(['eng.1', 'esp.1', 'ger.1'].map((league) => [league, modelCounts[`${league}::${market}`] ?? 0])),
-    holdout: { poisson: raw, isotonic, platt, leagueAverage },
-    highConfidenceRawAtLeast65Pct: { poisson: highRaw, isotonic: highIsotonic, platt: highPlatt, leagueAverage: highLeagueAverage },
-    calibrationBands: calibrationBands(holdoutSamples),
-    improvedVsRawOnBothMetrics: improvedVsRaw,
-    improvedVsLeagueAverageOnBothMetrics: improvedVsLeague,
-    highConfidenceImprovedVsRawOnBothMetrics: highImprovedVsRaw,
-    plattImprovedVsRawOnBothMetrics: plattImprovedVsRaw,
-    plattImprovedVsLeagueAverageOnBothMetrics: plattImprovedVsLeague,
-    highConfidencePlattImprovedVsRawOnBothMetrics: highPlattImprovedVsRaw,
-    eligibleForActivation: plattImprovedVsRaw && plattImprovedVsLeague && (market !== 'btts' || highPlattImprovedVsRaw),
+    poisson: poissonMetrics,
+    leagueAverage: leagueMetrics,
+    pairedImprovement: scores,
   };
 });
 
+const oneXtwoPairs = holdout.map((row) => {
+  const base = leagueOneXtwoRates.get(row.league) ?? [1 / 3, 1 / 3, 1 / 3];
+  const poissonBrier = row.oneXtwo.reduce((sum, p, i) => sum + (p - (row.actualOneXtwo === i ? 1 : 0)) ** 2, 0);
+  const leagueBrier = base.reduce((sum, p, i) => sum + (p - (row.actualOneXtwo === i ? 1 : 0)) ** 2, 0);
+  return {
+    poisson: poissonBrier,
+    leagueAverage: leagueBrier,
+    logPoisson: -Math.log(clamp(row.oneXtwo[row.actualOneXtwo])),
+    logLeague: -Math.log(clamp(base[row.actualOneXtwo])),
+  };
+});
+const oneXtwoSummary = scorePairs(oneXtwoPairs);
+
 const summary = {
-  totalWalkForwardRecords: rows.length,
+  totalCompletedRecords: rows.length,
   trainingCount: training.length,
   independentHoldoutCount: holdout.length,
-  chronologicalSplit: '70% oldest training / 30% newest untouched holdout',
-  method: 'Per-league isotonic regression and regularized Platt scaling, fit only on the chronological training segment; league-average baseline estimated from training only',
-  markets: results,
-  activationDecision: results.every((result) => result.eligibleForActivation)
-    ? 'PASS: regularized Platt improved Brier and Log Loss against raw Poisson and the league-average baseline for all requested markets; BTTS also improved in raw >=65% cases.'
-    : 'NO ACTIVATION: regularized Platt did not pass every independent-holdout improvement gate. Raw Poisson probabilities remain unchanged.',
+  leagueCount: new Set(rows.map((row) => row.league)).size,
+  recordsByLeague: Object.fromEntries(leagues.map((league) => [
+    league,
+    { total: rows.filter((row) => row.league === league).length, training: training.filter((row) => row.league === league).length, holdout: holdout.filter((row) => row.league === league).length },
+  ])),
+  split: '70% oldest chronological records for training/baselines; 30% newest untouched holdout',
+  uncertainty: 'Paired bootstrap with 2,000 resamples; positive baseline-minus-Poisson improvement means Poisson is better. A meaningful edge requires the 95% CI lower bound above zero for BOTH Brier and Log Loss.',
+  oneXtwo: {
+    method: 'Multiclass Brier (sum of three squared class errors) and multiclass Log Loss of the actual result',
+    poisson: {
+      count: oneXtwoPairs.length,
+      brier: Number((oneXtwoPairs.reduce((sum, x) => sum + x.poisson, 0) / Math.max(1, oneXtwoPairs.length)).toFixed(6)),
+      logLoss: Number((oneXtwoPairs.reduce((sum, x) => sum + x.logPoisson, 0) / Math.max(1, oneXtwoPairs.length)).toFixed(6)),
+    },
+    leagueAverage: {
+      count: oneXtwoPairs.length,
+      brier: Number((oneXtwoPairs.reduce((sum, x) => sum + x.leagueAverage, 0) / Math.max(1, oneXtwoPairs.length)).toFixed(6)),
+      logLoss: Number((oneXtwoPairs.reduce((sum, x) => sum + x.logLeague, 0) / Math.max(1, oneXtwoPairs.length)).toFixed(6)),
+    },
+    pairedImprovement: oneXtwoSummary,
+  },
+  oneVsRestAndGoalsMarkets: perMarket,
   failures,
 };
-console.log('[PROBABILITY_CALIBRATION_AUDIT]', JSON.stringify(summary, null, 2));
+console.log('[POISSON_VS_LEAGUE_AUDIT]', JSON.stringify(summary, null, 2));
 
-if (rows.length < 100 || holdout.length < 30) {
-  throw new Error(`Insufficient chronological calibration sample: ${rows.length} total, ${holdout.length} holdout; require >=100 total and >=30 holdout.`);
+if (rows.length < 150 || holdout.length < 45) {
+  throw new Error(`Insufficient independent sample: ${rows.length} total and ${holdout.length} holdout; require >=150 total and >=45 untouched holdout.`);
+}
+if (failures.length === leagues.length) {
+  throw new Error('Historical data provider failed for every requested league.');
 }
