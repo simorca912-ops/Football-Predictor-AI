@@ -1,5 +1,6 @@
 import { ArrowRight, BarChart3, Clock3, Goal, Lightbulb, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
 import type { PredictionResponse, PoissonPrediction } from '../shared/types.ts';
+import { calculateTeamHalfMarketProbabilities, splitLambdaByHalf } from '../shared/halfMarketCalculations.ts';
 
 type ScoreEvent = (homeGoals: number, awayGoals: number) => boolean;
 type MarketRow = { key: string; label: string; poisson: number | null; ai: number | null };
@@ -55,21 +56,25 @@ function marketSet(homeName: string, awayName: string, h: number, a: number): Ma
 function halfLambdas(data: PredictionResponse, poisson: PoissonPrediction) {
   const home = data.home.halfTimeStats;
   const away = data.away.halfTimeStats;
-  const firstHome = home?.available && away?.available && Number.isFinite(home.avg1HGoalsFor) && Number.isFinite(away.avg1HGoalsAgainst)
-    ? (home.avg1HGoalsFor! + away.avg1HGoalsAgainst!) / 2 : null;
-  const firstAway = home?.available && away?.available && Number.isFinite(away.avg1HGoalsFor) && Number.isFinite(home.avg1HGoalsAgainst)
-    ? (away.avg1HGoalsFor! + home.avg1HGoalsAgainst!) / 2 : null;
-  if (firstHome === null || firstAway === null) return null;
-  const fhTotal = firstHome + firstAway;
-  const fullTotal = Math.max(0.01, poisson.lambdaHome + poisson.lambdaAway);
-  const ratio = Math.min(0.75, Math.max(0.25, fhTotal / fullTotal));
-  const homeFirst = Math.min(poisson.lambdaHome, poisson.lambdaHome * ratio);
-  const awayFirst = Math.min(poisson.lambdaAway, poisson.lambdaAway * ratio);
+  if (!home?.available || !away?.available) return null;
+
+  const homeSplit = splitLambdaByHalf(
+    poisson.lambdaHome,
+    home.avg1HGoalsFor!,
+    away.avg1HGoalsAgainst!
+  );
+  const awaySplit = splitLambdaByHalf(
+    poisson.lambdaAway,
+    away.avg1HGoalsFor!,
+    home.avg1HGoalsAgainst!
+  );
+  if (!homeSplit || !awaySplit) return null;
+
   return {
-    firstHome: homeFirst,
-    firstAway: awayFirst,
-    secondHome: Math.max(0, poisson.lambdaHome - homeFirst),
-    secondAway: Math.max(0, poisson.lambdaAway - awayFirst),
+    firstHome: homeSplit.first,
+    firstAway: awaySplit.first,
+    secondHome: homeSplit.second,
+    secondAway: awaySplit.second,
   };
 }
 
@@ -167,22 +172,12 @@ function requestedTeamMarkets(
     ];
   }
 
-  const scoreChance = (lambda: number) => Number(((1 - Math.exp(-lambda)) * 100).toFixed(1));
-  const complement = (value: number) => Number((100 - value).toFixed(1));
-  const winHomeFirst = probability(halves.firstHome, halves.firstAway, (x,y)=>x>y);
-  const winHomeSecond = probability(halves.secondHome, halves.secondAway, (x,y)=>x>y);
-  const winAwayFirst = probability(halves.firstHome, halves.firstAway, (x,y)=>x<y);
-  const winAwaySecond = probability(halves.secondHome, halves.secondAway, (x,y)=>x<y);
-  const homeWinEither = complement(Number((((1-winHomeFirst/100)*(1-winHomeSecond/100))*100).toFixed(1)));
-  const awayWinEither = complement(Number((((1-winAwayFirst/100)*(1-winAwaySecond/100))*100).toFixed(1)));
-  const homeBoth = Number((scoreChance(halves.firstHome) * scoreChance(halves.secondHome) / 100).toFixed(1));
-  const awayBoth = Number((scoreChance(halves.firstAway) * scoreChance(halves.secondAway) / 100).toFixed(1));
-  const poissonValues = [
-    homeBoth, complement(homeBoth), awayBoth, complement(awayBoth),
-    homeWinEither, complement(homeWinEither), awayWinEither, complement(awayWinEither),
-    scoreChance(halves.secondHome), complement(scoreChance(halves.secondHome)),
-    scoreChance(halves.secondAway), complement(scoreChance(halves.secondAway)),
-  ];
+  const poissonValues = calculateTeamHalfMarketProbabilities(
+    halves.firstHome,
+    halves.firstAway,
+    halves.secondHome,
+    halves.secondAway
+  );
 
   let aiValues: number[] | null = null;
   if (aiPoisson) {
@@ -191,20 +186,13 @@ function requestedTeamMarkets(
     const aiFirstAway = aiPoisson.lambdaAway * ratio;
     const aiSecondHome = aiPoisson.lambdaHome - aiFirstHome;
     const aiSecondAway = aiPoisson.lambdaAway - aiFirstAway;
-    const aiWinHomeFirst = probability(aiFirstHome, aiFirstAway, (x,y)=>x>y);
-    const aiWinHomeSecond = probability(aiSecondHome, aiSecondAway, (x,y)=>x>y);
-    const aiWinAwayFirst = probability(aiFirstHome, aiFirstAway, (x,y)=>x<y);
-    const aiWinAwaySecond = probability(aiSecondHome, aiSecondAway, (x,y)=>x<y);
-    const aiHomeEither = complement(Number((((1-aiWinHomeFirst/100)*(1-aiWinHomeSecond/100))*100).toFixed(1)));
-    const aiAwayEither = complement(Number((((1-aiWinAwayFirst/100)*(1-aiWinAwaySecond/100))*100).toFixed(1)));
-    const aiHomeBoth = Number((scoreChance(aiFirstHome) * scoreChance(aiSecondHome) / 100).toFixed(1));
-    const aiAwayBoth = Number((scoreChance(aiFirstAway) * scoreChance(aiSecondAway) / 100).toFixed(1));
-    aiValues = [
-      aiHomeBoth, complement(aiHomeBoth), aiAwayBoth, complement(aiAwayBoth),
-      aiHomeEither, complement(aiHomeEither), aiAwayEither, complement(aiAwayEither),
-      scoreChance(aiSecondHome), complement(scoreChance(aiSecondHome)),
-      scoreChance(aiSecondAway), complement(scoreChance(aiSecondAway)),
-    ];
+    const aiValuesForHalves = calculateTeamHalfMarketProbabilities(
+      aiFirstHome,
+      aiFirstAway,
+      aiSecondHome,
+      aiSecondAway
+    );
+    aiValues = aiValuesForHalves;
   }
 
   const labels = [
