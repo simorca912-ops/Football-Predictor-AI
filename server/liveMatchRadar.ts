@@ -115,11 +115,13 @@ export async function fetchLiveMatchRadar(input: {
     ? input.lambdaAway * 0.65 + (away.expectedGoals! / elapsedFraction) * 0.35
     : input.lambdaAway;
   const tooLate = state === 'in' && minute !== null && minute >= 85;
-  const markets = state === 'in' && minute !== null && home.score !== null && away.score !== null
-    ? liveMarketProbabilities(home.score, away.score, liveLambdaHome, liveLambdaAway, minute)
-    : state === 'pre'
-      ? liveMarketProbabilities(0, 0, input.lambdaHome, input.lambdaAway, 0)
-      : { homeWin: null, draw: null, awayWin: null, over25: null, btts: null };
+  const markets = tooLate
+    ? { homeWin: null, draw: null, awayWin: null, over25: null, btts: null }
+    : state === 'in' && minute !== null && home.score !== null && away.score !== null
+      ? liveMarketProbabilities(home.score, away.score, liveLambdaHome, liveLambdaAway, minute)
+      : state === 'pre'
+        ? liveMarketProbabilities(0, 0, input.lambdaHome, input.lambdaAway, 0)
+        : { homeWin: null, draw: null, awayWin: null, over25: null, btts: null };
   const settledOver25 = home.score !== null && away.score !== null && home.score + away.score >= 3;
   const settledBtts = home.score !== null && away.score !== null && home.score > 0 && away.score > 0;
   const candidates = [
