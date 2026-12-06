@@ -1,0 +1,114 @@
+import type { BacktestActualResult } from './types.ts';
+
+export interface BinaryCalibrationSample {
+  probability: number;
+  outcome: 0 | 1;
+}
+
+export interface IsotonicPoint {
+  upperBound: number;
+  value: number;
+  weight: number;
+}
+
+export interface IsotonicCalibrator {
+  points: IsotonicPoint[];
+  sampleSize: number;
+}
+
+const EPSILON = 1e-6;
+
+function clampProbability(value: number): number {
+  return Math.max(EPSILON, Math.min(1 - EPSILON, value));
+}
+
+/** Pool-adjacent-violators isotonic fit. Input probabilities are clipped and sorted. */
+export function fitIsotonicCalibrator(samples: BinaryCalibrationSample[]): IsotonicCalibrator | null {
+  const valid = samples
+    .filter((s) => Number.isFinite(s.probability) && s.probability >= 0 && s.probability <= 1 &&
+      (s.outcome === 0 || s.outcome === 1))
+    .map((s) => ({ x: s.probability, y: s.outcome }))
+    .sort((a, b) => a.x - b.x);
+
+  if (valid.length < 40 || new Set(valid.map((s) => s.y)).size < 2) return null;
+
+  const blocks: Array<{ upperBound: number; sum: number; weight: number }> = [];
+  for (const sample of valid) {
+    blocks.push({ upperBound: sample.x, sum: sample.y, weight: 1 });
+    while (blocks.length >= 2) {
+      const right = blocks[blocks.length - 1];
+      const left = blocks[blocks.length - 2];
+      if (left.sum / left.weight <= right.sum / right.weight) break;
+      blocks.splice(blocks.length - 2, 2, {
+        upperBound: right.upperBound,
+        sum: left.sum + right.sum,
+        weight: left.weight + right.weight,
+      });
+    }
+  }
+
+  return {
+    sampleSize: valid.length,
+    points: blocks.map((block) => ({
+      upperBound: block.upperBound,
+      value: clampProbability(block.sum / block.weight),
+      weight: block.weight,
+    })),
+  };
+}
+
+export function applyIsotonicCalibrator(probability: number, model: IsotonicCalibrator): number {
+  const p = clampProbability(probability);
+  const point = model.points.find((entry) => p <= entry.upperBound) ?? model.points[model.points.length - 1];
+  return clampProbability(point.value);
+}
+
+export function binaryBrier(samples: BinaryCalibrationSample[]): number | null {
+  if (samples.length === 0) return null;
+  return Number((samples.reduce((sum, s) => sum + (clampProbability(s.probability) - s.outcome) ** 2, 0) / samples.length).toFixed(6));
+}
+
+export function binaryLogLoss(samples: BinaryCalibrationSample[]): number | null {
+  if (samples.length === 0) return null;
+  return Number((samples.reduce((sum, s) => {
+    const p = clampProbability(s.probability);
+    return sum - (s.outcome ? Math.log(p) : Math.log(1 - p));
+  }, 0) / samples.length).toFixed(6));
+}
+
+export function trainingBaseRate(samples: BinaryCalibrationSample[]): number | null {
+  if (samples.length === 0) return null;
+  return samples.reduce((sum, s) => sum + s.outcome, 0) / samples.length;
+}
+
+export function calibrationBands(
+  samples: BinaryCalibrationSample[],
+  bounds: number[] = [0, 0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 1.000001]
+): Array<{ lowerPct: number; upperPct: number; count: number; predictedPct: number | null; observedPct: number | null }> {
+  return bounds.slice(0, -1).map((lower, index) => {
+    const upper = bounds[index + 1];
+    const rows = samples.filter((s) => s.probability >= lower && s.probability < upper);
+    return {
+      lowerPct: Math.round(lower * 100),
+      upperPct: Math.min(100, Math.round(upper * 100)),
+      count: rows.length,
+      predictedPct: rows.length ? Number((rows.reduce((sum, s) => sum + s.probability, 0) / rows.length * 100).toFixed(1)) : null,
+      observedPct: rows.length ? Number((rows.reduce((sum, s) => sum + s.outcome, 0) / rows.length * 100).toFixed(1)) : null,
+    };
+  });
+}
+
+export function binarySampleFromResult(
+  probability: number,
+  actual: BacktestActualResult,
+  market: 'draw' | 'away' | 'btts'
+): BinaryCalibrationSample {
+  return {
+    probability: clampProbability(probability),
+    outcome: market === 'draw'
+      ? (actual.outcome === 'X' ? 1 : 0)
+      : market === 'away'
+        ? (actual.outcome === '2' ? 1 : 0)
+        : (actual.btts ? 1 : 0),
+  };
+}
