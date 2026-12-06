@@ -72,7 +72,7 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
       CURRENT_ANALYSIS_DATA_VERSION,
       ANALYSIS_DATA_MIGRATIONS
     ) as unknown as DailyTop4Report;
-    const needsSave = migratedReport.selectedMatches.some(
+    const needsSave = parsed.report.selectedMatches.some(
       (match) => (match as typeof match & { analysisDataVersion?: number }).analysisDataVersion !== CURRENT_ANALYSIS_DATA_VERSION
     );
     if (needsSave) saveDailyHomeReport(migratedReport);
