@@ -37,6 +37,7 @@ import {
   insertHistoricalWalkForwardRecords,
   loadBacktestStore,
   makeBacktestRecordId,
+  persistBacktestStoreToCloud,
   saveBacktestStore,
   upsertPreKickoffPrediction,
   type BacktestFilterOptions,
@@ -3335,6 +3336,11 @@ export async function analyzeMatchPrediction(
         evaluation: null,
       };
       const saveOutcome = upsertPreKickoffPrediction(preKickoffRecord);
+      if (saveOutcome.saved) {
+        await persistBacktestStoreToCloud().catch((error) => {
+          console.error('[Backtest Store] Cloud persistence failed after saving a pre-kickoff prediction:', error);
+        });
+      }
       backtestSaved = {
         saved: saveOutcome.saved,
         alreadyTracked: saveOutcome.alreadyTracked,
@@ -3493,6 +3499,9 @@ export async function syncCompletedBacktestResults(): Promise<{
 
   state.lastSyncedAt = new Date().toISOString();
   saveBacktestStore(state);
+  await persistBacktestStoreToCloud().catch((error) => {
+    console.error('[Backtest Store] Cloud persistence failed after official-result sync:', error);
+  });
 
   return { checked, newlyCompleted, stillIncomplete, stillPending };
 }
@@ -4079,6 +4088,11 @@ export async function runHistoricalWalkForwardBacktest(
   }
 
   const addedCount = insertHistoricalWalkForwardRecords(newRecords);
+  if (addedCount > 0) {
+    await persistBacktestStoreToCloud().catch((error) => {
+      console.error('[Backtest Store] Cloud persistence failed after historical backtest:', error);
+    });
+  }
   return {
     league,
     addedCount,

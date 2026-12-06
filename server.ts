@@ -34,7 +34,7 @@ import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
-import { loadBacktestStore } from './server/backtestStore.ts';
+import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -409,6 +409,8 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
 
 function startDailyHomeBackgroundScheduler() {
   let observedDate = getMoroccoDateKey();
+  let lastBacktestSyncStartedAt = 0;
+  let activeBacktestSync: Promise<unknown> | null = null;
   void initializeDailyData(observedDate)
     .catch((error) => {
       console.error('[Daily Precompute] Startup preparation failed:', error);
@@ -424,6 +426,33 @@ function startDailyHomeBackgroundScheduler() {
           console.error('[Daily Precompute] Daily rollover preparation failed:', error);
         });
       return;
+    }
+
+    // Automatically collect official final scores for saved predictions after kickoff.
+    // Retry incomplete ESPN responses at a bounded interval without using AI providers.
+    const hasDueBacktestRecords = loadBacktestStore().records.some((record) => {
+      if (record.status !== 'pending' && record.status !== 'incomplete') return false;
+      const kickoffMs = Date.parse(record.matchDate);
+      return Number.isFinite(kickoffMs) && kickoffMs <= Date.now();
+    });
+    if (
+      hasDueBacktestRecords &&
+      !activeBacktestSync &&
+      Date.now() - lastBacktestSyncStartedAt >= 10 * 60 * 1000
+    ) {
+      lastBacktestSyncStartedAt = Date.now();
+      activeBacktestSync = syncCompletedBacktestResults()
+        .then((result) => {
+          console.info('[Backtest Auto Sync] Official results checked', result);
+          return result;
+        })
+        .catch((error) => {
+          console.error('[Backtest Auto Sync] Scheduled result sync failed:', error);
+          return null;
+        })
+        .finally(() => {
+          activeBacktestSync = null;
+        });
     }
 
     // Retry transient upstream failures in the background, never because a user opened the page.
@@ -1303,6 +1332,13 @@ async function startServer() {
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
+  }
+
+  try {
+    const restored = await restoreBacktestStoreFromCloud();
+    console.info('[Backtest Store] Startup cloud restore completed', restored);
+  } catch (error) {
+    console.error('[Backtest Store] Startup cloud restore failed; continuing with local snapshot:', error);
   }
 
   app.listen(PORT, '0.0.0.0', () => {

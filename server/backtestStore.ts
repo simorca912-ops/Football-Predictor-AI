@@ -5,6 +5,7 @@ import type {
   BacktestPredictionRecord,
   BacktestRecordOrigin,
 } from '../src/shared/types.ts';
+import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue } from './supabaseStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,68 @@ const STORE_PATH = path.resolve(DATA_DIR, 'backtest-predictions.json');
 export interface BacktestStoreState {
   lastSyncedAt: string | null;
   records: BacktestPredictionRecord[];
+}
+
+const BACKTEST_CLOUD_BUCKET = 'backtest';
+const BACKTEST_CLOUD_KEY = 'prediction_records_v1';
+let cloudPersistQueue: Promise<void> = Promise.resolve();
+
+/** Persist the latest complete snapshot to Supabase without blocking local writes. */
+export function persistBacktestStoreToCloud(): Promise<void> {
+  if (!getSupabaseStorageStatus().configured) return Promise.resolve();
+  const pending = cloudPersistQueue.then(async () => {
+    await writeSupabaseValue(BACKTEST_CLOUD_BUCKET, BACKTEST_CLOUD_KEY, loadBacktestStore());
+  });
+  cloudPersistQueue = pending.then(() => undefined, () => undefined);
+  return pending;
+}
+
+/**
+ * Restore cloud history before serving requests. Merge by canonical fixture ID,
+ * preserving completed official results and the earliest genuine pre-kickoff snapshot.
+ */
+export async function restoreBacktestStoreFromCloud(): Promise<{ restored: number; merged: number; configured: boolean }> {
+  if (!getSupabaseStorageStatus().configured) {
+    return { restored: 0, merged: 0, configured: false };
+  }
+
+  const cloud = await readSupabaseValue<Partial<BacktestStoreState>>(BACKTEST_CLOUD_BUCKET, BACKTEST_CLOUD_KEY);
+  const local = loadBacktestStore();
+  const cloudRecords = Array.isArray(cloud?.records) ? cloud.records : [];
+  const byId = new Map<string, BacktestPredictionRecord>();
+
+  for (const record of [...cloudRecords, ...local.records]) {
+    if (!record || typeof record.id !== 'string' || !record.id) continue;
+    const existing = byId.get(record.id);
+    if (!existing) {
+      byId.set(record.id, record);
+      continue;
+    }
+    if (record.status === 'completed' && existing.status !== 'completed') {
+      byId.set(record.id, record);
+      continue;
+    }
+    if (existing.status === 'completed' && record.status !== 'completed') continue;
+    const existingTime = Date.parse(existing.predictedAt);
+    const candidateTime = Date.parse(record.predictedAt);
+    if (Number.isFinite(candidateTime) && (!Number.isFinite(existingTime) || candidateTime < existingTime)) {
+      byId.set(record.id, record);
+    }
+  }
+
+  const mergedRecords = Array.from(byId.values());
+  const lastSyncedCandidates = [cloud?.lastSyncedAt, local.lastSyncedAt]
+    .filter((value): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value)));
+  const lastSyncedAt = lastSyncedCandidates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  const mergedState = { lastSyncedAt, records: mergedRecords };
+  saveBacktestStore(mergedState);
+  await writeSupabaseValue(BACKTEST_CLOUD_BUCKET, BACKTEST_CLOUD_KEY, mergedState);
+
+  return {
+    restored: Math.max(0, cloudRecords.length - local.records.length),
+    merged: mergedRecords.length,
+    configured: true,
+  };
 }
 
 export interface BacktestFilterOptions {
