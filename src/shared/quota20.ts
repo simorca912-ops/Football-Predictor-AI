@@ -247,7 +247,9 @@ export function buildQuota20Report(params: {
     qualifiedMatchesCount: params.candidates.length,
     skippedWithoutOddsCount: Math.max(0, params.candidates.length - withOdds.length),
     statusMessage: !best.selections.length
-      ? params.oddsUnavailableReason || 'لم تتوفر كوطات موثقة للاختيارات المؤهلة'
+      ? params.candidates.length === 0
+        ? 'لم نجد مباريات مؤهلة بنسبة Poisson تبلغ 75% أو أكثر'
+        : params.oddsUnavailableReason || 'لم تتوفر كوطات موثقة للاختيارات المؤهلة'
       : targetReached
         ? 'تم الوصول إلى كوطا قريبة من 20.00 دون إضافة اختيارات ضعيفة'
         : `تم جمع أفضل الاختيارات المتاحة، لكن الكوطا لم تصل إلى 20.00 (الحالي ${totalOdds.toFixed(2)})`,
