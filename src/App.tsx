@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BacktestTrackerPage } from './components/BacktestTrackerPage.tsx';
 import { BettingAnalysisPage } from './components/BettingAnalysisPage.tsx';
+import { LiveMatchRadar } from './components/LiveMatchRadar.tsx';
 import { BettingMarketsPage } from './components/BettingMarketsPage.tsx';
 import { BettingSlipPage } from './components/BettingSlipPage.tsx';
 import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
@@ -505,18 +506,21 @@ export default function App() {
 
             {/* PAGE 4: BETTING ANALYSIS & FINAL PREDICTION DISPLAY */}
             {prediction && !predictLoading && (
-              <BettingAnalysisPage
-                data={prediction}
-                showDeepAuditLink={preferences.showDeepAuditLink}
-                onOpenBettingMarkets={() => {
-                  setSubView('betting-markets');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                onOpenDeepAudit={() => {
-                  setSubView('deep-audit');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              />
+              <>
+                <BettingAnalysisPage
+                  data={prediction}
+                  showDeepAuditLink={preferences.showDeepAuditLink}
+                  onOpenBettingMarkets={() => {
+                    setSubView('betting-markets');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenDeepAudit={() => {
+                    setSubView('deep-audit');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+                <LiveMatchRadar match={selectedMatch} prediction={prediction} />
+              </>
             )}
           </div>
         ) : activeTab === 'betting-slip' ? (

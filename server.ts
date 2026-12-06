@@ -28,6 +28,7 @@ import { clearExpiredMatchAnalyses, loadMatchAnalysis, migrateMatchAnalysesForDa
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData, listSupabaseValuesByKeyPattern } from './server/supabaseStore.ts';
 import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateAnalysisData, migrateDailyMatchCollection, type AnalysisDataMigration } from './src/shared/analysisDataMigrations.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
+import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -891,6 +892,25 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'خطأ غير متوقع في الخادم';
       console.error('[GET /api/predict] Failed:', { league, homeId, awayId, eventId, message: msg, err });
       res.status(500).json({ error: `تعذر إكمال التحليل: ${msg}` });
+    }
+  });
+
+  // Manual live match radar. This endpoint fetches ESPN directly and never calls AI providers.
+  app.post('/api/live-match-radar', async (req, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
+    const leagueSlug = typeof body.leagueSlug === 'string' ? body.leagueSlug.trim() : '';
+    const homeTeamId = typeof body.homeTeamId === 'string' ? body.homeTeamId.trim() : '';
+    const awayTeamId = typeof body.awayTeamId === 'string' ? body.awayTeamId.trim() : '';
+    const lambdaHome = Number(body.lambdaHome);
+    const lambdaAway = Number(body.lambdaAway);
+    try {
+      const snapshot = await fetchLiveMatchRadar({ eventId, leagueSlug, homeTeamId, awayTeamId, lambdaHome, lambdaAway });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(snapshot);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحديث إحصائيات المباراة';
+      res.status(400).json({ error: message });
     }
   });
 
