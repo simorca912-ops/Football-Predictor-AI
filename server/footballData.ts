@@ -57,7 +57,6 @@ import {
   analyzeBettingSlipBatchWithGeminiAI,
   analyzeHtFtWithGeminiAI,
   analyzeMatchWithGeminiAI,
-  analyzeFinalAiSynthesis,
   GeminiAnalystError,
   getGeminiUsageSnapshot,
 } from './geminiAnalyst.ts';
@@ -3050,7 +3049,6 @@ export async function analyzeMatchPrediction(
   };
 
   let aiAnalysis: AiBettingAnalysisReport | undefined;
-  let aiFinalAnalysis: import('../src/shared/types.ts').AiFinalSynthesisReport | undefined;
   let aiStatus: HtFtAiStatus | undefined;
   if (!options?.skipAiAnalysis) {
     try {
@@ -3088,27 +3086,7 @@ export async function analyzeMatchPrediction(
         status: 'بيانات مسترجعة',
         updatedAt: aiAnalysis.generatedAt,
       });
-      try {
-        aiFinalAnalysis = await analyzeFinalAiSynthesis({
-          league, home, away, headToHead, leagueAvgHomeGoals, leagueAvgAwayGoals,
-          usedLeagueBaselineFallback, warnings, eventId: upcomingMatchId, matchDate: upcomingMatchDate,
-        }, poisson, aiAnalysis);
-        sourceRecords.unshift({
-          name: `AI Final Synthesis (${aiFinalAnalysis.modelName})`,
-          scope: 'مراجعة تجمع تحليل Poisson والتحليل المستقل للذكاء الاصطناعي',
-          status: 'بيانات مسترجعة',
-          updatedAt: aiFinalAnalysis.generatedAt,
-        });
-      } catch (finalError) {
-        const finalMessage = finalError instanceof Error ? finalError.message : 'تعذر إكمال المقارنة النهائية';
-        console.warn('[Match Analysis Service] Final AI synthesis unavailable; keeping both independent analyses:', finalError);
-        warnings.push({
-          code: 'AI_FINAL_SYNTHESIS_UNAVAILABLE',
-          title: 'تحليل AI النهائي غير متاح حالياً',
-          message: `تعذر تشغيل طبقة المقارنة النهائية: ${finalMessage}. بقي تحليل Poisson والتحليل المستقل محفوظين دون تغيير.`,
-          severity: 'warning',
-        });
-      }
+
     } catch (err) {
       const geminiErr =
         err instanceof GeminiAnalystError
@@ -3344,7 +3322,6 @@ export async function analyzeMatchPrediction(
     backtestSaved,
     headToHead,
     ...(aiAnalysis ? { aiAnalysis } : {}),
-    ...(aiFinalAnalysis ? { aiFinalAnalysis } : {}),
     ...(aiStatus ? { aiStatus } : {}),
   };
 }
