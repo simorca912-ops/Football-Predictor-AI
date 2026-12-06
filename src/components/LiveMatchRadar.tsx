@@ -13,6 +13,7 @@ interface LiveSnapshot {
   away: Record<string, string | number | null>;
   dataQuality: { available: number; possible: number; percent: number; label: string };
   markets: { homeWin: number | null; draw: number | null; awayWin: number | null; over25: number | null; btts: number | null };
+  recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
 }
 const storageKey = (eventId: string) => `simou-kora-live-radar:${eventId}`;
@@ -71,7 +72,13 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         <div className="rounded-xl bg-slate-950/60 p-3"><p className="text-sm font-bold text-slate-100">{String(snapshot.home.name || match.homeTeamNameAr)}</p>{statRows.map(([label,key,unit]) => <p key={key} className="mt-2 flex justify-between gap-2 text-xs text-slate-400"><span>{label}</span><strong className="text-slate-100">{snapshot.home[key] == null ? '—' : `${snapshot.home[key]}${unit}`}</strong></p>)}</div>
         <div className="rounded-xl bg-slate-950/60 p-3"><p className="text-sm font-bold text-slate-100">{String(snapshot.away.name || match.awayTeamNameAr)}</p>{statRows.map(([label,key,unit]) => <p key={key} className="mt-2 flex justify-between gap-2 text-xs text-slate-400"><span>{label}</span><strong className="text-slate-100">{snapshot.away[key] == null ? '—' : `${snapshot.away[key]}${unit}`}</strong></p>)}</div>
       </div>
-      {snapshot.state === 'in' && <div><h4 className="font-bold text-sm text-slate-100 mb-2">احتمالات اللقطة الحالية</h4><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{marketRows.map(([label,value]) => <div key={label} className="rounded-lg bg-slate-950/60 p-3"><p className="text-xs text-slate-400">{label}</p><p className="mt-1 font-bold text-cyan-300">{pct(value)}</p></div>)}</div></div>}
+      {snapshot.state === 'in' && <div className="space-y-3">
+        <h4 className="font-bold text-sm text-slate-100">احتمالات اللقطة الحالية</h4>
+        {snapshot.recommendation
+          ? <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3"><p className="text-xs text-emerald-300">الاختيار الأقوى الآن</p><p className="mt-1 font-bold text-white">{snapshot.recommendation.label} · {pct(snapshot.recommendation.probability)}</p><p className="mt-1 text-xs text-slate-400">{snapshot.recommendation.reason}</p></div>
+          : <p className="rounded-xl bg-slate-950/60 p-3 text-sm text-amber-200">لا يوجد اختيار مباشر تجاوز 65% في هذه اللقطة.</p>}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{marketRows.map(([label,value]) => <div key={label} className="rounded-lg bg-slate-950/60 p-3"><p className="text-xs text-slate-400">{label}</p><p className="mt-1 font-bold text-cyan-300">{pct(value)}</p></div>)}</div>
+      </div>}
       <p className="text-xs leading-5 text-slate-400">{snapshot.calculationNote}</p>
       {history.length > 1 && <details className="text-xs text-slate-400"><summary className="cursor-pointer">سجل اللقطات السابقة ({history.length - 1})</summary><div className="mt-2 space-y-1">{history.slice(1).map((item) => <p key={item.fetchedAt}>{new Date(item.fetchedAt).toLocaleString()} · {item.clock || '—'} · {item.home.score ?? '?'} - {item.away.score ?? '?'}</p>)}</div></details>}
     </>}
