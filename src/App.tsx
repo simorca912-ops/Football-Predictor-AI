@@ -15,7 +15,7 @@ import { LeaguesPage } from './components/LeaguesPage.tsx';
 import {
   MatchSelectionPage,
   type SelectedMatchContext,
- } from './components/MatchSelectionPage.tsx';
+} from './components/MatchSelectionPage.tsx';
 import { MatchBacktestPanel } from './components/MatchBacktestPanel.tsx';
 import { PredictionResults } from './components/PredictionResults.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
@@ -313,7 +313,7 @@ export default function App() {
         if (err instanceof SafeFetchError && err.status === 409) {
           setPrediction(null);
           removeLocalPrediction(ctx);
-          if (ctx.eventId && /^\\d+$/.test(ctx.eventId)) {
+          if (ctx.eventId && /^\d+$/.test(ctx.eventId)) {
             void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
               '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
               undefined,
@@ -339,7 +339,7 @@ export default function App() {
       setHistoricalBacktestRecord(null);
       setHistoricalBacktestError(null);
       setHistoricalBacktestLoading(false);
-      if (ctx.statusState === 'post' && ctx.eventId && /^\\d+$/.test(ctx.eventId)) {
+      if (ctx.statusState === 'post' && ctx.eventId && /^\d+$/.test(ctx.eventId)) {
         void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
           '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
           undefined,
@@ -418,7 +418,7 @@ export default function App() {
   );
 
   const runFixtureHistoricalBacktest = useCallback(async () => {
-    if (!selectedMatch || selectedMatch.statusState !== 'post' || !selectedMatch.eventId || !/^\\d+$/.test(selectedMatch.eventId)) return;
+    if (!selectedMatch || selectedMatch.statusState !== 'post' || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
     setHistoricalBacktestLoading(true);
     setHistoricalBacktestError(null);
     setHistoricalBacktestRecord(null);
