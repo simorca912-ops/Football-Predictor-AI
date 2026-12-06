@@ -181,11 +181,12 @@ function requestedTeamMarkets(
 
   let aiValues: number[] | null = null;
   if (aiPoisson) {
-    const ratio = Math.min(0.75, Math.max(0.25, (halves.firstHome + halves.firstAway) / Math.max(0.01, official.lambdaHome + official.lambdaAway)));
-    const aiFirstHome = aiPoisson.lambdaHome * ratio;
-    const aiFirstAway = aiPoisson.lambdaAway * ratio;
-    const aiSecondHome = aiPoisson.lambdaHome - aiFirstHome;
-    const aiSecondAway = aiPoisson.lambdaAway - aiFirstAway;
+    const homeRatio = halves.firstHome / Math.max(0.01, official.lambdaHome);
+    const awayRatio = halves.firstAway / Math.max(0.01, official.lambdaAway);
+    const aiFirstHome = aiPoisson.lambdaHome * homeRatio;
+    const aiFirstAway = aiPoisson.lambdaAway * awayRatio;
+    const aiSecondHome = Math.max(0, aiPoisson.lambdaHome - aiFirstHome);
+    const aiSecondAway = Math.max(0, aiPoisson.lambdaAway - aiFirstAway);
     const aiValuesForHalves = calculateTeamHalfMarketProbabilities(
       aiFirstHome,
       aiFirstAway,
