@@ -4,6 +4,8 @@ import {
   buildQuota20Candidates,
   buildQuota20Report,
   type Quota20Candidate,
+  type Quota20OddsQuote,
+  type Quota20MarketKey,
 } from '../src/shared/quota20.ts';
 import type { BettingSlipMatchDiagnostic, DailyMatchItem } from '../src/shared/types.ts';
 
@@ -95,8 +97,8 @@ test('quota 20 uses only exact candidate market odds and approaches the target w
     lambdaAway: 0.5,
   });
   const candidates = ['a', 'b', 'c', 'd', 'e'].map(base);
-  const oddsByEvent = new Map([
-    ['a', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
+  const oddsByEvent = new Map<string, Partial<Record<Quota20MarketKey, Quota20OddsQuote>>>([
+    ['a', { home_win: { decimalOdds: 1.8, bookmakerName: 'Book A' } }],
     ['b', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
     ['c', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
     ['d', { home_win: { decimalOdds: 1.6, bookmakerName: 'Book A' } }],
@@ -109,7 +111,7 @@ test('quota 20 uses only exact candidate market odds and approaches the target w
     oddsFetchedAt: '2026-12-06T12:00:00Z',
   });
   assert.equal(report.selectionCount, 5);
-  assert.ok(Math.abs(report.totalOdds - 19.92) < 0.02);
+  assert.ok(Math.abs(report.totalOdds - 19.94) < 0.02);
   assert.equal(report.targetReached, true);
   assert.equal(report.selections.length, 5);
 });
