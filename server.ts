@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { createApiRateLimiter, requireAdminApiToken } from './server/apiSecurity.ts';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -510,7 +511,19 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json());
+  // Apply request throttling before parsing JSON bodies to limit parser abuse as well.
+  // Keep request payloads small; prediction inputs are IDs and compact options only.
+  // Baseline protection for every API route plus tighter limits for expensive operations.
+  const apiRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 180 });
+  const predictionRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 12 });
+  const analysisBatchRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 6 });
+  const topFivePollingRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 60 });
+  const statusProbeRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 10 });
+  const matchesRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const backtestRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 4 });
+  const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
+  app.use('/api', apiRateLimit);
+  app.use(express.json({ limit: '100kb' }));
 
   // Health check
   app.get('/api/health', (_req, res) => {
@@ -518,33 +531,33 @@ async function startServer() {
   });
 
   // Storage connectivity check. Never returns keys or secret values.
-  app.get('/api/storage-status', async (_req, res) => {
+  app.get('/api/storage-status', statusProbeRateLimit, async (_req, res) => {
     res.json(await checkSupabaseStorageConnection());
   });
 
   // Server-side Gemini API connectivity check (never exposes GEMINI_KEY / GEMINI_API_KEY)
-  app.get('/api/gemini-status', async (req, res) => {
+  app.get('/api/gemini-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyGeminiConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side Groq API connectivity check (never exposes GROQ_API_KEY)
-  app.get('/api/groq-status', async (req, res) => {
+  app.get('/api/groq-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyGroqConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side Cloudflare Workers AI connectivity check (never exposes CLOUDFLARE_API_TOKEN)
-  app.get('/api/cloudflare-status', async (req, res) => {
+  app.get('/api/cloudflare-status', statusProbeRateLimit, async (req, res) => {
     const bypassCache = req.query.refresh === 'true';
     const status = await verifyCloudflareConnection({ bypassCache });
     res.json(status);
   });
 
   // Server-side OpenRouter Free fallback connectivity check (never exposes OPENROUTER_API_KEY)
-  app.get('/api/openrouter-status', async (_req, res) => {
+  app.get('/api/openrouter-status', statusProbeRateLimit, async (_req, res) => {
     res.json(await verifyOpenRouterConnection());
   });
 
@@ -554,7 +567,7 @@ async function startServer() {
   });
 
   // Fetch all global matches & auto-discovered competitions for a given date (YYYY-MM-DD)
-  app.get('/api/matches', async (req, res) => {
+  app.get('/api/matches', matchesRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -579,7 +592,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/over25-top-five', async (req, res) => {
+  app.get('/api/over25-top-five', topFivePollingRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -715,7 +728,7 @@ async function startServer() {
     error?: string;
   }>();
 
-  app.get('/api/htft-top-five', async (req, res) => {
+  app.get('/api/htft-top-five', topFivePollingRateLimit, async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -847,7 +860,7 @@ async function startServer() {
   });
 
   // First app entry after Morocco's date changes initializes the new daily dataset exactly once.
-  app.get('/api/daily/initialize', async (req, res) => {
+  app.get('/api/daily/initialize', analysisBatchRateLimit, async (req, res) => {
     const requestedDate = getMoroccoDateKey();
     try {
       const initialized = await initializeDailyData(requestedDate);
@@ -890,7 +903,7 @@ async function startServer() {
 
   // Explicit refresh: rebuild today's 15-match homepage report and all prepared predictions
   // using the current analysis pipeline, then replace the persisted daily snapshot.
-  app.post('/api/daily-top4/refresh', async (req, res) => {
+  app.post('/api/daily-top4/refresh', analysisBatchRateLimit, async (req, res) => {
     const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
@@ -990,7 +1003,7 @@ async function startServer() {
   });
 
   // Run match analysis & Poisson prediction
-  app.get('/api/predict', async (req, res) => {
+  app.get('/api/predict', predictionRateLimit, async (req, res) => {
     const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
     const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
     const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
@@ -1110,7 +1123,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/live-match-radar', async (req, res) => {
+  app.post('/api/live-match-radar', analysisBatchRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
     const leagueSlug = typeof body.leagueSlug === 'string' ? body.leagueSlug.trim() : '';
@@ -1150,7 +1163,7 @@ async function startServer() {
   });
 
   // Independent Half-Time / Full-Time (HT/FT) prediction endpoint
-  app.get('/api/htft-predict', async (req, res) => {
+  app.get('/api/htft-predict', predictionRateLimit, async (req, res) => {
     const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
     const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
     const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
@@ -1227,7 +1240,7 @@ async function startServer() {
   });
 
   // Roll back to a previously validated Poisson calibration profile.
-  app.post('/api/poisson-learning/rollback', async (req, res) => {
+  app.post('/api/poisson-learning/rollback', requireAdminApiToken, adminRateLimit, async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
     const profileVersion = Number(body.profileVersion);
     if (!Number.isInteger(profileVersion) || profileVersion < 1) {
@@ -1262,7 +1275,7 @@ async function startServer() {
 
   // Optional historical preview for one finished fixture. This path never writes
   // to the genuine pre-kickoff prediction ledger.
-  app.post('/api/backtest/fixture', async (req, res) => {
+  app.post('/api/backtest/fixture', backtestRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const league = typeof body.league === 'string' ? body.league.trim() : '';
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
@@ -1319,7 +1332,7 @@ async function startServer() {
   });
 
   // Fetch real final scores for pending/incomplete saved pre-kickoff predictions
-  app.post('/api/backtest/sync', async (req, res) => {
+  app.post('/api/backtest/sync', requireAdminApiToken, adminRateLimit, async (req, res) => {
     try {
       const syncResult = await syncCompletedBacktestResults();
       const filters = parseBacktestFilters(
@@ -1335,7 +1348,7 @@ async function startServer() {
   });
 
   // Run authentic walk-forward backtest on finished real league fixtures
-  app.post('/api/backtest/historical', async (req, res) => {
+  app.post('/api/backtest/historical', requireAdminApiToken, backtestRateLimit, async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const league = typeof body.league === 'string' ? body.league.trim() : '';
     const countRaw = typeof body.count === 'number' ? body.count : Number(body.count ?? 8);
