@@ -142,6 +142,7 @@ test('quota 20 uses only exact candidate market odds and approaches the target w
   assert.ok(Math.abs(report.totalOdds - 19.94) < 0.02);
   assert.equal(report.targetReached, true);
   assert.equal(report.selections.length, 5);
+  assert.equal(report.availableSelections.length, 5);
 });
 
 test('quota 20 skips missing odds rather than inventing a price or adding a weak pick', () => {
@@ -172,4 +173,5 @@ test('quota 20 skips missing odds rather than inventing a price or adding a weak
   assert.equal(report.selectionCount, 0);
   assert.equal(report.totalOdds, 0);
   assert.equal(report.skippedWithoutOddsCount, 1);
+  assert.equal(report.availableSelections.length, 0);
 });

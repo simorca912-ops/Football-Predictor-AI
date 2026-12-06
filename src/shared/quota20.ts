@@ -63,6 +63,8 @@ export interface Quota20Report {
   targetOdds: number;
   totalOdds: number;
   selections: Quota20Candidate[];
+  /** Every Poisson-qualified market with a real, exact-match bookmaker quote, independent of the 20.00 target. */
+  availableSelections: Quota20Candidate[];
   selectionCount: number;
   targetReached: boolean;
   oddsSource: string;
@@ -266,6 +268,7 @@ export function buildQuota20Report(params: {
     targetOdds,
     totalOdds: best.selections.length ? totalOdds : 0,
     selections: best.selections,
+    availableSelections: withOdds,
     selectionCount: best.selections.length,
     targetReached,
     oddsSource: 'API-Football v3',

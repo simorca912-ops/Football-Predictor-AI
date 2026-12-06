@@ -823,7 +823,7 @@ async function startServer() {
 
     const date = rawDate || getMoroccoDateKey();
     const refresh = req.query.refresh === 'true';
-    const cacheKey = `v1:${date}`;
+    const cacheKey = `v2:${date}`;
 
     try {
       const previousReport = refresh
@@ -950,7 +950,7 @@ async function startServer() {
       return;
     }
     const date = rawDate || getMoroccoDateKey();
-    const key = `v1:${date}`;
+    const key = `v2:${date}`;
     const memory = quota20MemoryCache.get(key);
     if (memory && memory.expiresAt > Date.now()) {
       res.json({ report: memory.report });
