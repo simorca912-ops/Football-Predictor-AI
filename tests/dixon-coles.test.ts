@@ -4,6 +4,7 @@ import { buildUnifiedPoissonMatrix } from '../src/shared/poisson.ts';
 import {
   buildDixonColesMarketModel,
   calculateDixonColesMarketProbabilities,
+  calculateDixonColesTopCorrectScores,
   dixonColesTau,
   estimateDixonColesRho,
   type DixonColesTrainingSample,
@@ -99,4 +100,20 @@ test('extreme lambda combinations are safely bounded or unavailable', () => {
     assert.ok(result.rho !== null && Math.abs(result.rho) <= 0.15);
     assert.equal(Number((result.markets!.home + result.markets!.draw + result.markets!.away).toFixed(1)), 100);
   }
+});
+
+test('Dixon-Coles exact-score output is normalized and contains five corrected outcomes', () => {
+  const scores = calculateDixonColesTopCorrectScores(1.5, 1.1, -0.08);
+  assert.ok(scores);
+  assert.equal(scores.length, 5);
+  assert.ok(scores.every((score) => Number.isFinite(score.probability) && score.probability >= 0));
+  assert.ok(scores.every((score, index) => index === 0 || scores[index - 1].probability >= score.probability));
+});
+
+test('Dixon-Coles model includes corrected exact scores only when historical calibration is available', () => {
+  const model = buildDixonColesMarketModel(1.5, 1.1, trainingSamples());
+  assert.equal(model.available, true);
+  assert.equal(model.topCorrectScores?.length, 5);
+  const unavailable = buildDixonColesMarketModel(1.5, 1.1, trainingSamples().slice(0, 30));
+  assert.equal(unavailable.topCorrectScores, null);
 });
