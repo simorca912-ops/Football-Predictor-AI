@@ -2603,13 +2603,16 @@ export async function analyzeMatchPrediction(
 
   const recalculation: RecalculationComparison = {
     recalculated,
-    reason: recalculated
-      ? recalcReasons.join(' | ') || 'تم تعديل معاملات القوة رياضياً بناءً على الغيابات الحديثة المؤكدة وتغييرات التشكيلة الرسمية.'
-      : home.absenceImpact.verified || away.absenceImpact.verified
-        ? hasUnconfirmedCases
-          ? 'بيانات غير كافية أو قيد الشك — جميع الحالات المرصودة إما قديمة أو بدون تأكيد من مصدرين مستقلين، لذلك لم يُعدّل نموذج Poisson.'
-          : 'تم التحقق من المصادر المتاحة ولا توجد غيابات حديثة مؤكدة تتطلب إعادة احتساب نموذج Poisson.'
-        : 'لم يتم العثور على أخبار حديثة أو نتائج إصابات مسترجعة — لذلك لم يُعدّل نموذج Poisson.',
+    reason: [
+      recalculated
+        ? recalcReasons.join(' | ') || 'تم تعديل معاملات القوة رياضياً بناءً على الغيابات الحديثة المؤكدة وتغييرات التشكيلة الرسمية.'
+        : home.absenceImpact.verified || away.absenceImpact.verified
+          ? hasUnconfirmedCases
+            ? 'بيانات غير كافية أو قيد الشك — جميع الحالات المرصودة إما قديمة أو بدون تأكيد من مصدرين مستقلين، لذلك لم يُعدّل نموذج Poisson.'
+            : 'تم التحقق من المصادر المتاحة ولا توجد غيابات حديثة مؤكدة تتطلب إعادة احتساب نموذج Poisson.'
+          : 'لم يتم العثور على أخبار حديثة أو نتائج إصابات مسترجعة — لذلك لم يُعدّل نموذج Poisson.',
+      learningProfile.active ? learningProfile.note : null,
+    ].filter((part): part is string => Boolean(part)).join(' | '),
     baselinePoisson,
     adjustedPoisson: poisson,
     lambdaHomeDelta: Number((poisson.lambdaHome - baselinePoisson.lambdaHome).toFixed(2)),
@@ -3380,6 +3383,15 @@ export async function analyzeMatchPrediction(
     sourcesUsed,
     sourceRecords,
     backtestSaved,
+    poissonLearning: {
+      active: learningProfile.active,
+      sampleSize: learningProfile.sampleSize,
+      homeFactor: learningProfile.homeFactor,
+      awayFactor: learningProfile.awayFactor,
+      baselineValidationMae: learningProfile.baselineValidationMae,
+      calibratedValidationMae: learningProfile.calibratedValidationMae,
+      note: learningProfile.note,
+    },
     headToHead,
     ...(aiAnalysis ? { aiAnalysis } : {}),
     ...(aiStatus ? { aiStatus } : {}),
