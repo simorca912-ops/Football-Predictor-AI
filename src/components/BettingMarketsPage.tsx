@@ -233,7 +233,7 @@ function MarketCard({ row }: { row: MarketRow }) {
     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed min-h-9">{row.label}</p>
     <div className="mt-2 grid grid-cols-3 gap-1.5 items-end">
       <div className="min-w-0"><span className="block text-[9px] text-slate-400">Poisson</span><strong className="font-num text-base sm:text-xl text-sky-400">{row.poisson === null ? '—' : `${row.poisson}%`}</strong></div>
-      <div className="min-w-0"><span className="block text-[9px] text-amber-300">محسّن</span><strong className="font-num text-base sm:text-xl text-amber-300">{row.enhanced == null ? '—' : `${row.enhanced}%`}</strong></div>
+      <div className="min-w-0"><span className="block text-[9px] text-amber-300">تصحيح</span><strong className="font-num text-base sm:text-xl text-amber-300">{row.enhanced == null ? '—' : `${row.enhanced}%`}</strong></div>
       {row.ai !== null ? <div className="min-w-0 text-left"><span className="block text-[9px] text-emerald-300">AI</span><strong className="font-num text-base sm:text-lg text-emerald-400">{row.ai}%</strong></div> : <div />}
     </div>
   </article>;
@@ -278,6 +278,7 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
     <header className="rounded-2xl border border-slate-700 bg-gradient-to-br from-[#17243a] to-[#0c1321] p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-slate-400">{data.league.nameAr}</p><h1 className="mt-1 text-xl font-extrabold text-white">🎯 أسواق الرهان</h1><p className="mt-1 text-sm text-slate-300">{homeName} <span className="text-slate-500">ضد</span> {awayName}</p></div><Sparkles className="h-8 w-8 text-emerald-400"/></div>
       <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: الحساب الأصلي</span><span className={`rounded-full px-3 py-1.5 ${enhanced?'bg-amber-400/10 text-amber-200':'bg-slate-700/60 text-slate-400'}`}>{enhanced?'Dixon-Coles: معايرة تاريخية متاحة':'Dixon-Coles: عينة تاريخية غير كافية'}</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?'AI: تحليل محفوظ مع المباراة':'AI: غير متاح لهذا التحليل'}</span></div>
+      {data.enhancedMarketModel && <p className="mt-3 text-xs leading-relaxed text-slate-300">{data.enhancedMarketModel.note}</p>}
     </header>
     {!halves && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">أسواق الشوطين ظاهرة، لكن نسبها غير متاحة لأن بيانات الأهداف حسب الأشواط غير مكتملة. لم نخمن أي نسبة.</div>}
     {groups.map((group,index)=>{const Icon=group.icon;const marketRows=rows[index];return <section key={group.title} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1422] p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="h-4 w-4 text-emerald-400"/>{group.title}</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{marketRows?.map(row=><MarketCard key={row.key} row={row}/>)}</div></section>})}
