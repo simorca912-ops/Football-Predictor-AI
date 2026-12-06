@@ -4257,7 +4257,6 @@ export async function generateDailyTop4Report(
         try {
           const prediction = await runWithTimeout(
             analyzeMatchPrediction(m.competitionSlug, m.homeTeamId, m.awayTeamId, {
-              skipBacktestSave: true,
               skipAiAnalysis: true,
               knownUpcomingMatchId: m.eventId,
               knownUpcomingMatchDate: m.date,
