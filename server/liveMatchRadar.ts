@@ -12,6 +12,7 @@ export interface LiveMatchRadarSnapshot {
   recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
   analysisMode: 'pre_match' | 'live' | 'too_late' | 'finished' | 'unavailable';
+  lineupContext?: { homeOfficial: boolean; awayOfficial: boolean; homeFormation: string | null; awayFormation: string | null; homeStartersCount: number; awayStartersCount: number };
 }
 type EspnStat = { name?: string; displayValue?: string };
 type EspnSummary = {
