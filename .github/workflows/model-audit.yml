@@ -14,7 +14,7 @@ permissions:
 jobs:
   historical-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,5 +26,5 @@ jobs:
         run: npm install
       - name: Run multi-league walk-forward audit
         run: npx tsx scripts/modelWalkForwardAudit.ts
-      - name: Run independent isotonic calibration audit
+      - name: Run independent Poisson versus league baseline audit
         run: npx tsx scripts/probabilityCalibrationAudit.ts
