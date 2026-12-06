@@ -2424,18 +2424,6 @@ const HT_FT_COMBINED_SCHEMA = {
   ],
 };
 
-const VALID_HTFT_CODES: HtFtCode[] = [
-  '1/1',
-  '1/X',
-  '1/2',
-  'X/1',
-  'X/X',
-  'X/2',
-  '2/1',
-  '2/X',
-  '2/2',
-];
-
 function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'away') {
   const baseFacts = summarizeTeamRawFacts(team, venue);
   const last10 = team.last10Matches ?? team.last5Matches;
