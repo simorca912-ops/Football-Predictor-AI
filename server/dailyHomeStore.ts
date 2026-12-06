@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { DailyTop4Report } from '../src/shared/types.ts';
-import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateDailyMatchCollection } from './analysisDataMigrations.ts';
+import { ANALYSIS_DATA_MIGRATIONS, CURRENT_ANALYSIS_DATA_VERSION, migrateDailyMatchCollection, type AnalysisDataMigration } from './analysisDataMigrations.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,7 +70,7 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
     const migratedReport = migrateDailyMatchCollection(
       parsed.report as unknown as { selectedMatches: Array<Record<string, unknown>> },
       CURRENT_ANALYSIS_DATA_VERSION,
-      ANALYSIS_DATA_MIGRATIONS
+      ANALYSIS_DATA_MIGRATIONS as readonly AnalysisDataMigration<Record<string, unknown>>[]
     ) as unknown as DailyTop4Report;
     const needsSave = parsed.report.selectedMatches.some(
       (match) => (match as typeof match & { analysisDataVersion?: number }).analysisDataVersion !== CURRENT_ANALYSIS_DATA_VERSION
