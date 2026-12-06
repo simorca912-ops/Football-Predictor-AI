@@ -1012,8 +1012,8 @@ interface Stage1GeminiOutput {
   opponentStrengthComparisonAr: string;
   moreLikelyWinnerComparisonAr: string;
   expectedGoalsOutlookAr: string;
-  estimatedLambdaHome: number;
-  estimatedLambdaAway: number;
+  estimatedLambdaHome?: number;
+  estimatedLambdaAway?: number;
   dataConfidenceScore: number;
   dataConfidenceLabel: string;
   sufficientData: boolean;
@@ -1090,21 +1090,13 @@ const STAGE1_SCHEMA = {
       type: Type.STRING,
       description: 'ملخص موجز بالعربية حول عدد الأهداف المتوقع أن يسجلها كل فريق.',
     },
-    estimatedLambdaHome: {
-      type: Type.NUMBER,
-      description: 'تقدير الأهداف المتوقعة للمضيف (λ Home) كرقم بين 0.25 و 4.20.',
-    },
-    estimatedLambdaAway: {
-      type: Type.NUMBER,
-      description: 'تقدير الأهداف المتوقعة للضيف (λ Away) كرقم بين 0.25 و 4.20.',
-    },
     dataConfidenceScore: {
       type: Type.INTEGER,
       description: 'درجة جودة واكتمال البيانات من 0 إلى 100 (لا تعني احتمال الفوز).',
     },
     dataConfidenceLabel: {
       type: Type.STRING,
-      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
     },
     sufficientData: {
       type: Type.BOOLEAN,
@@ -1126,8 +1118,6 @@ const STAGE1_SCHEMA = {
     'opponentStrengthComparisonAr',
     'moreLikelyWinnerComparisonAr',
     'expectedGoalsOutlookAr',
-    'estimatedLambdaHome',
-    'estimatedLambdaAway',
     'dataConfidenceScore',
     'dataConfidenceLabel',
     'sufficientData',
@@ -1189,14 +1179,14 @@ const COMBINED_MATCH_SCHEMA = {
 function normalizeConfidenceLabel(
   raw: string,
   score: number
-): 'عالية' | 'متوسطة' | 'محدودة' {
+): 'عالية' | 'متوسطة' | 'ضعيفة' {
   const cleaned = raw.trim();
   if (cleaned === 'عالية' && score >= 72) return 'عالية';
   if (cleaned === 'متوسطة' && score >= 48) return 'متوسطة';
-  if (cleaned === 'محدودة') return 'محدودة';
+  if (cleaned === 'ضعيفة') return 'ضعيفة';
   if (score >= 72) return 'عالية';
   if (score >= 48) return 'متوسطة';
-  return 'محدودة';
+  return 'ضعيفة';
 }
 
 export interface AnalyzeMatchWithGeminiInput {
@@ -1211,6 +1201,8 @@ export interface AnalyzeMatchWithGeminiInput {
   eventId?: string | null;
   matchDate?: string | null;
   baselinePoisson?: PoissonPrediction;
+  dataQualityScore?: number;
+  dataQualityLabel?: string;
   baselineHtFtMatrix?: HtFtMatrixSummary;
 }
 
@@ -1260,31 +1252,23 @@ function finalizeAiMatchReport(
   provider: AiProvider = 'gemini',
   fallbackReason: string | null = null
 ): AiBettingAnalysisReport {
-  const lambdaHome = Number(
-    Math.max(
-      0.25,
-      Math.min(4.2, Number(stage1.estimatedLambdaHome) || input.leagueAvgHomeGoals)
-    ).toFixed(2)
-  );
-  const lambdaAway = Number(
-    Math.max(
-      0.25,
-      Math.min(4.2, Number(stage1.estimatedLambdaAway) || input.leagueAvgAwayGoals)
-    ).toFixed(2)
-  );
+  // AI is not a numerical prediction engine. The only lambdas accepted here
+  // are produced by the deterministic server-side Poisson pipeline.
+  const lambdaHome = input.baselinePoisson?.lambdaHome ?? input.leagueAvgHomeGoals;
+  const lambdaAway = input.baselinePoisson?.lambdaAway ?? input.leagueAvgAwayGoals;
   const dataConfidenceScore = Math.max(
     0,
-    Math.min(100, Math.round(Number(stage1.dataConfidenceScore) || 50))
+    Math.min(100, Math.round(input.dataQualityScore ?? (Number(stage1.dataConfidenceScore) || 50)))
   );
   const dataConfidenceLabel = normalizeConfidenceLabel(
-    stage1.dataConfidenceLabel || '',
+    input.dataQualityLabel || stage1.dataConfidenceLabel || '',
     dataConfidenceScore
   );
   const minCompletedMatches = Math.min(
     input.home.last5Matches.length,
     input.away.last5Matches.length
   );
-  const sufficientData = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
+  const sufficientData = minCompletedMatches >= 3 && dataConfidenceScore >= 45;
 
   // Independent mathematical Poisson matrix computed from lambdas (Poisson engine untouched)
   const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
@@ -1318,26 +1302,8 @@ function finalizeAiMatchReport(
   const bestWinnerProb =
     bestWinnerKey === 'home_win' ? markets.homeWinProb : markets.awayWinProb;
 
-  const validMarkets: Array<Stage2GeminiOutput['selectedMarket']> = [
-    'home_win',
-    'away_win',
-    'over_25',
-    'btts_yes',
-    'none',
-  ];
-  let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = validMarkets.includes(
-    stage2.selectedMarket
-  )
-    ? stage2.selectedMarket
-    : 'none';
-
-  if (!sufficientData || dataConfidenceScore < 45) {
-    normalizedSelected = 'none';
-  } else if (normalizedSelected === 'home_win' && markets.awayWinProb > markets.homeWinProb) {
-    normalizedSelected = 'none';
-  } else if (normalizedSelected === 'away_win' && markets.homeWinProb > markets.awayWinProb) {
-    normalizedSelected = 'none';
-  }
+  // Market selection is deterministic and belongs to the Poisson/Best Bet code, never the AI.
+  let normalizedSelected: Stage2GeminiOutput['selectedMarket'] = 'none';
 
   const probMap: Partial<Record<BettingSlipMarketKey, number>> = {
     home_win: markets.homeWinProb,
@@ -1821,7 +1787,7 @@ const STAGE1_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي
   "estimatedLambdaHome": number (0.25..4.20),
   "estimatedLambdaAway": number (0.25..4.20),
   "dataConfidenceScore": integer (0..100),
-  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
   "sufficientData": boolean
 }`;
 
@@ -1848,7 +1814,7 @@ const BATCH_SLIP_SCHEMA_CONTRACT_AR = `أعد كائن JSON بالصيغة ال�
       "estimatedLambdaHome": number (0.25..4.20),
       "estimatedLambdaAway": number (0.25..4.20),
       "dataConfidenceScore": integer (0..100),
-      "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+      "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
       "sufficientData": boolean,
       "selectedMarket": "home_win" | "away_win" | "over_25" | "btts_yes" | "none",
       "shortExplanationAr": string,
@@ -1872,7 +1838,7 @@ const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي�
   "absenceAndCongestionNoteAr": string,
   "dataGapsAr": string,
   "dataConfidenceScore": integer (0..100),
-  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
   "sufficientData": boolean,
   "strongestCode": "1/1" | "1/X" | "1/2" | "X/1" | "X/X" | "X/2" | "2/1" | "2/X" | "2/2" | "none",
   "shortSummaryAr": string,
@@ -1903,13 +1869,12 @@ export async function analyzeMatchWithGeminiAI(
   const job = (async (): Promise<AiBettingAnalysisReport> => {
     const combinedSystemInstruction = `أنت محلل كرة قدم إحصائي وصانع قرار واحد. أنجز التقييم الكروي واختيار السوق في استجابة واحدة فقط.
 القواعد:
-1. اعتمد حصراً على البيانات الحقيقية المرسلة: آخر النتائج، أهداف الموسم المسجلة والمستقبلة، أداء الأرض والخارج، قوة الخصوم، الترتيب، الغيابات المؤكدة، الراحة والمواجهات المباشرة.
-2. لا تخترع بيانات. اذكر النواقص بوضوح، ولا تعتبر المعلومة الغائبة صفراً.
-3. قيّم هجوم ودفاع الفريقين، الفورمة مع وزن قوة الخصوم، أداء المضيف في أرضه والضيف خارج أرضه، الغيابات المؤكدة والنتائج المضللة.
-4. قدّر estimatedLambdaHome وestimatedLambdaAway من الوقائع ومتوسط الدوري فقط، بين 0.25 و4.20.
-5. بعد تقدير الأهداف، قارن داخلياً أسواق home_win وaway_win وover_25 وbtts_yes. اختر فوز المضيف أو الضيف فقط إذا كان احتمال فوزه أعلى من الآخر. لا تفرض اختياراً.
-6. اختر none إذا كانت البيانات غير كافية، أو الثقة أقل من 45، أو لا يوجد سوق مدعوم بشكل معقول. جودة البيانات ليست احتمال الفوز.
-7. لا تستخدم الكوط. أعد جميع حقول JSON المطلوبة في استجابة واحدة، بالعربية الواضحة.`;
+1. دورك يقتصر على استخراج وتلخيص الوقائع المرسلة: النتائج، أهداف الموسم، أداء الأرض والخارج، قوة الخصوم، الترتيب، الغيابات والتشكيلة والمصادر.
+2. لا تخترع أرقاماً أو إصابات أو مصادر. إذا كانت المعلومة غير موجودة فقل إنها غير متاحة.
+3. لا تحسب lambda أو xG المتوقع، ولا تحسب أي احتمال، ولا تختار سوقاً أو فائزاً. هذه مسؤولية كود Poisson فقط.
+4. لا تعتبر غياب الخبر دليلاً على أن جميع اللاعبين متاحون.
+5. اذكر بوضوح أي نقص أو تعارض في بيانات التشكيلة والغيابات.
+6. لا تستخدم الكوط. أعد التقييم الوصفي والحقائق فقط بالعربية، واجعل selectedMarket = none.`;
 
     let combinedRes: {
       data: CombinedMatchAiOutput;
@@ -2021,7 +1986,7 @@ const BATCH_SLIP_SCHEMA = {
           },
           dataConfidenceLabel: {
             type: Type.STRING,
-            description: 'أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+            description: 'أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
           },
           sufficientData: {
             type: Type.BOOLEAN,
@@ -2417,7 +2382,7 @@ const HT_FT_COMBINED_SCHEMA = {
     },
     dataConfidenceLabel: {
       type: Type.STRING,
-      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
     },
     sufficientData: {
       type: Type.BOOLEAN,
@@ -2458,18 +2423,6 @@ const HT_FT_COMBINED_SCHEMA = {
     'noPickReasonAr',
   ],
 };
-
-const VALID_HTFT_CODES: HtFtCode[] = [
-  '1/1',
-  '1/X',
-  '1/2',
-  'X/1',
-  'X/X',
-  'X/2',
-  '2/1',
-  '2/X',
-  '2/2',
-];
 
 function summarizeTeamHalfFacts(team: TeamDetailedAnalysis, venue: 'home' | 'away') {
   const baseFacts = summarizeTeamRawFacts(team, venue);
@@ -2590,14 +2543,10 @@ export async function analyzeHtFtWithGeminiAI(
 1. ستتلقى بيانات المباراة الحقيقية للفريقين (قوة الهجوم والدفاع، آخر 5-10 مباريات، تفصيل أهداف الشوط الأول والثاني، قوة الخصوم، الأرض/الخارج، الغيابات المؤكدة، وضغط المباريات) بالإضافة إلى النسب الرياضية المحسوبة عبر محرك بواسون الثنائي (poissonReferenceHtFtMatrix).
 2. المرجع الرقمي الثابت: النسب والأهداف المتوقعة المحسوبة عبر محرك بواسون هي المرجع الرقمي النهائي. ممنوع تغيير أي احتمال أو تعديل نسب التركيبات الـ9، وممنوع اختراع أي إحصاءات أو نتائج غير موجودة في JSON.
 3. إذا كانت قيمة ما null أو مفقودة (مثل xG أو تفاصيل شوط)، صرّح بوضوح أنها غير متوفرة في dataGapsAr.
-4. دورك حصراً هو تحليل قوة الفريقين، تفسير الأداء في الشوط الأول والشوط الثاني، قراءة دلالات التركيبات التسع المحسوبة عبر بواسون، وتقييم الاختيار الأفضل.
-5. قيّم جودة البيانات عبر dataConfidenceScore (0..100) وdataConfidenceLabel ('عالية' أو 'متوسطة' أو 'محدودة') وsufficientData.
-   اجعل sufficientData = false إذا كانت بيانات الأشواط أقل من 3 مباريات لأحد الفريقين أو أقل من 4 مباريات مكتملة.
-6. لاختيار strongestCode:
-   - الرموز الصالحة: 1/1, 1/X, 1/2, X/1, X/X, X/2, 2/1, 2/X, 2/2, أو none (حيث 1=المضيف، X=تعادل، 2=الضيف).
-   - إذا كانت sufficientData = false أو dataConfidenceScore < 48 أو كان أعلى احتمال في مصفوفة بواسون أقل من 18%: أعد strongestCode = "none" دون أي ترشيح مضلل.
-   - إذا كانت البيانات كافية: اختر التركيبة الأقوى والمدعومة حسابياً دون مناقضة مصفوفة بواسون.
-7. أجب بالعربية الواضحة ووفق JSON المطلوب فقط دون ذكر أي كوط مراهنات.`;
+4. دورك يقتصر على تلخيص الوقائع المتاحة وتوضيح نقص بيانات الأشواط والغيابات والتشكيلة، دون استنتاج فائز أو اختيار تركيبة.
+5. لا تحسب درجة الثقة ولا sufficiency؛ الكود يحسب جودة البيانات من عدد المباريات المكتملة وتفاصيل الأشواط.
+6. أعد strongestCode = "none" دائماً. الاختيار النهائي وترتيب التركيبات التسع مسؤولية مصفوفة Poisson البرمجية فقط.
+7. لا تخترع أرقاماً أو احتمالات أو مصادر. أجب بالعربية الواضحة ووفق JSON المطلوب فقط دون ذكر أي كوط مراهنات.`;
 
       const orchestrated = await callPrimaryGeminiOrFallbackGroq<HtFtCombinedGeminiOutput>({
         callKind: 'htft',
@@ -2614,25 +2563,13 @@ export async function analyzeHtFtWithGeminiAI(
       });
 
       const aiOut = orchestrated.data;
-      const rawConfidenceScore = Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round(Number.isFinite(Number(aiOut.dataConfidenceScore)) ? Number(aiOut.dataConfidenceScore) : 50)
-        )
-      );
-      const cappedConfidenceScore =
-        minHalfDataMatches < 3
-          ? Math.min(rawConfidenceScore, 42)
-          : minHalfDataMatches < 5
-            ? Math.min(rawConfidenceScore, 68)
-            : rawConfidenceScore;
-      const dataConfidenceLabel = normalizeConfidenceLabel(
-        aiOut.dataConfidenceLabel || '',
-        cappedConfidenceScore
-      );
-      const sufficientData =
-        Boolean(aiOut.sufficientData) && minCompletedMatches >= 4 && minHalfDataMatches >= 3;
+      // HT/FT confidence is calculated from measured half-time sample coverage, not AI opinion.
+      const cappedConfidenceScore = Math.max(0, Math.min(100, Math.round(
+        70 * Math.min(1, minHalfDataMatches / 8) +
+        30 * Math.min(1, minCompletedMatches / 10)
+      )));
+      const dataConfidenceLabel = normalizeConfidenceLabel('', cappedConfidenceScore);
+      const sufficientData = minCompletedMatches >= 4 && minHalfDataMatches >= 3;
 
       const sortedCombos = [...fixedHtFtMatrix.combinations].sort(
         (a, b) => b.probabilityPct - a.probabilityPct
@@ -2640,25 +2577,12 @@ export async function analyzeHtFtWithGeminiAI(
       const top1Combo = sortedCombos[0];
       const top2Combo = sortedCombos[1];
 
-      const cleanedRawCode = String(aiOut.strongestCode ?? '')
-        .replace(/\s+/g, '')
-        .toUpperCase();
-      let chosenCode: HtFtCode | 'none' = VALID_HTFT_CODES.includes(cleanedRawCode as HtFtCode)
-        ? (cleanedRawCode as HtFtCode)
-        : 'none';
-
-      if (!sufficientData || cappedConfidenceScore < 48 || top1Combo.probabilityPct < 18) {
-        chosenCode = 'none';
-      } else if (chosenCode !== 'none') {
-        const chosenEntry = fixedHtFtMatrix.combinations.find((c) => c.code === chosenCode);
-        if (
-          !chosenEntry ||
-          chosenEntry.probabilityPct < 18 ||
-          top1Combo.probabilityPct - chosenEntry.probabilityPct > 2.0
-        ) {
-          chosenCode = top1Combo.code;
-        }
-      }
+      // AI never selects an HT/FT code. The strongest eligible combination comes from
+      // the deterministic nine-cell Poisson matrix only.
+      const chosenCode: HtFtCode | 'none' =
+        sufficientData && cappedConfidenceScore >= 48 && top1Combo.probabilityPct >= 18
+          ? top1Combo.code
+          : 'none';
 
       const finalCombo =
         chosenCode !== 'none'

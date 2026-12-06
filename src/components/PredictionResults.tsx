@@ -764,6 +764,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     home,
     away,
     poisson,
+    enhancedMarketModel,
     recalculation,
     uncertainKeyPlayerScenarios,
     bestBet,
@@ -788,11 +789,19 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
 
   const markets = [
     { label: 'أكثر من 1.5 هدف (Over 1.5)', value: poisson.over15Prob, color: 'bg-emerald-400' },
+    { label: 'أقل من 1.5 هدف (Under 1.5)', value: poisson.unifiedMarkets?.under15Prob ?? Number((100 - poisson.over15Prob).toFixed(1)), color: 'bg-sky-400' },
     { label: 'أكثر من 2.5 هدف (Over 2.5)', value: poisson.over25Prob, color: 'bg-emerald-400' },
+    { label: 'أقل من 2.5 هدف (Under 2.5)', value: poisson.unifiedMarkets?.under25Prob ?? Number((100 - poisson.over25Prob).toFixed(1)), color: 'bg-sky-400' },
+    { label: 'أكثر من 3.5 هدف (Over 3.5)', value: poisson.unifiedMarkets?.over35Prob ?? Number((100 - poisson.under35Prob).toFixed(1)), color: 'bg-emerald-400' },
     { label: 'أقل من 3.5 هدف (Under 3.5)', value: poisson.under35Prob, color: 'bg-sky-400' },
-    { label: 'كلا الفريقين يسجل: نعم (BTTS Yes)', value: poisson.bttsYesProb, color: 'bg-emerald-400' },
-    { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400' },
+    { label: 'كلا الفريقين يسجل: نعم (BTTS Yes)', value: poisson.bttsYesProb, color: 'bg-emerald-400', confidenceNote: 'ثقة ضعيفة حالياً: لم يثبت الاختبار التاريخي وجود أفضلية واضحة لهذا السوق.' },
+    { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400', confidenceNote: 'ثقة ضعيفة حالياً: لم يثبت الاختبار التاريخي وجود أفضلية واضحة لهذا السوق.' },
   ];
+
+  const displayedCorrectScores =
+    enhancedMarketModel?.available && enhancedMarketModel.topCorrectScores?.length
+      ? enhancedMarketModel.topCorrectScores
+      : poisson.topCorrectScores;
 
   const restAdvantageText = (() => {
     const hDays = home.congestion.daysSinceLastMatch;
@@ -1085,6 +1094,11 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
               <div style={{ width: `${poisson.drawProb}%` }} className="bg-amber-400 h-full transition-all" />
               <div style={{ width: `${poisson.awayWinProb}%` }} className="bg-sky-400 h-full transition-all" />
             </div>
+            {poisson.unifiedMarkets?.winCeilingApplied && (
+              <p className="text-[11px] text-sky-200 leading-relaxed">
+                تم تطبيق سقف معايرة الفوز 75% على توزيع النتائج بالكامل، للحفاظ على اتساق 1X2 والنتائج الدقيقة وأسواق الأهداف. لا يُرفع السقف إلا بتجاوز استثنائي مصادق عليه بشكل مستقل.
+              </p>
+            )}
           </div>
 
           {/* Over / Under & BTTS */}
@@ -1102,6 +1116,9 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
                   <div className="h-2 bg-[#090D16] rounded-full overflow-hidden">
                     <div style={{ width: `${m.value}%` }} className={`h-full rounded-full ${m.color}`} />
                   </div>
+                  {'confidenceNote' in m && m.confidenceNote && (
+                    <p className="text-[10px] text-amber-300">{m.confidenceNote}</p>
+                  )}
                 </div>
               ))}
             </div>
@@ -1120,7 +1137,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
           </div>
 
           <div className="divide-y divide-slate-800/80 flex-1 flex flex-col justify-center">
-            {poisson.topCorrectScores.map((cs, index) => (
+            {displayedCorrectScores.map((cs, index) => (
               <div
                 key={`${cs.homeGoals}-${cs.awayGoals}`}
                 className="py-3.5 flex items-center justify-between gap-4"
@@ -1201,6 +1218,41 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
         )}
       </section>
 
+      {/* Empirically calibrated Dixon-Coles low-score correction */}
+      {enhancedMarketModel && (
+        <section className="bg-[#111827] border border-sky-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-100">تصحيح Dixon-Coles للنتائج المنخفضة</h3>
+            <span className="text-[11px] text-sky-300 font-num">
+              {enhancedMarketModel.available ? `ρ = ${enhancedMarketModel.rho}` : 'غير متاح'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">{enhancedMarketModel.note}</p>
+          {enhancedMarketModel.available && enhancedMarketModel.markets && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: 'فوز المضيف', value: enhancedMarketModel.markets.home },
+                { label: 'تعادل', value: enhancedMarketModel.markets.draw },
+                { label: 'فوز الضيف', value: enhancedMarketModel.markets.away },
+                { label: 'Over 2.5', value: enhancedMarketModel.markets.o25 },
+                { label: 'Under 2.5', value: enhancedMarketModel.markets.u25 },
+                { label: 'Over 3.5', value: enhancedMarketModel.markets.o35 },
+                { label: 'Under 3.5', value: enhancedMarketModel.markets.u35 },
+                { label: 'BTTS', value: enhancedMarketModel.markets.btts },
+              ].map((item) => (
+                <div key={item.label} className="bg-[#090D16] border border-slate-800 rounded-lg p-2.5">
+                  <p className="text-[11px] text-slate-400">{item.label}</p>
+                  <p className="text-sm font-bold text-sky-200 font-num mt-1">{item.value}%</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[10px] text-slate-500">
+            العينة: {enhancedMarketModel.sampleSize} مباراة مكتملة، منها {enhancedMarketModel.lowScoreSampleSize} بنتائج منخفضة. هذا تصحيح إضافي ولا يستبدل Poisson الأساسي عند غياب عينة كافية.
+          </p>
+        </section>
+      )}
+
       {/* Best Bet Section */}
       <BestBetSection bestBet={bestBet} hasAiAnalysis={Boolean(aiAnalysis)} />
 
@@ -1217,7 +1269,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
             <div>
               <h3 className="text-lg font-bold text-slate-50 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>تحليل الذكاء الاصطناعي ومقارنة الأسواق الثلاثة</span>
+                <span>مراجعة الذكاء الاصطناعي للبيانات والغيابات</span>
               </h3>
               <p className="text-xs text-slate-400 mt-0.5 font-num">
                 النموذج: <span dir="ltr">{aiAnalysis.modelName}</span> · تحديث{' '}
@@ -1240,76 +1292,15 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
                 </span>
               </div>
               <div className="bg-[#090D16] border border-slate-800 rounded-xl px-3 py-2 text-right">
-                <span className="text-slate-400 block text-[11px]">تقدير λ بالذكاء الاصطناعي</span>
-                <span className="font-num font-bold text-slate-100" dir="ltr">
-                  {aiAnalysis.stage1RawAnalysis.estimatedLambdaHome.toFixed(2)} -{' '}
-                  {aiAnalysis.stage1RawAnalysis.estimatedLambdaAway.toFixed(2)}
-                </span>
+                <span className="text-slate-400 block text-[11px]">دور الذكاء الاصطناعي</span>
+                <span className="text-xs font-bold text-slate-100">الوقائع والغيابات والتشكيلة فقط</span>
               </div>
             </div>
           </div>
 
-          {/* AI Poisson vs Baseline Statistical Poisson */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="bg-[#090D16]/80 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
-              <span className="text-slate-400 font-medium">بواسون الإحصائي المرجعي (قبل AI)</span>
-              <span className="font-num text-slate-200" dir="ltr">
-                λ {recalculation.baselinePoisson.lambdaHome.toFixed(2)} -{' '}
-                {recalculation.baselinePoisson.lambdaAway.toFixed(2)} ·{' '}
-                {recalculation.baselinePoisson.homeWinProb}% / {recalculation.baselinePoisson.drawProb}% /{' '}
-                {recalculation.baselinePoisson.awayWinProb}%
-              </span>
-            </div>
-            <div className="bg-[#090D16]/80 border border-emerald-500/35 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs">
-              <span className="text-emerald-400 font-semibold">بواسون المعتمد (تقدير AI)</span>
-              <span className="font-num text-emerald-300 font-bold" dir="ltr">
-                λ {aiAnalysis.aiPoisson.lambdaHome.toFixed(2)} -{' '}
-                {aiAnalysis.aiPoisson.lambdaAway.toFixed(2)} ·{' '}
-                {aiAnalysis.aiPoisson.homeWinProb}% / {aiAnalysis.aiPoisson.drawProb}% /{' '}
-                {aiAnalysis.aiPoisson.awayWinProb}%
-              </span>
-            </div>
-          </div>
-
-          {/* Stage 2 Final Decision Summary */}
-          <div
-            className={`rounded-xl p-4 border space-y-2.5 ${
-              aiAnalysis.stage2Decision.hasRecommendation
-                ? 'bg-emerald-950/20 border-emerald-500/35'
-                : 'bg-amber-950/20 border-amber-500/35'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Scale
-                  className={`w-4 h-4 shrink-0 ${
-                    aiAnalysis.stage2Decision.hasRecommendation ? 'text-emerald-400' : 'text-amber-300'
-                  }`}
-                  aria-hidden="true"
-                />
-                <h4 className="text-sm font-bold text-slate-50">
-                  {aiAnalysis.stage2Decision.hasRecommendation &&
-                  aiAnalysis.stage2Decision.selectedMarketLabelAr
-                    ? `القرار النهائي (المرحلة 2): ${aiAnalysis.stage2Decision.selectedMarketLabelAr}`
-                    : 'القرار النهائي (المرحلة 2): لا توجد توصية رهان مبررة'}
-                </h4>
-              </div>
-              {aiAnalysis.stage2Decision.hasRecommendation &&
-                aiAnalysis.stage2Decision.aiEstimatedProbPct !== null && (
-                  <span className="font-num text-sm font-bold text-emerald-300">
-                    احتمال التوقع: {aiAnalysis.stage2Decision.aiEstimatedProbPct}%
-                  </span>
-                )}
-            </div>
-
-            {aiAnalysis.stage2Decision.noBetReasonAr && (
-              <p className="text-xs text-amber-200 leading-relaxed">
-                {aiAnalysis.stage2Decision.noBetReasonAr}
-              </p>
-            )}
-            <p className="text-xs text-slate-200 leading-relaxed">
-              {aiAnalysis.stage2Decision.detailedReasoningAr ||
-                aiAnalysis.stage2Decision.shortExplanationAr}
+          <div className="rounded-xl border border-sky-500/25 bg-sky-950/15 p-3.5">
+            <p className="text-xs text-sky-200 leading-relaxed">
+              الذكاء الاصطناعي لا يحسب λ ولا احتمالات الأسواق ولا يختار الرهان. جميع الأرقام والاحتمالات والنتائج الدقيقة مصدرها محرك Poisson البرمجي، أما AI فيلخص المعلومات المتاحة ويشير إلى النواقص والغيابات والتشكيلة.
             </p>
           </div>
 

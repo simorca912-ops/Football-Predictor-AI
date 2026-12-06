@@ -35,13 +35,8 @@ export function poissonOver25ProbabilityPct(lambdaHome: number, lambdaAway: numb
   ) {
     throw new Error('Expected goals must be finite non-negative values.');
   }
-  const totalLambda = lambdaHome + lambdaAway;
-  const probability = 1 - (
-    poissonPmf(0, totalLambda) +
-    poissonPmf(1, totalLambda) +
-    poissonPmf(2, totalLambda)
-  );
-  return Number((Math.max(0, Math.min(1, probability)) * 100).toFixed(1));
+  // Use the same calibrated scoreline distribution as the match report and shortlist.
+  return buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14).markets.over25Prob;
 }
 
 export function statusToArabicLabel(status: PlayerAvailabilityStatus): string {
@@ -117,8 +112,9 @@ export function computePlayerHypotheticalMultipliers(p: {
     }
   }
 
-  attDelta = Math.min(0.12, attDelta);
-  defDelta = Math.min(0.12, defDelta);
+  // A single confirmed absence can never move an attacking/defensive input by more than 10%.
+  attDelta = Math.min(0.10, attDelta);
+  defDelta = Math.min(0.10, defDelta);
 
   return {
     attDelta,
@@ -197,7 +193,6 @@ export function computeAbsenceImpact(params: {
   const ATTACK_UNREPLACED_RATIO = 0.5;
   const DEFENSE_UNREPLACED_RATIO = 0.35;
 
-  const mathematicallyPenalizedNames: string[] = [];
 
   for (const p of verifiedPlayers) {
     if (p.hasConflict) conflictCount++;
@@ -258,7 +253,6 @@ export function computeAbsenceImpact(params: {
 
       attackFactorProduct *= 1 - singleImpact.attDelta;
       defenseFactorProduct *= 1 + singleImpact.defDelta;
-      mathematicallyPenalizedNames.push(p.playerName.toLowerCase());
       notes.push(`${p.playerName} (${p.finalStatusLabel}): ${singleImpact.formulaNote}`);
     } else {
       p.impactFormulaNote =
@@ -266,31 +260,22 @@ export function computeAbsenceImpact(params: {
     }
   }
 
-  // Official upcoming lineup vs previous match starters (only when official upcoming XI is confirmed!)
-  // Exclude any player already mathematically penalized above so no player's absence is deducted twice.
+  // A player omitted from the starting XI is not necessarily unavailable (they may be on the bench).
+  // Keep lineup changes visible, but only corroborated current injuries/suspensions may alter lambda.
   if (
     officialLineup.officialConfirmed &&
     officialLineup.missingPreviousStarters.length > 0 &&
     officialLineup.starters.length >= 11
   ) {
-    const normalizeP = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const penalizedNorms = mathematicallyPenalizedNames.map(normalizeP);
-    const unpenalizedMissing = officialLineup.missingPreviousStarters.filter((name) => {
-      const n = normalizeP(name);
-      return !penalizedNorms.some((pn) => pn === n || (pn.length >= 4 && n.includes(pn)) || (n.length >= 4 && pn.includes(n)));
-    });
-    if (unpenalizedMissing.length > 0) {
-      const ratioMissing = Math.min(3, unpenalizedMissing.length) / 11;
-      const lineupAttShift = ratioMissing * 0.18;
-      attackFactorProduct *= 1 - lineupAttShift;
-      notes.push(
-        `التشكيلة الرسمية المؤكدة: غياب ${unpenalizedMissing.length}/11 من أساسيي آخر مباراة (${unpenalizedMissing.slice(0, 3).join('، ')}) ← تعديل تماسك هجومي (-${(lineupAttShift * 100).toFixed(1)}% محسوب من نسبة التغيير ${unpenalizedMissing.length}/11 × 0.18)`
-      );
-    }
+    notes.push(
+      `التشكيلة الرسمية: ${officialLineup.missingPreviousStarters.length} لاعباً من أساسيي المباراة السابقة غير موجودين في التشكيلة الأساسية؛ لم يُخصم أثرهم من λ لأن عدم البدء لا يثبت الغياب عن قائمة المباراة.`
+    );
   }
 
-  const attackMultiplier = Number(Math.max(0.82, Math.min(1.0, attackFactorProduct)).toFixed(3));
-  const defenseMultiplier = Number(Math.max(1.0, Math.min(1.2, defenseFactorProduct)).toFixed(3));
+  // Aggregate player and official-lineup adjustments are capped at ±10% per team.
+  // This prevents multiple absences from compounding into an implausibly large lambda shift.
+  const attackMultiplier = Number(Math.max(0.90, Math.min(1.0, attackFactorProduct)).toFixed(3));
+  const defenseMultiplier = Number(Math.max(1.0, Math.min(1.10, defenseFactorProduct)).toFixed(3));
 
   const hasMathChange = attackMultiplier !== 1.0 || defenseMultiplier !== 1.0;
 
@@ -387,6 +372,7 @@ export interface ShrunkPoissonInput {
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
   priorMatches?: number;
+  allowExceptionalWinProbability?: boolean;
 }
 
 /**
@@ -421,13 +407,16 @@ export function calculateShrunkPoissonPrediction(input: ShrunkPoissonInput): {
     leagueAvgHomeGoals: input.leagueAvgHomeGoals,
     leagueAvgAwayGoals: input.leagueAvgAwayGoals,
     usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+    allowExceptionalWinProbability: input.allowExceptionalWinProbability,
   });
   return { homeStrengths, awayStrengths, poisson };
 }
 
 export interface StrengthInput {
   last5Matches: MatchRecord[];
+  last10Matches?: MatchRecord[];
   venueMatchesLast5: MatchRecord[];
+  venueMatchesLast10?: MatchRecord[];
   seasonVenueSplit: SplitStats | null;
   seasonOverallSplit?: SplitStats | null;
   leagueAvgScoredForVenue: number;
@@ -446,7 +435,9 @@ export function computeTeamStrengths(input: StrengthInput): {
 } {
   const {
     last5Matches,
+    last10Matches,
     venueMatchesLast5,
+    venueMatchesLast10,
     seasonVenueSplit,
     seasonOverallSplit,
     leagueAvgScoredForVenue,
@@ -468,11 +459,14 @@ export function computeTeamStrengths(input: StrengthInput): {
   let formWeightSum = 0;
 
   // last5Matches is assembled oldest-to-newest from the schedule, so newer results receive larger weights.
-  const recencyBase = [0.75, 0.85, 0.95, 1.1, 1.25];
-  const n = last5Matches.length;
+  const recentMatches = (last10Matches?.length ? last10Matches : last5Matches).slice(-10);
+  const n = recentMatches.length;
 
-  last5Matches.forEach((m, idx) => {
-    const recencyW = n <= 5 ? recencyBase[Math.max(0, 5 - n + idx)] : 1;
+  // Exponential decay over up to ten matches: newest=1, each older match=0.82^age.
+  // The chronological order is oldest-to-newest in the ESPN schedule collector.
+  recentMatches.forEach((m, idx) => {
+    const age = n - 1 - idx;
+    const recencyW = Math.pow(0.82, age);
     let oppFactorAttack = 1.0;
     let oppFactorDefense = 1.0;
     if (m.opponentPPG !== null && Number.isFinite(m.opponentPPG)) {
@@ -505,14 +499,19 @@ export function computeTeamStrengths(input: StrengthInput): {
   let venueAvgGF = recentAvgGF;
   let venueAvgGA = recentAvgGA;
 
-  const recentVenuePlayed = venueMatchesLast5.length;
+  const recentVenueMatches = (venueMatchesLast10?.length ? venueMatchesLast10 : venueMatchesLast5).slice(-10);
+  const recentVenuePlayed = recentVenueMatches.length;
+  const venueWeightSum = recentVenueMatches.reduce((sum, _match, idx) =>
+    sum + Math.pow(0.82, recentVenuePlayed - 1 - idx), 0);
   const recentVenueGF =
     recentVenuePlayed > 0
-      ? venueMatchesLast5.reduce((s, m) => s + m.goalsFor, 0) / recentVenuePlayed
+      ? recentVenueMatches.reduce((sum, match, idx) =>
+          sum + match.goalsFor * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
   const recentVenueGA =
     recentVenuePlayed > 0
-      ? venueMatchesLast5.reduce((s, m) => s + m.goalsAgainst, 0) / recentVenuePlayed
+      ? recentVenueMatches.reduce((sum, match, idx) =>
+          sum + match.goalsAgainst * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
 
   if (
@@ -600,7 +599,7 @@ export function computeTeamStrengths(input: StrengthInput): {
 
   // Use the full available season sample, falling back to the actual recent sample when season data is absent.
   // The prior of 12 matches was selected on the training segment and improved the untouched chronological holdout.
-  const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, seasonVenueSplit?.played ?? 0, last5Matches.length);
+  const strengthSampleMatches = Math.max(seasonOverallSplit?.played ?? 0, seasonVenueSplit?.played ?? 0, recentMatches.length);
   const attackStrength = shrinkTeamStrength(rawAttackStrength, strengthSampleMatches);
   const defenseStrength = shrinkTeamStrength(rawDefenseStrength, strengthSampleMatches);
 
@@ -623,10 +622,20 @@ export function computeTeamStrengths(input: StrengthInput): {
   };
 }
 
+export const MAX_UNVALIDATED_WIN_PROBABILITY_PCT = 75;
+
+/**
+ * Builds one coherent scoreline distribution for every market.
+ * When a raw 1X2 win probability exceeds the conservative ceiling, all scoreline
+ * cells are reweighted by outcome class so exact scores, totals, BTTS and 1X2
+ * remain internally consistent. A bypass is reserved for a separately validated
+ * exceptional-case calibration profile; it is never inferred by the AI.
+ */
 export function buildUnifiedPoissonMatrix(
   lambdaHome: number,
   lambdaAway: number,
-  maxGoals = 14
+  maxGoals = 14,
+  options: { allowExceptionalWinProbability?: boolean } = {}
 ): {
   markets: FullTimeMatrixProbs;
   topCorrectScores: CorrectScorePrediction[];
@@ -648,34 +657,67 @@ export function buildUnifiedPoissonMatrix(
   let expectedGoalsSum = 0;
 
   const scoreProbs: CorrectScorePrediction[] = [];
+  let rawHomeWin = 0;
+  let rawAwayWin = 0;
+  let rawMass = 0;
 
   for (let h = 0; h <= maxGoals; h++) {
     const ph = poissonPmf(h, lambdaHome);
     for (let a = 0; a <= maxGoals; a++) {
-      const pa = poissonPmf(a, lambdaAway);
-      const p = ph * pa;
-      totalMass += p;
-      expectedGoalsSum += (h + a) * p;
-
-      if (h > a) homeWin += p;
-      else if (h === a) draw += p;
-      else awayWin += p;
-
-      const totalGoals = h + a;
-      if (totalGoals >= 2) over15 += p;
-      if (totalGoals >= 3) over25 += p;
-      if (totalGoals >= 4) over35 += p;
-
-      if (h === 0) homeZeroGoals += p;
-      if (a === 0) awayZeroGoals += p;
-      if (h >= 1) homeScore1Plus += p;
-      if (a >= 1) awayScore1Plus += p;
-      if (h >= 1 && a >= 1) bttsYes += p;
-      if (h >= 2) homeOver15 += p;
-      if (a >= 2) awayOver15 += p;
-
+      const p = ph * poissonPmf(a, lambdaAway);
+      rawMass += p;
+      if (h > a) rawHomeWin += p;
+      else if (h < a) rawAwayWin += p;
       scoreProbs.push({ homeGoals: h, awayGoals: a, probability: p });
     }
+  }
+
+  let winCeilingApplied = false;
+  if (!options.allowExceptionalWinProbability) {
+    const rawHomePct = rawMass > 0 ? (rawHomeWin / rawMass) * 100 : 0;
+    const rawAwayPct = rawMass > 0 ? (rawAwayWin / rawMass) * 100 : 0;
+    const dominantSide = rawHomePct > rawAwayPct ? 'home' : 'away';
+    const dominantPct = Math.max(rawHomePct, rawAwayPct);
+    if (dominantPct > MAX_UNVALIDATED_WIN_PROBABILITY_PCT) {
+      const dominantMass = dominantSide === 'home' ? rawHomeWin : rawAwayWin;
+      const otherMass = Math.max(0, rawMass - dominantMass);
+      if (dominantMass > 0 && otherMass > 0) {
+        const dominantScale = (MAX_UNVALIDATED_WIN_PROBABILITY_PCT / 100) * rawMass / dominantMass;
+        const otherScale = ((100 - MAX_UNVALIDATED_WIN_PROBABILITY_PCT) / 100) * rawMass / otherMass;
+        for (const score of scoreProbs) {
+          const isDominantWin = dominantSide === 'home'
+            ? score.homeGoals > score.awayGoals
+            : score.awayGoals > score.homeGoals;
+          score.probability *= isDominantWin ? dominantScale : otherScale;
+        }
+        winCeilingApplied = true;
+      }
+    }
+  }
+
+  for (const score of scoreProbs) {
+    const h = score.homeGoals;
+    const a = score.awayGoals;
+    const p = score.probability;
+    totalMass += p;
+    expectedGoalsSum += (h + a) * p;
+
+    if (h > a) homeWin += p;
+    else if (h === a) draw += p;
+    else awayWin += p;
+
+    const totalGoals = h + a;
+    if (totalGoals >= 2) over15 += p;
+    if (totalGoals >= 3) over25 += p;
+    if (totalGoals >= 4) over35 += p;
+
+    if (h === 0) homeZeroGoals += p;
+    if (a === 0) awayZeroGoals += p;
+    if (h >= 1) homeScore1Plus += p;
+    if (a >= 1) awayScore1Plus += p;
+    if (h >= 1 && a >= 1) bttsYes += p;
+    if (h >= 2) homeOver15 += p;
+    if (a >= 2) awayOver15 += p;
   }
 
   const norm = totalMass > 0 ? totalMass : 1;
@@ -687,13 +729,10 @@ export function buildUnifiedPoissonMatrix(
 
   const over15Prob = toPct(over15);
   const under15Prob = Number(Math.max(0, 100 - over15Prob).toFixed(1));
-
   const over25Prob = toPct(over25);
   const under25Prob = Number(Math.max(0, 100 - over25Prob).toFixed(1));
-
   const over35Prob = toPct(over35);
   const under35Prob = Number(Math.max(0, 100 - over35Prob).toFixed(1));
-
   const bttsYesProb = toPct(bttsYes);
   const bttsNoProb = Number(Math.max(0, 100 - bttsYesProb).toFixed(1));
 
@@ -701,10 +740,8 @@ export function buildUnifiedPoissonMatrix(
   const awayScore1PlusProb = toPct(awayScore1Plus);
   const homeZeroGoalsProb = toPct(homeZeroGoals);
   const awayZeroGoalsProb = toPct(awayZeroGoals);
-
   const homeOver15Prob = toPct(homeOver15);
   const homeUnder15Prob = Number(Math.max(0, 100 - homeOver15Prob).toFixed(1));
-
   const awayOver15Prob = toPct(awayOver15);
   const awayUnder15Prob = Number(Math.max(0, 100 - awayOver15Prob).toFixed(1));
 
@@ -718,7 +755,7 @@ export function buildUnifiedPoissonMatrix(
     topCorrectScores.reduce((sum, s) => sum + s.probability, 0).toFixed(1)
   );
 
-  const rawMatrixMassPct = Number((Math.min(1, totalMass) * 100).toFixed(2));
+  const rawMatrixMassPct = Number((Math.min(1, rawMass) * 100).toFixed(2));
   const truncationResidualPct = Number(Math.max(0, 100 - rawMatrixMassPct).toFixed(2));
   const expectedTotalGoals = Number((expectedGoalsSum / norm).toFixed(2));
 
@@ -748,6 +785,8 @@ export function buildUnifiedPoissonMatrix(
       expectedTotalGoals,
       homeZeroGoalsProb,
       awayZeroGoalsProb,
+      winCeilingApplied,
+      maxWinProbabilityPct: MAX_UNVALIDATED_WIN_PROBABILITY_PCT,
     },
     topCorrectScores,
   };
@@ -834,6 +873,7 @@ export function calculatePoissonPrediction(params: {
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
+  allowExceptionalWinProbability?: boolean;
 }): PoissonPrediction {
   const {
     homeAttackStrength,
@@ -843,6 +883,7 @@ export function calculatePoissonPrediction(params: {
     leagueAvgHomeGoals,
     leagueAvgAwayGoals,
     usedLeagueBaselineFallback,
+    allowExceptionalWinProbability,
   } = params;
 
   const rawLambdaHome = homeAttackStrength * awayDefenseStrength * leagueAvgHomeGoals;
@@ -851,7 +892,9 @@ export function calculatePoissonPrediction(params: {
   const lambdaHome = Number(Math.max(0.25, Math.min(4.2, rawLambdaHome)).toFixed(2));
   const lambdaAway = Number(Math.max(0.25, Math.min(4.2, rawLambdaAway)).toFixed(2));
 
-  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
+  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14, {
+    allowExceptionalWinProbability,
+  });
 
   return {
     lambdaHome,

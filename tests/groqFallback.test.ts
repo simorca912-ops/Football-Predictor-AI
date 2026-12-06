@@ -452,11 +452,14 @@ test('Gemini 429 failure falls back to Groq (openai/gpt-oss-120b) for single mat
 
     assert.equal(singleReport.provider, 'groq');
     assert.equal(singleReport.modelName, 'openai/gpt-oss-120b');
-    assert.equal(singleReport.stage2Decision.selectedMarketKey, 'home_win');
+    assert.equal(singleReport.stage2Decision.selectedMarketKey, null);
+    assert.equal(singleReport.stage2Decision.hasRecommendation, false,
+      'AI must not choose a market; deterministic Poisson/Best Bet owns the decision');
     assert.equal(singleMatchGroqCalls, 1, 'a single match must use one successful AI request after provider fallback');
 
-    // Verify Poisson calculations remain strictly mathematical & untouched for lambdas (1.85, 0.9)
-    const expectedPoisson = buildUnifiedPoissonMatrix(1.85, 0.9, 14);
+    // AI output must use the server-provided deterministic baseline lambdas (1.75, 1.05),
+    // not the lambda values attempted in the mocked AI response (1.85, 0.90).
+    const expectedPoisson = buildUnifiedPoissonMatrix(1.75, 1.05, 14);
     assert.equal(singleReport.aiPoisson.homeWinProb, expectedPoisson.markets.homeWinProb);
     assert.equal(singleReport.aiPoisson.over25Prob, expectedPoisson.markets.over25Prob);
     assert.equal(singleReport.aiPoisson.bttsYesProb, expectedPoisson.markets.bttsYesProb);

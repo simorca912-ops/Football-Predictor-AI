@@ -1,4 +1,4 @@
-import type { DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
+import type { CorrectScorePrediction, DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
 
 export interface DixonColesTrainingSample {
   lambdaHome: number;
@@ -80,11 +80,20 @@ function poissonPmf(goals: number, lambda: number): number {
   return Math.exp(-lambda) * Math.pow(lambda, goals) / factorial;
 }
 
-export function calculateDixonColesMarketProbabilities(
+interface DixonColesScoreCell {
+  homeGoals: number;
+  awayGoals: number;
+  probability: number;
+}
+
+const DIXON_COLES_WIN_PROBABILITY_CEILING_PCT = 75;
+
+function buildDixonColesScoreGrid(
   lambdaHome: number,
   lambdaAway: number,
-  rho: number
-): DixonColesMarketProbabilities | null {
+  rho: number,
+  maxGoals = 18
+): { cells: DixonColesScoreCell[]; totalMass: number } | null {
   if (!Number.isFinite(lambdaHome) || lambdaHome <= 0 ||
       !Number.isFinite(lambdaAway) || lambdaAway <= 0 ||
       !Number.isFinite(rho) || Math.abs(rho) > 0.15) return null;
@@ -96,8 +105,51 @@ export function calculateDixonColesMarketProbabilities(
   ];
   if (tauChecks.some(tau => !Number.isFinite(tau) || tau <= 0)) return null;
 
-  const maxGoals = 18;
+  const cells: DixonColesScoreCell[] = [];
   let totalMass = 0;
+  let homeWinMass = 0;
+  let awayWinMass = 0;
+  for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals += 1) {
+    const homeP = poissonPmf(homeGoals, lambdaHome);
+    for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals += 1) {
+      const probability = homeP * poissonPmf(awayGoals, lambdaAway) *
+        dixonColesTau(homeGoals, awayGoals, lambdaHome, lambdaAway, rho);
+      if (!Number.isFinite(probability) || probability < 0) return null;
+      totalMass += probability;
+      if (homeGoals > awayGoals) homeWinMass += probability;
+      else if (awayGoals > homeGoals) awayWinMass += probability;
+      cells.push({ homeGoals, awayGoals, probability });
+    }
+  }
+  if (!Number.isFinite(totalMass) || totalMass <= 0) return null;
+
+  const homeWinPct = (homeWinMass / totalMass) * 100;
+  const awayWinPct = (awayWinMass / totalMass) * 100;
+  const dominantSide = homeWinPct > awayWinPct ? 'home' : 'away';
+  const dominantMass = Math.max(homeWinMass, awayWinMass);
+  if (dominantMass / totalMass > DIXON_COLES_WIN_PROBABILITY_CEILING_PCT / 100) {
+    const otherMass = totalMass - dominantMass;
+    if (dominantMass > 0 && otherMass > 0) {
+      const dominantScale = (DIXON_COLES_WIN_PROBABILITY_CEILING_PCT / 100) * totalMass / dominantMass;
+      const otherScale = ((100 - DIXON_COLES_WIN_PROBABILITY_CEILING_PCT) / 100) * totalMass / otherMass;
+      for (const cell of cells) {
+        const isDominantWin = dominantSide === 'home'
+          ? cell.homeGoals > cell.awayGoals
+          : cell.awayGoals > cell.homeGoals;
+        cell.probability *= isDominantWin ? dominantScale : otherScale;
+      }
+    }
+  }
+  return { cells, totalMass };
+}
+
+export function calculateDixonColesMarketProbabilities(
+  lambdaHome: number,
+  lambdaAway: number,
+  rho: number
+): DixonColesMarketProbabilities | null {
+  const grid = buildDixonColesScoreGrid(lambdaHome, lambdaAway, rho);
+  if (!grid) return null;
   const sums = {
     home: 0, draw: 0, away: 0,
     o15: 0, o25: 0, o35: 0,
@@ -107,35 +159,29 @@ export function calculateDixonColesMarketProbabilities(
     awayOver25Win: 0, awayUnder25Win: 0, awayUnder35Win: 0,
   };
 
-  for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals += 1) {
-    const homeP = poissonPmf(homeGoals, lambdaHome);
-    for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals += 1) {
-      const independent = homeP * poissonPmf(awayGoals, lambdaAway);
-      const adjusted = independent * dixonColesTau(homeGoals, awayGoals, lambdaHome, lambdaAway, rho);
-      totalMass += adjusted;
-      const totalGoals = homeGoals + awayGoals;
-      if (homeGoals > awayGoals) sums.home += adjusted;
-      else if (homeGoals === awayGoals) sums.draw += adjusted;
-      else sums.away += adjusted;
-      if (totalGoals >= 2) sums.o15 += adjusted;
-      if (totalGoals >= 3) sums.o25 += adjusted;
-      if (totalGoals >= 4) sums.o35 += adjusted;
-      if (homeGoals > 0 && awayGoals > 0) sums.btts += adjusted;
-      if (homeGoals > 0) sums.homeScore += adjusted;
-      if (awayGoals > 0) sums.awayScore += adjusted;
-      if (homeGoals >= 2) sums.homeOver15 += adjusted;
-      if (awayGoals >= 2) sums.awayOver15 += adjusted;
-      if (homeGoals > awayGoals && totalGoals >= 3) sums.homeOver25Win += adjusted;
-      if (homeGoals > awayGoals && totalGoals <= 2) sums.homeUnder25Win += adjusted;
-      if (homeGoals > awayGoals && totalGoals <= 3) sums.homeUnder35Win += adjusted;
-      if (awayGoals > homeGoals && totalGoals >= 3) sums.awayOver25Win += adjusted;
-      if (awayGoals > homeGoals && totalGoals <= 2) sums.awayUnder25Win += adjusted;
-      if (awayGoals > homeGoals && totalGoals <= 3) sums.awayUnder35Win += adjusted;
-    }
+  for (const cell of grid.cells) {
+    const { homeGoals, awayGoals, probability } = cell;
+    const totalGoals = homeGoals + awayGoals;
+    if (homeGoals > awayGoals) sums.home += probability;
+    else if (homeGoals === awayGoals) sums.draw += probability;
+    else sums.away += probability;
+    if (totalGoals >= 2) sums.o15 += probability;
+    if (totalGoals >= 3) sums.o25 += probability;
+    if (totalGoals >= 4) sums.o35 += probability;
+    if (homeGoals > 0 && awayGoals > 0) sums.btts += probability;
+    if (homeGoals > 0) sums.homeScore += probability;
+    if (awayGoals > 0) sums.awayScore += probability;
+    if (homeGoals >= 2) sums.homeOver15 += probability;
+    if (awayGoals >= 2) sums.awayOver15 += probability;
+    if (homeGoals > awayGoals && totalGoals >= 3) sums.homeOver25Win += probability;
+    if (homeGoals > awayGoals && totalGoals <= 2) sums.homeUnder25Win += probability;
+    if (homeGoals > awayGoals && totalGoals <= 3) sums.homeUnder35Win += probability;
+    if (awayGoals > homeGoals && totalGoals >= 3) sums.awayOver25Win += probability;
+    if (awayGoals > homeGoals && totalGoals <= 2) sums.awayUnder25Win += probability;
+    if (awayGoals > homeGoals && totalGoals <= 3) sums.awayUnder35Win += probability;
   }
 
-  if (!Number.isFinite(totalMass) || totalMass <= 0) return null;
-  const pct = (value: number) => Number(((value / totalMass) * 100).toFixed(1));
+  const pct = (value: number) => Number(((value / grid.totalMass) * 100).toFixed(1));
   const home = pct(sums.home);
   const draw = pct(sums.draw);
   const away = Number(Math.max(0, 100 - home - draw).toFixed(1));
@@ -166,6 +212,24 @@ export function calculateDixonColesMarketProbabilities(
   };
 }
 
+export function calculateDixonColesTopCorrectScores(
+  lambdaHome: number,
+  lambdaAway: number,
+  rho: number,
+  maxGoals = 18
+): CorrectScorePrediction[] | null {
+  const grid = buildDixonColesScoreGrid(lambdaHome, lambdaAway, rho, maxGoals);
+  if (!grid) return null;
+  return grid.cells
+    .sort((a, b) => b.probability - a.probability)
+    .slice(0, 5)
+    .map((cell) => ({
+      homeGoals: cell.homeGoals,
+      awayGoals: cell.awayGoals,
+      probability: Number(((cell.probability / grid.totalMass) * 100).toFixed(1)),
+    }));
+}
+
 export function buildDixonColesMarketModel(
   lambdaHome: number,
   lambdaAway: number,
@@ -182,6 +246,7 @@ export function buildDixonColesMarketModel(
       lowScoreSampleSize,
       note: 'التصحيح التاريخي غير متاح: نحتاج 60 مباراة مكتملة على الأقل، منها 20 نتيجة منخفضة الأهداف صالحة للمعايرة. بقيت نسب Poisson الأصلية كما هي.',
       markets: null,
+      topCorrectScores: null,
     };
   }
 
@@ -194,6 +259,19 @@ export function buildDixonColesMarketModel(
       lowScoreSampleSize: estimate.lowScoreSampleSize,
       note: 'تعذر تطبيع توزيع Dixon-Coles لهذه المباراة؛ لم تُعرض نسبة بديلة.',
       markets: null,
+      topCorrectScores: null,
+    };
+  }
+  const topCorrectScores = calculateDixonColesTopCorrectScores(lambdaHome, lambdaAway, estimate.rho);
+  if (!topCorrectScores) {
+    return {
+      available: false,
+      rho: null,
+      sampleSize: estimate.sampleSize,
+      lowScoreSampleSize: estimate.lowScoreSampleSize,
+      note: 'تعذر حساب النتائج الدقيقة المصححة؛ بقيت نسب Poisson الأصلية مرجعاً.',
+      markets: null,
+      topCorrectScores: null,
     };
   }
   return {
@@ -201,7 +279,8 @@ export function buildDixonColesMarketModel(
     rho: estimate.rho,
     sampleSize: estimate.sampleSize,
     lowScoreSampleSize: estimate.lowScoreSampleSize,
-    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. لم يتغير محرك Poisson الأصلي.`,
+    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. يصحح 0-0 و1-0 و0-1 و1-1، ويطبق سقف الفوز 75% على التوزيع الكامل عند الحاجة. بقيت قيم λ الأساسية دون تدخل AI.`,
     markets,
+    topCorrectScores,
   };
 }
