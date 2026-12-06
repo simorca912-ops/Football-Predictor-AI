@@ -55,17 +55,26 @@ test('removes previous-day analyses when saving a new Morocco day', () => {
   assert.deepEqual(loadMatchAnalysis(dayTwo, 'prediction:event:2', Date.parse('2026-12-05T12:01:00Z'), storePath), { day: 2 });
 });
 
-test('migrates all saved analyses for a valid day once and preserves their payloads', () => {
+test('migrates legacy same-day analyses once and validates the requested date', () => {
   const storePath = makeStorePath();
   const date = '2026-12-06';
+  const now = Date.parse('2026-12-06T12:00:00Z');
   const first = { poisson: { homeWinProb: 51 }, aiAnalysis: { provider: 'groq' } };
   const second = { poisson: { homeWinProb: 62 }, aiAnalysis: null };
 
-  saveMatchAnalysis(date, 'match:one', first, Date.parse('2026-12-06T12:00:00Z'), storePath);
-  saveMatchAnalysis(date, 'match:two', second, Date.parse('2026-12-06T12:00:00Z'), storePath);
+  fs.writeFileSync(storePath, JSON.stringify({
+    version: 4,
+    days: {
+      [date]: {
+        'match:one': { expiresAt: getMatchAnalysisExpiry(date), savedAt: new Date(now).toISOString(), analysis: first },
+        'match:two': { expiresAt: getMatchAnalysisExpiry(date), savedAt: new Date(now).toISOString(), analysis: second },
+      },
+    },
+  }));
 
+  assert.equal(migrateMatchAnalysesForDate(date, storePath), 2);
+  assert.deepEqual(loadMatchAnalysis(date, 'match:one', now, storePath), first);
+  assert.deepEqual(loadMatchAnalysis(date, 'match:two', now, storePath), second);
   assert.equal(migrateMatchAnalysesForDate(date, storePath), 0);
-  assert.deepEqual(loadMatchAnalysis(date, 'match:one', Date.parse('2026-12-06T12:01:00Z'), storePath), first);
-  assert.deepEqual(loadMatchAnalysis(date, 'match:two', Date.parse('2026-12-06T12:01:00Z'), storePath), second);
   assert.throws(() => migrateMatchAnalysesForDate('not-a-date', storePath), /Invalid date/);
 });
