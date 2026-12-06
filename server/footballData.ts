@@ -29,6 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { isEligibleCompletedPriorFixture, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
@@ -755,7 +756,7 @@ interface EspnScheduleEvent {
   id: string;
   date: string;
   competitions?: Array<{
-    status?: { type?: { completed?: boolean } };
+    status?: { type?: { completed?: boolean; detail?: string; shortDetail?: string } };
     competitors?: Array<{
       id: string;
       homeAway: 'home' | 'away';
@@ -3538,7 +3539,8 @@ function buildPreMatchRecordsFromSchedule(
       const comp = ev.competitions?.[0];
       if (!comp?.status?.type?.completed) return false;
       const t = new Date(ev.date).getTime();
-      return Number.isFinite(t) && t < cutoffMs;
+      const statusLabel = [comp.status?.type?.detail, comp.status?.type?.shortDetail].filter(Boolean).join(' ');
+      return isEligibleCompletedPriorFixture(t, cutoffMs, true, statusLabel);
     })
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
     .slice(-Math.max(1, limit));
@@ -3601,7 +3603,8 @@ function buildAsOfLeagueContext(
   for (const event of events) {
     const comp = event.competitions?.[0];
     const kickoff = new Date(event.date).getTime();
-    if (!comp?.status?.type?.completed || !Number.isFinite(kickoff) || kickoff >= cutoffMs) continue;
+    const statusLabel = [comp?.status?.type?.detail, comp?.status?.type?.shortDetail].filter(Boolean).join(' ');
+    if (!comp || !isEligibleCompletedPriorFixture(kickoff, cutoffMs, Boolean(comp.status?.type?.completed), statusLabel)) continue;
     const home = comp.competitors?.find((c) => c.homeAway === 'home');
     const away = comp.competitors?.find((c) => c.homeAway === 'away');
     if (!home || !away) continue;
@@ -3805,25 +3808,28 @@ export async function runHistoricalWalkForwardBacktest(
 
     const kickoffMs = new Date(ev.date).getTime();
     if (!Number.isFinite(kickoffMs)) continue;
-    const strictCutoffMs = kickoffMs - 60 * 60 * 1000;
+    // ESPN exposes completion state but not a trustworthy final-whistle timestamp.
+    // Keep a conservative six-hour gap so fixtures that may still have been in progress
+    // at the target kickoff are excluded from every historical input.
+    const strictCutoffMs = kickoffMs - BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS;
 
     const historicalContext = buildAsOfLeagueContext(
       Array.from(candidateMap.values()),
-      strictCutoffMs,
+      kickoffMs,
       // Targeted previews must not inherit the current season's team count.
       options?.targetEventId ? 0 : teamsData.teams.length
     );
     const homePriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(homeId) ?? [],
       homeId,
-      strictCutoffMs,
+      kickoffMs,
       historicalContext.opponentPpgByTeamId,
-      20
+      1000
     );
     const awayPriorAll = buildPreMatchRecordsFromSchedule(
       teamSchedules.get(awayId) ?? [],
       awayId,
-      strictCutoffMs,
+      kickoffMs,
       historicalContext.opponentPpgByTeamId,
       1000
     );
