@@ -96,11 +96,11 @@ export function loadBettingSlipReport(
     ANALYSIS_DATA_MIGRATIONS
   );
   if (migrated.version !== (entry.analysisDataVersion ?? 0)) {
-    entry.report = migrated.value;
+    entry.report = migrated.value as BettingSlipReport;
     entry.analysisDataVersion = migrated.version;
     writeState(state, storePath);
   }
-  return migrated.value;
+  return migrated.value as BettingSlipReport;
 }
 
 /** Removes all betting slips whose Morocco-local day has ended. */
