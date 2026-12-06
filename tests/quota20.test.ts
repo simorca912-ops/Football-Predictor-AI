@@ -69,6 +69,34 @@ test('quota 20 creates no more than one Poisson pick for each match', () => {
   assert.ok(candidates.every((item) => item.poissonProbPct >= 75));
 });
 
+test('quota 20 carries factual review context without changing its Poisson probability', () => {
+  const homeFacts = {
+    teamNameAr: 'المحلي',
+    leagueRank: 2,
+    leaguePoints: 40,
+    recentFormSequence: ['W', 'W', 'D', 'W', 'L'] as const,
+    recentFormPoints: 10,
+    seasonOverall: null,
+    seasonHome: null,
+    seasonAway: null,
+    last5: [],
+    confirmedAbsences: [],
+    officialLineupConfirmed: false,
+  };
+  const diagnosticWithFacts = {
+    ...diagnostic('205', 3.4, 0.6),
+    aiReviewFacts: { home: homeFacts, away: homeFacts, dataQualityScore: 82 },
+  };
+  const [candidate] = buildQuota20Candidates(
+    [diagnosticWithFacts],
+    [match('205')],
+    75
+  );
+  assert.equal(candidate.poissonProbPct >= 75, true);
+  assert.equal(candidate.aiReviewFacts?.home.leagueRank, 2);
+  assert.equal(candidate.aiReviewFacts?.dataQualityScore, 82);
+});
+
 test('quota 20 excludes matches without a market at the 75 percent Poisson floor', () => {
   const candidates = buildQuota20Candidates(
     [diagnostic('200', 1.05, 1.05)],
