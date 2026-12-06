@@ -100,7 +100,7 @@ export function buildDeterministicTeamComparison(
     homeConceding !== null &&
     awayConceding !== null &&
     Math.abs(home.defenseStrength - away.defenseStrength) >= 0.03 &&
-    Math.sign(home.defenseStrength - away.defenseStrength) === Math.sign(homeConceding - awayConceding);
+    Math.sign(home.defenseStrength - away.defenseStrength) !== Math.sign(homeConceding - awayConceding);
 
   const strongerDefenseAr = defenseConflict
     ? `المؤشرات الدفاعية متعارضة: مؤشر القوة (الأقل أفضل) يقول إن ${defenseByStrength} لكن متوسط الاستقبال هو ${homeName}: ${formatAverage(homeConceding)} و${awayName}: ${formatAverage(awayConceding)} هدف/مباراة. لا نحسم الأفضلية.`
