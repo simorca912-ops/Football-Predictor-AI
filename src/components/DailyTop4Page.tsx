@@ -308,35 +308,6 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         )}
       </section>
 
-      {!loading && report?.refreshSummary && (
-        <section className="bg-[#111827] border border-slate-800 rounded-2xl px-4 py-3 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            <span>نتيجة آخر تحديث للبيانات</span>
-            <span className="text-slate-500 font-normal tabular-nums" dir="ltr">{formatClockTimeAr(report.refreshSummary.checkedAt)}</span>
-          </div>
-          {report.refreshSummary.firstRefresh ? (
-            <p className="text-xs text-slate-400">تم تحديث البيانات. لا توجد لقطة سابقة للمقارنة.</p>
-          ) : report.refreshSummary.changedMatches.length === 0 ? (
-            <p className="text-xs text-slate-400">ما كاين حتى تغيير مؤثر في الاختيارات أو النسب أو التشكيلات والغيابات المؤكدة.</p>
-          ) : (
-            <>
-              <p className="text-xs text-slate-400">
-                تم رصد تغييرات في {report.refreshSummary.changedMatches.length} مباراة، وبقيت {report.refreshSummary.unchangedCount} مباراة دون تغيير مؤثر.
-              </p>
-              <ul className="space-y-1.5">
-                {report.refreshSummary.changedMatches.slice(0, 6).map((item) => (
-                  <li key={item.eventId} className="text-xs text-slate-300">
-                    <span className="font-semibold text-slate-100">{item.matchTitleAr}:</span>{' '}
-                    {item.changes.join(' · ')}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
-
       {/* Loading State */}
       {loading && (
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
@@ -407,7 +378,10 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 </div>
               )}
 
-              {filteredMatches.map((m) => (
+              {filteredMatches.map((m) => {
+                const previousPick = report.refreshSummary?.recommendationChanges?.find((item) => item.eventId === m.eventId);
+                const hasNewPick = Boolean(previousPick?.probabilityChanged);
+                return (
                 <article
                   key={m.eventId}
                   className="bg-gradient-to-br from-[#17243a] to-[#101827] border border-slate-700/80 rounded-3xl overflow-hidden shadow-lg shadow-black/20 hover:border-emerald-400/50 transition-all"
@@ -467,7 +441,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-4 bg-[#0b1525]/70 border-b border-slate-700/70">
-                    <div className="rounded-2xl bg-[#091321] border border-emerald-400/20 p-3"><p className="text-[10px] text-slate-500">السوق المختار</p><p className="text-sm font-extrabold text-emerald-300 mt-1">{m.selectedMarketLabel}</p><p className="text-[11px] text-slate-400 mt-1">Poisson: <span className="text-emerald-200 font-bold">{m.poissonProbPct}%</span></p></div>
+                    <div className={`rounded-2xl bg-[#091321] border p-3 ${hasNewPick ? "border-violet-400/60 bg-violet-500/5" : "border-emerald-400/20"}`}><div className="flex items-center justify-between gap-2"><p className="text-[10px] text-slate-500">الاختيار الأقوى</p>{hasNewPick && <span className="text-[10px] font-bold text-violet-300 rounded-md bg-violet-400/10 px-2 py-1 whitespace-nowrap">تحديث جديد</span>}</div><p className={`text-sm font-extrabold mt-1 ${hasNewPick ? "text-violet-200" : "text-emerald-300"}`}>{m.selectedMarketLabel}</p>{hasNewPick && previousPick && <p className="text-[10px] text-slate-500 mt-1">قبل التحديث: {previousPick.previousMarketLabel} · {previousPick.previousPoissonProbPct.toFixed(1)}%</p>}<p className={`text-[11px] mt-1 font-bold ${hasNewPick ? "text-violet-200" : "text-emerald-200"}`}>Poisson: {m.poissonProbPct}%{hasNewPick ? " · النسبة الجديدة" : ""}</p></div>
                     <div className="rounded-2xl bg-[#091321] border border-sky-400/20 p-3"><p className="text-[10px] text-slate-500">جودة التحليل والبيانات</p><p className={`text-2xl font-black mt-1 tabular-nums ${qualityColorClass(m.qualityScore)}`}>{m.qualityScore}<span className="text-xs text-slate-500"> / 100</span></p><div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div className="h-full rounded-full bg-emerald-400" style={{width:`${Math.max(0,Math.min(100,m.qualityScore))}%`}} /></div></div>
                     <div className="rounded-2xl bg-[#091321] border border-violet-400/20 p-3"><p className="text-[10px] text-slate-500">السجل التاريخي للسوق</p><p className="text-sm font-bold text-sky-300 mt-1">{m.historicalSampleSize >= 10 && m.historicalHitRatePct !== null ? `${m.historicalHitRatePct}%` : `عينة ${m.historicalSampleSize}/10`}</p><p className="text-[10px] text-slate-500 mt-1">{m.historicalSampleSize >= 10 ? m.historicalSampleNote : 'لا نعرض نسبة قبل اكتمال العينة'}</p></div>
                   </div>
@@ -750,7 +724,8 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   </>
                   )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
 

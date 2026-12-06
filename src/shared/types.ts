@@ -1316,6 +1316,14 @@ export interface DailyTop4RefreshSummary {
     matchTitleAr: string;
     changes: string[];
   }>;
+  /** Previous best pick details for compact highlighting on the 15-match cards. */
+  recommendationChanges?: Array<{
+    eventId: string;
+    previousMarketLabel: string;
+    previousPoissonProbPct: number;
+    marketChanged: boolean;
+    probabilityChanged: boolean;
+  }>;
   unchangedCount: number;
   enteredTop15Count: number;
   leftTop15Count: number;

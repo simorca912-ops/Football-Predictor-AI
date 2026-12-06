@@ -114,6 +114,7 @@ function buildDailyHomeRefreshSummary(
   const previousById = new Map(previousMatches.map((match) => [match.eventId, match]));
   const currentIds = new Set(current.selectedMatches.map((match) => match.eventId));
   const changedMatches: DailyTop4RefreshSummary['changedMatches'] = [];
+  const recommendationChanges: NonNullable<DailyTop4RefreshSummary['recommendationChanges']> = [];
   let unchangedCount = 0;
   let enteredTop15Count = 0;
   let leftTop15Count = 0;
@@ -129,6 +130,14 @@ function buildDailyHomeRefreshSummary(
       });
       continue;
     }
+
+    recommendationChanges.push({
+      eventId: match.eventId,
+      previousMarketLabel: oldMatch.selectedMarketLabel,
+      previousPoissonProbPct: oldMatch.poissonProbPct,
+      marketChanged: oldMatch.selectedMarketKey !== match.selectedMarketKey,
+      probabilityChanged: Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1,
+    });
 
     const changes: string[] = [];
     if (oldMatch.rank !== match.rank) changes.push(`تغير الترتيب من ${oldMatch.rank} إلى ${match.rank}`);
@@ -204,6 +213,7 @@ function buildDailyHomeRefreshSummary(
     checkedAt: current.generatedAt,
     firstRefresh: !previous,
     changedMatches,
+    recommendationChanges,
     unchangedCount,
     enteredTop15Count,
     leftTop15Count,
