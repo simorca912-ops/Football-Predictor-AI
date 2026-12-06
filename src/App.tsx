@@ -379,7 +379,7 @@ export default function App() {
     }
     setPrediction(null);
     setPredictError(null);
-    setRefreshConfirmation('تم تحديث بيانات المباريات وإلغاء التحليلات القديمة المحفوظة.');
+    setRefreshConfirmation(null);
   }, []);
 
   const totalFavoritesCount = favoriteMatches.length + favoriteLeagues.length;
