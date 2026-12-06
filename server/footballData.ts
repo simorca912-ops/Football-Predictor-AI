@@ -2100,6 +2100,9 @@ async function collectTeamData(params: {
   const congestionFactor = getCongestionPenalty(congestion);
 
   const venueMatchesLast5 = venue === 'home' ? homeMatchesLast5 : awayMatchesLast5;
+  const last10HomeMatches = last10Matches.filter((match) => match.isHome);
+  const last10AwayMatches = last10Matches.filter((match) => !match.isHome);
+  const venueMatchesLast10 = venue === 'home' ? last10HomeMatches : last10AwayMatches;
   const seasonVenueSplit = venue === 'home' ? seasonHome : seasonAway;
   const leagueAvgScoredForVenue = venue === 'home' ? leagueAvgHomeGoals : leagueAvgAwayGoals;
   const leagueAvgConcededForVenue = venue === 'home' ? leagueAvgAwayGoals : leagueAvgHomeGoals;
@@ -2113,7 +2116,9 @@ async function collectTeamData(params: {
     opponentQualityLabel,
   } = computeTeamStrengths({
       last5Matches,
+      last10Matches,
       venueMatchesLast5,
+      venueMatchesLast10,
       seasonVenueSplit,
       seasonOverallSplit: seasonOverall,
       leagueAvgScoredForVenue,
