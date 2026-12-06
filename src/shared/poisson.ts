@@ -35,13 +35,8 @@ export function poissonOver25ProbabilityPct(lambdaHome: number, lambdaAway: numb
   ) {
     throw new Error('Expected goals must be finite non-negative values.');
   }
-  const totalLambda = lambdaHome + lambdaAway;
-  const probability = 1 - (
-    poissonPmf(0, totalLambda) +
-    poissonPmf(1, totalLambda) +
-    poissonPmf(2, totalLambda)
-  );
-  return Number((Math.max(0, Math.min(1, probability)) * 100).toFixed(1));
+  // Use the same calibrated scoreline distribution as the match report and shortlist.
+  return buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14).markets.over25Prob;
 }
 
 export function statusToArabicLabel(status: PlayerAvailabilityStatus): string {
