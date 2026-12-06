@@ -436,7 +436,7 @@ export async function getDailyMatchesByDate(
   dateInput?: string,
   forceFreshData = false
 ): Promise<DailyMatchesResponse> {
-  const fetchDailyJson = <T>(url: string) => fetchDailyJson<T>(url, undefined, forceFreshData);
+  const fetchDailyJson = <T>(url: string) => fetchJsonCached<T>(url, undefined, forceFreshData);
   const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: DAILY_HOME_TIMEZONE,
     year: 'numeric',
@@ -2334,8 +2334,8 @@ export async function analyzeMatchPrediction(
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
   const forceFreshData = options?.forceFreshData === true;
   const fetchAnalysisJson = <T>(url: string, headers?: Record<string, string>) =>
-    fetchAnalysisJson<T>(url, headers, forceFreshData);
-  const fetchAnalysisText = (url: string) => fetchAnalysisText(url, forceFreshData);
+    fetchJsonCached<T>(url, headers, forceFreshData);
+  const fetchAnalysisText = (url: string) => fetchTextCached(url, forceFreshData);
 
   const [standingsRes, injuriesRes, scoreboardRes] = await Promise.all([
     fetchAnalysisJson<EspnStandingsResponse>(
