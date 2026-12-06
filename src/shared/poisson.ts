@@ -377,6 +377,7 @@ export interface ShrunkPoissonInput {
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
   priorMatches?: number;
+  allowExceptionalWinProbability?: boolean;
 }
 
 /**
@@ -411,6 +412,7 @@ export function calculateShrunkPoissonPrediction(input: ShrunkPoissonInput): {
     leagueAvgHomeGoals: input.leagueAvgHomeGoals,
     leagueAvgAwayGoals: input.leagueAvgAwayGoals,
     usedLeagueBaselineFallback: input.usedLeagueBaselineFallback,
+    allowExceptionalWinProbability: input.allowExceptionalWinProbability,
   });
   return { homeStrengths, awayStrengths, poisson };
 }
@@ -876,6 +878,7 @@ export function calculatePoissonPrediction(params: {
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
+  allowExceptionalWinProbability?: boolean;
 }): PoissonPrediction {
   const {
     homeAttackStrength,
@@ -885,6 +888,7 @@ export function calculatePoissonPrediction(params: {
     leagueAvgHomeGoals,
     leagueAvgAwayGoals,
     usedLeagueBaselineFallback,
+    allowExceptionalWinProbability,
   } = params;
 
   const rawLambdaHome = homeAttackStrength * awayDefenseStrength * leagueAvgHomeGoals;
@@ -893,7 +897,9 @@ export function calculatePoissonPrediction(params: {
   const lambdaHome = Number(Math.max(0.25, Math.min(4.2, rawLambdaHome)).toFixed(2));
   const lambdaAway = Number(Math.max(0.25, Math.min(4.2, rawLambdaAway)).toFixed(2));
 
-  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
+  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14, {
+    allowExceptionalWinProbability,
+  });
 
   return {
     lambdaHome,
