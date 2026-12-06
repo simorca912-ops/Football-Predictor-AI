@@ -3,6 +3,7 @@ import { verifyMatchPoissonAudit } from './dailyTop4.ts';
 import { buildSeasonHomeRecordNote, buildUnifiedPoissonMatrix } from './poisson.ts';
 import { getPredictionGuardReason } from './predictionGuards.ts';
 import type {
+  BettingSlipAiReviewTeamFacts,
   BettingSlipMarketKey,
   BettingSlipMatchDiagnostic,
   BettingSlipReport,
