@@ -1096,7 +1096,7 @@ const STAGE1_SCHEMA = {
     },
     dataConfidenceLabel: {
       type: Type.STRING,
-      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
     },
     sufficientData: {
       type: Type.BOOLEAN,
@@ -1179,14 +1179,14 @@ const COMBINED_MATCH_SCHEMA = {
 function normalizeConfidenceLabel(
   raw: string,
   score: number
-): 'عالية' | 'متوسطة' | 'محدودة' {
+): 'عالية' | 'متوسطة' | 'ضعيفة' {
   const cleaned = raw.trim();
   if (cleaned === 'عالية' && score >= 72) return 'عالية';
   if (cleaned === 'متوسطة' && score >= 48) return 'متوسطة';
-  if (cleaned === 'محدودة') return 'محدودة';
+  if (cleaned === 'ضعيفة') return 'ضعيفة';
   if (score >= 72) return 'عالية';
   if (score >= 48) return 'متوسطة';
-  return 'محدودة';
+  return 'ضعيفة';
 }
 
 export interface AnalyzeMatchWithGeminiInput {
@@ -1787,7 +1787,7 @@ const STAGE1_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي
   "estimatedLambdaHome": number (0.25..4.20),
   "estimatedLambdaAway": number (0.25..4.20),
   "dataConfidenceScore": integer (0..100),
-  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
   "sufficientData": boolean
 }`;
 
@@ -1814,7 +1814,7 @@ const BATCH_SLIP_SCHEMA_CONTRACT_AR = `أعد كائن JSON بالصيغة ال�
       "estimatedLambdaHome": number (0.25..4.20),
       "estimatedLambdaAway": number (0.25..4.20),
       "dataConfidenceScore": integer (0..100),
-      "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+      "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
       "sufficientData": boolean,
       "selectedMarket": "home_win" | "away_win" | "over_25" | "btts_yes" | "none",
       "shortExplanationAr": string,
@@ -1838,7 +1838,7 @@ const HT_FT_SCHEMA_CONTRACT_AR = `أعد كائن JSON يحتوي على جمي�
   "absenceAndCongestionNoteAr": string,
   "dataGapsAr": string,
   "dataConfidenceScore": integer (0..100),
-  "dataConfidenceLabel": "عالية" | "متوسطة" | "محدودة",
+  "dataConfidenceLabel": "عالية" | "متوسطة" | "ضعيفة",
   "sufficientData": boolean,
   "strongestCode": "1/1" | "1/X" | "1/2" | "X/1" | "X/X" | "X/2" | "2/1" | "2/X" | "2/2" | "none",
   "shortSummaryAr": string,
@@ -1986,7 +1986,7 @@ const BATCH_SLIP_SCHEMA = {
           },
           dataConfidenceLabel: {
             type: Type.STRING,
-            description: 'أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+            description: 'أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
           },
           sufficientData: {
             type: Type.BOOLEAN,
@@ -2382,7 +2382,7 @@ const HT_FT_COMBINED_SCHEMA = {
     },
     dataConfidenceLabel: {
       type: Type.STRING,
-      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو محدودة.',
+      description: 'يجب أن يكون أحد القيم فقط: عالية أو متوسطة أو ضعيفة.',
     },
     sufficientData: {
       type: Type.BOOLEAN,
