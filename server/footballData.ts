@@ -3289,7 +3289,7 @@ export async function analyzeMatchPrediction(
       alreadyTracked: false,
       eventId: upcomingMatchId,
       matchDate: upcomingMatchDate,
-      note: 'فحص جماعي يومي — يُحفظ التوقع في سجل اختبار الدقة عند فتح التحليل الفردي للمباراة.',
+      note: 'هذا المسار مستثنى من سجل التقييم؛ تُحفظ توقعات الصفحة الرئيسية وأفضل 5 والتحليل الفردي فقط.',
     };
   } else if (upcomingMatchId && upcomingMatchDate) {
     const kickoffMs = new Date(upcomingMatchDate).getTime();
@@ -3341,10 +3341,10 @@ export async function analyzeMatchPrediction(
         eventId: upcomingMatchId,
         matchDate: upcomingMatchDate,
         note: saveOutcome.saved
-          ? saveOutcome.alreadyTracked
-            ? 'المباراة محفوظة مسبقاً في سجل اختبار الدقة (لم تُحتسب مرتين) وتم تحديث توقع ما قبل الانطلاق وأفضل رهان.'
-            : 'تم حفظ التوقع وأفضل رهان تلقائياً قبل انطلاق المباراة في سجل «اختبار دقة التوقعات» لمقارنته لاحقاً بالنتيجة الحقيقية.'
-          : 'المباراة مسجلة مسبقاً بنتيجتها النهائية ولم تُعد كتابتها.',
+          ? 'تم حفظ أول توقع وأفضل اختيار قبل انطلاق المباراة لمقارنتهما لاحقاً بالنتيجة الرسمية.'
+          : saveOutcome.alreadyTracked
+            ? 'المباراة محفوظة مسبقاً؛ تم الحفاظ على أول توقع قبل الانطلاق دون استبداله أو احتسابه مرة أخرى.'
+            : 'لم يُحفظ التوقع لأن موعد انطلاق المباراة قد حلّ بالفعل أو تعذر التحقق من توقيتها.',
       };
     } else {
       backtestSaved = {
