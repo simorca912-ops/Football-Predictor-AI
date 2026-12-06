@@ -371,6 +371,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const handleDailyDataRefreshed = useCallback(() => {
+    try {
+      localStorage.removeItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY);
+    } catch {
+      // The server cache was invalidated independently; browser storage may be unavailable.
+    }
+    setPrediction(null);
+    setPredictError(null);
+    setRefreshConfirmation('تم تحديث بيانات المباريات وإلغاء التحليلات القديمة المحفوظة.');
+  }, []);
+
   const totalFavoritesCount = favoriteMatches.length + favoriteLeagues.length;
 
   return (
@@ -399,6 +410,7 @@ export default function App() {
             <DailyTop4Page
               initialDate={selectedDate}
               onOpenMatchAnalysis={handleSelectDailyMatch}
+              onAfterRefresh={handleDailyDataRefreshed}
             />
           </div>
         ) : subView === 'backtest' ? (
