@@ -13,6 +13,29 @@ export interface Quota20OddsQuote {
   bookmakerName: string;
 }
 
+export interface Quota20AiPickReview {
+  aiProbabilityPct: number;
+  confidencePct: number;
+  verdict: 'supports' | 'caution' | 'reject';
+  explanationAr: string;
+}
+
+export interface Quota20AiReviewSummary {
+  status: 'reviewed' | 'unavailable' | 'not_needed';
+  provider: 'gemini' | 'groq' | 'cloudflare' | 'openrouter' | null;
+  modelName: string | null;
+  fallbackOccurred: boolean;
+  fallbackReason: string | null;
+  errorMessage: string | null;
+  reviewedAt: string | null;
+  apiCalls: {
+    gemini: number;
+    groq: number;
+    cloudflare: number;
+    openrouter: number;
+  };
+}
+
 export interface Quota20Candidate {
   eventId: string;
   date: string;
