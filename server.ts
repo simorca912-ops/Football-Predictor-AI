@@ -138,6 +138,36 @@ function buildDailyHomeRefreshSummary(
     if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
       changes.push(`تغيرت نسبة بواسون من ${oldMatch.poissonProbPct.toFixed(1)}% إلى ${match.poissonProbPct.toFixed(1)}%`);
     }
+
+    const poissonProbabilityLabels = [
+      ['homeWinProb', 'فوز المحلي'],
+      ['drawProb', 'التعادل'],
+      ['awayWinProb', 'فوز الضيف'],
+      ['over15Prob', 'أكثر من 1.5 هدف'],
+      ['over25Prob', 'أكثر من 2.5 هدف'],
+      ['under25Prob', 'أقل من 2.5 هدف'],
+      ['under35Prob', 'أقل من 3.5 هدف'],
+      ['bttsYesProb', 'الفريقان يسجلان'],
+      ['bttsNoProb', 'الفريقان لا يسجلان'],
+      ['homeScore1PlusProb', 'المحلي يسجل هدفاً على الأقل'],
+      ['awayScore1PlusProb', 'الضيف يسجل هدفاً على الأقل'],
+    ] as const;
+    for (const [key, label] of poissonProbabilityLabels) {
+      const before = oldMatch.poissonAudit[key];
+      const after = match.poissonAudit[key];
+      if (Math.abs(before - after) >= 0.1) {
+        changes.push(`احتمال ${label}: ${before.toFixed(1)}% ← ${after.toFixed(1)}%`);
+      }
+    }
+    if (Math.abs(oldMatch.lambdaHome - match.lambdaHome) >= 0.01) {
+      changes.push(`الأهداف المتوقعة للمحلي: ${oldMatch.lambdaHome.toFixed(2)} ← ${match.lambdaHome.toFixed(2)}`);
+    }
+    if (Math.abs(oldMatch.lambdaAway - match.lambdaAway) >= 0.01) {
+      changes.push(`الأهداف المتوقعة للضيف: ${oldMatch.lambdaAway.toFixed(2)} ← ${match.lambdaAway.toFixed(2)}`);
+    }
+    if (Math.abs(oldMatch.poissonAudit.expectedTotalGoalsMatrix - match.poissonAudit.expectedTotalGoalsMatrix) >= 0.01) {
+      changes.push(`مجموع الأهداف المتوقع: ${oldMatch.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)} ← ${match.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)}`);
+    }
     if (oldMatch.injuryAndLineupSummary.hasOfficialLineups !== match.injuryAndLineupSummary.hasOfficialLineups) {
       changes.push(match.injuryAndLineupSummary.hasOfficialLineups ? 'ظهرت التشكيلة الرسمية' : 'لم تعد التشكيلة الرسمية متاحة في آخر فحص');
     }
