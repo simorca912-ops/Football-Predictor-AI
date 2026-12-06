@@ -55,7 +55,7 @@ function getMoroccoAnalysisDate(): string {
 }
 
 function getLocalPredictionKey(ctx: SelectedMatchContext): string {
-  return ctx.eventId && /^\\d+$/.test(ctx.eventId)
+  return ctx.eventId && /^\d+$/.test(ctx.eventId)
     ? `event:${ctx.eventId}`
     : `teams:${ctx.leagueSlug}:${ctx.homeTeamId}:${ctx.awayTeamId}:${ctx.date?.slice(0, 10) ?? 'undated'}`;
 }
