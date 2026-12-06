@@ -98,7 +98,7 @@ export function clearMatchAnalysesForDate(
   date: string,
   storePath = STORE_PATH
 ): void {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Invalid date for match analysis invalidation');
   }
   const state = readState(storePath);
