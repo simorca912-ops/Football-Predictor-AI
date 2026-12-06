@@ -1308,6 +1308,19 @@ export interface DailyTop4ExcludedMatch {
   exclusionReasons: string[];
 }
 
+export interface DailyTop4RefreshSummary {
+  checkedAt: string;
+  firstRefresh: boolean;
+  changedMatches: Array<{
+    eventId: string;
+    matchTitleAr: string;
+    changes: string[];
+  }>;
+  unchangedCount: number;
+  enteredTop15Count: number;
+  leftTop15Count: number;
+}
+
 export interface DailyTop4Report {
   date: string;
   totalMatchesFound: number;
@@ -1330,6 +1343,7 @@ export interface DailyTop4Report {
   finishedOrLiveMatches: DailyTop4ExcludedMatch[];
   methodologyNote: string;
   generatedAt: string;
+  refreshSummary?: DailyTop4RefreshSummary;
 }
 
 export type BettingSlipMarketKey = BestBetMarketKey;
