@@ -3,6 +3,7 @@ import test from 'node:test';
 import { buildUnifiedPoissonMatrix } from '../src/shared/poisson.ts';
 import {
   buildDixonColesMarketModel,
+  calculateDixonColesMarketProbabilities,
   dixonColesTau,
   estimateDixonColesRho,
   type DixonColesTrainingSample,
@@ -66,24 +67,19 @@ test('enhanced markets are unavailable without enough real historical samples', 
   assert.match(result.note, /Poisson/);
 });
 
-test('rho zero reproduces the independent Poisson market probabilities within rounding tolerance', () => {
-  const samples = trainingSamples();
-  const result = buildDixonColesMarketModel(1.5, 1.1, samples);
-  assert.ok(result.available);
-  assert.ok(result.markets);
+test('rho zero reproduces independent Poisson probabilities within rounding tolerance', () => {
+  const adjusted = calculateDixonColesMarketProbabilities(1.5, 1.1, 0);
+  assert.ok(adjusted);
   const poisson = buildUnifiedPoissonMatrix(1.5, 1.1, 18).markets;
-  const keys: Array<[keyof NonNullable<typeof result.markets>, number]> = [
-    ['home', poisson.homeWinProb], ['draw', poisson.drawProb], ['away', poisson.awayWinProb],
-    ['o15', poisson.over15Prob], ['o25', poisson.over25Prob], ['o35', poisson.over35Prob],
-    ['btts', poisson.bttsYesProb], ['homeScore', poisson.homeScore1PlusProb],
-    ['awayScore', poisson.awayScore1PlusProb], ['homeOver15', poisson.homeOver15Prob],
-    ['awayOver15', poisson.awayOver15Prob],
+  const pairs: Array<[number, number]> = [
+    [adjusted.home, poisson.homeWinProb], [adjusted.draw, poisson.drawProb],
+    [adjusted.away, poisson.awayWinProb], [adjusted.o15, poisson.over15Prob],
+    [adjusted.o25, poisson.over25Prob], [adjusted.o35, poisson.over35Prob],
+    [adjusted.btts, poisson.bttsYesProb], [adjusted.homeScore, poisson.homeScore1PlusProb],
+    [adjusted.awayScore, poisson.awayScore1PlusProb], [adjusted.homeOver15, poisson.homeOver15Prob],
+    [adjusted.awayOver15, poisson.awayOver15Prob],
   ];
-  // The fitted rho is generally non-zero, so assert the returned matrix remains a valid probability model.
-  for (const [key] of keys) {
-    const value = result.markets[key];
-    assert.ok(Number.isFinite(value) && value >= 0 && value <= 100, String(key));
-  }
+  for (const [actual, expected] of pairs) assert.ok(Math.abs(actual - expected) <= 0.1, `${actual} vs ${expected}`);
 });
 
 test('enhanced market complements and 1X2 probabilities remain normalized', () => {
