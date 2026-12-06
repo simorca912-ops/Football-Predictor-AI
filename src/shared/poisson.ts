@@ -267,27 +267,16 @@ export function computeAbsenceImpact(params: {
     }
   }
 
-  // Official upcoming lineup vs previous match starters (only when official upcoming XI is confirmed!)
-  // Exclude any player already mathematically penalized above so no player's absence is deducted twice.
+  // A player omitted from the starting XI is not necessarily unavailable (they may be on the bench).
+  // Keep lineup changes visible, but only corroborated current injuries/suspensions may alter lambda.
   if (
     officialLineup.officialConfirmed &&
     officialLineup.missingPreviousStarters.length > 0 &&
     officialLineup.starters.length >= 11
   ) {
-    const normalizeP = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const penalizedNorms = mathematicallyPenalizedNames.map(normalizeP);
-    const unpenalizedMissing = officialLineup.missingPreviousStarters.filter((name) => {
-      const n = normalizeP(name);
-      return !penalizedNorms.some((pn) => pn === n || (pn.length >= 4 && n.includes(pn)) || (n.length >= 4 && pn.includes(n)));
-    });
-    if (unpenalizedMissing.length > 0) {
-      const ratioMissing = Math.min(3, unpenalizedMissing.length) / 11;
-      const lineupAttShift = ratioMissing * 0.18;
-      attackFactorProduct *= 1 - lineupAttShift;
-      notes.push(
-        `التشكيلة الرسمية المؤكدة: غياب ${unpenalizedMissing.length}/11 من أساسيي آخر مباراة (${unpenalizedMissing.slice(0, 3).join('، ')}) ← تعديل تماسك هجومي (-${(lineupAttShift * 100).toFixed(1)}% محسوب من نسبة التغيير ${unpenalizedMissing.length}/11 × 0.18)`
-      );
-    }
+    notes.push(
+      `التشكيلة الرسمية: ${officialLineup.missingPreviousStarters.length} لاعباً من أساسيي المباراة السابقة غير موجودين في التشكيلة الأساسية؛ لم يُخصم أثرهم من λ لأن عدم البدء لا يثبت الغياب عن قائمة المباراة.`
+    );
   }
 
   // Aggregate player and official-lineup adjustments are capped at ±10% per team.
