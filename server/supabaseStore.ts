@@ -70,7 +70,7 @@ export async function writeSupabaseValue(bucket: string, key: string, value: unk
 
 /** Deletes every saved match analysis for the refreshed Morocco-local day. */
 export async function deleteSupabaseMatchAnalysesForDate(date: string): Promise<void> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Invalid date for Supabase match analysis invalidation');
   }
   const query = new URLSearchParams({
