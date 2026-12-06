@@ -17,6 +17,7 @@ import { callOpenRouterJson, resolveOpenRouterConfig, OpenRouterAnalystError } f
 import type {
   AiBettingAnalysisReport,
   AiMarketEvaluation,
+  BettingSlipAiReviewFacts,
   AiProvider,
   BettingSlipGeminiUsage,
   BettingSlipMarketKey,
@@ -2344,6 +2345,7 @@ export interface Quota20AiReviewInput {
   poissonProbPct: number;
   lambdaHome: number;
   lambdaAway: number;
+  aiReviewFacts?: BettingSlipAiReviewFacts;
 }
 
 export interface Quota20AiReviewOutput {
@@ -2397,7 +2399,7 @@ export async function reviewQuota20SlipWithAI(
 
   const systemInstruction = `أنت مراجع مستقل لاختيارات ورقة الكوطا 20. راجع كل اختيار كما هو، ولا تغيّر المباراة أو السوق أو ترتيب الورقة.
 احتمال Poisson المرفق محسوب مسبقاً وهو مرجع ثابت لا يجوز تعديله أو إعادة كتابته. أعطِ احتمالاً مستقلاً خاصاً بتقييمك للحدث نفسه، وليس تصحيحاً لـ Poisson.
-لا تستنتج من الكوطا أو السعر احتمال الفوز، ولا تستخدمها لرفع أو خفض تقديرك. لا تخترع فورمة أو إصابات أو ترتيباً غير موجود في المدخلات.
+لا تستنتج من الكوطا أو السعر احتمال الفوز، ولا تستخدمها لرفع أو خفض تقديرك. راجع آخر 5 مباريات، قوة الخصوم، ترتيب الفريق، أهداف الموسم، أداء الأرض/الخارج والغيابات المؤكدة والتشكيلة إذا توفرت في facts. لا تخترع فورمة أو إصابات أو ترتيباً غير موجود في المدخلات.
 لكل اختيار أعد نفس eventId وmarketKey، ونسبة مستقلة بين 0 و100، وثقة بين 0 و100، وحكماً supports أو caution أو reject، وسبباً قصيراً بالعربية. إذا كانت البيانات قليلة، اخفض الثقة وقل ذلك بوضوح. أعد جميع الاختيارات مرة واحدة داخل reviews وبصيغة JSON فقط.`;
 
   try {
