@@ -1,6 +1,6 @@
-import { FileText, Flame, Home, Settings, Star, Timer, Trophy } from 'lucide-react';
+import { FileText, Flame, Home, Settings, Star, Target, Timer, Trophy } from 'lucide-react';
 
-export type BottomNavTab = 'home' | 'leagues' | 'betting-slip' | 'htft' | 'over25' | 'favorites' | 'settings';
+export type BottomNavTab = 'home' | 'leagues' | 'betting-slip' | 'quota20' | 'htft' | 'over25' | 'favorites' | 'settings';
 
 interface BottomNavProps {
   activeTab: BottomNavTab;
@@ -17,6 +17,7 @@ export function BottomNav({ activeTab, favoritesCount, onSelectTab }: BottomNavP
     { id: 'home', label: 'الرئيسية', icon: Home },
     { id: 'leagues', label: 'الدوريات', icon: Trophy },
     { id: 'betting-slip', label: 'ورقة الرهانات', icon: FileText },
+    { id: 'quota20', label: 'كوطا 20', icon: Target },
     { id: 'htft', label: 'الشوط/النهاية', icon: Timer },
     { id: 'over25', label: '+2.5 أهداف', icon: Flame },
     { id: 'favorites', label: 'المفضلة', icon: Star },
@@ -28,7 +29,7 @@ export function BottomNav({ activeTab, favoritesCount, onSelectTab }: BottomNavP
       aria-label="التنقل السفلي"
       className="fixed bottom-0 left-0 right-0 z-40 bg-[#090D16]/95 backdrop-blur-md border-t border-slate-800/90"
     >
-      <div className="max-w-4xl mx-auto h-14 px-1 sm:px-2 grid grid-cols-7 items-center">
+      <div className="max-w-4xl mx-auto h-14 px-1 sm:px-2 grid grid-cols-8 items-center">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
