@@ -13,11 +13,13 @@ interface BettingAnalysisPageProps {
   data: PredictionResponse;
   showDeepAuditLink: boolean;
   onOpenDeepAudit?: () => void;
+  onOpenBettingMarkets?: () => void;
 }
 
 export function BettingAnalysisPage({
   data,
   onOpenDeepAudit,
+  onOpenBettingMarkets,
 }: BettingAnalysisPageProps) {
   const {
     league,
@@ -400,6 +402,19 @@ export function BettingAnalysisPage({
             </div>
           )}
         </div>
+
+        {onOpenBettingMarkets && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onOpenBettingMarkets}
+              className="w-full min-h-[58px] px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-950/70 to-[#111827] hover:from-emerald-900/70 border-2 border-emerald-400/70 text-sm sm:text-base font-extrabold text-emerald-300 inline-flex items-center justify-between gap-3 transition-colors cursor-pointer shadow-lg shadow-emerald-950/20"
+            >
+              <span className="flex items-center gap-2">🎯 أسواق الرهان <span className="text-[11px] font-medium text-emerald-100/70">عرض جميع الأسواق والنسب</span></span>
+              <ArrowUpLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* Link to Separate Advanced Analysis Page */}
         {onOpenDeepAudit && (

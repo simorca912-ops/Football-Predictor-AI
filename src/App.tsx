@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BacktestTrackerPage } from './components/BacktestTrackerPage.tsx';
 import { BettingAnalysisPage } from './components/BettingAnalysisPage.tsx';
+import { BettingMarketsPage } from './components/BettingMarketsPage.tsx';
 import { BettingSlipPage } from './components/BettingSlipPage.tsx';
 import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
 import { DailyTop4Page } from './components/DailyTop4Page.tsx';
@@ -38,7 +39,7 @@ import type {
   UpcomingFixture,
 } from './shared/types.ts';
 
-type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'daily-top4' | 'backtest';
+type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'betting-markets' | 'daily-top4' | 'backtest';
 
 export default function App() {
   const [preferences, setPreferences] = useState<UserPreferences>(() => loadUserPreferences());
@@ -359,6 +360,8 @@ export default function App() {
             </button>
             <BacktestTrackerPage leagues={backtestLeagues} defaultLeague="eng.1" />
           </div>
+        ) : subView === 'betting-markets' && prediction ? (
+          <BettingMarketsPage data={prediction} onBack={() => setSubView('match-analysis')} />
         ) : subView === 'deep-audit' && prediction ? (
           <div className="space-y-4">
             <button
@@ -400,6 +403,10 @@ export default function App() {
               <BettingAnalysisPage
                 data={prediction}
                 showDeepAuditLink={preferences.showDeepAuditLink}
+                onOpenBettingMarkets={() => {
+                  setSubView('betting-markets');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 onOpenDeepAudit={() => {
                   setSubView('deep-audit');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
