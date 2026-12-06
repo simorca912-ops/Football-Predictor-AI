@@ -30,6 +30,10 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<'quota20' | 'available'>('quota20');
+  const displayedSelections = view === 'available'
+    ? report?.availableSelections ?? []
+    : report?.selections ?? [];
 
   const loadReport = async (refresh = false) => {
     setLoading(true);
@@ -71,13 +75,13 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
   }, [date]);
 
   const handleCopy = async () => {
-    if (!report?.selections.length) return;
+    if (!report || !displayedSelections.length) return;
     const lines = [
-      `ورقة الكوطا 20 | ${report.date}`,
-      ...report.selections.map((pick, index) =>
+      `${view === 'available' ? 'المباريات المتاحة اليوم' : 'ورقة الكوطا 20'} | ${report.date}`,
+      ...displayedSelections.map((pick, index) =>
         `${index + 1}. ${pick.competitionNameAr} | ${pick.homeTeamNameAr} × ${pick.awayTeamNameAr} | ${pick.marketLabelAr} | Poisson ${pick.poissonProbPct}% | Odds ${pick.decimalOdds.toFixed(2)} (${pick.bookmakerName})`
       ),
-      `الكوطا الإجمالية: ${report.totalOdds.toFixed(2)}`,
+      ...(view === 'quota20' ? [`الكوطا الإجمالية: ${report.totalOdds.toFixed(2)}`] : []),
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -94,10 +98,12 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
           <div className="space-y-1">
             <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-bold text-slate-50">
               <Target className="h-6 w-6 text-emerald-400" aria-hidden="true" />
-              <span>🎯 ورقة الكوطا 20</span>
+              <span>{view === 'available' ? '⚽ المباريات المتاحة للعب' : '🎯 ورقة الكوطا 20'}</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              اختيار واحد فقط لكل مباراة، ثم تجميع الكوطات الحقيقية للوصول إلى 20.00 تقريباً.
+              {view === 'available'
+                ? 'جميع اختيارات اليوم التي تجاوزت شرط Poisson وتتوفر لها كوطات حقيقية مطابقة، حتى إذا لم تصل الورقة إلى 20.'
+                : 'اختيار واحد فقط لكل مباراة، ثم تجميع الكوطات الحقيقية للوصول إلى 20.00 تقريباً.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -126,12 +132,12 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
           <div className="flex items-center gap-3">
             <div>
-              <p className="text-[11px] text-slate-400">الكوطا الإجمالية</p>
-              <p className="font-num text-3xl font-black text-emerald-400">{report?.totalOdds.toFixed(2) ?? '—'}</p>
+              <p className="text-[11px] text-slate-400">{view === 'available' ? 'المباريات المتاحة' : 'الكوطا الإجمالية'}</p>
+              <p className="font-num text-3xl font-black text-emerald-400">{view === 'available' ? (report?.availableSelections?.length ?? 0) : (report?.totalOdds.toFixed(2) ?? '—')}</p>
             </div>
             <div className="border-r border-slate-700 pr-3">
-              <p className="text-[11px] text-slate-400">عدد المباريات</p>
-              <p className="font-num text-xl font-bold text-slate-100">{report?.selectionCount ?? '—'}</p>
+              <p className="text-[11px] text-slate-400">{view === 'available' ? 'شرط Poisson' : 'عدد المباريات'}</p>
+              <p className="font-num text-xl font-bold text-slate-100">{view === 'available' ? '≥ 75%' : (report?.selectionCount ?? '—')}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -142,11 +148,11 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-700 bg-[#090D16] px-3.5 text-xs font-semibold text-slate-200 disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-emerald-400" />}
-              تحديث الورقة
+              تحديث المباريات
             </button>
             <button
               type="button"
-              disabled={!report?.selectionCount}
+              disabled={!displayedSelections.length}
               onClick={() => void handleCopy()}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-emerald-400 px-3.5 text-xs font-bold text-slate-950 disabled:opacity-40"
             >
@@ -172,14 +178,29 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
 
       {report && (
         <>
-          <section className={`flex items-start gap-2 rounded-xl border p-3 text-xs ${report.targetReached ? 'border-emerald-700/60 bg-emerald-950/20 text-emerald-200' : 'border-amber-700/60 bg-amber-950/20 text-amber-100'}`}>
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{report.statusMessage}</p>
-          </section>
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-[#111827] p-1">
+            <button type="button" onClick={() => setView('quota20')} className={`min-h-[42px] rounded-lg px-3 text-xs font-bold ${view === 'quota20' ? 'bg-emerald-400 text-slate-950' : 'text-slate-300'}`}>
+              🎯 ورقة الكوطا 20
+            </button>
+            <button type="button" onClick={() => setView('available')} className={`min-h-[42px] rounded-lg px-3 text-xs font-bold ${view === 'available' ? 'bg-emerald-400 text-slate-950' : 'text-slate-300'}`}>
+              ⚽ المباريات المتاحة ({report.availableSelections?.length ?? 0})
+            </button>
+          </div>
 
-          {report.selections.length > 0 ? (
+          {view === 'quota20' ? (
+            <section className={`flex items-start gap-2 rounded-xl border p-3 text-xs ${report.targetReached ? 'border-emerald-700/60 bg-emerald-950/20 text-emerald-200' : 'border-amber-700/60 bg-amber-950/20 text-amber-100'}`}>
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{report.statusMessage}</p>
+            </section>
+          ) : (
+            <section className="rounded-xl border border-emerald-800/60 bg-emerald-950/20 p-3 text-xs text-emerald-200">
+              هادي جميع الاختيارات المتاحة اليوم التي حققت شرط Poisson وتتوفر لها كوطات حقيقية مطابقة. ما كاين لا حشو ولا شرط الوصول إلى 20.00.
+            </section>
+          )}
+
+          {displayedSelections.length > 0 ? (
             <section className="space-y-3">
-              {report.selections.map((pick, index) => (
+              {displayedSelections.map((pick, index) => (
                 <article key={pick.eventId} className="rounded-2xl border border-slate-800 bg-[#111827] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-400">{index + 1}. {pick.competitionNameAr}</span>
@@ -231,11 +252,13 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
             </section>
           ) : (
             <section className="rounded-2xl border border-slate-800 bg-[#111827] p-6 text-center text-sm text-slate-300">
-              ما لقيناش اختيارات مؤهلة عندها كوطات حقيقية متطابقة. ما زدنا حتى مباراة ضعيفة.
+              {view === 'available'
+                ? 'ما كايناش حالياً مباريات كتجمع بين شرط Poisson (75% أو أكثر) وكوطة حقيقية مطابقة.'
+                : 'ما لقيناش مجموعة مؤهلة توصل لكوطا قريبة من 20.00. تقدر تشوف الاختيارات الفردية المتاحة من تبويب المباريات المتاحة.'}
             </section>
           )}
 
-          {report.aiReview && (
+          {view === 'quota20' && report.aiReview && (
             <p className="text-[11px] leading-relaxed text-green-300/90">
               {report.aiReview.status === 'reviewed'
                 ? `مراجعة AI جماعية: ${report.aiReview.provider} · ${report.aiReview.modelName ?? 'الموديل غير محدد'} · طلب واحد للورقة.`

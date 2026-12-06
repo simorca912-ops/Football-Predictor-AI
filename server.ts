@@ -823,7 +823,7 @@ async function startServer() {
 
     const date = rawDate || getMoroccoDateKey();
     const refresh = req.query.refresh === 'true';
-    const cacheKey = `v1:${date}`;
+    const cacheKey = `v2:${date}`;
 
     try {
       const previousReport = refresh
@@ -921,6 +921,7 @@ async function startServer() {
           }
 
           report.selections = report.selections.map(({ aiReviewFacts: _privateFacts, ...pick }) => pick);
+          report.availableSelections = report.availableSelections.map(({ aiReviewFacts: _privateFacts, ...pick }) => pick);
           quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
           await saveCloudAndLocal('quota20_slips', cacheKey, report, () => {});
           return report;
@@ -950,7 +951,7 @@ async function startServer() {
       return;
     }
     const date = rawDate || getMoroccoDateKey();
-    const key = `v1:${date}`;
+    const key = `v2:${date}`;
     const memory = quota20MemoryCache.get(key);
     if (memory && memory.expiresAt > Date.now()) {
       res.json({ report: memory.report });
