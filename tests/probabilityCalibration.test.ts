@@ -6,6 +6,8 @@ import {
   binaryLogLoss,
   calibrationBands,
   fitIsotonicCalibrator,
+  fitPlattCalibrator,
+  applyPlattCalibrator,
   trainingBaseRate,
 } from '../src/shared/probabilityCalibration.ts';
 
@@ -42,4 +44,21 @@ test('calibration metrics and fine bands are stable and explicit for empty bands
     lowerPct: 65, upperPct: 70, count: 1, predictedPct: 66, observedPct: 100,
   });
   assert.equal(bands.find((b) => b.lowerPct === 75)?.count, 0);
+});
+
+test('regularized Platt scaling remains bounded and preserves ordered probabilities', () => {
+  const samples = Array.from({ length: 120 }, (_, i) => ({
+    probability: 0.1 + (i / 120) * 0.8,
+    outcome: (i >= 70 ? 1 : 0) as 0 | 1,
+  }));
+  const model = fitPlattCalibrator(samples);
+  assert.ok(model);
+  const calibrated = samples.map((sample) => applyPlattCalibrator(sample.probability, model!));
+  assert.ok(calibrated.every((p) => p > 0 && p < 1));
+  for (let i = 1; i < calibrated.length; i++) assert.ok(calibrated[i] >= calibrated[i - 1]);
+});
+
+test('Platt fitting rejects small and one-class samples', () => {
+  assert.equal(fitPlattCalibrator(Array.from({ length: 20 }, (_, i) => ({ probability: i / 20, outcome: (i % 2) as 0 | 1 }))), null);
+  assert.equal(fitPlattCalibrator(Array.from({ length: 50 }, (_, i) => ({ probability: i / 50, outcome: 0 as const }))), null);
 });
