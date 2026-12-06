@@ -887,6 +887,7 @@ async function startServer() {
               poissonProbPct: pick.poissonProbPct,
               lambdaHome: pick.lambdaHome,
               lambdaAway: pick.lambdaAway,
+              aiReviewFacts: pick.aiReviewFacts,
             })));
             report.aiReview = {
               status: aiReview.status,
@@ -919,6 +920,7 @@ async function startServer() {
             };
           }
 
+          report.selections = report.selections.map(({ aiReviewFacts: _privateFacts, ...pick }) => pick);
           quota20MemoryCache.set(cacheKey, { expiresAt: Date.now() + QUOTA20_CACHE_TTL_MS, report });
           await saveCloudAndLocal('quota20_slips', cacheKey, report, () => {});
           return report;
