@@ -886,6 +886,9 @@ export interface BacktestPredictionRecord {
   strengthSnapshot?: BacktestStrengthSnapshot | null;
   baselinePoisson: PoissonPrediction;
   adjustedPoisson: PoissonPrediction;
+  /** Uncalibrated post-absence Poisson snapshot used as the learning baseline. */
+  rawAdjustedPoisson?: PoissonPrediction;
+  learningCalibration?: { version: 1; homeFactor: number; awayFactor: number; sampleSize: number; appliedAt: string } | null;
   hasAbsenceAdjustment: boolean;
   attackUnreplacedFactor: number;
   defenseUnreplacedFactor: number;
