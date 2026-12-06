@@ -198,7 +198,6 @@ export function computeAbsenceImpact(params: {
   const ATTACK_UNREPLACED_RATIO = 0.5;
   const DEFENSE_UNREPLACED_RATIO = 0.35;
 
-  const mathematicallyPenalizedNames: string[] = [];
 
   for (const p of verifiedPlayers) {
     if (p.hasConflict) conflictCount++;
@@ -259,7 +258,6 @@ export function computeAbsenceImpact(params: {
 
       attackFactorProduct *= 1 - singleImpact.attDelta;
       defenseFactorProduct *= 1 + singleImpact.defDelta;
-      mathematicallyPenalizedNames.push(p.playerName.toLowerCase());
       notes.push(`${p.playerName} (${p.finalStatusLabel}): ${singleImpact.formulaNote}`);
     } else {
       p.impactFormulaNote =
