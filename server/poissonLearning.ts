@@ -48,7 +48,8 @@ function loadProfileStore(): ProfileStore {
     const parsed = JSON.parse(fs.readFileSync(PROFILE_STORE_PATH, 'utf8')) as Partial<ProfileStore>;
     return {
       activeProfileVersion: Number.isInteger(parsed.activeProfileVersion) ? parsed.activeProfileVersion! : null,
-      rollbackLockedUntilSampleSize: Number.isFinite(parsed.rollbackLockedUntilSampleSize) ? Number(parsed.rollbackLockedUntilSampleSize) : null,\n      history: Array.isArray(parsed.history) ? parsed.history.filter((p) => p && Number.isInteger(p.profileVersion)) : [],
+      rollbackLockedUntilSampleSize: Number.isFinite(parsed.rollbackLockedUntilSampleSize) ? Number(parsed.rollbackLockedUntilSampleSize) : null,
+      history: Array.isArray(parsed.history) ? parsed.history.filter((p) => p && Number.isInteger(p.profileVersion)) : [],
     };
   } catch {
     return { activeProfileVersion: null, rollbackLockedUntilSampleSize: null, history: [] };
