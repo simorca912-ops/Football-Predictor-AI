@@ -145,6 +145,42 @@ test('quota 20 uses only exact candidate market odds and approaches the target w
   assert.equal(report.availableSelections.length, 5);
 });
 
+test('available picks stay visible even when their combined odds are far below 20', () => {
+  const candidates = ['a', 'b', 'c'].map((eventId) => ({
+    eventId,
+    date: '2026-12-06T18:00:00Z',
+    competitionNameAr: 'الدوري الإنجليزي',
+    competitionNameEn: 'Premier League',
+    homeTeamNameAr: 'المحلي',
+    homeTeamNameEn: 'Home FC',
+    homeLogo: null,
+    awayTeamNameAr: 'الضيف',
+    awayTeamNameEn: 'Away FC',
+    awayLogo: null,
+    marketKey: 'home_win' as const,
+    marketLabelAr: 'فوز المحلي',
+    poissonProbPct: 82,
+    lambdaHome: 3.2,
+    lambdaAway: 0.4,
+  }));
+  const oddsByEvent = new Map<string, Partial<Record<Quota20MarketKey, Quota20OddsQuote>>>(
+    candidates.map((candidate) => [
+      candidate.eventId,
+      { home_win: { decimalOdds: 1.5, bookmakerName: 'Book A' } },
+    ])
+  );
+  const report = buildQuota20Report({
+    date: '2026-12-06',
+    candidates,
+    oddsByEvent,
+    oddsFetchedAt: '2026-12-06T12:00:00Z',
+  });
+  assert.equal(report.availableSelections.length, 3);
+  assert.ok(report.availableSelections.every((pick) => pick.poissonProbPct === 82));
+  assert.ok(report.availableSelections.every((pick) => pick.decimalOdds === 1.5));
+  assert.ok(report.totalOdds < 20);
+});
+
 test('quota 20 skips missing odds rather than inventing a price or adding a weak pick', () => {
   const candidate = {
     eventId: '300',

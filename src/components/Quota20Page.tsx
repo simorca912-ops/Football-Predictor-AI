@@ -98,7 +98,7 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
           <div className="space-y-1">
             <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-bold text-slate-50">
               <Target className="h-6 w-6 text-emerald-400" aria-hidden="true" />
-              <span>🎯 ورقة الكوطا 20</span>
+              <span>{view === 'available' ? '⚽ المباريات المتاحة للعب' : '🎯 ورقة الكوطا 20'}</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
               {view === 'available'
@@ -148,7 +148,7 @@ export function Quota20Page({ initialDate, showEnglishNames }: Quota20PageProps)
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-700 bg-[#090D16] px-3.5 text-xs font-semibold text-slate-200 disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-emerald-400" />}
-              تحديث الورقة
+              تحديث المباريات
             </button>
             <button
               type="button"
