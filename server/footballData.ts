@@ -3109,7 +3109,10 @@ export async function analyzeMatchPrediction(
         warnings,
         eventId: upcomingMatchId,
         matchDate: upcomingMatchDate,
-        // Keep the independent AI input isolated from Poisson outputs.
+        baselinePoisson: poisson,
+        dataQualityScore: dataQualityReport.score,
+        dataQualityLabel: dataQualityReport.reliabilityLabel,
+        // Poisson values are supplied only for deterministic report rendering; the AI prompt receives factual inputs only.
       });
       // Do not replace the mathematical Poisson engine with AI-derived estimates.
       const usedProvider = aiAnalysis.provider ?? 'gemini';
