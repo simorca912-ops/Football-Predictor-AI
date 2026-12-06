@@ -24,7 +24,7 @@ import { verifyOpenRouterConnection } from './server/openrouterAnalyst.ts';
 import { poissonOver25ProbabilityPct } from './src/shared/poisson.ts';
 import { DAILY_HOME_SNAPSHOT_VERSION, getMoroccoDateKey, loadDailyHomeReport, saveDailyHomeReport, clearDailyHomeReport } from './server/dailyHomeStore.ts';
 import { clearExpiredBettingSlipReports, loadBettingSlipReport, saveBettingSlipReport } from './server/bettingSlipStore.ts';
-import { clearExpiredMatchAnalyses, loadMatchAnalysis, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
+import { clearExpiredMatchAnalyses, loadMatchAnalysis, migrateMatchAnalysesForDate, saveMatchAnalysis } from './server/matchAnalysisStore.ts';
 import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue, checkSupabaseStorageConnection, deleteExpiredSupabaseDailyData } from './server/supabaseStore.ts';
 import { runSingleFlight } from './server/requestDeduplication.ts';
 
@@ -192,6 +192,10 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
 
   const promise = (async () => {
     await cleanupDailyStorage(date);
+    const migratedMatchAnalyses = migrateMatchAnalysesForDate(date);
+    if (migratedMatchAnalyses > 0) {
+      console.info('[Analysis Data Migration] Migrated saved same-day match analyses', { date, count: migratedMatchAnalyses });
+    }
     const [home, slips] = await Promise.all([
       precomputeDailyHomeReport(date),
       precomputeDailyBettingSlip(date),
