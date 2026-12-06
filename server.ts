@@ -922,14 +922,32 @@ async function startServer() {
     const lambdaHome = Number(body.lambdaHome);
     const lambdaAway = Number(body.lambdaAway);
     try {
-      const snapshot = await fetchLiveMatchRadar({ eventId, leagueSlug, homeTeamId, awayTeamId, lambdaHome, lambdaAway });
+      const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
+      // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
+      const refreshedPrediction = await analyzeMatchPrediction(leagueSlug, homeTeamId, awayTeamId, {
+        skipBacktestSave: true, skipAiAnalysis: true,
+        knownUpcomingMatchId: eventId, knownUpcomingMatchDate: matchDate,
+      });
+      const snapshot = await fetchLiveMatchRadar({
+        eventId, leagueSlug, homeTeamId, awayTeamId,
+        lambdaHome: refreshedPrediction.poisson.lambdaHome,
+        lambdaAway: refreshedPrediction.poisson.lambdaAway,
+      });
+      const snapshotWithLineups = { ...snapshot, lineupContext: {
+        homeOfficial: refreshedPrediction.home.officialLineupVerification.officialConfirmed,
+        awayOfficial: refreshedPrediction.away.officialLineupVerification.officialConfirmed,
+        homeFormation: refreshedPrediction.home.officialLineupVerification.formation,
+        awayFormation: refreshedPrediction.away.officialLineupVerification.formation,
+        homeStartersCount: refreshedPrediction.home.officialLineupVerification.starters.length,
+        awayStartersCount: refreshedPrediction.away.officialLineupVerification.starters.length,
+      } };
       const date = getMoroccoDateKey();
       const matchKey = `live-radar:event:${eventId}`;
       const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
-      const history = [snapshot, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
+      const history = [snapshotWithLineups, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
       await saveAnalysis(date, matchKey, { eventId, snapshots: history });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ snapshot, history });
+      res.json({ snapshot: snapshotWithLineups, history });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحديث تحليل المباراة';
       res.status(400).json({ error: message });
