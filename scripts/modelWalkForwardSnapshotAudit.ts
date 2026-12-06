@@ -1,4 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { once } from 'node:events';
 import { Buffer } from 'node:buffer';
 
 type SavedResponse = { status: number; statusText: string; headers: [string, string][]; bodyBase64: string };
@@ -133,7 +135,19 @@ const output={
   note:'Exclusion counts are unique ESPN event IDs excluded at least once per reason across all target fixtures. Metrics use identical common chronological holdout fixture IDs for A/B/C.',
 };
 await mkdir('artifacts',{recursive:true});
-await writeFile('artifacts/backtest-asof-snapshot.json',JSON.stringify({frozenAt,responses:Object.fromEntries(snapshot.entries())},null,2));
+// Stream each response independently. The complete snapshot is too large for a
+// single JSON.stringify call, which can exceed Node's maximum string length.
+const snapshotPath = 'artifacts/backtest-asof-snapshot.json';
+const snapshotStream = createWriteStream(snapshotPath, { encoding: 'utf8' });
+snapshotStream.write('{"frozenAt":' + JSON.stringify(frozenAt) + ',"responses":{');
+let firstSnapshotEntry = true;
+for (const [url, saved] of snapshot) {
+  const chunk = (firstSnapshotEntry ? '' : ',') + JSON.stringify(url) + ':' + JSON.stringify(saved);
+  firstSnapshotEntry = false;
+  if (!snapshotStream.write(chunk)) await once(snapshotStream, 'drain');
+}
+snapshotStream.end('}}');
+await once(snapshotStream, 'finish');
 await writeFile('artifacts/backtest-asof-comparison.json',JSON.stringify(output,null,2));
 console.log('[SNAPSHOT_AUDIT_RESULT]',JSON.stringify(output,null,2));
 if(chronological.length<60||results.some(r=>r.failures.length>0)) throw new Error('Snapshot audit incomplete or underpowered: common fixtures='+chronological.length);
