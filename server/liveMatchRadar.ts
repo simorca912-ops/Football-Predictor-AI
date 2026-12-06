@@ -104,13 +104,13 @@ export async function fetchLiveMatchRadar(input: {
   const elapsedFraction = minute === null ? 0 : Math.max(0.08, Math.min(1, minute / 90));
   const remainingFraction = minute === null ? 0 : Math.max(0, Math.min(1, (95 - minute) / 90));
   const liveLambdaHome = hasLiveXg
-    ? input.lambdaHome * remainingFraction * 0.65 + (home.expectedGoals! / elapsedFraction) * remainingFraction * 0.35
-    : input.lambdaHome * remainingFraction;
+    ? input.lambdaHome * 0.65 + (home.expectedGoals! / elapsedFraction) * 0.35
+    : input.lambdaHome;
   const liveLambdaAway = hasLiveXg
-    ? input.lambdaAway * remainingFraction * 0.65 + (away.expectedGoals! / elapsedFraction) * remainingFraction * 0.35
-    : input.lambdaAway * remainingFraction;
+    ? input.lambdaAway * 0.65 + (away.expectedGoals! / elapsedFraction) * 0.35
+    : input.lambdaAway;
   const markets = state === 'in' && minute !== null && home.score !== null && away.score !== null
-    ? liveMarketProbabilities(home.score, away.score, liveLambdaHome, liveLambdaAway, 95)
+    ? liveMarketProbabilities(home.score, away.score, liveLambdaHome, liveLambdaAway, minute)
     : { homeWin: null, draw: null, awayWin: null, over25: null, btts: null };
   return {
     eventId, source: 'ESPN', fetchedAt: new Date().toISOString(), state, clock, minute, home, away,
