@@ -159,7 +159,16 @@ export async function callOpenRouterJson<T>(params: {
         const choice = body?.choices?.[0];
         const assistantText = choice?.message?.content;
         if (typeof assistantText !== 'string' || !assistantText.trim()) {
-          throw new OpenRouterAnalystError(`استجابة فارغة من OpenRouter (finish_reason=${choice?.finish_reason ?? 'unknown'}).`, 'UPSTREAM_ERROR', response.status);
+          const finishReason = String(choice?.finish_reason ?? 'unknown');
+          if (finishReason === 'length' && attempt < MAX_JSON_REPAIR_ATTEMPTS) {
+            lastFailure = 'انتهت ميزانية الرموز قبل أن يعيد OpenRouter محتوى JSON؛ ستتم إعادة المحاولة بميزانية أكبر وتعليمات أقصر.';
+            continue;
+          }
+          throw new OpenRouterAnalystError(
+            `استجابة فارغة من OpenRouter (finish_reason=${finishReason}).`,
+            'UPSTREAM_ERROR',
+            response.status
+          );
         }
 
         try {

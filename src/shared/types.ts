@@ -1114,20 +1114,6 @@ export interface AiBettingAnalysisReport {
   };
 }
 
-export interface AiFinalSynthesisReport {
-  provider: AiProvider;
-  modelName: string;
-  fallbackReason: string | null;
-  generatedAt: string;
-  analysisAr: string;
-  comparisonAr: string;
-  decisionReasonAr: string;
-  dataConfidenceScore: number;
-  dataConfidenceLabel: 'عالية' | 'متوسطة' | 'محدودة';
-  sufficientData: boolean;
-  poisson: PoissonPrediction;
-}
-
 export interface PredictionAuditMetadata {
   /** The displayed 1X2 and goal probabilities are calculated by the mathematical Poisson engine. */
   probabilityEngine: 'Poisson';
@@ -1154,8 +1140,6 @@ export interface PredictionResponse {
   backtestSaved?: BacktestSavedNotice;
   headToHead?: HeadToHeadSummary;
   aiAnalysis?: AiBettingAnalysisReport;
-  /** Third AI layer: compares the independent Poisson and AI analyses. */
-  aiFinalAnalysis?: AiFinalSynthesisReport;
   aiStatus?: HtFtAiStatus;
   analysisAudit?: PredictionAuditMetadata;
 }

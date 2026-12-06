@@ -1027,6 +1027,8 @@ interface Stage2GeminiOutput {
   bttsYesNoteAr: string;
 }
 
+interface CombinedMatchAiOutput extends Stage1GeminiOutput, Stage2GeminiOutput {}
+
 const STAGE1_SCHEMA = {
   type: Type.OBJECT,
   properties: {
@@ -1171,6 +1173,15 @@ const STAGE2_SCHEMA = {
     'over25NoteAr',
     'bttsYesNoteAr',
   ],
+};
+
+const COMBINED_MATCH_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    ...STAGE1_SCHEMA.properties,
+    ...STAGE2_SCHEMA.properties,
+  },
+  required: [...STAGE1_SCHEMA.required, ...STAGE2_SCHEMA.required],
 };
 
 function normalizeConfidenceLabel(
@@ -1881,31 +1892,32 @@ export async function analyzeMatchWithGeminiAI(
   }
 
   const job = (async (): Promise<AiBettingAnalysisReport> => {
-    const stage1SystemInstruction = `أنت محلل كرة قدم إحصائي محترف ومستقل.
-القواعد الصارمة:
-1. ستتلقى بيانات إحصائية خام وحقيقية فقط (نتائج آخر 5 إلى 10 مباريات، أهداف مسجلة ومستقبلة، أداء الأرض والخارج، قوة الخصوم عبر النقاط والترتيب، xG/xGA إن توفرت أو null إن لم تتوفر، الغيابات المؤكدة، أيام الراحة والضغط، والمواجهات المباشرة)، دون أي مرجع إلى نتائج أو احتمالات محرك Poisson.
-2. لا تفترض أو تخترع أي إحصائيات أو إصابات أو أخبار غير موجودة في JSON. إذا كانت قيمة null أو ناقصة، اعتبرها معلومة غير متاحة (لا تساوي صفراً) واذكرها بوضوح ضمن الفجوات.
-3. قم بتقييم: القوة الهجومية والدفاعية لكل فريق، الفورمة مع وزن جودة الخصوم، فصل الأداء داخل وخارج الديار، أنماط التسجيل والاستقبال، أثر الغيابات المؤكدة فقط، وأي نتائج خادعة (مثل فوز كبير على خصم ضعيف أو نتائج شاذة).
-4. قدّر الأهداف المتوقعة للمضيف (estimatedLambdaHome) وللضيف (estimatedLambdaAway) بدقة وموضوعية استناداً للمعطيات الواقعية ومتوسط أهداف المسابقة فقط، دون الاستعانة بمخرجات أي محرك آخر.
-5. قيّم جودة البيانات المتاحة عبر dataConfidenceScore (0..100) وdataConfidenceLabel ('عالية' أو 'متوسطة' أو 'محدودة') بشكل منفصل تماماً عن احتمال الفوز، واجعل sufficientData = false إذا كانت البيانات ناقصة بشكل يمنع التقدير الموثوق (مثل أقل من 4 مباريات مكتملة لأحد الفريقين).
-6. أعد JSON مطابقاً تماماً للمخطط المطلوب وباللغة العربية الواضحة.`;
+    const combinedSystemInstruction = `أنت محلل كرة قدم إحصائي وصانع قرار واحد. أنجز التقييم الكروي واختيار السوق في استجابة واحدة فقط.
+القواعد:
+1. اعتمد حصراً على البيانات الحقيقية المرسلة: آخر النتائج، أهداف الموسم المسجلة والمستقبلة، أداء الأرض والخارج، قوة الخصوم، الترتيب، الغيابات المؤكدة، الراحة والمواجهات المباشرة.
+2. لا تخترع بيانات. اذكر النواقص بوضوح، ولا تعتبر المعلومة الغائبة صفراً.
+3. قيّم هجوم ودفاع الفريقين، الفورمة مع وزن قوة الخصوم، أداء المضيف في أرضه والضيف خارج أرضه، الغيابات المؤكدة والنتائج المضللة.
+4. قدّر estimatedLambdaHome وestimatedLambdaAway من الوقائع ومتوسط الدوري فقط، بين 0.25 و4.20.
+5. بعد تقدير الأهداف، قارن داخلياً أسواق home_win وaway_win وover_25 وbtts_yes. اختر فوز المضيف أو الضيف فقط إذا كان احتمال فوزه أعلى من الآخر. لا تفرض اختياراً.
+6. اختر none إذا كانت البيانات غير كافية، أو الثقة أقل من 45، أو لا يوجد سوق مدعوم بشكل معقول. جودة البيانات ليست احتمال الفوز.
+7. لا تستخدم الكوط. أعد جميع حقول JSON المطلوبة في استجابة واحدة، بالعربية الواضحة.`;
 
-    let stage1Res: {
-      data: Stage1GeminiOutput;
+    let combinedRes: {
+      data: CombinedMatchAiOutput;
       provider: AiProvider;
       modelUsed: string;
       fallbackOccurred: boolean;
       fallbackReason: string | null;
     };
     try {
-      stage1Res = await callPrimaryGeminiOrFallbackGroq<Stage1GeminiOutput>({
+      combinedRes = await callPrimaryGeminiOrFallbackGroq<CombinedMatchAiOutput>({
         callKind: 'single_stage1',
         matchCount: 1,
-        systemInstruction: stage1SystemInstruction,
-        schemaContractInstruction: STAGE1_SCHEMA_CONTRACT_AR,
-        contents: `حلل البيانات التاريخية الخام التالية للمباراة وأنتج التقييم الكروي وتقديرات الأهداف المتوقعة:\n${JSON.stringify(rawFactualPayload)}`,
-        responseSchema: STAGE1_SCHEMA,
-        contextLabel: `stage1:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
+        systemInstruction: combinedSystemInstruction,
+        schemaContractInstruction: `${STAGE1_SCHEMA_CONTRACT_AR}\n\nثم أضف قرار السوق والشرح وفق هذا المخطط:\n${STAGE2_SCHEMA_CONTRACT_AR}`,
+        contents: `حلل المباراة واختر السوق في استدعاء واحد فقط. أعد JSON واحداً يضم التقييم والقرار:\n${JSON.stringify(rawFactualPayload)}`,
+        responseSchema: COMBINED_MATCH_SCHEMA,
+        contextLabel: `single-pass:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
         clientOverride: options?.clientOverride,
         groqFetchOverride: options?.groqFetchOverride,
         cloudflareFetchOverride: options?.cloudflareFetchOverride,
@@ -1918,127 +1930,14 @@ export async function analyzeMatchWithGeminiAI(
       throw classifyAndWrapGeminiError(err);
     }
 
-    const stage1 = stage1Res.data;
-    const previewLambdaHome = Number(
-      Math.max(0.25, Math.min(4.2, Number(stage1.estimatedLambdaHome) || input.leagueAvgHomeGoals)).toFixed(2)
-    );
-    const previewLambdaAway = Number(
-      Math.max(0.25, Math.min(4.2, Number(stage1.estimatedLambdaAway) || input.leagueAvgAwayGoals)).toFixed(2)
-    );
-    const previewConfidence = Math.max(
-      0,
-      Math.min(100, Math.round(Number(stage1.dataConfidenceScore) || 50))
-    );
-    const previewLabel = normalizeConfidenceLabel(stage1.dataConfidenceLabel || '', previewConfidence);
-    const minCompletedMatches = Math.min(
-      input.home.last5Matches.length,
-      input.away.last5Matches.length
-    );
-    const previewSufficient = Boolean(stage1.sufficientData) && minCompletedMatches >= 3;
-    const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(
-      previewLambdaHome,
-      previewLambdaAway,
-      14
-    );
-    const bestWinnerKey: 'home_win' | 'away_win' =
-      markets.homeWinProb >= markets.awayWinProb ? 'home_win' : 'away_win';
-    const bestWinnerProb =
-      bestWinnerKey === 'home_win' ? markets.homeWinProb : markets.awayWinProb;
+    const combined = combinedRes.data;
+    const stage1: Stage1GeminiOutput = combined;
+    const stage2: Stage2GeminiOutput = combined;
+    const finalProvider = combinedRes.provider;
+    const finalModelUsed = combinedRes.modelUsed || GEMINI_MODEL;
+    const finalFallbackReason = combinedRes.fallbackReason || null;
 
-    const stage2InputPayload = {
-      match: {
-        homeTeamNameAr: input.home.team.nameAr,
-        awayTeamNameAr: input.away.team.nameAr,
-        leagueNameAr: input.league.nameAr,
-      },
-      aiStage1FootballEvaluation: {
-        homeAttackEvaluation: stage1.homeAttackEvaluation,
-        homeDefenseEvaluation: stage1.homeDefenseEvaluation,
-        awayAttackEvaluation: stage1.awayAttackEvaluation,
-        awayDefenseEvaluation: stage1.awayDefenseEvaluation,
-        formAndOpponentQualityAnalysis: stage1.formAndOpponentQualityAnalysis,
-        scoringAndConcedingPatterns: stage1.scoringAndConcedingPatterns,
-        absenceImpactAssessment: stage1.absenceImpactAssessment,
-        misleadingResultsAndGaps: stage1.misleadingResultsAndGaps,
-        sufficientData: previewSufficient,
-        dataConfidenceScore: previewConfidence,
-        dataConfidenceLabel: previewLabel,
-      },
-      poissonCalculationsFromAiLambdas: {
-        lambdaHome: previewLambdaHome,
-        lambdaAway: previewLambdaAway,
-        expectedTotalGoals: markets.expectedTotalGoals,
-        drawProbPct: markets.drawProb,
-        allowedMarketsProbabilities: {
-          home_win: markets.homeWinProb,
-          away_win: markets.awayWinProb,
-          best_winner_side_excluding_draw: {
-            marketKey: bestWinnerKey,
-            probPct: bestWinnerProb,
-          },
-          over_25: markets.over25Prob,
-          btts_yes: markets.bttsYesProb,
-        },
-        top3CorrectScores: topCorrectScores.slice(0, 3),
-      },
-    };
-
-    const stage2SystemInstruction = `أنت صانع قرار خبير في أسواق كرة القدم الإحصائية.
-مهمتك في المرحلة الثانية: مقارنة الأسواق الثلاثة المسموحة فقط استناداً إلى تقييمك في المرحلة الأولى وإلى المصفوفة الرياضية المحسوبة حصراً من تقديرات الأهداف الخاصة بك، وليست مخرجات محرك Poisson الخارجي:
-1. فوز المضيف (home_win) أو فوز الضيف (away_win) — مع استبعاد التعادل دائماً.
-2. أكثر من 2.5 هدف (over_25).
-3. كلا الفريقين يسجل (btts_yes).
-
-القواعد الحاسمة:
-- قارن الأسواق الثلاثة بعدالة تامة دون تفضيل افتراضي لسوق أكثر من 2.5 هدف. تذكّر أن الأرقام الرياضية المرفقة مشتقة من تقديراتك أنت وليست من محرك Poisson المستقل.
-- لا تختر home_win إذا كان فوز الضيف أعلى احتمالاً، ولا تختر away_win إذا كان فوز المضيف أعلى احتمالاً.
-- لا تفرض أي رهان: إذا كانت sufficientData = false أو dataConfidenceScore < 45 أو لم يبلغ أي سوق من الثلاثة مستوى دعم معقول ومستقر (مثلاً كل الاحتمالات دون 52% مع تعارض واضح أو بيانات هزيلة)، أعد selectedMarket = "none" واشرح السبب بوضوح في noBetReasonAr وshortExplanationAr.
-- اكتب shortExplanationAr بشكل موجز جداً وواضح بالعربية (جملة إلى جملتين) يذكر السبب الكروي الفعلي لاختيار السوق (أو سبب عدم وجود رهان).
-- في homeOrAwayWinNoteAr وover25NoteAr وbttsYesNoteAr قيّم كل سوق من الأسواق الثلاثة بموضوعية اعتماداً على الأرقام.
-- لا تذكر كوط مراهنات إطلاقاً.`;
-
-    let stage2Res: {
-      data: Stage2GeminiOutput;
-      provider: AiProvider;
-      modelUsed: string;
-      fallbackOccurred: boolean;
-      fallbackReason: string | null;
-    };
-    try {
-      stage2Res = await callPrimaryGeminiOrFallbackGroq<Stage2GeminiOutput>({
-        callKind: 'single_stage2',
-        matchCount: 1,
-        systemInstruction: stage2SystemInstruction,
-        schemaContractInstruction: STAGE2_SCHEMA_CONTRACT_AR,
-        contents: `قارن الأسواق الثلاثة المسموحة واتخذ القرار النهائي للمباراة التالية:\n${JSON.stringify(stage2InputPayload)}`,
-        responseSchema: STAGE2_SCHEMA,
-        contextLabel: `stage2:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
-        clientOverride: options?.clientOverride,
-        groqFetchOverride: options?.groqFetchOverride,
-        cloudflareFetchOverride: options?.cloudflareFetchOverride,
-        openrouterFetchOverride: options?.openrouterFetchOverride,
-      });
-    } catch (err) {
-      if (err instanceof OrchestratedAiFailure) {
-        throw new GeminiAnalystError(err.message, err.geminiError.code);
-      }
-      throw classifyAndWrapGeminiError(err);
-    }
-
-    const finalProvider: AiProvider =
-      stage2Res.provider !== 'gemini' ? stage2Res.provider : stage1Res.provider;
-    const finalModelUsed =
-      stage2Res.provider !== 'gemini' ? stage2Res.modelUsed : stage1Res.modelUsed || stage2Res.modelUsed || GEMINI_MODEL;
-    const finalFallbackReason = stage2Res.fallbackReason || stage1Res.fallbackReason || null;
-
-    const report = finalizeAiMatchReport(
-      input,
-      stage1,
-      stage2Res.data,
-      finalModelUsed,
-      finalProvider,
-      finalFallbackReason
-    );
+    const report = finalizeAiMatchReport(input, stage1, stage2, finalModelUsed, finalProvider, finalFallbackReason);
 
     aiAnalysisCache.set(cacheKey, {
       expiresAt: Date.now() + AI_CACHE_TTL_MS,
@@ -2056,102 +1955,6 @@ export async function analyzeMatchWithGeminiAI(
   }
 }
 
-
-export interface AiFinalSynthesisReport {
-  provider: AiProvider;
-  modelName: string;
-  fallbackReason: string | null;
-  generatedAt: string;
-  analysisAr: string;
-  comparisonAr: string;
-  decisionReasonAr: string;
-  dataConfidenceScore: number;
-  dataConfidenceLabel: 'عالية' | 'متوسطة' | 'محدودة';
-  sufficientData: boolean;
-  poisson: PoissonPrediction;
-}
-
-/** Third AI layer: compares the two completed independent analyses without overwriting either. */
-export async function analyzeFinalAiSynthesis(
-  input: AnalyzeMatchWithGeminiInput,
-  poisson: PoissonPrediction,
-  independentAi: AiBettingAnalysisReport,
-  options?: { clientOverride?: GoogleGenAI; groqFetchOverride?: typeof fetch; cloudflareFetchOverride?: typeof fetch; openrouterFetchOverride?: typeof fetch }
-): Promise<AiFinalSynthesisReport> {
-  const rawFacts = buildMatchRawFactualPayload({ ...input, baselinePoisson: undefined });
-  const payload = {
-    matchFacts: rawFacts,
-    independentPoissonAnalysis: {
-      lambdaHome: poisson.lambdaHome, lambdaAway: poisson.lambdaAway,
-      homeWinProb: poisson.homeWinProb, drawProb: poisson.drawProb, awayWinProb: poisson.awayWinProb,
-      over15Prob: poisson.over15Prob, over25Prob: poisson.over25Prob, under35Prob: poisson.under35Prob,
-      bttsYesProb: poisson.bttsYesProb, correctScores: poisson.topCorrectScores,
-    },
-    independentAiAnalysis: {
-      footballEvaluation: independentAi.stage1RawAnalysis,
-      aiEstimatedGoals: { lambdaHome: independentAi.aiPoisson.lambdaHome, lambdaAway: independentAi.aiPoisson.lambdaAway },
-      aiMarkets: {
-        homeWin: independentAi.aiPoisson.homeWinProb, draw: independentAi.aiPoisson.drawProb,
-        awayWin: independentAi.aiPoisson.awayWinProb, over25: independentAi.aiPoisson.over25Prob,
-        bttsYes: independentAi.aiPoisson.bttsYesProb,
-      },
-      correctScores: independentAi.aiPoisson.topCorrectScores,
-      independentReasoning: independentAi.stage2Decision,
-    },
-  };
-  interface SynthesisOutput {
-    analysisAr: string; comparisonAr: string; decisionReasonAr: string;
-    estimatedLambdaHome: number; estimatedLambdaAway: number;
-    dataConfidenceScore: number; dataConfidenceLabel: string; sufficientData: boolean;
-  }
-  const schema = {
-    type: Type.OBJECT,
-    properties: {
-      analysisAr: { type: Type.STRING, description: 'التحليل النهائي بعد مراجعة البيانات والتحليلين.' },
-      comparisonAr: { type: Type.STRING, description: 'نقاط الاتفاق والاختلاف بين التحليلين.' },
-      decisionReasonAr: { type: Type.STRING, description: 'سبب الاستنتاج وحدود البيانات ومواطن الشك.' },
-      estimatedLambdaHome: { type: Type.NUMBER, description: 'الأهداف المتوقعة للمضيف بين 0.25 و4.2.' },
-      estimatedLambdaAway: { type: Type.NUMBER, description: 'الأهداف المتوقعة للضيف بين 0.25 و4.2.' },
-      dataConfidenceScore: { type: Type.INTEGER, description: 'جودة البيانات من 0 إلى 100 وليست احتمال الفوز.' },
-      dataConfidenceLabel: { type: Type.STRING, description: 'عالية أو متوسطة أو محدودة.' },
-      sufficientData: { type: Type.BOOLEAN, description: 'هل البيانات كافية؟' },
-    },
-    required: ['analysisAr','comparisonAr','decisionReasonAr','estimatedLambdaHome','estimatedLambdaAway','dataConfidenceScore','dataConfidenceLabel','sufficientData'],
-  };
-  const systemInstruction = 'أنت الطبقة الثالثة: مراجع ومركّب ذكي. أمامك بيانات المباراة الخام وتحليلان مكتملان ومستقلان: Poisson الرياضي وAI المستقل. قارن بينهما ولا تنسخ أياً منهما تلقائياً. يمكنك ترجيح أحدهما أو استنتاج تقدير مختلف إذا دعمت البيانات ذلك. لا ترفع الثقة لمجرد الاتفاق، ولا تخترع معلومات أو نسباً. اشرح الاختلاف والاتفاق ونواقص البيانات. قدّر أهداف الفريقين النهائية بموضوعية. درجة جودة البيانات منفصلة عن احتمال النتيجة. لا تستخدم الكوط.';
-  const result = await callPrimaryGeminiOrFallbackGroq<SynthesisOutput>({
-    callKind: 'single_stage2', matchCount: 1,
-    contextLabel: `final-synthesis:${input.home.team.nameEn}-vs-${input.away.team.nameEn}`,
-    systemInstruction,
-    schemaContractInstruction: 'أعد JSON صالحاً مطابقاً للمخطط. جميع التقديرات تستند إلى المدخلات فقط.',
-    contents: `أنتج التحليل الثالث النهائي بعد المقارنة، ولا تلغِ التحليلين السابقين:\n${JSON.stringify(payload)}`,
-    responseSchema: schema,
-    clientOverride: options?.clientOverride,
-    groqFetchOverride: options?.groqFetchOverride,
-    cloudflareFetchOverride: options?.cloudflareFetchOverride,
-    openrouterFetchOverride: options?.openrouterFetchOverride,
-  });
-  const lambdaHome = Number(Math.max(0.25, Math.min(4.2, Number(result.data.estimatedLambdaHome) || input.leagueAvgHomeGoals)).toFixed(2));
-  const lambdaAway = Number(Math.max(0.25, Math.min(4.2, Number(result.data.estimatedLambdaAway) || input.leagueAvgAwayGoals)).toFixed(2));
-  const { markets, topCorrectScores } = buildUnifiedPoissonMatrix(lambdaHome, lambdaAway, 14);
-  const confidence = Math.max(0, Math.min(100, Math.round(Number(result.data.dataConfidenceScore) || 0)));
-  return {
-    provider: result.provider, modelName: result.modelUsed, fallbackReason: result.fallbackReason,
-    generatedAt: new Date().toISOString(),
-    analysisAr: result.data.analysisAr, comparisonAr: result.data.comparisonAr,
-    decisionReasonAr: result.data.decisionReasonAr, dataConfidenceScore: confidence,
-    dataConfidenceLabel: normalizeConfidenceLabel(result.data.dataConfidenceLabel || '', confidence),
-    sufficientData: Boolean(result.data.sufficientData) && Math.min(input.home.last5Matches.length, input.away.last5Matches.length) >= 3,
-    poisson: {
-      lambdaHome, lambdaAway, homeWinProb: markets.homeWinProb, drawProb: markets.drawProb,
-      awayWinProb: markets.awayWinProb, over15Prob: markets.over15Prob, over25Prob: markets.over25Prob,
-      under35Prob: markets.under35Prob, bttsYesProb: markets.bttsYesProb, bttsNoProb: markets.bttsNoProb,
-      topCorrectScores, leagueAvgHomeGoals: Number(input.leagueAvgHomeGoals.toFixed(2)),
-      leagueAvgAwayGoals: Number(input.leagueAvgAwayGoals.toFixed(2)),
-      usedLeagueBaselineFallback: input.usedLeagueBaselineFallback, unifiedMarkets: markets,
-    },
-  };
-}
 
 interface BatchSlipCompactMatchOutput extends Stage2GeminiOutput {
   eventId: string;
