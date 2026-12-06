@@ -1265,7 +1265,8 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
                     {displayedRecords.map((rec: BacktestPredictionRecord) => {
                       const st = statusArabic(rec.status);
                       const ev = rec.evaluation?.adjusted ?? null;
-                      const topScore = rec.adjustedPoisson.topCorrectScores[0];
+                      const topScores = rec.adjustedPoisson.topCorrectScores.slice(0, 3);
+                      const top3Hit = Boolean(rec.actualResult && topScores.some((score) => score.homeGoals === rec.actualResult!.homeGoals && score.awayGoals === rec.actualResult!.awayGoals));
                       return (
                         <tr key={rec.id} className="align-top">
                           <td className="py-3 pl-2">
@@ -1303,11 +1304,19 @@ export function BacktestTrackerPage({ leagues, defaultLeague }: BacktestTrackerP
 
                           <td className="py-3 text-center font-num text-slate-300">
                             <span className="block">
-                              O2.5: {rec.adjustedPoisson.over25Prob}% · BTTS: {rec.adjustedPoisson.bttsYesProb}%
+                              O2.5: {rec.adjustedPoisson.over25Prob}% · U2.5: {rec.adjustedPoisson.unifiedMarkets?.under25Prob ?? Number((100 - rec.adjustedPoisson.over25Prob).toFixed(1))}%
                             </span>
-                            {topScore && (
-                              <span className="block text-[10px] text-slate-400 mt-0.5" dir="ltr">
-                                Top: {topScore.homeGoals}-{topScore.awayGoals} ({topScore.probability}%)
+                            <span className="block text-[10px] text-slate-400 mt-0.5">
+                              BTTS: {rec.adjustedPoisson.bttsYesProb}%
+                            </span>
+                            {topScores.length > 0 && (
+                              <span className="block text-[10px] text-slate-400 mt-1" dir="ltr">
+                                Top 3: {topScores.map((score) => `${score.homeGoals}-${score.awayGoals} (${score.probability}%)`).join(' · ')}
+                              </span>
+                            )}
+                            {rec.status === 'completed' && (
+                              <span className={`block text-[10px] mt-1 font-semibold ${top3Hit ? 'text-emerald-400' : 'text-red-400'}`}>
+                                {top3Hit ? 'النتيجة ضمن أعلى 3' : 'النتيجة خارج أعلى 3'}
                               </span>
                             )}
                           </td>
