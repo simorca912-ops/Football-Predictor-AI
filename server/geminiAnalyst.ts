@@ -2555,14 +2555,10 @@ export async function analyzeHtFtWithGeminiAI(
 1. ستتلقى بيانات المباراة الحقيقية للفريقين (قوة الهجوم والدفاع، آخر 5-10 مباريات، تفصيل أهداف الشوط الأول والثاني، قوة الخصوم، الأرض/الخارج، الغيابات المؤكدة، وضغط المباريات) بالإضافة إلى النسب الرياضية المحسوبة عبر محرك بواسون الثنائي (poissonReferenceHtFtMatrix).
 2. المرجع الرقمي الثابت: النسب والأهداف المتوقعة المحسوبة عبر محرك بواسون هي المرجع الرقمي النهائي. ممنوع تغيير أي احتمال أو تعديل نسب التركيبات الـ9، وممنوع اختراع أي إحصاءات أو نتائج غير موجودة في JSON.
 3. إذا كانت قيمة ما null أو مفقودة (مثل xG أو تفاصيل شوط)، صرّح بوضوح أنها غير متوفرة في dataGapsAr.
-4. دورك حصراً هو تحليل قوة الفريقين، تفسير الأداء في الشوط الأول والشوط الثاني، قراءة دلالات التركيبات التسع المحسوبة عبر بواسون، وتقييم الاختيار الأفضل.
-5. قيّم جودة البيانات عبر dataConfidenceScore (0..100) وdataConfidenceLabel ('عالية' أو 'متوسطة' أو 'محدودة') وsufficientData.
-   اجعل sufficientData = false إذا كانت بيانات الأشواط أقل من 3 مباريات لأحد الفريقين أو أقل من 4 مباريات مكتملة.
-6. لاختيار strongestCode:
-   - الرموز الصالحة: 1/1, 1/X, 1/2, X/1, X/X, X/2, 2/1, 2/X, 2/2, أو none (حيث 1=المضيف، X=تعادل، 2=الضيف).
-   - إذا كانت sufficientData = false أو dataConfidenceScore < 48 أو كان أعلى احتمال في مصفوفة بواسون أقل من 18%: أعد strongestCode = "none" دون أي ترشيح مضلل.
-   - إذا كانت البيانات كافية: اختر التركيبة الأقوى والمدعومة حسابياً دون مناقضة مصفوفة بواسون.
-7. أجب بالعربية الواضحة ووفق JSON المطلوب فقط دون ذكر أي كوط مراهنات.`;
+4. دورك يقتصر على تلخيص الوقائع المتاحة وتوضيح نقص بيانات الأشواط والغيابات والتشكيلة، دون استنتاج فائز أو اختيار تركيبة.
+5. لا تحسب درجة الثقة ولا sufficiency؛ الكود يحسب جودة البيانات من عدد المباريات المكتملة وتفاصيل الأشواط.
+6. أعد strongestCode = "none" دائماً. الاختيار النهائي وترتيب التركيبات التسع مسؤولية مصفوفة Poisson البرمجية فقط.
+7. لا تخترع أرقاماً أو احتمالات أو مصادر. أجب بالعربية الواضحة ووفق JSON المطلوب فقط دون ذكر أي كوط مراهنات.`;
 
       const orchestrated = await callPrimaryGeminiOrFallbackGroq<HtFtCombinedGeminiOutput>({
         callKind: 'htft',
@@ -2579,25 +2575,13 @@ export async function analyzeHtFtWithGeminiAI(
       });
 
       const aiOut = orchestrated.data;
-      const rawConfidenceScore = Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round(Number.isFinite(Number(aiOut.dataConfidenceScore)) ? Number(aiOut.dataConfidenceScore) : 50)
-        )
-      );
-      const cappedConfidenceScore =
-        minHalfDataMatches < 3
-          ? Math.min(rawConfidenceScore, 42)
-          : minHalfDataMatches < 5
-            ? Math.min(rawConfidenceScore, 68)
-            : rawConfidenceScore;
-      const dataConfidenceLabel = normalizeConfidenceLabel(
-        aiOut.dataConfidenceLabel || '',
-        cappedConfidenceScore
-      );
-      const sufficientData =
-        Boolean(aiOut.sufficientData) && minCompletedMatches >= 4 && minHalfDataMatches >= 3;
+      // HT/FT confidence is calculated from measured half-time sample coverage, not AI opinion.
+      const cappedConfidenceScore = Math.max(0, Math.min(100, Math.round(
+        70 * Math.min(1, minHalfDataMatches / 8) +
+        30 * Math.min(1, minCompletedMatches / 10)
+      )));
+      const dataConfidenceLabel = normalizeConfidenceLabel('', cappedConfidenceScore);
+      const sufficientData = minCompletedMatches >= 4 && minHalfDataMatches >= 3;
 
       const sortedCombos = [...fixedHtFtMatrix.combinations].sort(
         (a, b) => b.probabilityPct - a.probabilityPct
@@ -2605,25 +2589,12 @@ export async function analyzeHtFtWithGeminiAI(
       const top1Combo = sortedCombos[0];
       const top2Combo = sortedCombos[1];
 
-      const cleanedRawCode = String(aiOut.strongestCode ?? '')
-        .replace(/\s+/g, '')
-        .toUpperCase();
-      let chosenCode: HtFtCode | 'none' = VALID_HTFT_CODES.includes(cleanedRawCode as HtFtCode)
-        ? (cleanedRawCode as HtFtCode)
-        : 'none';
-
-      if (!sufficientData || cappedConfidenceScore < 48 || top1Combo.probabilityPct < 18) {
-        chosenCode = 'none';
-      } else if (chosenCode !== 'none') {
-        const chosenEntry = fixedHtFtMatrix.combinations.find((c) => c.code === chosenCode);
-        if (
-          !chosenEntry ||
-          chosenEntry.probabilityPct < 18 ||
-          top1Combo.probabilityPct - chosenEntry.probabilityPct > 2.0
-        ) {
-          chosenCode = top1Combo.code;
-        }
-      }
+      // AI never selects an HT/FT code. The strongest eligible combination comes from
+      // the deterministic nine-cell Poisson matrix only.
+      const chosenCode: HtFtCode | 'none' =
+        sufficientData && cappedConfidenceScore >= 48 && top1Combo.probabilityPct >= 18
+          ? top1Combo.code
+          : 'none';
 
       const finalCombo =
         chosenCode !== 'none'
