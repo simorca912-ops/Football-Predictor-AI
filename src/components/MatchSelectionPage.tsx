@@ -34,6 +34,7 @@ interface MatchSelectionPageProps {
   onBack: () => void;
   onSwapTeams: () => void;
   onRunAnalysis: () => void;
+  onRefreshAnalysis: () => void;
   showEnglishNames: boolean;
 }
 
@@ -48,6 +49,7 @@ export function MatchSelectionPage({
   onBack,
   onSwapTeams,
   onRunAnalysis,
+  onRefreshAnalysis,
   showEnglishNames,
 }: MatchSelectionPageProps) {
   return (
@@ -185,7 +187,7 @@ export function MatchSelectionPage({
         <div className="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3">
           <button
             type="button"
-            onClick={onRunAnalysis}
+            onClick={onRefreshAnalysis}
             className="min-h-[44px] px-5 py-2 rounded-xl bg-[#090D16] hover:bg-slate-800 border border-slate-700 text-emerald-300 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
