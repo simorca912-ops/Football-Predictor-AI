@@ -1069,6 +1069,9 @@ async function startServer() {
         const prediction = await analyzeMatchPrediction(league, homeId, awayId, {
           knownUpcomingMatchId: eventId,
           knownUpcomingMatchDate: matchDate,
+          // Manual team-vs-team requests without a verified event ID are never promoted
+          // into the official pre-kickoff prediction ledger by fixture auto-discovery.
+          allowFixtureDiscovery: Boolean(eventId),
         });
         await saveAnalysis(analysisDate, matchKey, prediction);
         return {
@@ -1083,6 +1086,9 @@ async function startServer() {
         analysisAudit: {
           probabilityEngine: 'Poisson',
           cacheStatus: result.cacheStatus,
+          fixtureClassification: eventId ? 'official' : 'unofficial',
+          officialRecordEligible: Boolean(eventId),
+          fixtureLabelAr: eventId ? 'مباراة رسمية بمعرف موثق' : 'مواجهة غير رسمية بدون eventId موثق',
         },
       });
     } catch (err) {

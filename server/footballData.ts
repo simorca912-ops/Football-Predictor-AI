@@ -29,6 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
@@ -2349,6 +2350,7 @@ export async function analyzeMatchPrediction(
     skipAiAnalysis?: boolean;
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
+    allowFixtureDiscovery?: boolean;
   }
 ): Promise<PredictionResponse> {
   if (!isValidLeagueSlug(slug)) {
@@ -2432,7 +2434,7 @@ export async function analyzeMatchPrediction(
   // Check if the selected pair is an upcoming scheduled match on ESPN Scoreboard or Home team upcoming fixtures
   let upcomingMatchId: string | null = options?.knownUpcomingMatchId ?? null;
   let upcomingMatchDate: string | null = options?.knownUpcomingMatchDate ?? null;
-  if (!upcomingMatchId) {
+  if (shouldDiscoverUpcomingFixture(options) && !upcomingMatchId) {
     for (const ev of scoreboardRes?.data.events ?? []) {
       const comp = ev.competitions?.[0];
       if (!comp || comp.status?.type?.completed) continue;
@@ -2446,7 +2448,7 @@ export async function analyzeMatchPrediction(
     }
   }
 
-  if (!upcomingMatchId) {
+  if (!upcomingMatchId && options?.allowFixtureDiscovery !== false) {
     const homeFixturesRes = await fetchJsonCached<EspnScheduleResponse>(
       `${base}/teams/${homeId}/schedule?fixture=true`
     ).catch(() => null);
@@ -3383,7 +3385,9 @@ export async function analyzeMatchPrediction(
       alreadyTracked: false,
       eventId: null,
       matchDate: null,
-      note: 'هذه مواجهة مقارنة اختيارية وليست مباراة رسمية مجدولة قادمة في جدول الدوري، لذلك لم تُدرج في سجل اختبار الدقة.',
+      note: options?.allowFixtureDiscovery === false
+        ? 'هذه مواجهة غير رسمية بدون eventId موثق؛ تم التحليل للعرض فقط ولم تُحفظ في سجل التوقعات الرسمي أو اختبار الدقة.'
+        : 'هذه مواجهة مقارنة اختيارية وليست مباراة رسمية مجدولة قادمة في جدول الدوري، لذلك لم تُدرج في سجل اختبار الدقة.',
     };
   }
 
