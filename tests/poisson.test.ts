@@ -8,6 +8,7 @@ import {
   poissonPmf,
   poissonOver25ProbabilityPct,
   computeTeamStrengths,
+  computePlayerHypotheticalMultipliers,
   buildSeasonHomeRecordNote,
   shrinkTeamStrength,
 } from '../src/shared/poisson.ts';
@@ -323,4 +324,16 @@ test('ten-match recency weights give newer results more influence than older res
     last10Matches: [...matches].reverse(),
   });
   assert.ok(weighted.rawAttackStrength > reverse.rawAttackStrength);
+});
+
+test('confirmed player absence multipliers are capped at ten percent', () => {
+  const impact = computePlayerHypotheticalMultipliers({
+    impactRole: 'both',
+    seasonAttackShare: 0.8,
+    seasonDefenseMinuteShare: 0.9,
+    recentMatchesAnalyzed: 5,
+    recentStartsInLast5: 5,
+  });
+  assert.ok(impact.attDelta <= 0.10);
+  assert.ok(impact.defDelta <= 0.10);
 });
