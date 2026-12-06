@@ -981,49 +981,9 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FOOTBALL PREDICTOR AI listening on http://0.0.0.0:${PORT}`);
     startDailyHomeBackgroundScheduler();
-    void verifyGeminiConnection({ bypassCache: false })
-      .then((status) => {
-        if (status.connected) {
-          console.log(`[Gemini Startup Check] Connected (${status.model}) via server ${status.keySource ?? 'GEMINI_KEY'} secret.`);
-        } else {
-          console.warn(
-            `[Gemini Startup Check] Unavailable (${status.errorCode ?? 'UNKNOWN'}): ${status.errorMessage ?? ''}`
-          );
-        }
-      })
-      .catch((err) => {
-        console.error('[Gemini Startup Check] Verification error:', err);
-      });
-
-    void verifyCloudflareConnection({ bypassCache: false })
-      .then((status) => {
-        console.log(
-          `[Cloudflare Workers AI Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
-            status.errorCode ? ` code=${status.errorCode}` : ''
-          }`
-        );
-      })
-      .catch((err) => {
-        console.error('[Cloudflare Workers AI Startup Check] Verification error:', err);
-      });
-
-    void verifyOpenRouterConnection()
-      .then((status) => {
-        console.log(`[OpenRouter Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${status.errorCode ? ` code=${status.errorCode}` : ''}`);
-      })
-      .catch((err) => console.error('[OpenRouter Startup Check] Verification error:', err));
-
-    void verifyGroqConnection({ bypassCache: false })
-      .then((status) => {
-        console.log(
-          `[Groq Startup Check] configured=${status.configured} connected=${status.connected} model=${status.model}${
-            status.errorCode ? ` code=${status.errorCode}` : ''
-          }`
-        );
-      })
-      .catch((err) => {
-        console.error('[Groq Startup Check] Verification error:', err);
-      });
+    // Provider connectivity checks are on-demand via the status endpoint.
+    // Do not ping all AI providers concurrently at server startup; match analysis
+    // uses the sequential Gemini -> Groq -> Cloudflare -> OpenRouter fallback chain.
   });
 }
 
