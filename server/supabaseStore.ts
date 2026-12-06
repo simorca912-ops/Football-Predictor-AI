@@ -68,6 +68,21 @@ export async function writeSupabaseValue(bucket: string, key: string, value: unk
   });
 }
 
+/** Deletes every saved match analysis for the refreshed Morocco-local day. */
+export async function deleteSupabaseMatchAnalysesForDate(date: string): Promise<void> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new Error('Invalid date for Supabase match analysis invalidation');
+  }
+  const query = new URLSearchParams({
+    bucket: 'eq.match_analysis',
+    key: `like.*:${date}:*`,
+  });
+  await request(`?${query.toString()}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+}
+
 /** Deletes prior-day rows from the daily app buckets, retaining only the current Morocco day. */
 export async function deleteExpiredSupabaseDailyData(currentDate: string): Promise<void> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(currentDate)) {
