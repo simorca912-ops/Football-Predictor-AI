@@ -66,7 +66,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
     ['الفريقان يسجلان', snapshot.markets.btts],
   ] : [];
   const lineupStatus = snapshot?.lineupContext
-    ? 'المحلي: ' + (snapshot.lineupContext.homeOfficial ? 'رسمية' : 'غير مؤكدة') + '، الضيف: ' + (snapshot.lineupContext.awayOfficial ? 'رسمية' : 'غير مؤكدة')
+    ? 'المحلي: ' + (snapshot.lineupContext.homeOfficial ? 'رسمية (' + snapshot.lineupContext.homeStartersCount + ')' : 'غير مؤكدة') + '، الضيف: ' + (snapshot.lineupContext.awayOfficial ? 'رسمية (' + snapshot.lineupContext.awayStartersCount + ')' : 'غير مؤكدة')
     : 'لم يتم تحديث التشكيلة بعد';
 
   return <section className="rounded-2xl border border-cyan-500/30 bg-[#101a29] p-4 sm:p-5 space-y-4">
