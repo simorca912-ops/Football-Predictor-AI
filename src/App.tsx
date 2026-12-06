@@ -83,7 +83,8 @@ function saveLocalPrediction(ctx: SelectedMatchContext, prediction: PredictionRe
     const saved = raw
       ? JSON.parse(raw) as { date?: string; analyses?: Record<string, PredictionResponse> }
       : {};
-    const analyses = saved.date === today && saved.analyses ? saved.analyses : {};
+    const analyses: Record<string, PredictionResponse> =
+      saved.date === today && saved.analyses ? saved.analyses : {};
     analyses[getLocalPredictionKey(ctx)] = prediction;
     localStorage.setItem(MATCH_ANALYSIS_LOCAL_CACHE_KEY, JSON.stringify({ date: today, analyses }));
   } catch {
