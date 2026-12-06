@@ -3430,7 +3430,7 @@ export async function syncCompletedBacktestResults(): Promise<{
 
       checked++;
       const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${rec.leagueSlug}/summary?event=${rec.eventId}`;
-      const sumWrap = await fetchAnalysisJson<EspnSummaryResponse>(url, undefined, true).catch(() => null);
+      const sumWrap = await fetchJsonCached<EspnSummaryResponse>(url, undefined, true).catch(() => null);
       const actual = sumWrap
         ? parseCompletedHeaderResult(sumWrap.data, rec.homeTeamId, rec.awayTeamId, sumWrap.fetchedAt)
         : null;
@@ -3604,7 +3604,7 @@ async function computePreMatchRedCardMultiplier(
   }
   const latestPrior = priorMatches[priorMatches.length - 1];
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
-  const sumWrap = await fetchAnalysisJson<EspnSummaryResponse>(
+  const sumWrap = await fetchJsonCached<EspnSummaryResponse>(
     `${base}/summary?event=${latestPrior.id}`
   ).catch(() => null);
   const rosters = sumWrap?.data.rosters;
@@ -3676,7 +3676,7 @@ export async function runHistoricalWalkForwardBacktest(
   const sampleTeams = teamsData.teams;
   const scheduleEntries = await Promise.all(
     sampleTeams.map(async (t) => {
-      const s = await fetchAnalysisJson<EspnScheduleResponse>(`${base}/teams/${t.id}/schedule`).catch(
+      const s = await fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${t.id}/schedule`).catch(
         () => null
       );
       return [t.id, s?.data.events ?? []] as const;
@@ -3727,7 +3727,7 @@ export async function runHistoricalWalkForwardBacktest(
     // Ensure both schedules are fetched
     for (const tid of [homeId, awayId]) {
       if (!teamSchedules.has(tid)) {
-        const s = await fetchAnalysisJson<EspnScheduleResponse>(`${base}/teams/${tid}/schedule`).catch(
+        const s = await fetchJsonCached<EspnScheduleResponse>(`${base}/teams/${tid}/schedule`).catch(
           () => null
         );
         teamSchedules.set(tid, s?.data.events ?? []);
