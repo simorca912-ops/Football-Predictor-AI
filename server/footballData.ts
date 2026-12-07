@@ -546,6 +546,49 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   const matches: DailyMatchItem[] = [];
   const compMap = new Map<string, DiscoveredCompetition>();
   const unverifiedItems: DailyMatchesResponse['unverifiedItems'] = [];
+  const unresolvedLeagueEvents: Array<{
+    ev: NonNullable<EspnScoreboardResponse['events']>[number];
+    leagueNameEn: string;
+  }> = [];
+
+  const makeUnverifiedDailyMatch = (
+    ev: NonNullable<EspnScoreboardResponse['events']>[number],
+    leagueNameEn: string,
+    reason: string
+  ): DailyMatchItem => {
+    const comp = ev.competitions?.[0];
+    const home = comp?.competitors?.find((c) => c.homeAway === 'home');
+    const away = comp?.competitors?.find((c) => c.homeAway === 'away');
+    const category = classifyCompetition('unknown', leagueNameEn);
+    const stateRaw = comp?.status?.type?.state || ev.status?.type?.state || 'pre';
+    const statusState: DailyMatchItem['statusState'] =
+      stateRaw === 'post' || comp?.status?.type?.completed ? 'post' : stateRaw === 'in' ? 'in' : 'pre';
+    const eventNameParts = String(ev.name || ev.shortName || '').split(/\s+(?:vs\.?|v)\s+/i);
+    const homeEn = home?.team?.displayName || eventNameParts[0] || 'Unknown team';
+    const awayEn = away?.team?.displayName || eventNameParts[1] || 'Unknown team';
+    return {
+      eventId: String(ev.id || ''),
+      date: ev.date || `${cleanDate}T12:00:00.000Z`,
+      competitionSlug: 'unknown',
+      competitionNameEn: leagueNameEn || 'Unknown competition',
+      competitionNameAr: 'مسابقة غير محددة',
+      category,
+      categoryLabelAr: 'غير محدد',
+      homeTeamId: home?.id ? String(home.id) : '',
+      homeTeamNameEn: homeEn,
+      homeTeamNameAr: translateTeamName(homeEn),
+      homeLogo: home?.team?.logos?.[0]?.href ?? null,
+      homeScore: home?.score !== undefined ? String(home.score) : null,
+      awayTeamId: away?.id ? String(away.id) : '',
+      awayTeamNameEn: awayEn,
+      awayTeamNameAr: translateTeamName(awayEn),
+      awayLogo: away?.team?.logos?.[0]?.href ?? null,
+      awayScore: away?.score !== undefined ? String(away.score) : null,
+      statusState,
+      statusText: reason,
+      verifiedTeamsData: false,
+    };
+  };
 
   const registerMatch = (
     ev: NonNullable<EspnScoreboardResponse['events']>[number],
@@ -560,10 +603,12 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const homeComp = comp?.competitors?.find((c) => c.homeAway === 'home');
     const awayComp = comp?.competitors?.find((c) => c.homeAway === 'away');
     if (!homeComp?.team?.displayName || !awayComp?.team?.displayName) {
+      const reason = 'بيانات الفريقين غير مكتملة في المصدر';
       unverifiedItems.push({
         eventId,
         matchName: ev.name || ev.shortName || `Event ${eventId}`,
-        reason: 'بيانات الفريقين غير مكتملة في المصدر',
+        reason,
+        match: makeUnverifiedDailyMatch(ev, leagueNameEn, reason),
       });
       return;
     }
@@ -629,11 +674,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const leagueNameEn = leagueObj?.name?.trim() || slug || 'Unknown Competition';
     if (!slug) {
       for (const ev of scoreBlock.events ?? []) {
-        unverifiedItems.push({
-          eventId: String(ev.id || ''),
-          matchName: ev.name || 'مباراة غير محددة المسابقة',
-          reason: 'معرّف المسابقة غير متوفر في المصدر',
-        });
+        unresolvedLeagueEvents.push({ ev, leagueNameEn });
       }
       continue;
     }
@@ -649,9 +690,12 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   }
 
   // Cross-check all/scoreboard so no match is silently missed if scorepanel omitted any event
-  const extraEvents = (allScoreboardRes?.data.events ?? []).filter(
-    (ev) => ev.id && !seenEventIds.has(String(ev.id))
-  );
+  const extraEvents = Array.from(new Map([
+    ...unresolvedLeagueEvents.map(({ ev }) => [String(ev.id), ev] as const),
+    ...(allScoreboardRes?.data.events ?? [])
+      .filter((ev) => ev.id && !seenEventIds.has(String(ev.id)))
+      .map((ev) => [String(ev.id), ev] as const),
+  ]).values());
   if (extraEvents.length > 0) {
     const resolvedExtras: Array<{
       ev: (typeof extraEvents)[number];
@@ -660,7 +704,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     }> = [];
     const EXTRA_CONCURRENCY = 6;
     let extraCursor = 0;
-    const extraCap = Math.min(extraEvents.length, 60);
+    const extraCap = extraEvents.length;
     const extraWorker = async () => {
       while (true) {
         const idx = extraCursor++;
@@ -682,13 +726,15 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       Array.from({ length: Math.min(EXTRA_CONCURRENCY, extraCap) }, () => extraWorker())
     );
     for (const item of resolvedExtras) {
-      if (item.lSlug && isValidLeagueSlug(item.lSlug)) {
+      if (item.lSlug && item.lSlug.toLowerCase() !== 'unknown' && isValidLeagueSlug(item.lSlug)) {
         registerMatch(item.ev, item.lSlug, item.lName);
       } else {
+        const reason = 'تعذر استرجاع معرّف دوري صالح من ملخص المباراة؛ ستظهر بجودة ضعيفة وبدون احتمال Poisson.';
         unverifiedItems.push({
           eventId: String(item.ev.id),
           matchName: item.ev.name || item.ev.shortName || `Event ${item.ev.id}`,
-          reason: 'مباراة موجودة في القائمة العامة لكن تعذر تحديد مسابقتها للتحليل التفصيلي',
+          reason,
+          match: makeUnverifiedDailyMatch(item.ev, item.lName || 'Unknown competition', reason),
         });
       }
     }
@@ -2353,6 +2399,7 @@ export async function analyzeMatchPrediction(
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
     allowFixtureDiscovery?: boolean;
+    homepageSelectedMarket?: { marketKey: NonNullable<PredictionResponse['bestBet']['selectedMarketKey']>; marketLabel: string; poissonProbPct: number } | null;
   }
 ): Promise<PredictionResponse> {
   if (!isValidLeagueSlug(slug)) {
@@ -3350,7 +3397,20 @@ export async function analyzeMatchPrediction(
         attackUnreplacedFactor: ABSENCE_ATTACK_UNREPLACED_FACTOR,
         defenseUnreplacedFactor: ABSENCE_DEFENSE_UNREPLACED_FACTOR,
         absenceSummaryNote: absNote,
-        bestBet: buildBestBetSnapshot(bestBet, nowIso),
+        bestBet: buildBestBetSnapshot(
+          options && Object.prototype.hasOwnProperty.call(options, 'homepageSelectedMarket')
+            ? {
+                ...bestBet,
+                hasClearBet: Boolean(options.homepageSelectedMarket),
+                supportTier: options.homepageSelectedMarket ? bestBet.supportTier : 'لا يوجد اختيار مناسب',
+                selectedMarketKey: options.homepageSelectedMarket?.marketKey ?? null,
+                selectedMarketLabel: options.homepageSelectedMarket?.marketLabel ?? null,
+                headline: options.homepageSelectedMarket?.marketLabel ?? 'لا يوجد سوق Poisson متاح',
+                poissonProbPct: options.homepageSelectedMarket?.poissonProbPct ?? null,
+              }
+            : bestBet,
+          nowIso
+        ),
         status: 'pending',
         actualResult: null,
         evaluation: null,
@@ -4170,26 +4230,6 @@ export function getBacktestReport(filters: BacktestFilterOptions): BacktestSumma
 const DAILY_HOME_TIMEZONE = 'Africa/Casablanca';
 const DAILY_HOME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-function getCasablancaKickoffMinutes(isoDate: string): number | null {
-  const timestamp = new Date(isoDate).getTime();
-  if (!Number.isFinite(timestamp)) return null;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: DAILY_HOME_TIMEZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(timestamp));
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
-  const minute = Number(parts.find((part) => part.type === 'minute')?.value);
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
-  return hour * 60 + minute;
-}
-
-function isInsideDailyHomeWindow(match: DailyMatchItem): boolean {
-  const minutes = getCasablancaKickoffMinutes(match.date);
-  return minutes !== null && minutes >= 11 * 60 && minutes <= 21 * 60 + 30;
-}
-
 const dailyTop4Cache = new Map<string, { expiresAt: number; report: DailyTop4Report }>();
 const dailyTop4InFlight = new Map<string, Promise<DailyTop4Report>>();
 
@@ -4237,7 +4277,7 @@ export async function generateDailyTop4Report(
   const job = (async (): Promise<DailyTop4Report> => {
     const dailyData = await getDailyMatchesByDate(cleanDate);
 
-    // Strictly deduplicate both verified matches and unverified items by eventId so no match is ever double-counted
+    // Deduplicate verified and unverified fixtures by event ID.
     const seenEventIds = new Set<string>();
     const uniqueMatches: DailyMatchItem[] = [];
     for (const m of dailyData.matches) {
@@ -4247,20 +4287,45 @@ export async function generateDailyTop4Report(
       uniqueMatches.push(m);
     }
 
-    // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
-    // The final 15 are selected only after Poisson/data-quality evaluation.
+    // Inspect every upcoming fixture for the requested Morocco date, regardless of kickoff time.
+    // Data quality is displayed as metadata, never used as an exclusion gate.
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
+    const unavailableMatches: DailyMatchItem[] = [];
+    const finishedOrLiveMatches: DailyTop4ExcludedMatch[] = [];
+    let finishedMatchesCount = 0;
+    let liveMatchesCount = 0;
     for (const uv of dailyData.unverifiedItems) {
       const uvId = uv.eventId ? String(uv.eventId) : `uv-${unverifiedPreMatchMatches.length}`;
       if (uv.eventId && seenEventIds.has(uvId)) continue;
       if (uv.eventId) seenEventIds.add(uvId);
+      if (uv.match && uv.match.statusState !== 'pre') {
+        if (uv.match.statusState === 'post') finishedMatchesCount += 1;
+        else liveMatchesCount += 1;
+        finishedOrLiveMatches.push({
+          eventId: uvId,
+          date: uv.match.date,
+          matchTitleAr: `${uv.match.homeTeamNameAr} ضد ${uv.match.awayTeamNameAr}`,
+          competitionSlug: uv.match.competitionSlug,
+          competitionNameAr: uv.match.competitionNameAr,
+          statusState: uv.match.statusState,
+          exclusionCategory: 'finished_or_live',
+          inspectedDeeply: false,
+          qualityScore: null,
+          qualityTier: null,
+          bestMarketAttempted: null,
+          poissonProbPct: null,
+          exclusionReasons: ['المباراة جارية أو منتهية؛ لا تُعرض كتوقع قبل المباراة.'],
+        });
+        continue;
+      }
+      if (uv.match) unavailableMatches.push(uv.match);
       unverifiedPreMatchMatches.push({
         eventId: uvId,
-        date: cleanDate,
-        matchTitleAr: uv.matchName,
-        competitionSlug: 'unknown',
-        competitionNameAr: 'مسابقة غير محددة',
+        date: uv.match?.date ?? cleanDate,
+        matchTitleAr: uv.match ? `${uv.match.homeTeamNameAr} ضد ${uv.match.awayTeamNameAr}` : uv.matchName,
+        competitionSlug: uv.match?.competitionSlug ?? 'unknown',
+        competitionNameAr: uv.match?.competitionNameAr ?? 'مسابقة غير محددة',
         statusState: 'pre',
         exclusionCategory: 'unverified',
         inspectedDeeply: false,
@@ -4272,9 +4337,6 @@ export async function generateDailyTop4Report(
       });
     }
 
-    const finishedOrLiveMatches: DailyTop4ExcludedMatch[] = [];
-    let finishedMatchesCount = 0;
-    let liveMatchesCount = 0;
     const inspectableMatches: DailyMatchItem[] = [];
 
     for (const match of uniqueMatches) {
@@ -4303,11 +4365,8 @@ export async function generateDailyTop4Report(
         continue;
       }
 
-      if (!isInsideDailyHomeWindow(match)) {
-        continue;
-      }
-
-      if (!match.verifiedTeamsData || !isValidLeagueSlug(match.competitionSlug)) {
+      if (!match.verifiedTeamsData || match.competitionSlug.toLowerCase() === 'unknown' || !isValidLeagueSlug(match.competitionSlug)) {
+        unavailableMatches.push(match);
         unverifiedPreMatchMatches.push({
           eventId: match.eventId,
           date: match.date,
@@ -4329,7 +4388,7 @@ export async function generateDailyTop4Report(
       inspectableMatches.push(match);
     }
 
-    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 15.
+    // First-pass Poisson/data inspection of every verified upcoming fixture; no AI calls or backtest writes.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
@@ -4344,6 +4403,7 @@ export async function generateDailyTop4Report(
           const prediction = await runWithTimeout(
             analyzeMatchPrediction(m.competitionSlug, m.homeTeamId, m.awayTeamId, {
               skipAiAnalysis: true,
+              skipBacktestSave: true,
               knownUpcomingMatchId: m.eventId,
               knownUpcomingMatchDate: m.date,
             }),
@@ -4352,6 +4412,7 @@ export async function generateDailyTop4Report(
           );
           evaluatedMatches.push({ match: m, prediction });
         } catch (err) {
+          unavailableMatches.push(m);
           const errMsg = err instanceof Error ? err.message : 'فشل جلب البيانات التفصيلية';
           failedFetchMatches.push({
             eventId: m.eventId,
@@ -4390,16 +4451,46 @@ export async function generateDailyTop4Report(
       finishedMatchesCount,
       liveMatchesCount,
       unverifiedPreMatchCount: unverifiedPreMatchMatches.length,
-      upcomingMatchesCount: inspectableMatches.length,
+      upcomingMatchesCount: inspectableMatches.length + unavailableMatches.length,
       evaluatedMatches,
+      unavailableMatches,
       failedFetchMatches,
       finishedOrLiveMatches,
       unverifiedPreMatchMatches,
     };
 
-    // First pass: select the 15 strongest evidence-qualified matches using Poisson only.
-    // Keep the daily pass Poisson/statistics-only. Full AI analysis runs only after a user opens a selected match.
+    // Select up to 15 fixtures by their highest available Poisson market probability.
     const report = buildDailyTop4Report(reportInput);
+
+    // Save only the exact market displayed on the homepage. The backtest store keeps its first snapshot immutable.
+    await Promise.all(report.selectedMatches
+      .filter((selected) => selected.canOpenDetailedAnalysis && selected.poissonAudit !== null)
+      .map(async (selected) => {
+        try {
+          await runWithTimeout(
+            analyzeMatchPrediction(selected.competitionSlug, selected.homeTeamId, selected.awayTeamId, {
+              skipAiAnalysis: true,
+              knownUpcomingMatchId: selected.eventId,
+              knownUpcomingMatchDate: selected.date,
+              homepageSelectedMarket:
+                selected.selectedMarketKey && selected.selectedMarketLabel && selected.poissonProbPct !== null
+                  ? {
+                      marketKey: selected.selectedMarketKey,
+                      marketLabel: selected.selectedMarketLabel,
+                      poissonProbPct: selected.poissonProbPct,
+                    }
+                  : null,
+            }),
+            20000,
+            `homepage snapshot ${selected.homeTeamNameEn} vs ${selected.awayTeamNameEn}`
+          );
+        } catch (error) {
+          console.error('[Daily Home] Failed to save selected pre-kickoff market snapshot:', {
+            eventId: selected.eventId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }));
 
     dailyTop4Cache.set(cleanDate, {
       expiresAt: Date.now() + DAILY_HOME_CACHE_TTL_MS,

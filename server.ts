@@ -138,49 +138,63 @@ function buildDailyHomeRefreshSummary(
 
     recommendationChanges.push({
       eventId: match.eventId,
-      previousMarketLabel: oldMatch.selectedMarketLabel,
+      previousMarketLabel: oldMatch.selectedMarketLabel ?? 'غير متاح',
       previousPoissonProbPct: oldMatch.poissonProbPct,
       marketChanged: oldMatch.selectedMarketKey !== match.selectedMarketKey,
-      probabilityChanged: Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1,
+      probabilityChanged: oldMatch.poissonProbPct === null || match.poissonProbPct === null
+        ? oldMatch.poissonProbPct !== match.poissonProbPct
+        : Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1,
     });
 
     const changes: string[] = [];
     if (oldMatch.rank !== match.rank) changes.push(`تغير الترتيب من ${oldMatch.rank} إلى ${match.rank}`);
     if (oldMatch.selectedMarketKey !== match.selectedMarketKey) {
-      changes.push(`تغير الاختيار من «${oldMatch.selectedMarketLabel}» إلى «${match.selectedMarketLabel}»`);
+      changes.push(`تغير الاختيار من «${oldMatch.selectedMarketLabel ?? 'غير متاح'}» إلى «${match.selectedMarketLabel ?? 'غير متاح'}»`);
     }
-    if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
+    if (oldMatch.poissonProbPct === null || match.poissonProbPct === null) {
+      if (oldMatch.poissonProbPct !== match.poissonProbPct) changes.push('تغير توفر احتمال Poisson بين التحديثين');
+    } else if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
       changes.push(`تغيرت نسبة بواسون من ${oldMatch.poissonProbPct.toFixed(1)}% إلى ${match.poissonProbPct.toFixed(1)}%`);
     }
 
-    const poissonProbabilityLabels = [
-      ['homeWinProb', 'فوز المحلي'],
-      ['drawProb', 'التعادل'],
-      ['awayWinProb', 'فوز الضيف'],
-      ['over15Prob', 'أكثر من 1.5 هدف'],
-      ['over25Prob', 'أكثر من 2.5 هدف'],
-      ['under25Prob', 'أقل من 2.5 هدف'],
-      ['under35Prob', 'أقل من 3.5 هدف'],
-      ['bttsYesProb', 'الفريقان يسجلان'],
-      ['bttsNoProb', 'الفريقان لا يسجلان'],
-      ['homeScore1PlusProb', 'المحلي يسجل هدفاً على الأقل'],
-      ['awayScore1PlusProb', 'الضيف يسجل هدفاً على الأقل'],
-    ] as const;
-    for (const [key, label] of poissonProbabilityLabels) {
-      const before = oldMatch.poissonAudit[key];
-      const after = match.poissonAudit[key];
-      if (Math.abs(before - after) >= 0.1) {
-        changes.push(`احتمال ${label}: ${before.toFixed(1)}% ← ${after.toFixed(1)}%`);
+    if (!oldMatch.poissonAudit || !match.poissonAudit) {
+      if (Boolean(oldMatch.poissonAudit) !== Boolean(match.poissonAudit)) {
+        changes.push('تغير توفر مصفوفة Poisson بين التحديثين');
+      }
+    } else {
+      const poissonProbabilityLabels = [
+        ['homeWinProb', 'فوز المحلي'],
+        ['drawProb', 'التعادل'],
+        ['awayWinProb', 'فوز الضيف'],
+        ['over15Prob', 'أكثر من 1.5 هدف'],
+        ['over25Prob', 'أكثر من 2.5 هدف'],
+        ['under25Prob', 'أقل من 2.5 هدف'],
+        ['under35Prob', 'أقل من 3.5 هدف'],
+        ['bttsYesProb', 'الفريقان يسجلان'],
+        ['bttsNoProb', 'الفريقان لا يسجلان'],
+        ['homeScore1PlusProb', 'المحلي يسجل هدفاً على الأقل'],
+        ['awayScore1PlusProb', 'الضيف يسجل هدفاً على الأقل'],
+      ] as const;
+      for (const [key, label] of poissonProbabilityLabels) {
+        const before = oldMatch.poissonAudit[key];
+        const after = match.poissonAudit[key];
+        if (Math.abs(before - after) >= 0.1) {
+          changes.push(`احتمال ${label}: ${before.toFixed(1)}% ← ${after.toFixed(1)}%`);
+        }
+      }
+      if (Math.abs(oldMatch.poissonAudit.expectedTotalGoalsMatrix - match.poissonAudit.expectedTotalGoalsMatrix) >= 0.01) {
+        changes.push(`مجموع الأهداف المتوقع: ${oldMatch.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)} ← ${match.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)}`);
       }
     }
-    if (Math.abs(oldMatch.lambdaHome - match.lambdaHome) >= 0.01) {
+    if (oldMatch.lambdaHome === null || match.lambdaHome === null) {
+      if (oldMatch.lambdaHome !== match.lambdaHome) changes.push('تغير توفر λ للفريق المضيف');
+    } else if (Math.abs(oldMatch.lambdaHome - match.lambdaHome) >= 0.01) {
       changes.push(`الأهداف المتوقعة للمحلي: ${oldMatch.lambdaHome.toFixed(2)} ← ${match.lambdaHome.toFixed(2)}`);
     }
-    if (Math.abs(oldMatch.lambdaAway - match.lambdaAway) >= 0.01) {
+    if (oldMatch.lambdaAway === null || match.lambdaAway === null) {
+      if (oldMatch.lambdaAway !== match.lambdaAway) changes.push('تغير توفر λ للفريق الضيف');
+    } else if (Math.abs(oldMatch.lambdaAway - match.lambdaAway) >= 0.01) {
       changes.push(`الأهداف المتوقعة للضيف: ${oldMatch.lambdaAway.toFixed(2)} ← ${match.lambdaAway.toFixed(2)}`);
-    }
-    if (Math.abs(oldMatch.poissonAudit.expectedTotalGoalsMatrix - match.poissonAudit.expectedTotalGoalsMatrix) >= 0.01) {
-      changes.push(`مجموع الأهداف المتوقع: ${oldMatch.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)} ← ${match.poissonAudit.expectedTotalGoalsMatrix.toFixed(2)}`);
     }
     if (oldMatch.injuryAndLineupSummary.hasOfficialLineups !== match.injuryAndLineupSummary.hasOfficialLineups) {
       changes.push(match.injuryAndLineupSummary.hasOfficialLineups ? 'ظهرت التشكيلة الرسمية' : 'لم تعد التشكيلة الرسمية متاحة في آخر فحص');
@@ -1319,6 +1333,27 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'تعذر إنشاء التحليل التاريخي';
       console.error('[POST /api/backtest/fixture] Failed:', { league, eventId, message: msg, err });
       res.status(500).json({ error: 'فشل Backtest التاريخي: ' + msg });
+    }
+  });
+
+  // Read-only daily homepage result markers from the immutable pre-kickoff ledger.
+  app.get('/api/backtest/homepage-results', async (req, res) => {
+    const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة.' });
+      return;
+    }
+    try {
+      await syncCompletedBacktestResults();
+      const records = loadBacktestStore().records.filter((record) =>
+        record.recordOrigin === 'pre_kickoff_saved' &&
+        record.matchDate.slice(0, 10) === date
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ records });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحميل نتائج توقعات الرئيسية';
+      res.status(500).json({ error: message });
     }
   });
 

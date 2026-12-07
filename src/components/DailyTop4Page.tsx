@@ -31,6 +31,8 @@ interface DailyTop4PageProps {
 }
 
 type TransparencyTab = 'runners_up' | 'excluded_inspected' | 'failed_fetch' | 'finished_live';
+type HomepageMarketFilter = 'all' | 'win' | 'btts' | 'goals';
+type HomepageResultMarker = { marketKey: string | null; hit: boolean | null; status: string };
 
 function getTodayInMorocco(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -120,6 +122,8 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
+  const [marketFilter, setMarketFilter] = useState<HomepageMarketFilter>('all');
+  const [predictionResults, setPredictionResults] = useState<Record<string, HomepageResultMarker>>({});
 
   // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
   useEffect(() => {
@@ -159,7 +163,40 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
     loadReport(selectedDate);
   }, [selectedDate, loadReport]);
 
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/backtest/homepage-results?date=${encodeURIComponent(selectedDate)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('تعذر تحميل نتائج التوقعات المحفوظة');
+        return response.json() as Promise<{ records?: Array<{ id: string; bestBet?: { marketKey: string | null } | null; evaluation?: { bestBet?: { hit: boolean | null } | null } | null; status: string }> }>;
+      })
+      .then((data) => {
+        if (!active) return;
+        const next: Record<string, HomepageResultMarker> = {};
+        for (const record of data.records ?? []) {
+          next[record.id] = {
+            marketKey: record.bestBet?.marketKey ?? null,
+            hit: record.evaluation?.bestBet?.hit ?? null,
+            status: record.status,
+          };
+        }
+        setPredictionResults(next);
+      })
+      .catch(() => {
+        if (active) setPredictionResults({});
+      });
+    return () => { active = false; };
+  }, [selectedDate, report?.generatedAt]);
+
   const filteredMatches = report?.selectedMatches.filter((m) => {
+    const marketFamily = !m.selectedMarketKey
+      ? 'none'
+      : m.selectedMarketKey === 'home_win' || m.selectedMarketKey === 'away_win'
+        ? 'win'
+        : m.selectedMarketKey.startsWith('btts_')
+          ? 'btts'
+          : 'goals';
+    if (marketFilter !== 'all' && marketFamily !== marketFilter) return false;
     const q = searchTerm.trim().toLocaleLowerCase();
     if (!q) return true;
     return [m.homeTeamNameAr, m.awayTeamNameAr, m.homeTeamNameEn, m.awayTeamNameEn, m.competitionNameAr, m.competitionNameEn]
@@ -167,6 +204,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   }) ?? [];
 
   const handleOpenFull = (m: DailyTop4SelectedMatch) => {
+    if (!m.canOpenDetailedAnalysis) return;
     const item: DailyMatchItem = {
       eventId: m.eventId,
       date: m.date,
@@ -219,7 +257,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               مباريات اليوم
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              المباريات المختارة بعد فحص البيانات والإحصائيات. افتح أي مباراة للاطلاع على التحليل الكامل والتوقعات.
+              حتى 15 مباراة من مباريات اليوم، مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة.
             </p>
           </div>
 
@@ -284,7 +322,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               </p>
             </div>
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
-              <p className="text-xs text-slate-400">المؤهلة + المستبعدة</p>
+              <p className="text-xs text-slate-400">المحللة + غير القابلة للتحليل</p>
               <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
                 <span className="text-emerald-400">{report.qualifiedCount}</span>
                 <span className="text-slate-600 mx-1.5">+</span>
@@ -292,7 +330,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <span className="text-slate-500 text-sm mx-1.5">= {report.deeplyInspectedCount}</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                خارج أفضل 15 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
+                خارج أفضل 15: {report.runnersUpOutOfTop4Count}
               </p>
             </div>
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
@@ -316,7 +354,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             جارٍ فرز مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            يتم فرز مباريات اليوم إحصائياً واختيار أفضل 15 مباراة مستوفية للشروط. التحليل الذكي الكامل يبدأ فقط عندما تفتح المباراة.
+            يتم عرض حتى 15 مباراة مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة. التحليل التفصيلي يبدأ عند فتح المباراة، والتوقع المحفوظ قبل البداية لا يُستبدل بعد ذلك.
           </p>
         </section>
       )}
@@ -357,30 +395,37 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 text-emerald-300 text-[11px] font-bold tracking-wider"><Target className="w-4 h-4" /> DAILY MATCH CENTER</div>
-                    <h2 className="text-lg sm:text-xl font-extrabold text-white mt-1">المباريات المختارة اليوم</h2>
-                    <p className="text-xs text-slate-400 mt-1">مرتبة حسب جودة البيانات والتحليل، وليس حسب قوة الترشيح أو انخفاض الأودز.</p>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-white mt-1">أفضل مباريات اليوم</h2>
+                    <p className="text-xs text-slate-400 mt-1">مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات تظهر كعلامة فقط.</p>
                   </div>
                   <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
-                    <div className="text-right"><p className="text-[10px] text-slate-400">مباريات مؤهلة</p><p className="text-2xl font-black text-emerald-300 tabular-nums">{report.selectedMatches.length}<span className="text-sm text-slate-500"> / 15</span></p></div>
+                    <div className="text-right"><p className="text-[10px] text-slate-400">مباريات في القائمة</p><p className="text-2xl font-black text-emerald-300 tabular-nums">{report.selectedMatches.length}<span className="text-sm text-slate-500"> / 15</span></p></div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-400/15 flex items-center justify-center"><Target className="w-5 h-5 text-emerald-300" /></div>
                   </div>
                 </div>
                 <div className="mt-4 relative">
                   <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="بحث باسم الفريق أو الدوري..." className="w-full min-h-[46px] rounded-2xl border border-slate-700 bg-[#091321]/90 px-4 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-400/70" />
                 </div>
-              </section>
-              {report.selectedMatches.length < 15 && (
-                <div className="bg-[#302713]/70 border border-amber-500/30 rounded-2xl px-4 py-3.5 text-xs text-amber-200 flex items-center gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-                  <span>
-                    تأهلت <strong className="tabular-nums">{report.selectedMatches.length}</strong> مباريات فقط اليوم بناءً على شروط الجودة الصارمة — لم تُضف مباريات إضافية لإكمال العدد إلى 15.
-                  </span>
+                <div className="mt-3 flex flex-wrap gap-2" aria-label="تصفية حسب السوق">
+                  {([
+                    { id: 'all', label: 'الكل' },
+                    { id: 'win', label: 'فوز' },
+                    { id: 'btts', label: 'BTTS' },
+                    { id: 'goals', label: 'أهداف' },
+                  ] as const).map((item) => (
+                    <button key={item.id} type="button" onClick={() => setMarketFilter(item.id)}
+                      className={`min-h-[36px] rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${marketFilter === item.id ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-[#091321] text-slate-300 border-slate-700 hover:border-slate-500'}`}>
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-
+              </section>
               {filteredMatches.map((m) => {
                 const previousPick = report.refreshSummary?.recommendationChanges?.find((item) => item.eventId === m.eventId);
                 const hasNewPick = Boolean(previousPick?.probabilityChanged);
+                const resultMarker = predictionResults[`${m.competitionSlug}::${m.eventId}`];
+                const resultMatchesMarket = Boolean(resultMarker && resultMarker.marketKey === m.selectedMarketKey);
+                const showSmallSample = (m.homeVenueSampleSize !== null && m.homeVenueSampleSize < 8) || (m.awayVenueSampleSize !== null && m.awayVenueSampleSize < 8);
                 return (
                 <article
                   key={m.eventId}
@@ -424,28 +469,30 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       <button
                         type="button"
+                        disabled={!m.poissonAudit}
                         onClick={() => setExpandedMatchId((current) => current === m.eventId ? null : m.eventId)}
-                        className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/70 text-xs font-bold text-slate-100 transition-colors whitespace-nowrap cursor-pointer"
+                        className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/70 text-xs font-bold text-slate-100 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {expandedMatchId === m.eventId ? 'إخفاء التفاصيل' : 'تفاصيل الجودة'}
                       </button>
                       <button
                         type="button"
+                        disabled={!m.canOpenDetailedAnalysis}
                         onClick={() => handleOpenFull(m)}
-                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 border border-emerald-300 text-xs font-bold text-slate-950 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 border border-emerald-300 text-xs font-bold text-slate-950 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        <span>فتح التحليل التفصيلي</span>
+                        <span>{m.canOpenDetailedAnalysis ? 'فتح التحليل التفصيلي' : 'بيانات غير كافية للتحليل'}</span>
                         <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-4 bg-[#0b1525]/70 border-b border-slate-700/70">
-                    <div className={`rounded-2xl bg-[#091321] border p-3 ${hasNewPick ? "border-violet-400/60 bg-violet-500/5" : "border-emerald-400/20"}`}><div className="flex items-center justify-between gap-2"><p className="text-[10px] text-slate-500">الاختيار الأقوى</p>{hasNewPick && <span className="text-[10px] font-bold text-violet-300 rounded-md bg-violet-400/10 px-2 py-1 whitespace-nowrap">تحديث جديد</span>}</div><p className={`text-sm font-extrabold mt-1 ${hasNewPick ? "text-violet-200" : "text-emerald-300"}`}>{m.selectedMarketLabel}</p>{hasNewPick && previousPick && <p className="text-[10px] text-slate-500 mt-1">قبل التحديث: {previousPick.previousMarketLabel} · {previousPick.previousPoissonProbPct.toFixed(1)}%</p>}<p className={`text-[11px] mt-1 font-bold ${hasNewPick ? "text-violet-200" : "text-emerald-200"}`}>Poisson: {m.poissonProbPct}%{hasNewPick ? " · النسبة الجديدة" : ""}</p></div>
-                    <div className="rounded-2xl bg-[#091321] border border-sky-400/20 p-3"><p className="text-[10px] text-slate-500">جودة التحليل والبيانات</p><p className={`text-2xl font-black mt-1 tabular-nums ${qualityColorClass(m.qualityScore)}`}>{m.qualityScore}<span className="text-xs text-slate-500"> / 100</span></p><div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden"><div className="h-full rounded-full bg-emerald-400" style={{width:`${Math.max(0,Math.min(100,m.qualityScore))}%`}} /></div></div>
+                    <div className={`rounded-2xl bg-[#091321] border p-3 ${hasNewPick ? "border-violet-400/60 bg-violet-500/5" : "border-emerald-400/20"}`}><div className="flex items-center justify-between gap-2"><p className="text-[10px] text-slate-500">الاختيار الأقوى</p>{hasNewPick && <span className="text-[10px] font-bold text-violet-300 rounded-md bg-violet-400/10 px-2 py-1 whitespace-nowrap">تحديث جديد</span>}</div><p className={`text-sm font-extrabold mt-1 ${hasNewPick ? "text-violet-200" : "text-emerald-300"}`}>{m.selectedMarketLabel ?? 'لا يتوفر سوق Poisson موثوق'}</p>{hasNewPick && previousPick && <p className="text-[10px] text-slate-500 mt-1">قبل التحديث: {previousPick.previousMarketLabel} · {previousPick.previousPoissonProbPct !== null ? `${previousPick.previousPoissonProbPct.toFixed(1)}%` : 'غير متاح'}</p>}<p className={`text-[11px] mt-1 font-bold ${hasNewPick ? "text-violet-200" : "text-emerald-200"}`}>Poisson: {m.poissonProbPct !== null ? `${m.poissonProbPct}%` : 'غير متاح'}{hasNewPick ? " · النسبة الجديدة" : ""}</p>{m.alternativeMarket && <p className="text-[10px] text-slate-400 mt-1">بديل قريب: {m.alternativeMarket.marketLabel} · {m.alternativeMarket.poissonProbPct}%</p>}{resultMatchesMarket && resultMarker?.status === 'completed' && resultMarker.hit !== null && <p className={`text-[11px] font-black mt-1 ${resultMarker.hit ? 'text-emerald-300' : 'text-rose-300'}`}>{resultMarker.hit ? '✔ التوقع صحيح' : '✘ التوقع غير صحيح'}</p>}</div>
+                    <div className="rounded-2xl bg-[#091321] border border-sky-400/20 p-3"><p className="text-[10px] text-slate-500">جودة التحليل والبيانات</p><p className={`text-2xl font-black mt-1 tabular-nums ${qualityColorClass(m.qualityScore)}`}>{m.qualityScore}<span className="text-xs text-slate-500"> / 100</span></p><p className="text-[10px] mt-1 text-slate-400">{m.qualityScore < 70 ? 'جودة ضعيفة' : m.qualityScore < 85 ? 'جودة متوسطة' : 'جودة جيدة'}</p>{showSmallSample && <span className="inline-flex mt-1 rounded-md bg-amber-400/10 text-amber-200 px-2 py-1 text-[10px] font-semibold">عينة صغيرة (&lt; 8 مباريات)</span>}</div>
                     <div className="rounded-2xl bg-[#091321] border border-violet-400/20 p-3"><p className="text-[10px] text-slate-500">السجل التاريخي للسوق</p><p className="text-sm font-bold text-sky-300 mt-1">{m.historicalSampleSize >= 10 && m.historicalHitRatePct !== null ? `${m.historicalHitRatePct}%` : `عينة ${m.historicalSampleSize}/10`}</p><p className="text-[10px] text-slate-500 mt-1">{m.historicalSampleSize >= 10 ? m.historicalSampleNote : 'لا نعرض نسبة قبل اكتمال العينة'}</p></div>
                   </div>
-                  {expandedMatchId === m.eventId && (
+                  {expandedMatchId === m.eventId && m.poissonAudit !== null && (
                   <>
                   {/* Strictly Separated 3 Core Metrics Strip */}
                   <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-700/70 border-b border-slate-700/70">
@@ -455,11 +502,11 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                         السوق المختار (Best Bet AI) واحتمال Poisson
                       </div>
                       <div className="text-base font-bold text-emerald-400">
-                        {m.selectedMarketLabel}
+                        {m.selectedMarketLabel ?? 'لا يتوفر سوق Poisson موثوق'}
                       </div>
                       <div className="flex flex-wrap items-baseline gap-3 text-xs">
                         <span className="text-slate-200 font-bold tabular-nums">
-                          احتمال Poisson: <span className="text-emerald-300 text-sm">{m.poissonProbPct}%</span>
+                          احتمال Poisson: <span className="text-emerald-300 text-sm">{m.poissonProbPct !== null ? `${m.poissonProbPct}%` : 'غير متاح'}</span>
                         </span>
                         {m.empiricalProbPct !== null && (
                           <span className="text-slate-400 tabular-nums">
@@ -468,7 +515,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                         )}
                       </div>
                       <div className="text-[11px] text-slate-400 tabular-nums">
-                        توافق النموذج والنتائج: {m.modelFormAlignmentPct}% · ({m.selectedCategoryLabel})
+                        توافق النموذج والنتائج: {m.modelFormAlignmentPct}% · ({m.selectedCategoryLabel ?? 'غير متاح'})
                       </div>
                     </div>
 
@@ -520,17 +567,23 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
                   {/* Unified Poisson Audit Bar */}
                   <div className="px-5 py-3 bg-[#0B111D]/50 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] tabular-nums">
-                    <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>مصفوفة بواسون الموحدة متطابقة (فحص ذاتي ناجح)</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
-                      <span>1X2: {m.poissonAudit.homeWinProb}% / {m.poissonAudit.drawProb}% / {m.poissonAudit.awayWinProb}%</span>
-                      <span>O/U 2.5: {m.poissonAudit.over25Prob}% / {m.poissonAudit.under25Prob}%</span>
-                      <span>BTTS: {m.poissonAudit.bttsYesProb}% / {m.poissonAudit.bttsNoProb}%</span>
-                      <span>تسجيل 1+: {m.poissonAudit.homeScore1PlusProb}% / {m.poissonAudit.awayScore1PlusProb}%</span>
-                      <span>متوقع الأهداف: {m.poissonAudit.expectedTotalGoalsMatrix} (λ={m.poissonAudit.expectedTotalGoalsLambdaSum})</span>
-                    </div>
+                    {m.poissonAudit ? (
+                      <>
+                        <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>مصفوفة بواسون الموحدة متطابقة (فحص ذاتي ناجح)</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
+                          <span>1X2: {m.poissonAudit.homeWinProb}% / {m.poissonAudit.drawProb}% / {m.poissonAudit.awayWinProb}%</span>
+                          <span>O/U 2.5: {m.poissonAudit.over25Prob}% / {m.poissonAudit.under25Prob}%</span>
+                          <span>BTTS: {m.poissonAudit.bttsYesProb}% / {m.poissonAudit.bttsNoProb}%</span>
+                          <span>تسجيل 1+: {m.poissonAudit.homeScore1PlusProb}% / {m.poissonAudit.awayScore1PlusProb}%</span>
+                          <span>متوقع الأهداف: {m.poissonAudit.expectedTotalGoalsMatrix} (λ={m.poissonAudit.expectedTotalGoalsLambdaSum})</span>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-amber-200">مصفوفة Poisson غير متاحة بسبب نقص بيانات المباراة. لم تُسند أي نسب افتراضية.</span>
+                    )}
                   </div>
 
                   {/* Body Grid: Breakdown, Rationale, Stats, Separated Team Absences, Risks */}
@@ -619,7 +672,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                           <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
                             <div className="text-[11px] text-slate-400">متوسط أهداف بواسون</div>
                             <div className="font-bold text-slate-100 tabular-nums mt-0.5">
-                              {m.lambdaHome} — {m.lambdaAway}
+                              {m.lambdaHome !== null && m.lambdaAway !== null ? `${m.lambdaHome} — ${m.lambdaAway}` : 'غير متاح'}
                             </div>
                           </div>
                           <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
@@ -737,7 +790,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   التدقيق الكامل لجميع مباريات اليوم ({report.totalMatchesFound})
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                  المفحوصة بعمق ({report.deeplyInspectedCount}) = المؤهلة ({report.qualifiedCount}) + المستبعدة ({report.excludedCount}) · فشل جلبها ({report.failedFetchCount}) · المنتهية/الجارية ({report.finishedMatchesCount + report.liveMatchesCount})
+                  مباريات اليوم القادمة ({report.upcomingMatchesCount}) · محللة بعمق ({report.deeplyInspectedCount}) · بيانات غير كافية ({report.unverifiedPreMatchCount}) · فشل الجلب ({report.failedFetchCount}) · المنتهية/الجارية ({report.finishedMatchesCount + report.liveMatchesCount})
                 </p>
               </div>
 

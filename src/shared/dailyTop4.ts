@@ -14,6 +14,23 @@ import type {
   TeamDetailedAnalysis,
 } from './types.ts';
 
+export function chooseDailyHomepageMarkets(markets: BestBetMarketCandidate[]): {
+  primary: BestBetMarketCandidate | null;
+  alternative: BestBetMarketCandidate | null;
+} {
+  const available = markets.filter((m) => m.available && Number.isFinite(m.poissonProbPct)).slice().sort((a,b) => b.poissonProbPct-a.poissonProbPct);
+  const primary = available[0] ?? null;
+  const second = available[1] ?? null;
+  return { primary, alternative: primary && second && primary.poissonProbPct-second.poissonProbPct<=3 ? second : null };
+}
+export function rankDailyHomepageCandidates<T extends { chosenMarket: BestBetMarketCandidate | null; qualityScore: number }>(items:T[]):T[] {
+  return items.slice().sort((a,b)=>{
+    const gap=(b.chosenMarket?.poissonProbPct ?? -1)-(a.chosenMarket?.poissonProbPct ?? -1);
+    if(gap!==0)return gap;
+    if(b.qualityScore!==a.qualityScore)return b.qualityScore-a.qualityScore;
+    return (b.chosenMarket?.compositeScore ?? 0)-(a.chosenMarket?.compositeScore ?? 0);
+  });
+}
 export const MIN_DAILY_TOP4_QUALITY_SCORE = 65;
 export const MIN_POISSON_PROB_FOR_TOP4 = 54;
 export const MIN_ALIGNMENT_FOR_TOP4 = 60;
@@ -44,7 +61,10 @@ export interface DailyTop4QualifiedCandidate {
   poissonAudit: DailyTop4PoissonAuditSummary;
   risksAndWeaknesses: string[];
   selectionReasons: string[];
-  chosenMarket: BestBetMarketCandidate;
+  chosenMarket: BestBetMarketCandidate | null;
+  alternativeMarket: BestBetMarketCandidate | null;
+  homeVenueSampleSize: number | null;
+  awayVenueSampleSize: number | null;
 }
 
 function getMarketFamily(key: BestBetMarketKey): string {
@@ -699,6 +719,7 @@ export function buildDailyTop4Report(params: {
   unverifiedPreMatchCount: number;
   upcomingMatchesCount: number;
   evaluatedMatches: DailyTop4EvaluatedInput[];
+  unavailableMatches?: DailyMatchItem[];
   failedFetchMatches: DailyTop4ExcludedMatch[];
   finishedOrLiveMatches: DailyTop4ExcludedMatch[];
   unverifiedPreMatchMatches: DailyTop4ExcludedMatch[];
@@ -712,6 +733,7 @@ export function buildDailyTop4Report(params: {
     unverifiedPreMatchCount,
     upcomingMatchesCount,
     evaluatedMatches,
+    unavailableMatches = [],
     failedFetchMatches,
     finishedOrLiveMatches,
     unverifiedPreMatchMatches,
@@ -724,109 +746,42 @@ export function buildDailyTop4Report(params: {
   for (const item of evaluatedMatches) {
     const evalRes = evaluateMatchQuality100(item.match, item.prediction);
     const { bestBet, home, away } = item.prediction;
-
-    if (
-      evalRes.exclusionReasons.length === 0 &&
-      bestBet.hasClearBet &&
-      bestBet.selectedMarketKey &&
-      bestBet.poissonProbPct !== null
-    ) {
-      // STRICTLY use Best Bet AI's exact selected market — NEVER override/swap market between sections!
-      const exactCandidate =
-        bestBet.allAnalyzedMarkets.find((m) => m.marketKey === bestBet.selectedMarketKey) ??
-        ({
-          marketKey: bestBet.selectedMarketKey,
-          marketLabel: bestBet.selectedMarketLabel || bestBet.selectedMarketKey,
-          categoryLabel: bestBet.selectedCategoryLabel || 'سوق رئيسي',
-          modelSourceLabel: bestBet.modelSourceLabel || 'مصفوفة بواسون الموحدة',
-          available: true,
-          unavailableReason: null,
-          poissonProbPct: bestBet.poissonProbPct,
-          empiricalProbPct: bestBet.empiricalProbPct,
-          historicalHitRatePct: bestBet.historicalHitRatePct,
-          historicalSampleSize: bestBet.historicalSampleSize,
-          historicalSampleNote: bestBet.historicalSampleNote,
-          modelFormAlignmentPct: bestBet.modelFormAlignmentPct ?? 0,
-          compositeScore: bestBet.compositeScore ?? 0,
-          keyPlayerSensitivityPct: bestBet.keyPlayerSensitivityPct ?? 0,
-          rationale: bestBet.reasons[0] || '',
-          whyLowerThanTop: null,
-        } satisfies BestBetMarketCandidate);
-
-      const seasonHomeRecordNote = buildSeasonHomeRecordNote(
-        home.team.nameAr,
-        home.seasonHome,
-        home.last10Home ? home.last10Matches?.filter((match) => match.isHome) ?? [] : home.last5Matches.filter((match) => match.isHome)
-      );
-      const selectionReasons: string[] = [
-        `درجة جودة تحليل (${evalRes.qualityScore}/100 · ${evalRes.qualityTier}) وفق توفر الإحصائيات واتساق مصفوفة بواسون الموحدة.`,
-        ...(seasonHomeRecordNote ? [seasonHomeRecordNote] : ['سجل الفريق المضيف داخل ميدانه هذا الموسم غير متاح، ولم يتم افتراضه.']),
-        ...bestBet.reasons.slice(0, 3),
-        evalRes.injuryNewsStatus,
-      ];
-
-      qualifiedPool.push({
-        match: item.match,
-        prediction: item.prediction,
-        qualityScore: evalRes.qualityScore,
-        qualityTier: evalRes.qualityTier,
-        scoreBreakdown: evalRes.scoreBreakdown,
-        fatigueNote: evalRes.fatigueNote,
-        motivationNote: evalRes.motivationNote,
-        injuryNewsStatus: evalRes.injuryNewsStatus,
-        lineupStatus: evalRes.lineupStatus,
-        hasReliableInjurySource: evalRes.hasReliableInjurySource,
-        hasOfficialLineups: evalRes.hasOfficialLineups,
-        articlesRetrievedCount: evalRes.articlesRetrievedCount,
-        independentInjurySourcesCount: evalRes.independentInjurySourcesCount,
-        independentInjurySourceNames: evalRes.independentInjurySourceNames,
-        homeAbsences: evalRes.homeAbsences,
-        awayAbsences: evalRes.awayAbsences,
-        poissonAudit: evalRes.poissonAudit,
-        risksAndWeaknesses: evalRes.risksAndWeaknesses,
-        selectionReasons,
-        chosenMarket: exactCandidate,
-      });
-    } else {
-      failedInspectionMatches.push({
-        eventId: item.match.eventId,
-        date: item.match.date,
-        matchTitleAr: `${home.team.nameAr} ضد ${away.team.nameAr}`,
-        competitionSlug: item.match.competitionSlug,
-        competitionNameAr: item.match.competitionNameAr,
-        statusState: item.match.statusState,
-        exclusionCategory: 'failed_inspection',
-        inspectedDeeply: true,
-        qualityScore: evalRes.qualityScore,
-        qualityTier: evalRes.qualityTier,
-        bestMarketAttempted: bestBet.selectedMarketLabel,
-        poissonProbPct: bestBet.poissonProbPct,
-        exclusionReasons: evalRes.exclusionReasons,
-      });
-    }
+    const { primary: chosenMarket, alternative: alternativeMarket } = chooseDailyHomepageMarkets(bestBet.allAnalyzedMarkets);
+    const seasonHomeRecordNote = buildSeasonHomeRecordNote(
+      home.team.nameAr,
+      home.seasonHome,
+      home.last10Home ? home.last10Matches?.filter((match) => match.isHome) ?? [] : home.last5Matches.filter((match) => match.isHome)
+    );
+    const selectionReasons: string[] = [
+      `جودة البيانات: ${evalRes.qualityScore}/100 (${evalRes.qualityTier})، للعرض فقط وليست شرط إقصاء.`,
+      ...(chosenMarket ? [`أعلى احتمال Poisson متاح: ${chosenMarket.marketLabel} (${chosenMarket.poissonProbPct}%).`] : ['لا تتوفر بيانات كافية لحساب احتمال Poisson موثوق؛ لم تُخترع أي نسبة.']),
+      ...(seasonHomeRecordNote ? [seasonHomeRecordNote] : ['سجل الفريق المضيف داخل ميدانه هذا الموسم غير متاح، ولم يتم افتراضه.']),
+      ...bestBet.reasons.slice(0, 3),
+      ...evalRes.exclusionReasons,
+      evalRes.injuryNewsStatus,
+    ];
+    qualifiedPool.push({
+      match: item.match, prediction: item.prediction,
+      qualityScore: evalRes.qualityScore, qualityTier: evalRes.qualityTier,
+      scoreBreakdown: evalRes.scoreBreakdown, fatigueNote: evalRes.fatigueNote,
+      motivationNote: evalRes.motivationNote, injuryNewsStatus: evalRes.injuryNewsStatus,
+      lineupStatus: evalRes.lineupStatus, hasReliableInjurySource: evalRes.hasReliableInjurySource,
+      hasOfficialLineups: evalRes.hasOfficialLineups, articlesRetrievedCount: evalRes.articlesRetrievedCount,
+      independentInjurySourcesCount: evalRes.independentInjurySourcesCount,
+      independentInjurySourceNames: evalRes.independentInjurySourceNames,
+      homeAbsences: evalRes.homeAbsences, awayAbsences: evalRes.awayAbsences,
+      poissonAudit: evalRes.poissonAudit, risksAndWeaknesses: evalRes.risksAndWeaknesses,
+      selectionReasons, chosenMarket, alternativeMarket,
+      homeVenueSampleSize: home.seasonHome?.played ?? home.last5Home.played,
+      awayVenueSampleSize: away.seasonAway?.played ?? away.last5Away.played,
+    });
   }
 
-  // Rank the strongest evidence-qualified selections by estimated market probability first.
-  // Quality remains the eligibility gate and the primary tie-breaker, never betting odds.
-  qualifiedPool.sort((a, b) => {
-    const probabilityGap = (b.chosenMarket.poissonProbPct ?? 0) - (a.chosenMarket.poissonProbPct ?? 0);
-    if (probabilityGap !== 0) return probabilityGap;
-    if (b.qualityScore !== a.qualityScore) return b.qualityScore - a.qualityScore;
-    return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
-  });
-
-  const picked = qualifiedPool.slice(0, MAX_DAILY_SELECTED_MATCHES);
-  const remaining = qualifiedPool.slice(MAX_DAILY_SELECTED_MATCHES);
-
-  picked.sort((a, b) => {
-    const probabilityGap = (b.chosenMarket.poissonProbPct ?? 0) - (a.chosenMarket.poissonProbPct ?? 0);
-    if (probabilityGap !== 0) return probabilityGap;
-    if (b.qualityScore !== a.qualityScore) return b.qualityScore - a.qualityScore;
-    return (b.chosenMarket.compositeScore ?? 0) - (a.chosenMarket.compositeScore ?? 0);
-  });
-
-  // Runners-up are QUALIFIED matches outside Top 15 — tracked separately so they are NEVER double-counted in excludedCount
-  const cutoffProbability = picked[picked.length - 1]?.chosenMarket.poissonProbPct ?? 0;
+  // Rank every inspected fixture by its highest available Poisson probability. Quality is never an exclusion gate.
+  const rankedPool = rankDailyHomepageCandidates(qualifiedPool);
+  const picked = rankedPool.slice(0, MAX_DAILY_SELECTED_MATCHES);
+  const remaining = rankedPool.slice(MAX_DAILY_SELECTED_MATCHES);
+  // Runners-up are inspected matches outside the Top 15; quality never acts as an exclusion gate.
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
     date: runnerUp.match.date,
@@ -838,14 +793,14 @@ export function buildDailyTop4Report(params: {
     inspectedDeeply: true,
     qualityScore: runnerUp.qualityScore,
     qualityTier: runnerUp.qualityTier,
-    bestMarketAttempted: runnerUp.chosenMarket.marketLabel,
-    poissonProbPct: runnerUp.chosenMarket.poissonProbPct,
+    bestMarketAttempted: runnerUp.chosenMarket?.marketLabel ?? null,
+    poissonProbPct: runnerUp.chosenMarket?.poissonProbPct ?? null,
     exclusionReasons: [
-      `مؤهلة من ناحية جودة البيانات (${runnerUp.qualityScore}/100)، لكن احتمال السوق المختار (${runnerUp.chosenMarket.poissonProbPct}%) أقل من حد أفضل 15 (${cutoffProbability}%).`,
+      runnerUp.chosenMarket ? `خارج أفضل 15 حسب ترتيب احتمال Poisson (${runnerUp.chosenMarket.poissonProbPct}%).` : 'لا يتوفر احتمال Poisson رقمي لهذه المباراة، لذلك تأتي بعد المباريات ذات الاحتمالات المحسوبة.',
     ],
   }));
 
-  const selectedMatches: DailyTop4SelectedMatch[] = picked.map((p, idx) => {
+  const analyzedSelectedMatches: DailyTop4SelectedMatch[] = picked.map((p, idx) => {
     const { home, away, poisson, sourcesUsed } = p.prediction;
     const starterCountHome = home.playerReadinessTable.filter(
       (r) =>
@@ -887,23 +842,26 @@ export function buildDailyTop4Report(params: {
       qualityScore: p.qualityScore,
       qualityTier: p.qualityTier,
       scoreBreakdown: p.scoreBreakdown,
-      selectedMarketKey: p.chosenMarket.marketKey,
-      selectedMarketLabel: p.chosenMarket.marketLabel,
-      selectedCategoryLabel: p.chosenMarket.categoryLabel,
+      selectedMarketKey: p.chosenMarket?.marketKey ?? null,
+      selectedMarketLabel: p.chosenMarket?.marketLabel ?? null,
+      selectedCategoryLabel: p.chosenMarket?.categoryLabel ?? null,
+      alternativeMarket: p.alternativeMarket ? { marketKey: p.alternativeMarket.marketKey, marketLabel: p.alternativeMarket.marketLabel, poissonProbPct: p.alternativeMarket.poissonProbPct } : null,
+      homeVenueSampleSize: p.homeVenueSampleSize,
+      awayVenueSampleSize: p.awayVenueSampleSize,
+      canOpenDetailedAnalysis: p.match.verifiedTeamsData && p.match.competitionSlug !== 'unknown',
       supportTier: p.prediction.bestBet.supportTier,
-      poissonProbPct: p.chosenMarket.poissonProbPct,
+      poissonProbPct: p.chosenMarket?.poissonProbPct ?? null,
       aiPowered: Boolean(p.prediction.aiAnalysis),
       aiProvider: p.prediction.aiAnalysis?.provider ?? p.prediction.aiStatus?.provider ?? 'poisson',
       aiModelName: p.prediction.aiAnalysis?.modelName ?? p.prediction.aiStatus?.modelName ?? null,
       aiShortExplanationAr: p.prediction.aiAnalysis?.stage2Decision.shortExplanationAr ?? null,
       aiDetailedReasoningAr: p.prediction.aiAnalysis?.stage2Decision.detailedReasoningAr ?? null,
       aiDataConfidenceScore: p.prediction.aiAnalysis?.stage1RawAnalysis.dataConfidenceScore ?? null,
-      empiricalProbPct: p.chosenMarket.empiricalProbPct,
-      modelFormAlignmentPct: p.chosenMarket.modelFormAlignmentPct,
-      historicalHitRatePct:
-        p.chosenMarket.historicalSampleSize >= 10 ? p.chosenMarket.historicalHitRatePct : null,
-      historicalSampleSize: p.chosenMarket.historicalSampleSize,
-      historicalSampleNote: p.chosenMarket.historicalSampleNote,
+      empiricalProbPct: p.chosenMarket?.empiricalProbPct ?? null,
+      modelFormAlignmentPct: p.chosenMarket?.modelFormAlignmentPct ?? 0,
+      historicalHitRatePct: (p.chosenMarket?.historicalSampleSize ?? 0) >= 10 ? p.chosenMarket!.historicalHitRatePct : null,
+      historicalSampleSize: p.chosenMarket?.historicalSampleSize ?? 0,
+      historicalSampleNote: p.chosenMarket?.historicalSampleNote ?? 'لا توجد عينة تاريخية لهذا السوق.',
       lambdaHome: poisson.lambdaHome,
       lambdaAway: poisson.lambdaAway,
       poissonAudit: p.poissonAudit,
@@ -951,6 +909,43 @@ export function buildDailyTop4Report(params: {
     };
   });
 
+  const unavailableSelectedMatches: DailyTop4SelectedMatch[] = unavailableMatches.map((match) => {
+    const emptyAbsences = (teamNameAr: string): DailyTop4TeamAbsenceSummary => ({
+      teamNameAr, confirmedOutCount: 0, confirmedOutNames: [], suspendedCount: 0, suspendedNames: [],
+      doubtfulOrConflictCount: 0, doubtfulOrConflictNames: [], missedLastMatchNotInjuredCount: 0,
+      attackMultiplier: 1, defenseMultiplier: 1, officialLineupConfirmed: false, startersCount: 0,
+      lineupSource: null, fetchedNewsArticlesCount: 0, independentInjurySourcesCount: 0, independentInjurySourceNames: [],
+    });
+    const homeName = match.homeTeamNameAr || 'فريق غير محدد';
+    const awayName = match.awayTeamNameAr || 'فريق غير محدد';
+    const reason = 'بيانات المباراة أو معرّف المسابقة غير كافٍ لحساب Poisson؛ الاحتمال غير متاح ولم يتم اختلاقه.';
+    return {
+      rank: 0, eventId: match.eventId, date: match.date, competitionSlug: match.competitionSlug || 'unknown',
+      competitionNameAr: match.competitionNameAr || 'مسابقة غير محددة',
+      competitionNameEn: match.competitionNameEn || 'Unknown competition', category: match.category,
+      categoryLabelAr: match.categoryLabelAr || 'غير محدد', homeTeamId: match.homeTeamId || '',
+      homeTeamNameAr: homeName, homeTeamNameEn: match.homeTeamNameEn || homeName, homeLogo: match.homeLogo,
+      awayTeamId: match.awayTeamId || '', awayTeamNameAr: awayName, awayTeamNameEn: match.awayTeamNameEn || awayName,
+      awayLogo: match.awayLogo, matchTitleAr: `${homeName} ضد ${awayName}`,
+      qualityScore: 0, qualityTier: 'ضعيف',
+      scoreBreakdown: { statsAvailability25: 0, recentFormAndOpponents15: 0, attackDefenseClarity15: 0, injuriesAndLineups15: 0, homeAwayClarity10: 0, modelStabilityAndPoisson10: 0, sourceConsistency10: 0 },
+      selectedMarketKey: null, selectedMarketLabel: null, selectedCategoryLabel: null, alternativeMarket: null,
+      homeVenueSampleSize: null, awayVenueSampleSize: null,
+      canOpenDetailedAnalysis: Boolean(match.verifiedTeamsData && match.competitionSlug.toLowerCase() !== 'unknown' && /^[a-z0-9][a-z0-9.-]{0,63}$/i.test(match.competitionSlug) && /^\\d{1,12}$/.test(match.homeTeamId) && /^\\d{1,12}$/.test(match.awayTeamId)),
+      supportTier: 'لا يوجد اختيار مناسب', poissonProbPct: null, aiPowered: false, aiProvider: 'poisson',
+      aiModelName: null, aiShortExplanationAr: null, aiDetailedReasoningAr: null, aiDataConfidenceScore: null,
+      empiricalProbPct: null, modelFormAlignmentPct: 0, historicalHitRatePct: null, historicalSampleSize: 0,
+      historicalSampleNote: 'لا تتوفر عينة تاريخية كافية.', lambdaHome: null, lambdaAway: null,
+      poissonAudit: null,
+      selectionReasons: [reason], marketDiversityNote: null,
+      supportingStats: { homeLast5GoalsFor: 0, homeLast5GoalsAgainst: 0, awayLast5GoalsFor: 0, awayLast5GoalsAgainst: 0, homeAttackStrength: 0, homeDefenseStrength: 0, awayAttackStrength: 0, awayDefenseStrength: 0, homeOpponentQuality: 'غير متوفر', awayOpponentQuality: 'غير متوفر', homeXG: null, awayXG: null, homeRank: null, awayRank: null, fatigueNote: 'غير متوفر', motivationNote: reason },
+      injuryAndLineupSummary: { injuryNewsStatus: 'غير متوفر', lineupStatus: 'غير متوفر', hasReliableInjurySource: false, hasOfficialLineups: false, articlesRetrievedCount: 0, independentInjurySourcesCount: 0, independentInjurySourceNames: [], confirmedOutCount: 0, doubtfulOrConflictCount: 0, homeAbsences: emptyAbsences(homeName), awayAbsences: emptyAbsences(awayName), keyAbsencesNotes: [], starterReadinessNote: 'غير متوفر' },
+      risksAndWeaknesses: [reason], sourcesUsed: [], lastUpdatedAt: generatedAt,
+    };
+  });
+  const selectedMatches: DailyTop4SelectedMatch[] = [...analyzedSelectedMatches, ...unavailableSelectedMatches].slice(0, MAX_DAILY_SELECTED_MATCHES);
+  selectedMatches.forEach((match, index) => { match.rank = index + 1; });
+
   failedInspectionMatches.sort((a, b) => (b.qualityScore ?? -1) - (a.qualityScore ?? -1));
 
   // Reason counts ONLY for excluded matches (no mixing with finished/live or runners-up)
@@ -982,7 +977,7 @@ export function buildDailyTop4Report(params: {
     runnersUpOutOfTop4Count: runnersUpMatches.length,
     selectedCount: selectedMatches.length,
     noQualifiedMessage:
-      selectedMatches.length === 0 ? 'لا توجد مباريات بجودة تحليل كافية اليوم' : null,
+      selectedMatches.length === 0 ? 'لا توجد مباريات قادمة متاحة من مصدر البيانات لهذا اليوم.' : null,
     selectedMatches,
     closestExcludedRunnersUp,
     excludedSummaryByReason,
@@ -990,7 +985,7 @@ export function buildDailyTop4Report(params: {
     failedFetchMatches,
     finishedOrLiveMatches,
     methodologyNote:
-      'يفحص النظام جميع مباريات اليوم القادمة بعمق واستقلالية دون دمج المنتهية أو الجارية أو فشل الجلب: المؤهلة + المستبعدة = المفحوصة بعمق، والترشيح يستخدم مصفوفة بواسون الموحدة نفسها لـ Best Bet AI دون تعديل أو استبدال السوق أو تدخل للكوط.',
+      'تُعرض حتى 15 مباراة قادمة، وتُرتب حسب أعلى احتمال Poisson متاح. جودة البيانات علامة توضيحية وليست شرط إقصاء. عند غياب البيانات يظهر الاحتمال غير متاح دون اختلاق نسبة، ولا تدخل الأودز في الاختيار أو الترتيب.',
     generatedAt,
   };
 }
