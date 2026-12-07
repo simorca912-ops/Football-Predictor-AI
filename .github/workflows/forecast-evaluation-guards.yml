@@ -1,0 +1,32 @@
+name: Forecast Evaluation Protocol Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'src/shared/forecastEvaluation.ts'
+      - 'tests/forecastEvaluation.test.ts'
+      - '.github/workflows/forecast-evaluation-guards.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  evaluation-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
