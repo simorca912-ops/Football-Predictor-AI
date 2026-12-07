@@ -6,11 +6,11 @@
     "frozenFixtureCount": 933,
     "sourceSnapshot": "exact-score-dixon-coles-frozen-snapshot.json",
     "sourceSnapshotSha256": "adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0",
-    "lastCompletedMatchDate": "2026-12-04",
-    "inclusiveMaxMatchDate": "2026-12-04"
+    "lastCompletedMatchDate": "2026-12-07",
+    "inclusiveMaxMatchDate": "2026-12-07"
   },
   "holdout": {
-    "startDateInclusive": "2026-12-05",
+    "startDateInclusive": "2026-12-08",
     "minimumSettledFixtures": 200,
     "status": "SEALED",
     "settledFixtureIds": [],
@@ -420,7 +420,7 @@
     "pendingCapturedCount": 40,
     "sourceNote": "Current pending rows were captured by the audit-only forecast capture workflow with skipBacktestSave=true. They are not verified pre_kickoff_saved production-log records. Keep them separate; do not count them as settled holdout fixtures.",
     "outcomeJoinSource": "ESPN official match summary; require completed status, exact fixture identity, exact UTC match date and preserved home/away orientation.",
-    "freezeRule": "Create the final frozen manifest only after at least 200 unique post-2026-12-04 fixtures have both a hashed pre-kickoff capture and a verified completed result. Commit that final manifest before any holdout evaluation.",
+    "freezeRule": "Create the final frozen manifest only after at least 200 unique post-2026-12-07 fixtures have both a hashed pre-kickoff capture and a verified completed result. Commit that final manifest before any holdout evaluation.",
     "exploratoryAccess": "FORBIDDEN: no fixture on/after 2026-12-05 and no listed holdout fixture ID may enter exploratory tuning or validation."
   }
 }
