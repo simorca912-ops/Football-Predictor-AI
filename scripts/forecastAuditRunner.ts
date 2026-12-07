@@ -3,13 +3,15 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { binaryForecastMetrics, threeWayForecastMetrics, chronologicalPartitions, pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
 import { dixonColesTau } from '../src/shared/dixonColes.ts';
+import { assertExploratory933Isolation } from '../src/shared/holdoutCohortGuard.ts';
 
 type Fixture = {
   fixtureId: string; matchDate: string; kickoffUtc: string; league: string;
   homeTeamId: string; awayTeamId: string; homeTeam: string; awayTeam: string;
   lambdaHome: number; lambdaAway: number; actualHomeGoals: number; actualAwayGoals: number;
   xgHome?: number; xgAway?: number; xgCapturedAt?: string;
-  predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1';
+  predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1'|'exploratory-933';
+  walkForwardAsOf?: boolean; historyCutoffDate?: string;
   oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;
   fairProbHome?: number; fairProbDraw?: number; fairProbAway?: number; teamsReversedAfterLogging?: boolean;
 };
@@ -182,14 +184,17 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
  const tune=part.tuning;
- const experts:('Poisson+Odds'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal')[]=['Poisson+Odds','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal'];
+ const hasVerifiedOdds=rows.some(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome!==undefined&&r.fairProbDraw!==undefined&&r.fairProbAway!==undefined)||(r.oddsHome!==undefined&&r.oddsDraw!==undefined&&r.oddsAway!==undefined))));
+ const experts:('Poisson+Odds'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal')[]=['TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal'];
+ if(hasVerifiedOdds)experts.unshift('Poisson+Odds');
  const expertLoss=experts.map(name=>({name,loss:tune.reduce((s,r)=>s+logLossScore(forecasts.get(name)!.get(r.fixtureId)!,r),0)/tune.length})).sort((a,b)=>a.loss-b.loss);
  const best=expertLoss[0].name;
  const wGrid=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];let bestW=.5,bestWL=Infinity;
  for(const w of wGrid){let loss=0;for(const r of tune){const a=forecasts.get('Poisson')!.get(r.fixtureId)!,b=forecasts.get(best)!.get(r.fixtureId)!;const g=normalize(a.grid.map((row,h)=>row.map((p,j)=>(1-w)*p+w*b.grid[h][j])));loss-=Math.log(clamp(g[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}if(loss<bestWL){bestWL=loss;bestW=w;}}
  for(const r of sorted){const a=forecasts.get('Poisson')!.get(r.fixtureId)!,b=forecasts.get(best)!.get(r.fixtureId)!;forecasts.get('Ensemble50')!.set(r.fixtureId,summarize(normalize(a.grid.map((row,h)=>row.map((p,j)=>(.5*p+.5*b.grid[h][j]))))));forecasts.get('EnsembleTuned')!.set(r.fixtureId,summarize(normalize(a.grid.map((row,h)=>row.map((p,j)=>(1-bestW)*p+bestW*b.grid[h][j])))));}
  const validation=part.validation;
- const selected:ModelName[]=MODEL_NAMES;
+ const hasVerifiedXg=rows.some(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc)));
+ const selected:ModelName[]=MODEL_NAMES.filter(name=>(name!=='Poisson+Odds'||hasVerifiedOdds)&&(name!=='XGAdjusted'||hasVerifiedXg));
  const validationResults:any={};for(const name of selected)validationResults[name]=metrics(validation,validation.map(r=>forecasts.get(name)!.get(r.fixtureId)!));
  const validationComparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss']:['logLoss','brier','accuracy'];for(const measure of measures){const paired=selected.slice(1).map(name=>bootstrap(validationResults.Poisson.losses[market][measure],validationResults[name].losses[market][measure]));const adj=holmAdjust(paired.map(x=>x.pValue));selected.slice(1).forEach((name,i)=>{validationComparisons[name]??={};validationComparisons[name][market]??={};validationComparisons[name][market][measure]={...paired[i],holmAdjustedP:adj[i]};});}}
  const hold=openHoldout?part.holdout:[];
@@ -205,18 +210,27 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  }
  const validationByLeague:any={};for(const league of [...new Set(validation.map(r=>r.league))]){const subset=validation.filter(r=>r.league===league);validationByLeague[league]={n:subset.length};for(const name of selected)validationByLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
  const perLeague:any={};if(openHoldout)for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
- return {protocol:'Forecast Engine Tournament v2 (13 engines)',holdoutOpened:openHoldout,validationRows:validation.length,validationOverall:validationResults,validationPairedComparisonsVsPoisson:validationComparisons,validationPerLeague:validationByLeague,holdoutRows:hold.length,xgAvailableRows:rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length,xgCoveragePct:100*rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length/rows.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
+ return {protocol:'Forecast Engine Tournament v2 (13 registered slots; data-gated engines omitted when unverified)',holdoutOpened:openHoldout,eligibleModels:selected,unavailableModels:MODEL_NAMES.filter(name=>!selected.includes(name)).map(name=>({name,reason:name==='Poisson+Odds'?'No verified pre-kickoff 1X2 odds coverage':'No verified pre-kickoff xG feature coverage'})),validationRows:validation.length,validationOverall:validationResults,validationPairedComparisonsVsPoisson:validationComparisons,validationPerLeague:validationByLeague,holdoutRows:hold.length,xgAvailableRows:rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length,xgCoveragePct:100*rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length/rows.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
 }
 async function run(){
- const args=process.argv.slice(2);const input=args[args.indexOf('--input')+1];const output=args.includes('--output')?args[args.indexOf('--output')+1]:'artifacts/forecast-audit-v1-report.json';const openHoldout=args.includes('--open-holdout');
+ const args=process.argv.slice(2);const input=args[args.indexOf('--input')+1];const output=args.includes('--output')?args[args.indexOf('--output')+1]:'artifacts/forecast-audit-v1-report.json';const openHoldout=args.includes('--open-holdout');const exploratory933=args.includes('--exploratory-933');
  if(!input)throw Error('Usage: tsx scripts/forecastAuditRunner.ts --input <prospective-fixtures.json> [--output <report.json>] [--open-holdout]');
  const raw=await readFile(input,'utf8'),rows=JSON.parse(raw) as Fixture[];
- if(!Array.isArray(rows)||rows.length<100)throw Error('Need at least 100 prospective fixture rows');
+ if(!Array.isArray(rows)||(exploratory933?rows.length!==933:rows.length<100))throw Error(exploratory933?'Exploratory mode requires exactly 933 frozen fixtures':'Need at least 100 prospective fixture rows');
+ if(exploratory933&&openHoldout)throw Error('Exploratory 933 mode can never open a hold-out.');
+ let exploratoryManifest:any=null;
+ if(exploratory933){try{exploratoryManifest=JSON.parse(await readFile('artifacts/forecast-audit-v2-holdout-manifest.json','utf8'));}catch{throw Error('Missing committed v2 holdout cohort manifest; exploratory run blocked.');}
+  assertExploratory933Isolation(rows as any,exploratoryManifest);
+ }
  const ids=new Set<string>();
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
-  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
-  if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.matchDate)||!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc)||r.matchDate<=r.predictionCapturedAt.slice(0,10))throw Error('Prediction must be captured after preregistration and before the target UTC day: '+r.fixtureId);
+  if(exploratory933){
+   if(r.sourceCohort!=='exploratory-933'||r.walkForwardAsOf!==true)throw Error('Exploratory row is not a verified walk-forward replay: '+r.fixtureId);
+  }else{
+   if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
+   if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.matchDate)||!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc)||r.matchDate<=r.predictionCapturedAt.slice(0,10))throw Error('Prediction must be captured after preregistration and before the target UTC day: '+r.fixtureId);
+  }
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
   if(r.oddsCapturedAt&&(!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc)))throw Error('Invalid or post-kickoff odds timestamp: '+r.fixtureId);
@@ -227,11 +241,21 @@ async function run(){
   if((fair.some(x=>x!==undefined)||prices.some(x=>x!==undefined))&&!r.oddsCapturedAt)throw Error('Odds require a verified pre-kickoff capture timestamp: '+r.fixtureId);
  }
  const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();if(dates.length<10)throw Error('Need at least 10 distinct UTC match dates');
- const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),.6,.2);
- const part={tuning:split.tuning,calibration:split.tuning,validation:split.calibration,holdout:split.holdout};
+ const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),exploratory933?.7:.6,.2);
+ const part=exploratory933
+  ?{tuning:split.tuning,calibration:split.tuning,validation:[...split.calibration,...split.holdout],holdout:[]}
+  :{tuning:split.tuning,calibration:split.tuning,validation:split.calibration,holdout:split.holdout};
  const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,validation:part.validation.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
  await mkdir('artifacts',{recursive:true});
- if(!openHoldout){const validationStart=part.validation[0]?.matchDate;if(!validationStart)throw Error('Validation partition is empty');const developmentRows=rows.filter(r=>r.matchDate.slice(0,10)<=part.validation[part.validation.length-1].matchDate.slice(0,10));const developmentPart={tuning:part.tuning,calibration:part.calibration,validation:part.validation,holdout:[]};const development=mainReport(developmentRows,developmentPart,false);await writeFile(output,JSON.stringify({status:'DEVELOPMENT_SCORED_HOLDOUT_SEALED',...base,registeredModels:MODEL_NAMES,development},null,2));console.log('DEVELOPMENT_SCORED_HOLDOUT_SEALED',JSON.stringify({inputHash,rows:developmentRows.length,validationRows:part.validation.length}));return;}
+ if(!openHoldout){
+  const validationStart=part.validation[0]?.matchDate;if(!validationStart)throw Error('Validation partition is empty');
+  const developmentRows=exploratory933?rows:rows.filter(r=>r.matchDate.slice(0,10)<=part.validation[part.validation.length-1].matchDate.slice(0,10));
+  const developmentPart={tuning:part.tuning,calibration:part.calibration,validation:part.validation,holdout:[]};
+  const development=mainReport(developmentRows,developmentPart,false);
+  const status=exploratory933?'EXPLORATORY_933_DEVELOPMENT_ONLY':'DEVELOPMENT_SCORED_HOLDOUT_SEALED';
+  await writeFile(output,JSON.stringify({status,...base,registeredModels:MODEL_NAMES,exploratoryIsolation:exploratory933?{manifestStatus:exploratoryManifest.status,holdoutStart:exploratoryManifest.holdout.startDateInclusive}:undefined,development},null,2));
+  console.log(status,JSON.stringify({inputHash,rows:developmentRows.length,validationRows:part.validation.length,holdoutOpened:false}));return;
+ }
  const claimPath='artifacts/forecast-audit-v1-holdout-claim.json';
  let claim:any;
  try{claim=JSON.parse(await readFile(claimPath,'utf8'));}catch{throw Error('Missing committed holdout claim file; holdout remains sealed.');}
