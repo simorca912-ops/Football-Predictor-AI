@@ -7,6 +7,7 @@ on:
       - audit/exact-score-dixon-coles-20261207
     paths:
       - 'scripts/exactScoreDixonColesAudit.ts'
+      - 'scripts/poissonFormulaTournamentAudit.ts'
       - 'server/footballData.ts'
       - 'src/shared/dixonColes.ts'
       - 'src/shared/poisson.ts'
@@ -34,6 +35,8 @@ jobs:
         run: npm run build
       - name: Run paired frozen exact-score audit
         run: npx tsx scripts/exactScoreDixonColesAudit.ts
+      - name: Run 600+ fixture walk-forward formula tournament
+        run: npx tsx scripts/poissonFormulaTournamentAudit.ts
       - name: Upload exact-score report and frozen snapshot
         uses: actions/upload-artifact@v4
         with:
