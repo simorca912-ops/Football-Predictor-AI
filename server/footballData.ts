@@ -30,7 +30,7 @@ import {
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
-import { isEligibleCompletedPriorFixture, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
+import { isEligibleCompletedPriorFixture, excludeTargetFixtureFromHistoricalContext, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
@@ -3860,14 +3860,9 @@ export async function runHistoricalWalkForwardBacktest(
 
     const homeId = String(hComp.id);
     const awayId = String(aComp.id);
+    // Do not read the target fixture's live or final score before forecasting.
+    // Its result is parsed only after the historical Poisson forecast is complete.
     const targetCompleted = comp?.status?.type?.completed === true;
-    const hg = targetCompleted
-      ? Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10)
-      : Number.NaN;
-    const ag = targetCompleted
-      ? Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10)
-      : Number.NaN;
-    if (targetCompleted && (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0)) continue;
     if (!targetCompleted && !options?.targetEventId) continue;
 
     // Ensure both schedules are fetched
@@ -3901,7 +3896,7 @@ export async function runHistoricalWalkForwardBacktest(
     }
 
     const historicalContext = buildAsOfLeagueContext(
-      Array.from(candidateMap.values()),
+      excludeTargetFixtureFromHistoricalContext(Array.from(candidateMap.values()), eventId),
       kickoffMs,
       // Targeted previews must not inherit the current season's team count.
       options?.targetEventId ? 0 : teamsData.teams.length,
@@ -4003,7 +3998,16 @@ export async function runHistoricalWalkForwardBacktest(
         })
       : baselinePoisson;
 
-    const actualResult: BacktestActualResult | null = targetCompleted ? {
+    // The forecast above is now fully calculated from pre-kickoff records.
+    // Only at this point may the finished target score be read, strictly for evaluation.
+    const hg = targetCompleted
+      ? Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    const ag = targetCompleted
+      ? Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    const hasValidFinalScore = Number.isFinite(hg) && Number.isFinite(ag) && hg >= 0 && ag >= 0;
+    const actualResult: BacktestActualResult | null = targetCompleted && hasValidFinalScore ? {
       homeGoals: hg,
       awayGoals: ag,
       totalGoals: hg + ag,
