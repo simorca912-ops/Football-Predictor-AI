@@ -40,9 +40,9 @@ function PredictionSnapshot({ record, title, historical = false }: {
       )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-xl bg-[#090D16] p-3">
-          <p className="text-xs text-slate-400 mb-1">النتيجة الرسمية</p>
+          <p className="text-xs text-slate-400 mb-1">{record.actualResult ? 'النتيجة الرسمية' : 'حالة المباراة'}</p>
           <p className="text-xl font-black font-num text-emerald-300" dir="ltr">
-            {record.actualResult ? String(record.actualResult.homeGoals) + ' - ' + String(record.actualResult.awayGoals) : '—'}
+            {record.actualResult ? String(record.actualResult.homeGoals) + ' - ' + String(record.actualResult.awayGoals) : 'جارية'}
           </p>
         </div>
         <div className="rounded-xl bg-[#090D16] p-3">
@@ -81,6 +81,9 @@ function PredictionSnapshot({ record, title, historical = false }: {
           <div className="flex justify-between text-sm"><span className="text-slate-400">الضيف</span><strong className="font-num">{p.lambdaAway.toFixed(2)}</strong></div>
         </div>
       </div>
+      {record.status === 'pending' && (
+        <p className="text-xs text-sky-200">النتيجة الحية لم تدخل في الحساب. يمكن مقارنة التوقع بالنتيجة النهائية بعد انتهاء المباراة.</p>
+      )}
       {!historical && record.evaluation?.adjusted && (
         <p className="text-xs text-slate-300">
           {record.evaluation.adjusted.hit1X2 ? '✓' : '✕'} مقارنة توقع 1X2 بالنتيجة الرسمية
@@ -105,12 +108,12 @@ export function MatchBacktestPanel({ savedRecord, savedRecordLoading, historical
         <PredictionSnapshot record={savedRecord} title="التوقع الحقيقي المحفوظ قبل المباراة" />
       ) : (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-100">
-          ما تسجل حتى توقع حقيقي قبل انطلاق هذه المباراة، لذلك ما نقدرش نحسبوها ضمن سجل التوقعات الحقيقية.
+ما تسجلش توقع أصلي قبل انطلاق المباراة. التحليل المعروض هنا إعادة بناء مستقلة من البيانات السابقة للبداية.
         </div>
       )}
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       {historicalRecord && (
-        <PredictionSnapshot record={historicalRecord} title="نتيجة Backtest للمباراة" historical />
+        <PredictionSnapshot record={historicalRecord} title="تحليل المباراة من بيانات ما قبل البداية" historical />
       )}
     </div>
   );
