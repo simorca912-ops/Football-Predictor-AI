@@ -17,3 +17,16 @@ export function isEligibleCompletedPriorFixture(
   if (/postpon|suspend|abandon|cancel/i.test(statusLabel)) return false;
   return true;
 }
+
+/**
+ * A targeted historical forecast must never let the target fixture contribute
+ * to league averages, rankings, or opponent-strength context, even if the feed
+ * already marks it completed and includes its final score.
+ */
+export function excludeTargetFixtureFromHistoricalContext<T extends { id: string | number }>(
+  events: readonly T[],
+  targetEventId: string
+): T[] {
+  const targetId = String(targetEventId);
+  return events.filter((event) => String(event.id) !== targetId);
+}
