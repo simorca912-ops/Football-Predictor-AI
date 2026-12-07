@@ -49,6 +49,7 @@ jobs:
           gh api /repos/${GITHUB_REPOSITORY}/actions/artifacts/16115315406/zip > /tmp/frozen-audit.zip
           unzip -p /tmp/frozen-audit.zip exact-score-dixon-coles-frozen-snapshot.json > artifacts/exploratory-933-source-snapshot.json
           test -s artifacts/exploratory-933-source-snapshot.json
+          echo 'adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0  artifacts/exploratory-933-source-snapshot.json' | sha256sum -c -
       - name: Rebuild the 933 historical walk-forward rows from frozen source only
         run: npm run audit:build-exploratory -- --snapshot artifacts/exploratory-933-source-snapshot.json
       - name: Run exploratory tuning and validation only
