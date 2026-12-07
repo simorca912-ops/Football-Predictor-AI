@@ -129,6 +129,35 @@ function blendKernelScorelines(base:Dist,prior:Rec[],lh:number,la:number,bandwid
   for(const x of cells){if(x.h>x.a)homeWin+=x.p;else if(x.h===x.a)draw+=x.p;else awayWin+=x.p;if(x.h>0&&x.a>0)btts+=x.p;if(x.h+x.a>2.5)over25+=x.p;}
   return {grid,top:cells.slice(0,5),homeWin,draw,awayWin,btts,over25};
 }
+function temperatureDist(base:Dist,temperature:number):Dist{
+  const t=Math.max(.5,Math.min(2,temperature));
+  const raw=base.grid.map(row=>row.map(p=>Math.pow(Math.max(1e-15,p),1/t)));
+  const total=raw.reduce((s,row)=>s+row.reduce((a,p)=>a+p,0),0);
+  const cells:Cell[]=[];let homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
+  for(let h=0;h<raw.length;h++)for(let a=0;a<raw[h].length;a++){
+    const p=raw[h][a]/Math.max(1e-15,total);raw[h][a]=p;cells.push({h,a,p});
+    if(h>a)homeWin+=p;else if(h===a)draw+=p;else awayWin+=p;
+    if(h>0&&a>0)btts+=p;if(h+a>2.5)over25+=p;
+  }
+  cells.sort((x,y)=>y.p-x.p);
+  return {grid:raw,top:cells.slice(0,5),homeWin,draw,awayWin,btts,over25};
+}
+function estimateScoreTemperature(prior:Rec[],strength:number){
+  if(prior.length<30)return 1;
+  const sample=prior.slice(-80),grid=[.7,.8,.9,1,1.1,1.2,1.35,1.5];
+  let best=1,bestLoss=Infinity;
+  for(const t of grid){
+    let loss=0;
+    for(const r of sample){
+      const d=temperatureDist(buildDist(r.adjustedPoisson.lambdaHome,r.adjustedPoisson.lambdaAway,'poisson'),t);
+      loss-=Math.log(clamp(d.grid[r.actualResult.homeGoals]?.[r.actualResult.awayGoals]??1e-12));
+    }
+    if(loss<bestLoss){bestLoss=loss;best=t;}
+  }
+  const effectiveN=sample.length;
+  const shrink=effectiveN/(effectiveN+40)*strength;
+  return Math.max(.7,Math.min(1.5,1+(best-1)*shrink));
+}
 function makeStats(prior:Rec[]){
   const n=prior.length;
   const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
@@ -175,7 +204,7 @@ const candidates:Candidate[]=[
  ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}})),
  ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),
  ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}}))),
- ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}})))
+ ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),\n ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -206,7 +235,7 @@ for(const r of all){
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     let d=buildDist(lh,la,kind,options);
-    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
+    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);\n    if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
     const loss=-Math.log(probability);
     const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
