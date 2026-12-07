@@ -1,0 +1,43 @@
+name: Poisson Formula Tournament (600+ Walk-Forward Matches)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/poissonFormulaTournamentAudit.ts'
+      - 'server/footballData.ts'
+      - 'src/shared/dixonColes.ts'
+      - 'src/shared/poisson.ts'
+      - '.github/workflows/poisson-formula-tournament.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  poisson-formula-tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run 600+ fixture walk-forward formula tournament
+        run: npx tsx scripts/poissonFormulaTournamentAudit.ts
+      - name: Upload report and frozen data snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: poisson-formula-tournament
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
