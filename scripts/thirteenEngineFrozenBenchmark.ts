@@ -67,7 +67,12 @@ function independent(lh:number,la:number):Dist{
  return summarize(g);
 }
 function negbin(k:number,mean:number,size:number){const p=size/(size+mean);let c=1;for(let i=0;i<k;i++)c*=((size+i)/(i+1))*(1-p);return c*Math.pow(p,size);}
-function cmpPmf(max:number,lambda:number,nu:number){let w=[1];for(let k=1;k<=max;k++)w[k]=w[k-1]*lambda/Math.pow(k,nu);const z=w.reduce((a,b)=>a+b,0);return w.map(x=>x/z);}
+function cmpPmf(max:number,targetMean:number,nu:number){
+ const pmf=(lambda:number)=>{let w=[1];for(let k=1;k<=max;k++)w[k]=w[k-1]*lambda/Math.pow(k,nu);const z=w.reduce((a,b)=>a+b,0);return w.map(x=>x/z);};
+ let lo=0,hi=Math.max(2,targetMean*5+5);
+ for(let it=0;it<60;it++){const mid=(lo+hi)/2,p=pmf(mid),mean=p.reduce((a,v,k)=>a+v*k,0);if(mean<targetMean)lo=mid;else hi=mid;}
+ return pmf((lo+hi)/2);
+}
 function fit(rows:Rec[]){
  const n=rows.length||1;
  const meanH=rows.reduce((s,r)=>s+r.actualResult.homeGoals,0)/n;
@@ -79,24 +84,31 @@ function fit(rows:Rec[]){
  const low=rows.filter(r=>r.actualResult.homeGoals<=1&&r.actualResult.awayGoals<=1);
  let rho=0;
  if(low.length>=20){let best=-Infinity;for(let x=-.12;x<=.12001;x+=.002){let ll=0;for(const r of low){const h=r.adjustedPoisson.lambdaHome,a=r.adjustedPoisson.lambdaAway,g=r.actualResult.homeGoals,v=r.actualResult.awayGoals;const tau=g===0&&v===0?1-h*a*x:g===0&&v===1?1+h*x:g===1&&v===0?1+a*x:g===1&&v===1?1-x:1;if(tau<=0){ll=-Infinity;break;}ll+=Math.log(tau);}if(ll>best){best=ll;rho=x;}}}
- const cov=rows.reduce((s,r)=>s+(r.actualResult.homeGoals-meanH)*(r.actualResult.awayGoals-meanA),0)/n;
+ const sumLamH=rows.reduce((s,r)=>s+r.adjustedPoisson.lambdaHome,0),sumLamA=rows.reduce((s,r)=>s+r.adjustedPoisson.lambdaAway,0);
+ const meanLamH=sumLamH/n,meanLamA=sumLamA/n;
+ const excessH=rows.reduce((s,r)=>s+((r.actualResult.homeGoals-r.adjustedPoisson.lambdaHome)**2-r.adjustedPoisson.lambdaHome),0)/n;
+ const excessA=rows.reduce((s,r)=>s+((r.actualResult.awayGoals-r.adjustedPoisson.lambdaAway)**2-r.adjustedPoisson.lambdaAway),0)/n;
+ const nbSizeH=excessH>0?meanLamH*meanLamH/excessH:1000,nbSizeA=excessA>0?meanLamA*meanLamA/excessA:1000;
+ const expectedZeroH=rows.reduce((s,r)=>s+Math.exp(-r.adjustedPoisson.lambdaHome),0)/n,expectedZeroA=rows.reduce((s,r)=>s+Math.exp(-r.adjustedPoisson.lambdaAway),0)/n;
+ const zipPiH=Math.max(0,Math.min(.65,(zeroH-expectedZeroH)/Math.max(.01,1-expectedZeroH))),zipPiA=Math.max(0,Math.min(.65,(zeroA-expectedZeroA)/Math.max(.01,1-expectedZeroA)));
+ const residualCov=rows.reduce((s,r)=>s+(r.actualResult.homeGoals-r.adjustedPoisson.lambdaHome)*(r.actualResult.awayGoals-r.adjustedPoisson.lambdaAway),0)/n;
+ const cmpNuH=Math.max(.65,Math.min(1.5,1/Math.max(.67,Math.min(1.5,rows.reduce((s,r)=>s+(r.actualResult.homeGoals-r.adjustedPoisson.lambdaHome)**2,0)/Math.max(1e-6,sumLamH)))));
+ const cmpNuA=Math.max(.65,Math.min(1.5,1/Math.max(.67,Math.min(1.5,rows.reduce((s,r)=>s+(r.actualResult.awayGoals-r.adjustedPoisson.lambdaAway)**2,0)/Math.max(1e-6,sumLamA)))));
+ const bayesScaleH=(rows.reduce((s,r)=>s+r.actualResult.homeGoals,0)+8)/(sumLamH+8),bayesScaleA=(rows.reduce((s,r)=>s+r.actualResult.awayGoals,0)+8)/(sumLamA+8);
  const elo=new Map<string,number>();
  for(const r of rows){const h=r.homeTeamId,a=r.awayTeamId,Rh=elo.get(h)??1500,Ra=elo.get(a)??1500;const exp=1/(1+10**((Ra-Rh-55)/400));const actual=r.actualResult.outcome==='1'?1:r.actualResult.outcome==='X'?.5:0;const next=Rh+20*(actual-exp);elo.set(h,next);elo.set(a,Ra-20*(actual-exp));}
- return {meanH,meanA,varH,varA,zeroH,zeroA,rho,shared:Math.max(0,Math.min(.8, cov)),elo};
+ return {meanH,meanA,varH,varA,zeroH,zeroA,rho,shared:Math.max(0,Math.min(.8,residualCov)),nbSizeH,nbSizeA,zipPiH,zipPiA,cmpNuH,cmpNuA,bayesScaleH,bayesScaleA,elo};
 }
 function predict(name:string,r:Rec,train:Rec[],f:any,knnK=25):Dist{
  const base=r.adjustedPoisson, standard=r.baselinePoisson;
  let lh=base.lambdaHome,la=base.lambdaAway;
  if(name==='Production adjustedPoisson')return independent(lh,la);
  if(name==='Standard Poisson')return independent(standard.lambdaHome,standard.lambdaAway);
- if(name==='Bayesian Poisson'){
-  const prior=8, rh=(f.meanH*train.length+prior*lh)/(train.length+prior),ra=(f.meanA*train.length+prior*la)/(train.length+prior);
-  lh=Math.max(.05,.5*lh+.5*rh);la=Math.max(.05,.5*la+.5*ra);return independent(lh,la);
- }
+ if(name==='Bayesian Poisson')return independent(lh*f.bayesScaleH,la*f.bayesScaleA);
  if(name==='Weighted Poisson'){
-  const now=Date.parse(r.matchDate);let sh=0,sa=0,sw=0;
-  for(const t of train){const w=Math.exp(-Math.max(0,now-Date.parse(t.matchDate))/(180*86400000));sh+=w*t.actualResult.homeGoals;sa+=w*t.actualResult.awayGoals;sw+=w;}
-  const scaleH=sw?(.65+.35*(sh/sw)/Math.max(.1,f.meanH)):1,scaleA=sw?(.65+.35*(sa/sw)/Math.max(.1,f.meanA)):1;
+  const now=Date.parse(r.matchDate);let gh=0,ga=0,eh=0,ea=0;
+  for(const t of train){const w=Math.exp(-Math.max(0,now-Date.parse(t.matchDate))/(180*86400000));gh+=w*t.actualResult.homeGoals;ga+=w*t.actualResult.awayGoals;eh+=w*t.adjustedPoisson.lambdaHome;ea+=w*t.adjustedPoisson.lambdaAway;}
+  const scaleH=(gh+8)/(eh+8),scaleA=(ga+8)/(ea+8);
   return independent(lh*Math.max(.7,Math.min(1.3,scaleH)),la*Math.max(.7,Math.min(1.3,scaleA)));
  }
  if(name==='Elo + Poisson'){
@@ -107,7 +119,7 @@ function predict(name:string,r:Rec,train:Rec[],f:any,knnK=25):Dist{
   const near=train.map(t=>({t,d:(Math.log(t.adjustedPoisson.lambdaHome/lh))**2+(Math.log(t.adjustedPoisson.lambdaAway/la))**2})).sort((a,b)=>a.d-b.d).slice(0,Math.min(knnK,train.length));
   if(!near.length)return independent(lh,la);
   const g=Array.from({length:15},()=>Array(15).fill(.02));
-  for(const x of near)g[x.t.actualResult.homeGoals][x.t.actualResult.awayGoals]+=1/near.length;
+  for(const x of near)g[Math.min(14,x.t.actualResult.homeGoals)][Math.min(14,x.t.actualResult.awayGoals)]+=1/near.length;
   return summarize(g);
  }
  if(name==='Dixon-Coles'){
@@ -122,9 +134,9 @@ function predict(name:string,r:Rec,train:Rec[],f:any,knnK=25):Dist{
  if(name==='Negative Binomial'||name==='Zero-Inflated Poisson'||name==='Conway-Maxwell-Poisson'){
   const n=14;
   let ph:number[],pa:number[];
-  if(name==='Negative Binomial'){const sh=f.varH>f.meanH?f.meanH*f.meanH/(f.varH-f.meanH):100,sa=f.varA>f.meanA?f.meanA*f.meanA/(f.varA-f.meanA):100;ph=Array.from({length:n+1},(_,k)=>negbin(k,lh,Math.max(.2,sh)));pa=Array.from({length:n+1},(_,k)=>negbin(k,la,Math.max(.2,sa)));}
-  else if(name==='Zero-Inflated Poisson'){const piH=Math.max(0,Math.min(.65,(f.zeroH-Math.exp(-f.meanH))/(1-Math.exp(-f.meanH)))),piA=Math.max(0,Math.min(.65,(f.zeroA-Math.exp(-f.meanA))/(1-Math.exp(-f.meanA))));ph=Array.from({length:n+1},(_,k)=>(k===0?piH:0)+(1-piH)*pois(k,lh/Math.max(.35,1-piH)));pa=Array.from({length:n+1},(_,k)=>(k===0?piA:0)+(1-piA)*pois(k,la/Math.max(.35,1-piA)));}
-  else {ph=cmpPmf(n,lh,Math.max(.65,Math.min(1.5,f.varH/Math.max(.1,f.meanH))));pa=cmpPmf(n,la,Math.max(.65,Math.min(1.5,f.varA/Math.max(.1,f.meanA))));}
+  if(name==='Negative Binomial'){ph=Array.from({length:n+1},(_,k)=>negbin(k,lh,Math.max(.2,f.nbSizeH)));pa=Array.from({length:n+1},(_,k)=>negbin(k,la,Math.max(.2,f.nbSizeA)));}
+  else if(name==='Zero-Inflated Poisson'){const piH=f.zipPiH,piA=f.zipPiA;ph=Array.from({length:n+1},(_,k)=>(k===0?piH:0)+(1-piH)*pois(k,lh/Math.max(.35,1-piH)));pa=Array.from({length:n+1},(_,k)=>(k===0?piA:0)+(1-piA)*pois(k,la/Math.max(.35,1-piA)));}
+  else {ph=cmpPmf(n,lh,f.cmpNuH);pa=cmpPmf(n,la,f.cmpNuA);}
   return summarize(Array.from({length:n+1},(_,i)=>Array.from({length:n+1},(_,j)=>ph[i]*pa[j])));
  }
  if(name==='Skellam + total goals')return independent(lh,la);
@@ -133,9 +145,11 @@ function predict(name:string,r:Rec,train:Rec[],f:any,knnK=25):Dist{
 const modelNames=['Production adjustedPoisson','Standard Poisson','Dixon-Coles','Bivariate Poisson','Negative Binomial','Zero-Inflated Poisson','Conway-Maxwell-Poisson','Skellam + total goals','Bayesian Poisson','Weighted Poisson','Elo + Poisson','KNN','Ensemble'];
 function metrics(rows:Rec[],preds:Map<string,Dist>){
  let hit=0,brier=0,ll=0,bo=0,lo=0,bb=0,lb=0,t1=0,t3=0,t5=0;
- for(const r of rows){const p=preds.get(r.leagueSlug+':'+r.eventId)!;const y=r.actualResult.outcome,one=y==='1'?1:0,draw=y==='X'?1:0,two=y==='2'?1:0;const probs=[p.h,p.d,p.a];const best=probs.indexOf(Math.max(...probs));if((['1','X','2'][best])===y)hit++;brier+=(p.h-one)**2+(p.d-draw)**2+(p.a-two)**2;ll-=Math.log(clamp(y==='1'?p.h:y==='X'?p.d:p.a));const yo=r.actualResult.totalGoals>=3?1:0,yb=r.actualResult.btts?1:0;bo+=(p.o-yo)**2;lo-=Math.log(clamp(yo?p.o:1-p.o));bb+=(p.b-yb)**2;lb-=Math.log(clamp(yb?p.b:1-p.b));const actual=r.actualResult.homeGoals+','+r.actualResult.awayGoals;const top=p.top.map(x=>x[0]+','+x[1]);if(top[0]===actual)t1++;if(top.slice(0,3).includes(actual))t3++;if(top.slice(0,5).includes(actual))t5++;}
- const n=rows.length||1,round=(x:number)=>Number((x/n).toFixed(5));
- return {n,accuracy1X2Pct:Number((hit/n*100).toFixed(2)),brier1X2:round(brier),logLoss1X2:round(ll),over25Brier:round(bo),over25LogLoss:round(lo),bttsBrier:round(bb),bttsLogLoss:round(lb),exactTop1Pct:Number((t1/n*100).toFixed(2)),exactTop3Pct:Number((t3/n*100).toFixed(2)),exactTop5Pct:Number((t5/n*100).toFixed(2))};
+ const actualCounts=[0,0,0],predictedCounts=[0,0,0],classHits=[0,0,0];let lambdaHomeError=0,lambdaAwayError=0;
+ for(const r of rows){const p=preds.get(r.leagueSlug+':'+r.eventId)!;const y=r.actualResult.outcome,one=y==='1'?1:0,draw=y==='X'?1:0,two=y==='2'?1:0;const probs=[p.h,p.d,p.a];const best=probs.indexOf(Math.max(...probs));const yi=y==='1'?0:y==='X'?1:2;actualCounts[yi]++;predictedCounts[best]++;if(best===yi){hit++;classHits[yi]++;}brier+=(p.h-one)**2+(p.d-draw)**2+(p.a-two)**2;ll-=Math.log(clamp(y==='1'?p.h:y==='X'?p.d:p.a));const yo=r.actualResult.totalGoals>=3?1:0,yb=r.actualResult.btts?1:0;bo+=(p.o-yo)**2;lo-=Math.log(clamp(yo?p.o:1-p.o));bb+=(p.b-yb)**2;lb-=Math.log(clamp(yb?p.b:1-p.b));const actual=r.actualResult.homeGoals+','+r.actualResult.awayGoals;const top=p.top.map(x=>x[0]+','+x[1]);if(top[0]===actual)t1++;if(top.slice(0,3).includes(actual))t3++;if(top.slice(0,5).includes(actual))t5++;
+ let mass=0,eh=0,ea=0;for(let i=0;i<p.grid.length;i++)for(let j=0;j<p.grid[i].length;j++){const v=p.grid[i][j];mass+=v;eh+=i*v;ea+=j*v;}lambdaHomeError+=Math.abs(eh/Math.max(1e-12,mass)-r.actualResult.homeGoals);lambdaAwayError+=Math.abs(ea/Math.max(1e-12,mass)-r.actualResult.awayGoals);}
+ const n=rows.length||1,round=(x:number)=>Number((x/n).toFixed(5)),z=1.96,ph=hit/n,den=1+z*z/n,center=(ph+z*z/(2*n))/den,half=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/den;
+ return {n,accuracy1X2Pct:Number((hit/n*100).toFixed(2)),accuracy95WilsonPct:[Number(Math.max(0,center-half)*100 .toFixed?.(2)??0),Number(Math.min(1,center+half)*100 .toFixed?.(2)??0)],outcomeBreakdown:{home:{actual:actualCounts[0],predicted:predictedCounts[0],correct:classHits[0]},draw:{actual:actualCounts[1],predicted:predictedCounts[1],correct:classHits[1]},away:{actual:actualCounts[2],predicted:predictedCounts[2],correct:classHits[2]}},lambdaHomeMAE:round(lambdaHomeError),lambdaAwayMAE:round(lambdaAwayError),brier1X2:round(brier),logLoss1X2:round(ll),over25Brier:round(bo),over25LogLoss:round(lo),bttsBrier:round(bb),bttsLogLoss:round(lb),exactTop1Pct:Number((t1/n*100).toFixed(2)),exactTop3Pct:Number((t3/n*100).toFixed(2)),exactTop5Pct:Number((t5/n*100).toFixed(2))};
 }
 const output:any={generatedAt:new Date().toISOString(),snapshot:{responseCount:saved.size},method:'Capture ESPN responses once, then discard capture predictions and replay all fixtures offline from the immutable response map; chronological 60/20/20 split per league; validation selects KNN k; final metrics use untouched test only.',models:[],leagueResults:[],excludedLeagues:[]};
 const modelLeagueMetrics=new Map<string,any[]>();
