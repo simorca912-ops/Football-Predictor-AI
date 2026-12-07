@@ -59,37 +59,37 @@ function oddsAdjust(f:Forecast,r:Fixture):Forecast|null{
  const grid=f.grid.map((row,h)=>row.map((p,a)=>{const k=h>a?0:h===a?1:2;return p*(.5+.5*market[k]/Math.max(EPS,groups[k]));}));
  return summarize(normalize(grid));
 }
-function teamCorrection(prior:Fixture[],team:string,target:string,mode:'attack'|'defense'){
+function teamCorrection(prior:Fixture[],team:string,target:string,mode:'attack'|'defense',halfLifeDays=180,shrinkPrior=30){
  let obs=0,exp=0,w=0,w2=0;const t=Date.parse(target);
  for(const r of prior){
   if(r.matchDate.slice(0,10)>=target.slice(0,10))continue;
   const home=r.homeTeamId===team,away=r.awayTeamId===team;if(!home&&!away)continue;
-  const age=Math.max(0,t-Date.parse(r.kickoffUtc)),weight=Math.pow(.5,age/(180*86400000));
+  const age=Math.max(0,t-Date.parse(r.kickoffUtc)),weight=Math.pow(.5,age/(halfLifeDays*86400000));
   const goalsObserved=mode==='attack'?(home?r.actualHomeGoals:r.actualAwayGoals):(home?r.actualAwayGoals:r.actualHomeGoals);
   const goalsExpected=mode==='attack'?(home?r.lambdaHome:r.lambdaAway):(home?r.lambdaAway:r.lambdaHome);
   obs+=weight*goalsObserved;exp+=weight*goalsExpected;w+=weight;w2+=weight*weight;
  }
- const n=w*w/Math.max(EPS,w2),shrink=n/(n+30);return Math.max(.85,Math.min(1.15,1+shrink*(obs/Math.max(EPS,exp)-1)));
+ const n=w*w/Math.max(EPS,w2),shrink=n/(n+shrinkPrior);return Math.max(.85,Math.min(1.15,1+shrink*(obs/Math.max(EPS,exp)-1)));
 }
-function rhoEstimate(prior:Fixture[],target:string){
+function rhoEstimate(prior:Fixture[],target:string,halfLifeDays=180,shrinkPrior=100){
  const rows=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10)&&r.actualHomeGoals<=1&&r.actualAwayGoals<=1);
  if(rows.length<20)return 0;
  const targetTime=Date.parse(target);
- const weighted=rows.map(r=>({r,w:Math.pow(.5,Math.max(0,targetTime-Date.parse(r.kickoffUtc))/(180*86400000))}));
+ const weighted=rows.map(r=>({r,w:Math.pow(.5,Math.max(0,targetTime-Date.parse(r.kickoffUtc))/(halfLifeDays*86400000))}));
  let bestRho=0,bestLikelihood=Number.NEGATIVE_INFINITY;
  for(let step=-120;step<=120;step++){
   const rho=step/1000;let likelihood=0,valid=true;
   for(const {r,w} of weighted){const tau=dixonColesTau(r.actualHomeGoals,r.actualAwayGoals,r.lambdaHome,r.lambdaAway,rho);if(!(tau>0)||!Number.isFinite(tau)){valid=false;break;}likelihood+=w*Math.log(tau);}
   if(valid&&likelihood>bestLikelihood){bestLikelihood=likelihood;bestRho=rho;}
  }
- const weightSum=weighted.reduce((sum,x)=>sum+x.w,0),shrink=weightSum/(weightSum+100);
+ const weightSum=weighted.reduce((sum,x)=>sum+x.w,0),shrink=weightSum/(weightSum+shrinkPrior);
  return Math.max(-.12,Math.min(.12,bestRho*shrink));
 }
-function sharedEstimate(prior:Fixture[],target:string){
- if(prior.length<40)return 0;const xs=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10));if(xs.length<40)return 0;
+function sharedEstimate(prior:Fixture[],target:string,shrinkPrior=100,minHistory=40,maxShared=.45){
+ if(prior.length<minHistory)return 0;const xs=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10));if(xs.length<minHistory)return 0;
  const mh=xs.reduce((s,r)=>s+r.actualHomeGoals-r.lambdaHome,0)/xs.length,ma=xs.reduce((s,r)=>s+r.actualAwayGoals-r.lambdaAway,0)/xs.length;
  const cov=xs.reduce((s,r)=>s+(r.actualHomeGoals-r.lambdaHome-mh)*(r.actualAwayGoals-r.lambdaAway-ma),0)/(xs.length-1);
- return Math.max(0,Math.min(.45,cov*xs.length/(xs.length+100)));
+ return Math.max(0,Math.min(maxShared,cov*xs.length/(xs.length+shrinkPrior)));
 }
 function logLossScore(f:Forecast,r:Fixture){return -Math.log(clamp(f.grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}
 function temperatureFit(rows:Fixture[],base:Map<string,Forecast>){
@@ -128,17 +128,17 @@ function poissonLognormalForecast(lh:number,la:number,sigma=.35):Forecast{
  const grid=Array.from({length:19},(_,h)=>Array.from({length:19},(_,a)=>ph.reduce((sum,x)=>sum+x.weight*pmf(h,x.rate),0)*pa.reduce((sum,x)=>sum+x.weight*pmf(a,x.rate),0)));
  return summarize(normalize(grid));
 }
-function eloAdjustedForecast(prior:Fixture[],r:Fixture):Forecast{
+function eloAdjustedForecast(prior:Fixture[],r:Fixture,kFactor=20,homeAdvantage=55,scale=400,goalFactorScale=.18):Forecast{
  const ratings=new Map<string,number>(),rating=(id:string)=>ratings.get(id)??1500;
  const chronological=[...prior].filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10)).sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
  for(const x of chronological){
-  const rh=rating(x.homeTeamId),ra=rating(x.awayTeamId),expected=1/(1+Math.pow(10,-((rh+55)-ra)/400));
+  const rh=rating(x.homeTeamId),ra=rating(x.awayTeamId),expected=1/(1+Math.pow(10,-((rh+homeAdvantage)-ra)/scale));
   const actual=x.actualHomeGoals>x.actualAwayGoals?1:(x.actualHomeGoals===x.actualAwayGoals?0.5:0);
-  const goalFactor=Math.log1p(Math.abs(x.actualHomeGoals-x.actualAwayGoals))*.18+1;
-  ratings.set(x.homeTeamId,rh+20*goalFactor*(actual-expected));
-  ratings.set(x.awayTeamId,ra-20*goalFactor*(actual-expected));
+  const goalFactor=Math.log1p(Math.abs(x.actualHomeGoals-x.actualAwayGoals))*goalFactorScale+1;
+  ratings.set(x.homeTeamId,rh+kFactor*goalFactor*(actual-expected));
+  ratings.set(x.awayTeamId,ra-kFactor*goalFactor*(actual-expected));
  }
- const diff=rating(r.homeTeamId)+55-rating(r.awayTeamId),factor=Math.max(.78,Math.min(1.28,Math.exp(diff/800)));
+ const diff=rating(r.homeTeamId)+55-rating(r.awayTeamId),factor=Math.max(.78,Math.min(1.28,Math.exp(diff/(scale*2))));
  return poissonForecast(r.lambdaHome*factor,r.lambdaAway/factor);
 }
 function xgAdjustedForecast(r:Fixture):Forecast|null{
@@ -189,6 +189,9 @@ function normalizedFourMarketLoss(rows:Fixture[],forecastMap:Map<string,Forecast
  return sums.reduce((sum,total,i)=>sum+(total/rows.length)/Math.max(EPS,baselineMeans[i]),0)/4;
 }
 function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];validation:Fixture[];holdout:Fixture[]},openHoldout:boolean,cycle=1){
+ const sorted=[...rows].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
+ const tuningIds=new Set(part.tuning.map(r=>r.fixtureId));
+ const tuningEnd=part.tuning.reduce((max,r)=>r.matchDate.slice(0,10)>max?r.matchDate.slice(0,10):max,'0000-00-00');
  const tuningBaseline=part.tuning.map(r=>marketLossVector(poissonForecast(r.lambdaHome,r.lambdaAway),r));
  const tuningBaselineMeans=[0,1,2,3].map(i=>tuningBaseline.reduce((sum,v)=>sum+v[i],0)/part.tuning.length);
  const selectDistributionParameter=<T,>(grid:T[],build:(r:Fixture,p:T)=>Forecast):T=>{
@@ -201,25 +204,58 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   }
   return selected;
  };
- const tunedHyperparameters=cycle>=3?{
+ const distributionHyperparameters=cycle>=3?{
   negativeBinomialShape:selectDistributionParameter([3,4,6,8,12,16,24],(r,p)=>negativeBinomialForecast(r.lambdaHome,r.lambdaAway,p)),
   poissonLognormalSigma:selectDistributionParameter([.15,.25,.35,.45,.55],(r,p)=>poissonLognormalForecast(r.lambdaHome,r.lambdaAway,p)),
   zeroInflationPi:selectDistributionParameter([.02,.05,.08,.12,.16,.20],(r,p)=>zeroInflatedForecast(r.lambdaHome,r.lambdaAway,p)),
   generalizedPoissonDelta:selectDistributionParameter([0,.04,.08,.12,.16],(r,p)=>generalizedPoissonForecast(r.lambdaHome,r.lambdaAway,p))
  }:{negativeBinomialShape:8,poissonLognormalSigma:.35,zeroInflationPi:.08,generalizedPoissonDelta:.08};
- const sorted=[...rows].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
+ const selectHistoricalParameter=<T,>(grid:T[],build:(prior:Fixture[],r:Fixture,p:T)=>Forecast):T=>{
+  let selected=grid[0],bestLoss=Infinity;
+  for(const parameter of grid){
+   const candidateMap=new Map<string,Forecast>(),history:Fixture[]=[];
+   for(const r of sorted){
+    if(r.matchDate.slice(0,10)>tuningEnd)break;
+    const prior=history.filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10));
+    if(tuningIds.has(r.fixtureId))candidateMap.set(r.fixtureId,build(prior,r,parameter));
+    history.push(r);
+   }
+   const loss=normalizedFourMarketLoss(part.tuning,candidateMap,tuningBaselineMeans);
+   if(loss<bestLoss){bestLoss=loss;selected=parameter;}
+  }
+  return selected;
+ };
+ const historicalHyperparameters=cycle>=4?{
+  timeDecay:selectHistoricalParameter(Array.from([60,90,120,180,270,365]).flatMap(halfLife=>[10,20,30,50].map(shrinkPrior=>({halfLife,shrinkPrior}))),
+   (prior,r,p)=>{const ha=teamCorrection(prior,r.homeTeamId,r.matchDate,'attack',p.halfLife,p.shrinkPrior),hd=teamCorrection(prior,r.homeTeamId,r.matchDate,'defense',p.halfLife,p.shrinkPrior),aa=teamCorrection(prior,r.awayTeamId,r.matchDate,'attack',p.halfLife,p.shrinkPrior),ad=teamCorrection(prior,r.awayTeamId,r.matchDate,'defense',p.halfLife,p.shrinkPrior);return poissonForecast(r.lambdaHome*ha*ad,r.lambdaAway*aa*hd);}),
+  dixonColes:selectHistoricalParameter([60,90,180,365].flatMap(halfLife=>[50,100,200].map(shrinkPrior=>({halfLife,shrinkPrior}))),
+   (prior,r,p)=>poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate,p.halfLife,p.shrinkPrior))),
+  bivariate:selectHistoricalParameter([25,50,100,200].flatMap(shrinkPrior=>[.25,.45,.65].map(maxShared=>({shrinkPrior,maxShared}))),
+   (prior,r,p)=>poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate,p.shrinkPrior,40,p.maxShared))),
+  elo:selectHistoricalParameter([10,15,20,25,30].flatMap(k=>[35,55,75].flatMap(homeAdvantage=>[400,600].map(scale=>({k,homeAdvantage,scale,goalFactorScale:.18})))),
+   (prior,r,p)=>eloAdjustedForecast(prior,r,p.k,p.homeAdvantage,p.scale,p.goalFactorScale))
+ }:{
+  timeDecay:{halfLife:180,shrinkPrior:30},dixonColes:{halfLife:180,shrinkPrior:100},
+  bivariate:{shrinkPrior:100,maxShared:.45},elo:{k:20,homeAdvantage:55,scale:400,goalFactorScale:.18}
+ };
+ const tunedHyperparameters={...distributionHyperparameters,...{
+  timeDecayHalfLifeDays:historicalHyperparameters.timeDecay.halfLife,timeDecayShrinkPrior:historicalHyperparameters.timeDecay.shrinkPrior,
+  dixonColesHalfLifeDays:historicalHyperparameters.dixonColes.halfLife,dixonColesShrinkPrior:historicalHyperparameters.dixonColes.shrinkPrior,
+  bivariateShrinkPrior:historicalHyperparameters.bivariate.shrinkPrior,bivariateMaxShared:historicalHyperparameters.bivariate.maxShared,
+  eloK:historicalHyperparameters.elo.k,eloHomeAdvantage:historicalHyperparameters.elo.homeAdvantage,eloScale:historicalHyperparameters.elo.scale
+ }};
  const forecasts=new Map<ModelName,Map<string,Forecast>>(MODEL_NAMES.map(n=>[n,new Map()]));
  const history:Fixture[]=[];
  for(const r of sorted){
   const prior=history.filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10));
   const base=poissonForecast(r.lambdaHome,r.lambdaAway);
   const zip=zeroInflatedForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.zeroInflationPi),gp=generalizedPoissonForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.generalizedPoissonDelta);
-  const homeAttack=teamCorrection(prior,r.homeTeamId,r.matchDate,'attack'),homeDefense=teamCorrection(prior,r.homeTeamId,r.matchDate,'defense');
-  const awayAttack=teamCorrection(prior,r.awayTeamId,r.matchDate,'attack'),awayDefense=teamCorrection(prior,r.awayTeamId,r.matchDate,'defense');
+  const homeAttack=teamCorrection(prior,r.homeTeamId,r.matchDate,'attack',tunedHyperparameters.timeDecayHalfLifeDays,tunedHyperparameters.timeDecayShrinkPrior),homeDefense=teamCorrection(prior,r.homeTeamId,r.matchDate,'defense',tunedHyperparameters.timeDecayHalfLifeDays,tunedHyperparameters.timeDecayShrinkPrior);
+  const awayAttack=teamCorrection(prior,r.awayTeamId,r.matchDate,'attack',tunedHyperparameters.timeDecayHalfLifeDays,tunedHyperparameters.timeDecayShrinkPrior),awayDefense=teamCorrection(prior,r.awayTeamId,r.matchDate,'defense',tunedHyperparameters.timeDecayHalfLifeDays,tunedHyperparameters.timeDecayShrinkPrior);
   const time=poissonForecast(r.lambdaHome*homeAttack*awayDefense,r.lambdaAway*awayAttack*homeDefense);
-  const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate));
-  const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate));
-  const elo=eloAdjustedForecast(prior,r),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialShape),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.poissonLognormalSigma);
+  const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate,tunedHyperparameters.dixonColesHalfLifeDays,tunedHyperparameters.dixonColesShrinkPrior));
+  const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate,tunedHyperparameters.bivariateShrinkPrior,40,tunedHyperparameters.bivariateMaxShared));
+  const elo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,tunedHyperparameters.eloHomeAdvantage,tunedHyperparameters.eloScale),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialShape),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.poissonLognormalSigma);
   for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['NegativeBinomial',nb],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
   history.push(r);
  }
