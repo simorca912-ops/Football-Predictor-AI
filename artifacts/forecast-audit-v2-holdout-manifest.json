@@ -1,0 +1,426 @@
+{
+  "schema": "forecast-holdout-cohort-manifest/v2",
+  "status": "COLLECTING_NOT_FROZEN",
+  "createdAt": "2026-12-07T23:06:48.123Z",
+  "exploration": {
+    "frozenFixtureCount": 933,
+    "sourceSnapshot": "exact-score-dixon-coles-frozen-snapshot.json",
+    "sourceSnapshotSha256": "adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0",
+    "lastCompletedMatchDate": "2026-12-04",
+    "inclusiveMaxMatchDate": "2026-12-04"
+  },
+  "holdout": {
+    "startDateInclusive": "2026-12-05",
+    "minimumSettledFixtures": 200,
+    "status": "SEALED",
+    "settledFixtureIds": [],
+    "settledCount": 0,
+    "pendingCapturedFixtures": [
+      {
+        "fixtureId": "uefa.champions:401915290",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T17:45Z",
+        "homeTeam": "Viking FK",
+        "awayTeam": "Feyenoord Rotterdam",
+        "preKickoffSnapshotHash": "d193d5d10d7b8e640ebad0a2b22e1e24480387390cd991838a20500f3ee40674",
+        "predictionCapturedAt": "2026-12-07T23:06:18.873Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915372",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T17:45Z",
+        "homeTeam": "Villarreal",
+        "awayTeam": "Sabah FK",
+        "preKickoffSnapshotHash": "9b534ea97e1e3f0dbd7aec311351f3c80c7544ac68b29b8dcf3544a38cfa4fa4",
+        "predictionCapturedAt": "2026-12-07T23:06:19.307Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915289",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "AEK Athens",
+        "awayTeam": "Galatasaray",
+        "preKickoffSnapshotHash": "b8396eddfc734b252b068b0716c62214c283e35af87fdb85fd4d90f2aa5a4e16",
+        "predictionCapturedAt": "2026-12-07T23:06:19.670Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915288",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "AS Roma",
+        "awayTeam": "Sporting CP",
+        "preKickoffSnapshotHash": "edfbf0c577e30a479fa36119f72cdf20879eed19b3c02179c8f0bb3c4ab58686",
+        "predictionCapturedAt": "2026-12-07T23:06:20.306Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915286",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "Aston Villa",
+        "awayTeam": "Paris Saint-Germain",
+        "preKickoffSnapshotHash": "f37cba762ee140370d0f4ff4660c0ff3a2baa3c077c30a6b0b5cc3ec7685587c",
+        "predictionCapturedAt": "2026-12-07T23:06:20.741Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915285",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "Barcelona",
+        "awayTeam": "Manchester City",
+        "preKickoffSnapshotHash": "971574d156c321f7bbde97d602d9e67d6fedd4c26d3d202bf996048f0a332134",
+        "predictionCapturedAt": "2026-12-07T23:06:21.200Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915284",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "Bayern Munich",
+        "awayTeam": "Slavia Prague",
+        "preKickoffSnapshotHash": "22f49a63233539de11f2caaef9dba0dd028e49690eedbc22427766343d8429be",
+        "predictionCapturedAt": "2026-12-07T23:06:21.827Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915371",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "Manchester United",
+        "awayTeam": "RB Leipzig",
+        "preKickoffSnapshotHash": "42dc7f9a8886c2e1a3a16b1de1bdb9d2cfe9fd5da041c9438461e6af5383e0c6",
+        "predictionCapturedAt": "2026-12-07T23:06:23.011Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915287",
+        "matchDate": "2026-12-08",
+        "kickoffUtc": "2026-12-08T20:00Z",
+        "homeTeam": "Napoli",
+        "awayTeam": "Club Brugge",
+        "preKickoffSnapshotHash": "ba4cb91c5d38d30251bed6fc6a1195efa6542a5c3004ab1975913c83473dc61d",
+        "predictionCapturedAt": "2026-12-07T23:06:23.741Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915283",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T17:45Z",
+        "homeTeam": "Real Betis",
+        "awayTeam": "Como",
+        "preKickoffSnapshotHash": "9e3b4bd3bd7f7a0bacfe000974129495f82485b3d254d441ee6f51ca98ce7fc2",
+        "predictionCapturedAt": "2026-12-07T23:06:24.222Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915282",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T17:45Z",
+        "homeTeam": "Slovan Bratislava",
+        "awayTeam": "Shakhtar Donetsk",
+        "preKickoffSnapshotHash": "c6564fc4f2648648dbe3893cb95de6f2e9970151dbe3355f361250c36834b0fe",
+        "predictionCapturedAt": "2026-12-07T23:06:25.429Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "esp.1:401882849",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T19:00Z",
+        "homeTeam": "Rayo Vallecano",
+        "awayTeam": "Athletic Club",
+        "preKickoffSnapshotHash": "150b7825a17e239dbdc04d1a1f1fcf75fb52c60acb713e5ce2a3e6236ef0a908",
+        "predictionCapturedAt": "2026-12-07T23:06:26.089Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915367",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "Arsenal",
+        "awayTeam": "Real Madrid",
+        "preKickoffSnapshotHash": "77181f8940dad2f90dc8679dadb686d313d3e5f46d1d8beaadd9b707c1dc2052",
+        "predictionCapturedAt": "2026-12-07T23:06:26.715Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915368",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "Borussia Dortmund",
+        "awayTeam": "Internazionale",
+        "preKickoffSnapshotHash": "cba9b7b49a904a2675b0c67b7fc5280561673b4338e72222bde16dcac3e2527f",
+        "predictionCapturedAt": "2026-12-07T23:06:27.321Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915281",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "LASK Linz",
+        "awayTeam": "Fenerbahce",
+        "preKickoffSnapshotHash": "ef519021b64a1d8cc02d8a1208d0696bf3db753ea8fea8310ce561bb1f88726c",
+        "predictionCapturedAt": "2026-12-07T23:06:27.738Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915370",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "Lens",
+        "awayTeam": "Bodo/Glimt",
+        "preKickoffSnapshotHash": "cb12da5de8bf8afaf74afe5d3b887445d869adb728bd3ede48617f8f1b85a75f",
+        "predictionCapturedAt": "2026-12-07T23:06:28.216Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915369",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "Liverpool",
+        "awayTeam": "FC Porto",
+        "preKickoffSnapshotHash": "6b9130697ae7164dc7ef0a24aabbe93b154deaad59a69d38dfd957fc33d5ee03",
+        "predictionCapturedAt": "2026-12-07T23:06:28.779Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915366",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "PSV Eindhoven",
+        "awayTeam": "Atlético Madrid",
+        "preKickoffSnapshotHash": "a547977eb0cb2f0abe27abfdb8edd246241d31be0fd21db8337aedbff5f50f85",
+        "predictionCapturedAt": "2026-12-07T23:06:29.310Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "uefa.champions:401915365",
+        "matchDate": "2026-12-09",
+        "kickoffUtc": "2026-12-09T20:00Z",
+        "homeTeam": "VfB Stuttgart",
+        "awayTeam": "Lille",
+        "preKickoffSnapshotHash": "0c1d61548eb64e9ac6966daa8c84a5297f3368973b5c8ce7976ef723afe6f686",
+        "predictionCapturedAt": "2026-12-07T23:06:30.005Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900862",
+        "matchDate": "2026-12-10",
+        "kickoffUtc": "2026-12-10T12:30Z",
+        "homeTeam": "Abha",
+        "awayTeam": "Al Riyadh",
+        "preKickoffSnapshotHash": "f3adaa11da1b5071cf2d350278596393d3062b8b2d08a9855b03f8c177187246",
+        "predictionCapturedAt": "2026-12-07T23:06:32.520Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900439",
+        "matchDate": "2026-12-10",
+        "kickoffUtc": "2026-12-10T14:45Z",
+        "homeTeam": "Al Faisaly",
+        "awayTeam": "Al Khaleej",
+        "preKickoffSnapshotHash": "886c6fe9f5bf4a254ea8afbc1fc70df993850c9a36cf5631b733e29c1b0fca83",
+        "predictionCapturedAt": "2026-12-07T23:06:33.897Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900856",
+        "matchDate": "2026-12-10",
+        "kickoffUtc": "2026-12-10T17:30Z",
+        "homeTeam": "Al Diriyah",
+        "awayTeam": "Al Fayha",
+        "preKickoffSnapshotHash": "14f6caa40844860c3d1675bb68c6bde6b50ba084717a902c326412a649be3850",
+        "predictionCapturedAt": "2026-12-07T23:06:34.404Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900857",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T11:40Z",
+        "homeTeam": "Al Qadsiah",
+        "awayTeam": "Al Fateh",
+        "preKickoffSnapshotHash": "dfd1734c6fbac46023e087917b6818c1197667467a71a38d82838dab2b1721ed",
+        "predictionCapturedAt": "2026-12-07T23:06:35.066Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900859",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T14:50Z",
+        "homeTeam": "Al Kholood",
+        "awayTeam": "Al Hilal",
+        "preKickoffSnapshotHash": "83e4da833c74feaabb787bac36bd6aabc2672cafb75fb54bfcd6ab59395ba4f5",
+        "predictionCapturedAt": "2026-12-07T23:06:35.668Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "tur.1:401888364",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T17:00Z",
+        "homeTeam": "Çorum FK",
+        "awayTeam": "Amed SFK",
+        "preKickoffSnapshotHash": "0c2f46b2b8c90ee71e05c1bab5e917ba7d217e106238a540b48b0136c7d1c831",
+        "predictionCapturedAt": "2026-12-07T23:06:36.206Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900860",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T17:30Z",
+        "homeTeam": "Al Ittihad",
+        "awayTeam": "Al Ahli",
+        "preKickoffSnapshotHash": "e6bc85d90208ed942d085d4814f7c1d35713eed54a62511053a24ca1595667b4",
+        "predictionCapturedAt": "2026-12-07T23:06:36.720Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ger.1:401884704",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T19:30Z",
+        "homeTeam": "Hamburg SV",
+        "awayTeam": "Schalke 04",
+        "preKickoffSnapshotHash": "2007dd20931a50f658bdfe5f5822805e10b380d17f5e4dc913b11fa28cc0bc89",
+        "predictionCapturedAt": "2026-12-07T23:06:37.333Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ita.1:401874775",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T19:45Z",
+        "homeTeam": "Udinese",
+        "awayTeam": "Frosinone",
+        "preKickoffSnapshotHash": "73fd2773ecae07f156386130d4f16a659519b5a7ddac38dfd797e76618c47a81",
+        "predictionCapturedAt": "2026-12-07T23:06:37.856Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "fra.1:401876375",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T19:45Z",
+        "homeTeam": "AJ Auxerre",
+        "awayTeam": "Toulouse",
+        "preKickoffSnapshotHash": "1d9fa4cbc76a96958a1bf9589d9d92f2858aa3631e1989760537ccad7946ebb4",
+        "predictionCapturedAt": "2026-12-07T23:06:38.346Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "esp.1:401882773",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T20:00Z",
+        "homeTeam": "Elche",
+        "awayTeam": "Sevilla",
+        "preKickoffSnapshotHash": "dbccd0358178eb065c2403e5821d8d036265ba57a2364b93e9b97c531fc46b8c",
+        "predictionCapturedAt": "2026-12-07T23:06:38.804Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "por.1:401885375",
+        "matchDate": "2026-12-11",
+        "kickoffUtc": "2026-12-11T20:15Z",
+        "homeTeam": "Académico de Viseu",
+        "awayTeam": "Arouca",
+        "preKickoffSnapshotHash": "e969da89af71803c353be9629a6a0cff72751d291ede748b6c953b4ded92624b",
+        "predictionCapturedAt": "2026-12-07T23:06:39.453Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "tur.1:401888221",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T10:30Z",
+        "homeTeam": "Erzurum BB",
+        "awayTeam": "Kasimpasa",
+        "preKickoffSnapshotHash": "8979a88865a83a39b8a78c6942b36835c428d86481cd1f9e271c542747b230a9",
+        "predictionCapturedAt": "2026-12-07T23:06:39.928Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900855",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T12:40Z",
+        "homeTeam": "Neom SC",
+        "awayTeam": "Al Taawoun",
+        "preKickoffSnapshotHash": "6690b34b9ac978db78dfb36ccd34b5d1ce847d996b5ca1f4feb0fabb53388974",
+        "predictionCapturedAt": "2026-12-07T23:06:40.385Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "esp.1:401882771",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T13:00Z",
+        "homeTeam": "Levante",
+        "awayTeam": "Alavés",
+        "preKickoffSnapshotHash": "09b25d7ce510ef794de937f3e456fc544eb646ee5d98abdb48307ac2b7b57074",
+        "predictionCapturedAt": "2026-12-07T23:06:40.754Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "tur.1:401888226",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T13:00Z",
+        "homeTeam": "Alanyaspor",
+        "awayTeam": "Samsunspor",
+        "preKickoffSnapshotHash": "7dbe2ee2349d203ba5963a584d139b16a733ae8d6ba9539d2d32ff9e3b335366",
+        "predictionCapturedAt": "2026-12-07T23:06:41.420Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ita.1:401874820",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T14:00Z",
+        "homeTeam": "Cagliari",
+        "awayTeam": "Venezia",
+        "preKickoffSnapshotHash": "ed7499bfb1d21f249db39ca8c71ca71880126739ed634c8b05bfbeca07d6f178",
+        "predictionCapturedAt": "2026-12-07T23:06:41.884Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ksa.1:401900861",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T14:25Z",
+        "homeTeam": "Al Ettifaq",
+        "awayTeam": "Al Hazem",
+        "preKickoffSnapshotHash": "c7e7a032fb85faafea5c2c259dbf263ca391dbe41147618e389e8f5242718c68",
+        "predictionCapturedAt": "2026-12-07T23:06:42.383Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ger.1:401884709",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T14:30Z",
+        "homeTeam": "Borussia Dortmund",
+        "awayTeam": "FC Augsburg",
+        "preKickoffSnapshotHash": "0b4066377d75c2b07894efe1d441879a3c12dda37022f0c964f97a2762792b8e",
+        "predictionCapturedAt": "2026-12-07T23:06:43.022Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ger.1:401884703",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T14:30Z",
+        "homeTeam": "FC Cologne",
+        "awayTeam": "RB Leipzig",
+        "preKickoffSnapshotHash": "80fd2be53134b7cbac56a873593d6167398f178a9ffb28f95063701ca48e229c",
+        "predictionCapturedAt": "2026-12-07T23:06:43.541Z",
+        "status": "PENDING_NOT_SETTLED"
+      },
+      {
+        "fixtureId": "ger.1:401884701",
+        "matchDate": "2026-12-12",
+        "kickoffUtc": "2026-12-12T14:30Z",
+        "homeTeam": "SC Paderborn 07",
+        "awayTeam": "SV Elversberg",
+        "preKickoffSnapshotHash": "5903543e2a360107ab9673b549868e3df0740eedb9a5bd743510d9768047263c",
+        "predictionCapturedAt": "2026-12-07T23:06:44.095Z",
+        "status": "PENDING_NOT_SETTLED"
+      }
+    ],
+    "pendingCapturedCount": 40,
+    "sourceNote": "Current pending rows were captured by the audit-only forecast capture workflow with skipBacktestSave=true. They are not verified pre_kickoff_saved production-log records. Keep them separate; do not count them as settled holdout fixtures.",
+    "outcomeJoinSource": "ESPN official match summary; require completed status, exact fixture identity, exact UTC match date and preserved home/away orientation.",
+    "freezeRule": "Create the final frozen manifest only after at least 200 unique post-2026-12-04 fixtures have both a hashed pre-kickoff capture and a verified completed result. Commit that final manifest before any holdout evaluation.",
+    "exploratoryAccess": "FORBIDDEN: no fixture on/after 2026-12-05 and no listed holdout fixture ID may enter exploratory tuning or validation."
+  }
+}
