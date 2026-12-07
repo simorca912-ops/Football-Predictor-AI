@@ -322,7 +322,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               </p>
             </div>
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
-              <p className="text-xs text-slate-400">المؤهلة + المستبعدة</p>
+              <p className="text-xs text-slate-400">المحللة + غير القابلة للتحليل</p>
               <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
                 <span className="text-emerald-400">{report.qualifiedCount}</span>
                 <span className="text-slate-600 mx-1.5">+</span>
@@ -330,7 +330,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <span className="text-slate-500 text-sm mx-1.5">= {report.deeplyInspectedCount}</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                خارج أفضل 15 (مؤهلة إضافية): {report.runnersUpOutOfTop4Count}
+                خارج أفضل 15: {report.runnersUpOutOfTop4Count}
               </p>
             </div>
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
@@ -354,7 +354,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             جارٍ فرز مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            يتم فرز مباريات اليوم إحصائياً واختيار أفضل 15 مباراة مستوفية للشروط. التحليل الذكي الكامل يبدأ فقط عندما تفتح المباراة.
+            يتم عرض حتى 15 مباراة مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة. التحليل التفصيلي الكامل يبدأ عندما تفتح المباراة.
           </p>
         </section>
       )}
@@ -784,7 +784,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                   التدقيق الكامل لجميع مباريات اليوم ({report.totalMatchesFound})
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                  المفحوصة بعمق ({report.deeplyInspectedCount}) = المؤهلة ({report.qualifiedCount}) + المستبعدة ({report.excludedCount}) · فشل جلبها ({report.failedFetchCount}) · المنتهية/الجارية ({report.finishedMatchesCount + report.liveMatchesCount})
+                  مباريات اليوم القادمة ({report.upcomingMatchesCount}) · محللة بعمق ({report.deeplyInspectedCount}) · بيانات غير كافية ({report.unverifiedPreMatchCount}) · فشل الجلب ({report.failedFetchCount}) · المنتهية/الجارية ({report.finishedMatchesCount + report.liveMatchesCount})
                 </p>
               </div>
 
