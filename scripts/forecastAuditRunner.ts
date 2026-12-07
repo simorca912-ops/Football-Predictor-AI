@@ -116,7 +116,7 @@ function eloAdjustedForecast(prior:Fixture[],r:Fixture):Forecast{
  const chronological=[...prior].filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10)).sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
  for(const x of chronological){
   const rh=rating(x.homeTeamId),ra=rating(x.awayTeamId),expected=1/(1+Math.pow(10,-((rh+55)-ra)/400));
-  const actual=x.actualHomeGoals>x.actualAwayGoals?1:x.actualHomeGoals===x.actualAwayGoals?.5:0;
+  const actual=x.actualHomeGoals>x.actualAwayGoals?1:(x.actualHomeGoals===x.actualAwayGoals?0.5:0);
   const goalFactor=Math.log1p(Math.abs(x.actualHomeGoals-x.actualAwayGoals))*.18+1;
   ratings.set(x.homeTeamId,rh+20*goalFactor*(actual-expected));
   ratings.set(x.awayTeamId,ra-20*goalFactor*(actual-expected));
