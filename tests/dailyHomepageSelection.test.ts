@@ -107,3 +107,44 @@ test('unavailable fixtures stay visible with weak quality and a null Poisson pro
   assert.equal(report.selectedMatches[0].poissonProbPct, null);
   assert.equal(report.selectedMatches[0].canOpenDetailedAnalysis, false);
 });
+
+test('daily report returns no more than 15 weak-quality fixtures instead of excluding them', () => {
+  const unavailableMatches = Array.from({ length: 19 }, (_, index) => ({
+    eventId: `unresolved-${index}`,
+    date: `2026-12-07T${String(10 + index).padStart(2, '0')}:00:00.000Z`,
+    competitionSlug: 'unknown',
+    competitionNameEn: 'Unknown competition',
+    competitionNameAr: 'مسابقة غير محددة',
+    category: 'friendly' as const,
+    categoryLabelAr: 'غير محدد',
+    homeTeamId: '',
+    homeTeamNameEn: `Home ${index}`,
+    homeTeamNameAr: `Home ${index}`,
+    homeLogo: null,
+    homeScore: null,
+    awayTeamId: '',
+    awayTeamNameEn: `Away ${index}`,
+    awayTeamNameAr: `Away ${index}`,
+    awayLogo: null,
+    awayScore: null,
+    statusState: 'pre' as const,
+    statusText: 'معرّف الدوري غير متاح',
+    verifiedTeamsData: false,
+  }));
+  const report = buildDailyTop4Report({
+    date: '2026-12-07',
+    totalMatchesFound: 19,
+    finishedMatchesCount: 0,
+    liveMatchesCount: 0,
+    unverifiedPreMatchCount: 19,
+    upcomingMatchesCount: 19,
+    evaluatedMatches: [],
+    unavailableMatches,
+    failedFetchMatches: [],
+    finishedOrLiveMatches: [],
+    unverifiedPreMatchMatches: [],
+  });
+  assert.equal(report.selectedMatches.length, 15);
+  assert.ok(report.selectedMatches.every((match) => match.qualityTier === 'ضعيف'));
+  assert.ok(report.selectedMatches.every((match) => match.poissonProbPct === null));
+});
