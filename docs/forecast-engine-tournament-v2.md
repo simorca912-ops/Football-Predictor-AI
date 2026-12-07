@@ -54,6 +54,7 @@ Each completed cycle must append: cycle number, branch, commit, eligible fixture
 - Those 40 have not settled yet; current settled count is zero. Therefore no market score, cycle comparison, or holdout result exists.
 - Only 15/40 captured fixtures currently have a candidate TipsAudit record; none has been joined to a settled result yet.
 - xG is not yet joined to the app's prospective fixture cohort.
-- The existing runner is a prototype with nine model names, not yet the complete 13-engine v2 runner. Do not call it the 13-engine tournament until the remaining four challenger implementations and validation-cycle reporting are complete.
+- The runner now registers 13 engines (Poisson + 12 challengers), with tuning-only calibration/weight fitting and a separate validation report. The latest code commit 94488745fc2f0a2e4a016d97ef48c1ea4f2fd87c is awaiting CI at the time of this note; the last completed CI before this commit passed on 9e2d4d4a9b456789112286424884fc4aa0364666.
+- The 10-cycle controller/log and xG historical-feature join are still not complete. Do not claim any development cycle has been scored until at least 100 settled rows are present and the runner has completed a validation-only report.
 - CI (type-check, regression tests, build) passed on commit d3d0d81f3180effac88b208847698a66a6fffcf3.
 - No production code or production engine has been changed.
