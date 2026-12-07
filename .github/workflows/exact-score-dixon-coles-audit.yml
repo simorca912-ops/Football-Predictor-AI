@@ -1,0 +1,43 @@
+name: Exact Score Dixon-Coles Paired Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/exactScoreDixonColesAudit.ts'
+      - 'server/footballData.ts'
+      - 'src/shared/dixonColes.ts'
+      - 'src/shared/poisson.ts'
+      - '.github/workflows/exact-score-dixon-coles-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  exact-score-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run paired frozen exact-score audit
+        run: npx tsx scripts/exactScoreDixonColesAudit.ts
+      - name: Upload exact-score report and frozen snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-dixon-coles-audit
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
