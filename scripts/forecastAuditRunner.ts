@@ -17,8 +17,8 @@ type Fixture = {
 };
 type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
-type ModelName = 'Poisson'|'Temperature'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
-const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
+type ModelName = 'Poisson'|'Temperature'|'LeagueTemperature'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
+const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','LeagueTemperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
 const EPS=1e-12, PREREGISTERED_AT_UTC='2026-12-07T22:55:41Z', clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const poisson=(k:number,l:number)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;};
@@ -238,7 +238,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   timeDecay:{halfLife:180,shrinkPrior:30},dixonColes:{halfLife:180,shrinkPrior:100},
   bivariate:{shrinkPrior:100,maxShared:.45},elo:{k:20,homeAdvantage:55,scale:400,goalFactorScale:.18}
  };
- const tunedHyperparameters={...distributionHyperparameters,...{
+ const tunedHyperparameters={...distributionHyperparameters,...{leagueTemperatureShrinkPrior:100,
   timeDecayHalfLifeDays:historicalHyperparameters.timeDecay.halfLife,timeDecayShrinkPrior:historicalHyperparameters.timeDecay.shrinkPrior,
   dixonColesHalfLifeDays:historicalHyperparameters.dixonColes.halfLife,dixonColesShrinkPrior:historicalHyperparameters.dixonColes.shrinkPrior,
   bivariateShrinkPrior:historicalHyperparameters.bivariate.shrinkPrior,bivariateMaxShared:historicalHyperparameters.bivariate.maxShared,
@@ -264,13 +264,24 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const calibratedTemp=new Map<string,Forecast>();
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;calibratedTemp.set(r.fixtureId,summarize(normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/temp))))));}
  forecasts.get('Temperature')!.clear();for(const [id,f] of calibratedTemp)forecasts.get('Temperature')!.set(id,f);
+ const leagueTemperatures=new Map<string,number>();
+ for(const league of [...new Set(calibration.map(r=>r.league))]){
+  const subset=calibration.filter(r=>r.league===league);
+  const localTemp=temperatureFit(subset,forecasts.get('Poisson')!);
+  const localWeight=subset.length/(subset.length+tunedHyperparameters.leagueTemperatureShrinkPrior);
+  leagueTemperatures.set(league,temp*(1-localWeight)+localTemp*localWeight);
+ }
+ for(const r of sorted){
+  const f=forecasts.get('Poisson')!.get(r.fixtureId)!,leagueTemp=leagueTemperatures.get(r.league)??temp;
+  forecasts.get('LeagueTemperature')!.set(r.fixtureId,summarize(normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/leagueTemp))))));
+ }
  const calRows=calibration.map(r=>{const f=forecasts.get('Poisson')!.get(r.fixtureId)!;return {r,f};});
  const iso1=[0,1,2].map(k=>isotonicFit(calRows.map(({r,f})=>({p:f.p1x2[k],y:outcome(f,r)===k?1:0}))));
  const isoOver=isotonicFit(calRows.map(({r,f})=>({p:f.over25,y:r.actualHomeGoals+r.actualAwayGoals>=3?1:0})));
  const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
  const tune=part.tuning;
- const experts:('TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson')[]=['TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
+ const experts:('LeagueTemperature'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson')[]=['LeagueTemperature','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
  const poissonMap=forecasts.get('Poisson')!;
  const baselineVectors=tune.map(r=>marketLossVector(poissonMap.get(r.fixtureId)!,r));
  const baselineMeans=[0,1,2,3].map(i=>baselineVectors.reduce((sum,v)=>sum+v[i],0)/tune.length);
