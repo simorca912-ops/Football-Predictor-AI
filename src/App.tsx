@@ -339,11 +339,11 @@ export default function App() {
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
       setSavedPreKickoffRecord(null);
-      setSavedPreKickoffLoading(ctx.statusState === 'post' && Boolean(ctx.eventId));
+      setSavedPreKickoffLoading((ctx.statusState === 'post' || ctx.statusState === 'in') && Boolean(ctx.eventId));
       setHistoricalBacktestRecord(null);
       setHistoricalBacktestError(null);
       setHistoricalBacktestLoading(false);
-      if (ctx.statusState === 'post' && ctx.eventId && /^\d+$/.test(ctx.eventId)) {
+      if ((ctx.statusState === 'post' || ctx.statusState === 'in') && ctx.eventId && /^\d+$/.test(ctx.eventId)) {
         void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
           '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
           undefined,
@@ -422,7 +422,7 @@ export default function App() {
   );
 
   const runFixtureHistoricalBacktest = useCallback(async () => {
-    if (!selectedMatch || selectedMatch.statusState !== 'post' || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
+    if (!selectedMatch || (selectedMatch.statusState !== 'post' && selectedMatch.statusState !== 'in') || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
     setHistoricalBacktestLoading(true);
     setHistoricalBacktestError(null);
     setHistoricalBacktestRecord(null);
@@ -439,11 +439,11 @@ export default function App() {
             awayId: selectedMatch.awayTeamId,
           }),
         },
-        'تعذر إجراء Backtest التاريخي'
+        'تعذر إنشاء توقع ما قبل المباراة من البيانات التاريخية'
       );
       setHistoricalBacktestRecord(data.record);
     } catch (err) {
-      setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إجراء Backtest التاريخي');
+      setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إنشاء التوقع التاريخي');
     } finally {
       setHistoricalBacktestLoading(false);
     }
