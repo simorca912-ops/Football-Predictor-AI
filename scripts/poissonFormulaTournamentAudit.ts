@@ -204,7 +204,8 @@ const candidates:Candidate[]=[
  ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}})),
  ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),
  ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}}))),
- ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),\n ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}}))
+ ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),
+ ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -235,7 +236,8 @@ for(const r of all){
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     let d=buildDist(lh,la,kind,options);
-    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);\n    if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
+    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
+    if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
     const loss=-Math.log(probability);
     const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
