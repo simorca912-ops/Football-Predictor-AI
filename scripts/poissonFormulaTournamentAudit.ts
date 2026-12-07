@@ -291,7 +291,8 @@ const candidates:Candidate[]=[
  {name:'Ensemble NB + ZIP + Kernel',family:'ensemble-nb-zip-kernel',params:{}},
  {name:'Ensemble NB + ZIP + Temperature',family:'ensemble-nb-zip-temperature',params:{}},
  {name:'Ensemble baseline + NB + ZIP + Kernel',family:'ensemble-four-way',params:{}},
- {name:'Ensemble NB + calibration + Dixon-Coles',family:'ensemble-nb-cal-dc',params:{}}
+ {name:'Ensemble NB + calibration + Dixon-Coles',family:'ensemble-nb-cal-dc',params:{}},
+ ...[25,50,100].map(eta=>({name:'Adaptive prior-loss ensemble NB + ZIP + DC + calibration eta'+eta,family:'ensemble-adaptive',params:{eta}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -371,6 +372,16 @@ for(const r of all){
       else if(c.family==='ensemble-nb-zip-kernel')d=blendDistributions([nbDist,zipDist,kernelDist],[.3,.3,.4]);
       else if(c.family==='ensemble-nb-zip-temperature')d=blendDistributions([nbDist,zipDist,temperatureDistn],[.3,.3,.4]);
       else if(c.family==='ensemble-four-way')d=blendDistributions([baseDist,nbDist,zipDist,kernelDist],[.25,.25,.25,.25]);
+      else if(c.family==='ensemble-adaptive'){
+        const expertNames=['Negative-binomial score marginals x1','Zero-inflated Poisson marginals x1','Rolling league Dixon-Coles x0.25','League goal-rate calibration x0.25'];
+        const expertDists=[nbDist,zipDist,dcDist,calDist];
+        const recentLosses=expertNames.map(name=>outcomes[name].perMatch.slice(-120));
+        const means=recentLosses.map(xs=>xs.length>=30?xs.reduce((sum:number,x:number)=>sum+x,0)/xs.length:3.15);
+        const minLoss=Math.min(...means),rawWeights=means.map(loss=>Math.exp(-c.params.eta*(loss-minLoss)));
+        const weightTotal=rawWeights.reduce((sum:number,x:number)=>sum+x,0);
+        const adaptiveWeights=rawWeights.map((weight:number)=>weight/Math.max(1e-12,weightTotal));
+        d=blendDistributions(expertDists,adaptiveWeights);
+      }
       else d=blendDistributions([nbDist,calDist,dcDist],[.34,.33,.33]);
     }else{
       d=buildDist(lh,la,kind,options);
