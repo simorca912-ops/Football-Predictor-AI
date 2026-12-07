@@ -24,8 +24,8 @@ async function csvOdds(){
 }
 async function main(){
  const pending=JSON.parse(await readFile(PENDING,'utf8')) as any[];
- const odds=await csvOdds();
- const ready:any[]=[],unsettled:any[]=[],rejected:any[]=[],oddsJoined=0;
+ let odds:{map:Map<string,any>;hash:string;rows:number}={map:new Map(),hash:'unavailable',rows:0};try{odds=await csvOdds();}catch(e){console.warn('[TIPS_AUDIT_CSV_UNAVAILABLE]',e instanceof Error?e.message:String(e));}
+ const ready:any[]=[],unsettled:any[]=[],rejected:any[]=[];let oddsJoined=0;
  for(const row of pending){
   const eventId=String(row.fixtureId).split(':').at(-1),slug=row.league;
   try{
