@@ -184,7 +184,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   const time=poissonForecast(r.lambdaHome*homeAttack*awayDefense,r.lambdaAway*awayAttack*homeDefense);
   const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate));
   const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate));
-  const elo=eloAdjustedForecast(prior,r),xg=xgAdjustedForecast(r)??base,nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway);
+  const elo=eloAdjustedForecast(prior,r),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway);
   for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['NegativeBinomial',nb],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
   history.push(r);
  }
@@ -253,7 +253,7 @@ async function run(){
   if((fair.some(x=>x!==undefined)||prices.some(x=>x!==undefined))&&!r.oddsCapturedAt)throw Error('Odds require a verified pre-kickoff capture timestamp: '+r.fixtureId);
  }
  const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();if(dates.length<10)throw Error('Need at least 10 distinct UTC match dates');
- const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),exploratory933?.7:.6,.2);
+ const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),exploratory933 ? 0.7 : 0.6,.2);
  const part=exploratory933
   ?{tuning:split.tuning,calibration:split.tuning,validation:[...split.calibration,...split.holdout],holdout:[]}
   :{tuning:split.tuning,calibration:split.tuning,validation:split.calibration,holdout:split.holdout};
