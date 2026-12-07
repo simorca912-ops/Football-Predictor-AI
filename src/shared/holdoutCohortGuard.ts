@@ -21,7 +21,7 @@ export function assertExploratory933Isolation(rows: ExploratoryFixture[], manife
   if (manifest.status !== "COLLECTING_NOT_FROZEN") throw new Error("Unexpected holdout manifest state");
   const start = manifest.holdout?.startDateInclusive;
   const maxDate = manifest.exploration?.inclusiveMaxMatchDate;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(start ?? "") || !/^\\d{4}-\\d{2}-\\d{2}$/.test(maxDate ?? "") || maxDate >= start) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start ?? "") || !/^\d{4}-\d{2}-\d{2}$/.test(maxDate ?? "") || maxDate >= start) {
     throw new Error("Invalid exploration/holdout date boundary");
   }
   const blocked = new Set([
