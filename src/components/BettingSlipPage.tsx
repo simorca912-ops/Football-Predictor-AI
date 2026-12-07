@@ -22,7 +22,6 @@ interface BettingSlipPageProps {
 export function BettingSlipPage({
   initialDate,
   onOpenMatchAnalysis,
-  showEnglishNames,
 }: BettingSlipPageProps) {
   const todayIso = useMemo(() => getIsoDateOffset(0), []);
   const tomorrowIso = useMemo(() => getIsoDateOffset(1), []);
@@ -525,13 +524,7 @@ export function BettingSlipPage({
                           {sel.awayTeamNameAr}
                         </span>
                       </div>
-                      {showEnglishNames &&
-                        (sel.homeTeamNameAr !== sel.homeTeamNameEn ||
-                          sel.awayTeamNameAr !== sel.awayTeamNameEn) && (
-                          <p className="text-[11px] text-slate-500 truncate">
-                            {sel.homeTeamNameEn} vs {sel.awayTeamNameEn}
-                          </p>
-                        )}
+
                     </div>
 
                     {/* Selected Market + Model Probability */}
