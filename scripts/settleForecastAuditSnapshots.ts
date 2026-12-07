@@ -27,7 +27,7 @@ async function main(){
  let odds:{map:Map<string,any>;hash:string;rows:number}={map:new Map(),hash:'unavailable',rows:0};try{odds=await csvOdds();}catch(e){console.warn('[TIPS_AUDIT_CSV_UNAVAILABLE]',e instanceof Error?e.message:String(e));}
  const ready:any[]=[],unsettled:any[]=[],rejected:any[]=[];let oddsJoined=0;
  for(const row of pending){
-  const eventId=String(row.fixtureId).split(':').at(-1),slug=row.league;
+  const eventId=String(row.fixtureId).split(':').pop()??'',slug=row.league;if(!eventId){rejected.push({fixtureId:row.fixtureId,reason:'missing_event_id'});continue;}
   try{
    const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+slug+'/summary?event='+encodeURIComponent(eventId);
    const res=await fetch(url,{headers:{accept:'application/json'}});
