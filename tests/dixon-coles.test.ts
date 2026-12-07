@@ -118,12 +118,25 @@ test('Dixon-Coles model includes corrected exact scores only when historical cal
   assert.equal(unavailable.topCorrectScores, null);
 });
 
-test('Dixon-Coles market and exact-score distribution also obey the 75 percent win ceiling', () => {
+test('Dixon-Coles does not impose a 75 percent outcome-class ceiling', () => {
   const markets = calculateDixonColesMarketProbabilities(4.2, 0.25, 0);
   const scores = calculateDixonColesTopCorrectScores(4.2, 0.25, 0);
   assert.ok(markets);
   assert.ok(scores);
-  assert.ok(markets.home <= 75);
-  assert.equal(markets.home, 75);
+  assert.ok(markets.home > 75);
   assert.equal(scores.length, 5);
+});
+
+test('Dixon-Coles score grid expands beyond its legacy 18-goal minimum for high rates', () => {
+  const adjusted = calculateDixonColesTopCorrectScores(4.2, 4.2, 0);
+  const independent = buildUnifiedPoissonMatrix(4.2, 4.2).topCorrectScores;
+  assert.ok(adjusted);
+  assert.equal(adjusted.length, 5);
+  assert.deepEqual(
+    adjusted.map((score) => [score.homeGoals, score.awayGoals]),
+    independent.map((score) => [score.homeGoals, score.awayGoals])
+  );
+  for (let i = 0; i < 5; i += 1) {
+    assert.ok(Math.abs(adjusted[i].probability - independent[i].probability) < 0.01);
+  }
 });

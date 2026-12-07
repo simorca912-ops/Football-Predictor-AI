@@ -26,6 +26,30 @@ export function poissonPmf(k: number, lambda: number): number {
   return (Math.exp(-lambda) * Math.pow(lambda, k)) / factorial(k);
 }
 
+/**
+ * Finds a score-grid limit from the Poisson tail itself, rather than imposing
+ * a fixed football score ceiling. The returned value leaves at most the
+ * requested probability mass above the grid for this team's goal count.
+ */
+export function poissonTailSafeMaxGoals(lambda: number, tailTolerance = 1e-12): number {
+  if (!Number.isFinite(lambda) || lambda < 0) {
+    throw new Error('Poisson lambda must be finite and non-negative.');
+  }
+  if (!Number.isFinite(tailTolerance) || tailTolerance <= 0 || tailTolerance >= 1) {
+    throw new Error('Poisson tail tolerance must be between 0 and 1.');
+  }
+
+  let probability = Math.exp(-lambda);
+  let cumulative = probability;
+  let goals = 0;
+  while (1 - cumulative > tailTolerance) {
+    goals += 1;
+    probability *= lambda / goals;
+    cumulative += probability;
+  }
+  return goals;
+}
+
 export function poissonOver25ProbabilityPct(lambdaHome: number, lambdaAway: number): number {
   if (
     !Number.isFinite(lambdaHome) ||
@@ -622,14 +646,10 @@ export function computeTeamStrengths(input: StrengthInput): {
   };
 }
 
-export const MAX_UNVALIDATED_WIN_PROBABILITY_PCT = 75;
-
 /**
- * Builds one coherent scoreline distribution for every market.
- * When a raw 1X2 win probability exceeds the conservative ceiling, all scoreline
- * cells are reweighted by outcome class so exact scores, totals, BTTS and 1X2
- * remain internally consistent. A bypass is reserved for a separately validated
- * exceptional-case calibration profile; it is never inferred by the AI.
+ * Builds every market directly from the independent Poisson score matrix.
+ * No outcome-class reweighting is applied: scoreline probabilities and
+ * expected goals remain faithful to the supplied lambda values.
  */
 export function buildUnifiedPoissonMatrix(
   lambdaHome: number,
@@ -640,6 +660,18 @@ export function buildUnifiedPoissonMatrix(
   markets: FullTimeMatrixProbs;
   topCorrectScores: CorrectScorePrediction[];
 } {
+  // Backward-compatible argument only; it no longer changes Poisson probabilities.
+  void options;
+  if (!Number.isInteger(maxGoals) || maxGoals < 0) {
+    throw new Error('Minimum Poisson grid size must be a non-negative integer.');
+  }
+  // The legacy maxGoals argument is now only a minimum. Expand the grid until
+  // each team's omitted Poisson tail is negligible, with no fixed score ceiling.
+  const effectiveMaxGoals = Math.max(
+    maxGoals,
+    poissonTailSafeMaxGoals(lambdaHome),
+    poissonTailSafeMaxGoals(lambdaAway)
+  );
   let homeWin = 0;
   let draw = 0;
   let awayWin = 0;
@@ -657,43 +689,19 @@ export function buildUnifiedPoissonMatrix(
   let expectedGoalsSum = 0;
 
   const scoreProbs: CorrectScorePrediction[] = [];
-  let rawHomeWin = 0;
-  let rawAwayWin = 0;
   let rawMass = 0;
 
-  for (let h = 0; h <= maxGoals; h++) {
+  for (let h = 0; h <= effectiveMaxGoals; h++) {
     const ph = poissonPmf(h, lambdaHome);
-    for (let a = 0; a <= maxGoals; a++) {
+    for (let a = 0; a <= effectiveMaxGoals; a++) {
       const p = ph * poissonPmf(a, lambdaAway);
       rawMass += p;
-      if (h > a) rawHomeWin += p;
-      else if (h < a) rawAwayWin += p;
       scoreProbs.push({ homeGoals: h, awayGoals: a, probability: p });
     }
   }
 
-  let winCeilingApplied = false;
-  if (!options.allowExceptionalWinProbability) {
-    const rawHomePct = rawMass > 0 ? (rawHomeWin / rawMass) * 100 : 0;
-    const rawAwayPct = rawMass > 0 ? (rawAwayWin / rawMass) * 100 : 0;
-    const dominantSide = rawHomePct > rawAwayPct ? 'home' : 'away';
-    const dominantPct = Math.max(rawHomePct, rawAwayPct);
-    if (dominantPct > MAX_UNVALIDATED_WIN_PROBABILITY_PCT) {
-      const dominantMass = dominantSide === 'home' ? rawHomeWin : rawAwayWin;
-      const otherMass = Math.max(0, rawMass - dominantMass);
-      if (dominantMass > 0 && otherMass > 0) {
-        const dominantScale = (MAX_UNVALIDATED_WIN_PROBABILITY_PCT / 100) * rawMass / dominantMass;
-        const otherScale = ((100 - MAX_UNVALIDATED_WIN_PROBABILITY_PCT) / 100) * rawMass / otherMass;
-        for (const score of scoreProbs) {
-          const isDominantWin = dominantSide === 'home'
-            ? score.homeGoals > score.awayGoals
-            : score.awayGoals > score.homeGoals;
-          score.probability *= isDominantWin ? dominantScale : otherScale;
-        }
-        winCeilingApplied = true;
-      }
-    }
-  }
+  // Retain the legacy options argument for call-site compatibility.
+  // It no longer changes the independent Poisson distribution.
 
   for (const score of scoreProbs) {
     const h = score.homeGoals;
@@ -761,7 +769,7 @@ export function buildUnifiedPoissonMatrix(
 
   return {
     markets: {
-      maxGoalsGrid: maxGoals,
+      maxGoalsGrid: effectiveMaxGoals,
       rawMatrixMassPct,
       truncationResidualPct,
       homeWinProb,
@@ -785,8 +793,6 @@ export function buildUnifiedPoissonMatrix(
       expectedTotalGoals,
       homeZeroGoalsProb,
       awayZeroGoalsProb,
-      winCeilingApplied,
-      maxWinProbabilityPct: MAX_UNVALIDATED_WIN_PROBABILITY_PCT,
     },
     topCorrectScores,
   };

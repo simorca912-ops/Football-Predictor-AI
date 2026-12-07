@@ -216,7 +216,7 @@ export function verifyMatchPoissonAudit(prediction: PredictionResponse): {
   // 5. Matrix expected total goals === lambdaHome + lambdaAway
   const lambdaSum = Number((poisson.lambdaHome + poisson.lambdaAway).toFixed(2));
   const matrixExp = ft.expectedTotalGoals ?? lambdaSum;
-  if (!ft.winCeilingApplied && Math.abs(matrixExp - lambdaSum) > 0.05) {
+  if (Math.abs(matrixExp - lambdaSum) > 0.05) {
     errors.push(`فارق بين متوسط أهداف المصفوفة (${matrixExp}) ومجموع λ (${lambdaSum})`);
   }
 

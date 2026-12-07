@@ -593,8 +593,6 @@ export interface FullTimeMatrixProbs {
   expectedTotalGoals?: number;
   homeZeroGoalsProb?: number;
   awayZeroGoalsProb?: number;
-  winCeilingApplied?: boolean;
-  maxWinProbabilityPct?: number;
 }
 
 export interface CorrectScorePrediction {
