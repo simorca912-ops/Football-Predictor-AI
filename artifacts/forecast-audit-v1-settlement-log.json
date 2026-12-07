@@ -1,0 +1,12 @@
+{
+  "settledAt": "2026-12-07T23:04:55.001Z",
+  "pendingRows": 0,
+  "settledRows": 0,
+  "unsettledRows": 0,
+  "rejectedRows": 0,
+  "oddsJoined": 0,
+  "oddsSourceRows": 9663,
+  "oddsCsvSha256": "fcc9865bbe1bb7ec08b9f0ae01ff9801271709a771b83464ff99b2d48fe9822d",
+  "unsettled": [],
+  "rejected": []
+}
