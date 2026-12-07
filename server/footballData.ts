@@ -4145,25 +4145,6 @@ export async function runHistoricalWalkForwardBacktest(
       halfTimeStats: null,
     });
 
-    const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
-      leagueNameAr: league.nameAr,
-      home: wfHomeAnalysis,
-      away: wfAwayAnalysis,
-      poisson: adjustedPoisson,
-      baselinePoisson,
-      absenceAdjustmentApplied: hasAbsAdj,
-      dataQuality: {
-        score: wfScore,
-        reliabilityLabel: wfScore >= 55 ? 'موثوقية متوسطة' : 'موثوقية محدودة',
-        checks: [],
-      },
-      uncertainKeyPlayerScenarios: [],
-      generatedAt: new Date(strictCutoffMs).toISOString(),
-    });
-    const wfBestBetSnap = buildBestBetSnapshot(
-      wfBestBetAnalysis,
-      new Date(strictCutoffMs).toISOString()
-    );
     const wfHomeAnalysis = wfMinimalAnalysis(
       homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
         ...rankAdjustedHome,
@@ -4187,6 +4168,25 @@ export async function runHistoricalWalkForwardBacktest(
       awayPriorAll.slice(-10)
     );
 
+    const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
+      leagueNameAr: league.nameAr,
+      home: wfHomeAnalysis,
+      away: wfAwayAnalysis,
+      poisson: adjustedPoisson,
+      baselinePoisson,
+      absenceAdjustmentApplied: hasAbsAdj,
+      dataQuality: {
+        score: wfScore,
+        reliabilityLabel: wfScore >= 55 ? 'موثوقية متوسطة' : 'موثوقية محدودة',
+        checks: [],
+      },
+      uncertainKeyPlayerScenarios: [],
+      generatedAt: new Date(strictCutoffMs).toISOString(),
+    });
+    const wfBestBetSnap = buildBestBetSnapshot(
+      wfBestBetAnalysis,
+      new Date(strictCutoffMs).toISOString()
+    );
     const absParts = [homeRed.note, awayRed.note].filter((x): x is string => Boolean(x));
 
     newRecords.push({
