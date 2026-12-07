@@ -262,18 +262,32 @@ export default function App() {
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext, forceRefresh = false) => {
       if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
-      if (ctx.statusState === 'post' || ctx.statusState === 'in') {
-        setPrediction(null);
-        setPredictError(ctx.statusState === 'post'
-          ? 'المباراة انتهت. اعرض التوقع الأصلي من سجل التوقعات أو استعمل Backtest للتحليل التاريخي.'
-          : 'المباراة جارية. لا يمكن إنشاء توقع ما قبل المباراة بعد انطلاقها.');
-        return;
-      }
       setPredictLoading(true);
       setPredictError(null);
       setRefreshConfirmation(null);
 
       try {
+        if (ctx.statusState === 'post' || ctx.statusState === 'in') {
+          setHistoricalBacktestLoading(true);
+          setHistoricalBacktestError(null);
+          setHistoricalBacktestRecord(null);
+          const historical = await safeFetchJson<{ record: BacktestPredictionRecord }>(
+            '/api/backtest/fixture',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                league: ctx.leagueSlug,
+                eventId: ctx.eventId,
+                homeId: ctx.homeTeamId,
+                awayId: ctx.awayTeamId,
+              }),
+            },
+            'تعذر إنشاء توقع ما قبل المباراة من البيانات التاريخية'
+          );
+          setHistoricalBacktestRecord(historical.record);
+          return;
+        }
         const params = new URLSearchParams({
           league: ctx.leagueSlug,
           homeId: ctx.homeTeamId,
@@ -308,23 +322,13 @@ export default function App() {
           );
         }
       } catch (err) {
-        // A server 409 means the fixture was verified as live or finished.
-        // Remove any cached pre-match prediction so it cannot remain visible.
-        if (err instanceof SafeFetchError && err.status === 409) {
-          setPrediction(null);
-          removeLocalPrediction(ctx);
-          if (ctx.eventId && /^\d+$/.test(ctx.eventId)) {
-            void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
-              '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
-              undefined,
-              'تعذر تحميل التوقع الأصلي المحفوظ'
-            ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null)).finally(() => setSavedPreKickoffLoading(false));
-          }
+        if (ctx.statusState === 'post' || ctx.statusState === 'in') {
+          setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إنشاء التوقع التاريخي');
+        } else {
+          setPredictError(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل');
         }
-        setPredictError(
-          err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
-        );
       } finally {
+        setHistoricalBacktestLoading(false);
         setPredictLoading(false);
       }
     },
@@ -579,7 +583,7 @@ export default function App() {
               loading={predictLoading}
               error={predictError}
               hasPrediction={Boolean(prediction)}
-              isFinished={selectedMatch.statusState === 'post'}
+              isFinished={selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in'}
               backtestLoading={historicalBacktestLoading}
               onRunBacktest={() => void runFixtureHistoricalBacktest()}
               refreshConfirmation={refreshConfirmation}
@@ -596,7 +600,7 @@ export default function App() {
               showEnglishNames={preferences.showEnglishNames}
             />
 
-            {selectedMatch.statusState === 'post' && (
+            {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && (
               <MatchBacktestPanel
                 savedRecord={savedPreKickoffRecord}
                 savedRecordLoading={savedPreKickoffLoading}
