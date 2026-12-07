@@ -189,10 +189,11 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   }, [selectedDate, report?.generatedAt]);
 
   const filteredMatches = report?.selectedMatches.filter((m) => {
-    const marketFamily =
-      m.selectedMarketKey === 'home_win' || m.selectedMarketKey === 'away_win'
+    const marketFamily = !m.selectedMarketKey
+      ? 'none'
+      : m.selectedMarketKey === 'home_win' || m.selectedMarketKey === 'away_win'
         ? 'win'
-        : m.selectedMarketKey?.startsWith('btts_')
+        : m.selectedMarketKey.startsWith('btts_')
           ? 'btts'
           : 'goals';
     if (marketFilter !== 'all' && marketFamily !== marketFilter) return false;

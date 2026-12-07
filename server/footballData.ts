@@ -3402,6 +3402,7 @@ export async function analyzeMatchPrediction(
             ? {
                 ...bestBet,
                 hasClearBet: Boolean(options.homepageSelectedMarket),
+                supportTier: options.homepageSelectedMarket ? bestBet.supportTier : 'لا يوجد اختيار مناسب',
                 selectedMarketKey: options.homepageSelectedMarket?.marketKey ?? null,
                 selectedMarketLabel: options.homepageSelectedMarket?.marketLabel ?? null,
                 headline: options.homepageSelectedMarket?.marketLabel ?? 'لا يوجد سوق Poisson متاح',

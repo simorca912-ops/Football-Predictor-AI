@@ -54,7 +54,7 @@ test('homepage returns null rather than inventing a probability when no market i
 test('homepage ranks at most 15 matches and does not filter low data-quality scores', () => {
   const candidates = Array.from({ length: 19 }, (_, index) => ({
     id: index,
-    qualityScore: index === 18 ? 0 : 95 - index,
+    qualityScore: index === 0 ? 0 : 95 - index,
     chosenMarket: market('home_win', 99 - index),
   }));
   const ranked = rankDailyHomepageCandidates(candidates);
