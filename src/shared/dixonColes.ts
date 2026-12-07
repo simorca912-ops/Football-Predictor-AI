@@ -86,8 +86,6 @@ interface DixonColesScoreCell {
   probability: number;
 }
 
-const DIXON_COLES_WIN_PROBABILITY_CEILING_PCT = 75;
-
 function buildDixonColesScoreGrid(
   lambdaHome: number,
   lambdaAway: number,
@@ -107,8 +105,6 @@ function buildDixonColesScoreGrid(
 
   const cells: DixonColesScoreCell[] = [];
   let totalMass = 0;
-  let homeWinMass = 0;
-  let awayWinMass = 0;
   for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals += 1) {
     const homeP = poissonPmf(homeGoals, lambdaHome);
     for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals += 1) {
@@ -116,30 +112,11 @@ function buildDixonColesScoreGrid(
         dixonColesTau(homeGoals, awayGoals, lambdaHome, lambdaAway, rho);
       if (!Number.isFinite(probability) || probability < 0) return null;
       totalMass += probability;
-      if (homeGoals > awayGoals) homeWinMass += probability;
-      else if (awayGoals > homeGoals) awayWinMass += probability;
       cells.push({ homeGoals, awayGoals, probability });
     }
   }
   if (!Number.isFinite(totalMass) || totalMass <= 0) return null;
 
-  const homeWinPct = (homeWinMass / totalMass) * 100;
-  const awayWinPct = (awayWinMass / totalMass) * 100;
-  const dominantSide = homeWinPct > awayWinPct ? 'home' : 'away';
-  const dominantMass = Math.max(homeWinMass, awayWinMass);
-  if (dominantMass / totalMass > DIXON_COLES_WIN_PROBABILITY_CEILING_PCT / 100) {
-    const otherMass = totalMass - dominantMass;
-    if (dominantMass > 0 && otherMass > 0) {
-      const dominantScale = (DIXON_COLES_WIN_PROBABILITY_CEILING_PCT / 100) * totalMass / dominantMass;
-      const otherScale = ((100 - DIXON_COLES_WIN_PROBABILITY_CEILING_PCT) / 100) * totalMass / otherMass;
-      for (const cell of cells) {
-        const isDominantWin = dominantSide === 'home'
-          ? cell.homeGoals > cell.awayGoals
-          : cell.awayGoals > cell.homeGoals;
-        cell.probability *= isDominantWin ? dominantScale : otherScale;
-      }
-    }
-  }
   return { cells, totalMass };
 }
 
@@ -279,7 +256,7 @@ export function buildDixonColesMarketModel(
     rho: estimate.rho,
     sampleSize: estimate.sampleSize,
     lowScoreSampleSize: estimate.lowScoreSampleSize,
-    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. يصحح 0-0 و1-0 و0-1 و1-1، ويطبق سقف الفوز 75% على التوزيع الكامل عند الحاجة. بقيت قيم λ الأساسية دون تدخل AI.`,
+    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. يصحح 0-0 و1-0 و0-1 و1-1 دون إعادة توزيع احتمالات الفوز أو تغيير قيم λ.`,
     markets,
     topCorrectScores,
   };
