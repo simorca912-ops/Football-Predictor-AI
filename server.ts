@@ -1308,8 +1308,8 @@ async function startServer() {
     }
     try {
       const status = await getMatchStatusByEventId(league, eventId, homeId, awayId);
-      if (status.state !== 'post') {
-        res.status(409).json({ error: 'يتوفر Backtest الفردي للمباريات المنتهية والمؤكدة فقط.' });
+      if (status.state !== 'post' && status.state !== 'in') {
+        res.status(409).json({ error: 'لا يمكن إعادة بناء توقع موثوق قبل تأكيد حالة المباراة.' });
         return;
       }
       const result = await runHistoricalWalkForwardBacktest(league, 1, {
@@ -1325,14 +1325,14 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         record: result.previewRecord,
-        label: 'تحليل تاريخي، ماشي توقع حي',
-        methodology: 'استُعملت المباريات المكتملة قبل موعد انطلاق المباراة فقط، واستُبعدت نتيجة المباراة المستهدفة وكل المباريات اللاحقة.',
+        label: status.state === 'post' ? 'توقع معاد بناؤه من بيانات ما قبل المباراة' : 'توقع ما قبل المباراة، أُعيد بناؤه أثناء اللعب',
+        methodology: 'استُعملت المباريات المكتملة قبل موعد انطلاق المباراة فقط. لم تُستخدم نتيجة المباراة المستهدفة أو إحصاءاتها الحية أو أي مباراة لاحقة في حساب التوقع.',
         savedToPredictionHistory: false,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر إنشاء التحليل التاريخي';
       console.error('[POST /api/backtest/fixture] Failed:', { league, eventId, message: msg, err });
-      res.status(500).json({ error: 'فشل Backtest التاريخي: ' + msg });
+      res.status(500).json({ error: 'تعذر إنشاء توقع ما قبل المباراة من السجل التاريخي: ' + msg });
     }
   });
 
