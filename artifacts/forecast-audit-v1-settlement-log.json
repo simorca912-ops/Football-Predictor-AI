@@ -1,12 +1,173 @@
 {
-  "settledAt": "2026-12-07T23:04:55.001Z",
-  "pendingRows": 0,
+  "settledAt": "2026-12-07T23:06:48.123Z",
+  "pendingRows": 40,
   "settledRows": 0,
-  "unsettledRows": 0,
+  "unsettledRows": 40,
   "rejectedRows": 0,
   "oddsJoined": 0,
   "oddsSourceRows": 9663,
   "oddsCsvSha256": "fcc9865bbe1bb7ec08b9f0ae01ff9801271709a771b83464ff99b2d48fe9822d",
-  "unsettled": [],
+  "unsettled": [
+    {
+      "fixtureId": "uefa.champions:401915290",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915372",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915289",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915288",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915286",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915285",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915284",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915371",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915287",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915283",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915282",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "esp.1:401882849",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915367",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915368",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915281",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915370",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915369",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915366",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "uefa.champions:401915365",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900862",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900439",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900856",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900857",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900859",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "tur.1:401888364",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900860",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ger.1:401884704",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ita.1:401874775",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "fra.1:401876375",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "esp.1:401882773",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "por.1:401885375",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "tur.1:401888221",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900855",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "esp.1:401882771",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "tur.1:401888226",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ita.1:401874820",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ksa.1:401900861",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ger.1:401884709",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ger.1:401884703",
+      "reason": "not_completed"
+    },
+    {
+      "fixtureId": "ger.1:401884701",
+      "reason": "not_completed"
+    }
+  ],
   "rejected": []
 }

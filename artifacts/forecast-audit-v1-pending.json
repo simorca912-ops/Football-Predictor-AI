@@ -1,1 +1,3326 @@
-[]
+[
+  {
+    "fixtureId": "uefa.champions:401915290",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T17:45Z",
+    "league": "uefa.champions",
+    "homeTeamId": "510",
+    "awayTeamId": "142",
+    "homeTeam": "Viking FK",
+    "awayTeam": "Feyenoord Rotterdam",
+    "lambdaHome": 2.24,
+    "lambdaAway": 1.57,
+    "predictionCapturedAt": "2026-12-07T23:06:18.873Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "d193d5d10d7b8e640ebad0a2b22e1e24480387390cd991838a20500f3ee40674",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:18.401Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:18.622Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.692Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915372",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T17:45Z",
+    "league": "uefa.champions",
+    "homeTeamId": "102",
+    "awayTeamId": "21922",
+    "homeTeam": "Villarreal",
+    "awayTeam": "Sabah FK",
+    "lambdaHome": 2.26,
+    "lambdaAway": 1.53,
+    "predictionCapturedAt": "2026-12-07T23:06:19.307Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "9b534ea97e1e3f0dbd7aec311351f3c80c7544ac68b29b8dcf3544a38cfa4fa4",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:18.996Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:19.119Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:19.229Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915289",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "887",
+    "awayTeamId": "432",
+    "homeTeam": "AEK Athens",
+    "awayTeam": "Galatasaray",
+    "lambdaHome": 1.69,
+    "lambdaAway": 1.96,
+    "predictionCapturedAt": "2026-12-07T23:06:19.670Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "b8396eddfc734b252b068b0716c62214c283e35af87fdb85fd4d90f2aa5a4e16",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:19.437Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:19.503Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:19.632Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915288",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "104",
+    "awayTeamId": "2250",
+    "homeTeam": "AS Roma",
+    "awayTeam": "Sporting CP",
+    "lambdaHome": 1.87,
+    "lambdaAway": 1.67,
+    "predictionCapturedAt": "2026-12-07T23:06:20.306Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "edfbf0c577e30a479fa36119f72cdf20879eed19b3c02179c8f0bb3c4ab58686",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:19.790Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:19.960Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:20.283Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915286",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "362",
+    "awayTeamId": "160",
+    "homeTeam": "Aston Villa",
+    "awayTeam": "Paris Saint-Germain",
+    "lambdaHome": 1.66,
+    "lambdaAway": 2.22,
+    "predictionCapturedAt": "2026-12-07T23:06:20.741Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "f37cba762ee140370d0f4ff4660c0ff3a2baa3c077c30a6b0b5cc3ec7685587c",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:20.431Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:20.523Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "Official Premier League (FPL API)",
+        "scope": "قائمة الدوري الإنجليزي (تُدمج مع مصادر أخرى ولا تُعتمد منفردة)",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 3,
+        "updatedAt": "2026-12-07T23:06:20.673Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 11,
+        "updatedAt": "2026-12-07T23:06:20.717Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "Official Premier League (FPL API)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915285",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "83",
+    "awayTeamId": "382",
+    "homeTeam": "Barcelona",
+    "awayTeam": "Manchester City",
+    "lambdaHome": 2.38,
+    "lambdaAway": 1.56,
+    "predictionCapturedAt": "2026-12-07T23:06:21.200Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "971574d156c321f7bbde97d602d9e67d6fedd4c26d3d202bf996048f0a332134",
+    "tipsAuditRecord": {
+      "id": 22837,
+      "hash": "99de322b591493d0",
+      "league": "UEFA Champions League",
+      "home": "Barcelona",
+      "away": "Manchester City",
+      "kickoffUtc": "2026-12-08T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-01T06:01:47+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-01T06:01:47.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:20.859Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:21.041Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "Official Premier League (FPL API)",
+        "scope": "قائمة الدوري الإنجليزي (تُدمج مع مصادر أخرى ولا تُعتمد منفردة)",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:20.673Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 12,
+        "updatedAt": "2026-12-07T23:06:21.165Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 9,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 13,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "Official Premier League (FPL API)",
+      "ESPN Team News (آخر 7 أيام)",
+      "BBC Sport (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)",
+      "Sky Sports (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915284",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "132",
+    "awayTeamId": "494",
+    "homeTeam": "Bayern Munich",
+    "awayTeam": "Slavia Prague",
+    "lambdaHome": 2.44,
+    "lambdaAway": 1.29,
+    "predictionCapturedAt": "2026-12-07T23:06:21.827Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "22f49a63233539de11f2caaef9dba0dd028e49690eedbc22427766343d8429be",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:21.328Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:21.427Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 5,
+        "updatedAt": "2026-12-07T23:06:21.620Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915371",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "360",
+    "awayTeamId": "11420",
+    "homeTeam": "Manchester United",
+    "awayTeam": "RB Leipzig",
+    "lambdaHome": 2.1,
+    "lambdaAway": 2.21,
+    "predictionCapturedAt": "2026-12-07T23:06:23.011Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "42dc7f9a8886c2e1a3a16b1de1bdb9d2cfe9fd5da041c9438461e6af5383e0c6",
+    "tipsAuditRecord": {
+      "id": 22839,
+      "hash": "a895fbf789cf0162",
+      "league": "UEFA Champions League",
+      "home": "Manchester United",
+      "away": "RB Leipzig",
+      "kickoffUtc": "2026-12-08T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-01T06:01:47+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-01T06:01:47.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:22.022Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:22.108Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "Official Premier League (FPL API)",
+        "scope": "قائمة الدوري الإنجليزي (تُدمج مع مصادر أخرى ولا تُعتمد منفردة)",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 9,
+        "updatedAt": "2026-12-07T23:06:20.673Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 12,
+        "updatedAt": "2026-12-07T23:06:22.187Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 7,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 12,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "Official Premier League (FPL API)",
+      "ESPN Team News (آخر 7 أيام)",
+      "BBC Sport (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)",
+      "Sky Sports (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915287",
+    "matchDate": "2026-12-08",
+    "kickoffUtc": "2026-12-08T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "114",
+    "awayTeamId": "570",
+    "homeTeam": "Napoli",
+    "awayTeam": "Club Brugge",
+    "lambdaHome": 1.71,
+    "lambdaAway": 2.06,
+    "predictionCapturedAt": "2026-12-07T23:06:23.741Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "ba4cb91c5d38d30251bed6fc6a1195efa6542a5c3004ab1975913c83473dc61d",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:23.125Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:23.357Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:23.407Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915283",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T17:45Z",
+    "league": "uefa.champions",
+    "homeTeamId": "244",
+    "awayTeamId": "2572",
+    "homeTeam": "Real Betis",
+    "awayTeam": "Como",
+    "lambdaHome": 1.82,
+    "lambdaAway": 1.81,
+    "predictionCapturedAt": "2026-12-07T23:06:24.222Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "9e3b4bd3bd7f7a0bacfe000974129495f82485b3d254d441ee6f51ca98ce7fc2",
+    "tipsAuditRecord": {
+      "id": 22943,
+      "hash": "bb25f6bf502673c9",
+      "league": "UEFA Champions League",
+      "home": "Real Betis",
+      "away": "Como",
+      "kickoffUtc": "2026-12-09T17:45:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:23.866Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:24.105Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 4,
+        "updatedAt": "2026-12-07T23:06:24.187Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915282",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T17:45Z",
+    "league": "uefa.champions",
+    "homeTeamId": "521",
+    "awayTeamId": "493",
+    "homeTeam": "Slovan Bratislava",
+    "awayTeam": "Shakhtar Donetsk",
+    "lambdaHome": 1.45,
+    "lambdaAway": 1.75,
+    "predictionCapturedAt": "2026-12-07T23:06:25.429Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "c6564fc4f2648648dbe3893cb95de6f2e9970151dbe3355f361250c36834b0fe",
+    "tipsAuditRecord": {
+      "id": 22942,
+      "hash": "b121876c6e1c8b2f",
+      "league": "UEFA Champions League",
+      "home": "Slovan Bratislava",
+      "away": "Shakhtar Donetsk",
+      "kickoffUtc": "2026-12-09T17:45:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:24.351Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:24.114Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:24.678Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "esp.1:401882849",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T19:00Z",
+    "league": "esp.1",
+    "homeTeamId": "101",
+    "awayTeamId": "93",
+    "homeTeam": "Rayo Vallecano",
+    "awayTeam": "Athletic Club",
+    "lambdaHome": 1.35,
+    "lambdaAway": 1.65,
+    "predictionCapturedAt": "2026-12-07T23:06:26.089Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "150b7825a17e239dbdc04d1a1f1fcf75fb52c60acb713e5ce2a3e6236ef0a908",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:25.647Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:25.963Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 20,
+        "updatedAt": "2026-12-07T23:06:25.473Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:25.500Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 12,
+        "updatedAt": "2026-12-07T23:06:26.070Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)",
+      "BBC Sport (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915367",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "359",
+    "awayTeamId": "86",
+    "homeTeam": "Arsenal",
+    "awayTeam": "Real Madrid",
+    "lambdaHome": 1.64,
+    "lambdaAway": 1.81,
+    "predictionCapturedAt": "2026-12-07T23:06:26.715Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "77181f8940dad2f90dc8679dadb686d313d3e5f46d1d8beaadd9b707c1dc2052",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:26.236Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:26.547Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "Official Premier League (FPL API)",
+        "scope": "قائمة الدوري الإنجليزي (تُدمج مع مصادر أخرى ولا تُعتمد منفردة)",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:20.673Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 14,
+        "updatedAt": "2026-12-07T23:06:26.677Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 8,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 4,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "Official Premier League (FPL API)",
+      "ESPN Team News (آخر 7 أيام)",
+      "BBC Sport (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915368",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "124",
+    "awayTeamId": "110",
+    "homeTeam": "Borussia Dortmund",
+    "awayTeam": "Internazionale",
+    "lambdaHome": 1.87,
+    "lambdaAway": 1.82,
+    "predictionCapturedAt": "2026-12-07T23:06:27.321Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "cba9b7b49a904a2675b0c67b7fc5280561673b4338e72222bde16dcac3e2527f",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:26.853Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:27.008Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:27.226Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 5,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915281",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "4411",
+    "awayTeamId": "436",
+    "homeTeam": "LASK Linz",
+    "awayTeam": "Fenerbahce",
+    "lambdaHome": 1.87,
+    "lambdaAway": 1.68,
+    "predictionCapturedAt": "2026-12-07T23:06:27.738Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "ef519021b64a1d8cc02d8a1208d0696bf3db753ea8fea8310ce561bb1f88726c",
+    "tipsAuditRecord": {
+      "id": 22950,
+      "hash": "4a64dbb242ac1196",
+      "league": "UEFA Champions League",
+      "home": "Lask Linz",
+      "away": "Fenerbahçe",
+      "kickoffUtc": "2026-12-09T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:27.418Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:27.656Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:27.722Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915370",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "175",
+    "awayTeamId": "2980",
+    "homeTeam": "Lens",
+    "awayTeam": "Bodo/Glimt",
+    "lambdaHome": 1.55,
+    "lambdaAway": 2.4,
+    "predictionCapturedAt": "2026-12-07T23:06:28.216Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "cb12da5de8bf8afaf74afe5d3b887445d869adb728bd3ede48617f8f1b85a75f",
+    "tipsAuditRecord": {
+      "id": 22949,
+      "hash": "03dfe20b4c02f5ab",
+      "league": "UEFA Champions League",
+      "home": "Lens",
+      "away": "Bodo/Glimt",
+      "kickoffUtc": "2026-12-09T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:27.867Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:28.068Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:28.202Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915369",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "364",
+    "awayTeamId": "437",
+    "homeTeam": "Liverpool",
+    "awayTeam": "FC Porto",
+    "lambdaHome": 1.9,
+    "lambdaAway": 1.48,
+    "predictionCapturedAt": "2026-12-07T23:06:28.779Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "6b9130697ae7164dc7ef0a24aabbe93b154deaad59a69d38dfd957fc33d5ee03",
+    "tipsAuditRecord": {
+      "id": 22951,
+      "hash": "c9c4df344084913c",
+      "league": "UEFA Champions League",
+      "home": "Liverpool",
+      "away": "FC Porto",
+      "kickoffUtc": "2026-12-09T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:28.395Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:28.519Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "Official Premier League (FPL API)",
+        "scope": "قائمة الدوري الإنجليزي (تُدمج مع مصادر أخرى ولا تُعتمد منفردة)",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 9,
+        "updatedAt": "2026-12-07T23:06:20.673Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 4,
+        "updatedAt": "2026-12-07T23:06:28.748Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "Official Premier League (FPL API)",
+      "ESPN Team News (آخر 7 أيام)",
+      "BBC Sport (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915366",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "148",
+    "awayTeamId": "1068",
+    "homeTeam": "PSV Eindhoven",
+    "awayTeam": "Atlético Madrid",
+    "lambdaHome": 1.91,
+    "lambdaAway": 1.72,
+    "predictionCapturedAt": "2026-12-07T23:06:29.310Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "a547977eb0cb2f0abe27abfdb8edd246241d31be0fd21db8337aedbff5f50f85",
+    "tipsAuditRecord": {
+      "id": 22953,
+      "hash": "aa55aadfa3f32dcb",
+      "league": "UEFA Champions League",
+      "home": "PSV Eindhoven",
+      "away": "Atletico Madrid",
+      "kickoffUtc": "2026-12-09T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:28.899Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:29.017Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 5,
+        "updatedAt": "2026-12-07T23:06:29.297Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "uefa.champions:401915365",
+    "matchDate": "2026-12-09",
+    "kickoffUtc": "2026-12-09T20:00Z",
+    "league": "uefa.champions",
+    "homeTeamId": "134",
+    "awayTeamId": "166",
+    "homeTeam": "VfB Stuttgart",
+    "awayTeam": "Lille",
+    "lambdaHome": 1.89,
+    "lambdaAway": 1.44,
+    "predictionCapturedAt": "2026-12-07T23:06:30.005Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "0c1d61548eb64e9ac6966daa8c84a5297f3368973b5c8ce7976ef723afe6f686",
+    "tipsAuditRecord": {
+      "id": 22948,
+      "hash": "44faf3fef42feb97",
+      "league": "UEFA Champions League",
+      "home": "VfB Stuttgart",
+      "away": "Lille",
+      "kickoffUtc": "2026-12-09T20:00:00+00:00",
+      "loggedAtUtc": "2026-12-02T06:02:10+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-02T06:02:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:29.423Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:29.594Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 36,
+        "updatedAt": "2026-12-07T23:06:18.172Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.267Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:29.682Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900862",
+    "matchDate": "2026-12-10",
+    "kickoffUtc": "2026-12-10T12:30Z",
+    "league": "ksa.1",
+    "homeTeamId": "21833",
+    "awayTeamId": "21965",
+    "homeTeam": "Abha",
+    "awayTeam": "Al Riyadh",
+    "lambdaHome": 1.44,
+    "lambdaAway": 1.19,
+    "predictionCapturedAt": "2026-12-07T23:06:32.520Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "f3adaa11da1b5071cf2d350278596393d3062b8b2d08a9855b03f8c177187246",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:31.906Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:32.308Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:32.508Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900439",
+    "matchDate": "2026-12-10",
+    "kickoffUtc": "2026-12-10T14:45Z",
+    "league": "ksa.1",
+    "homeTeamId": "21446",
+    "awayTeamId": "21829",
+    "homeTeam": "Al Faisaly",
+    "awayTeam": "Al Khaleej",
+    "lambdaHome": 1.48,
+    "lambdaAway": 1.8,
+    "predictionCapturedAt": "2026-12-07T23:06:33.897Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "886c6fe9f5bf4a254ea8afbc1fc70df993850c9a36cf5631b733e29c1b0fca83",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:32.635Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:32.839Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:32.991Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900856",
+    "matchDate": "2026-12-10",
+    "kickoffUtc": "2026-12-10T17:30Z",
+    "league": "ksa.1",
+    "homeTeamId": "131746",
+    "awayTeamId": "21827",
+    "homeTeam": "Al Diriyah",
+    "awayTeam": "Al Fayha",
+    "lambdaHome": 1.24,
+    "lambdaAway": 1.33,
+    "predictionCapturedAt": "2026-12-07T23:06:34.404Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "14f6caa40844860c3d1675bb68c6bde6b50ba084717a902c326412a649be3850",
+    "tipsAuditRecord": {
+      "id": 19174,
+      "hash": "740a87097d5c7ad4",
+      "league": "Saudi Pro League",
+      "home": "Al Diriyah",
+      "away": "Al-Fayha",
+      "kickoffUtc": "2026-12-10T17:30:00+00:00",
+      "loggedAtUtc": "2026-11-19T06:01:37+00:00",
+      "pinFilledAtUtc": "2026-12-05T13:15:10+00:00",
+      "oddsCapturedAt": "2026-12-05T13:15:10.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:34.029Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:34.193Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:34.330Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900857",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T11:40Z",
+    "league": "ksa.1",
+    "homeTeamId": "22022",
+    "awayTeamId": "13033",
+    "homeTeam": "Al Qadsiah",
+    "awayTeam": "Al Fateh",
+    "lambdaHome": 2.65,
+    "lambdaAway": 0.94,
+    "predictionCapturedAt": "2026-12-07T23:06:35.066Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "dfd1734c6fbac46023e087917b6818c1197667467a71a38d82838dab2b1721ed",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:34.636Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:34.843Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:35.052Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900859",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T14:50Z",
+    "league": "ksa.1",
+    "homeTeamId": "22028",
+    "awayTeamId": "929",
+    "homeTeam": "Al Kholood",
+    "awayTeam": "Al Hilal",
+    "lambdaHome": 1.13,
+    "lambdaAway": 2.76,
+    "predictionCapturedAt": "2026-12-07T23:06:35.668Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "83e4da833c74feaabb787bac36bd6aabc2672cafb75fb54bfcd6ab59395ba4f5",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:35.246Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:32.308Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:35.657Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "tur.1:401888364",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T17:00Z",
+    "league": "tur.1",
+    "homeTeamId": "132334",
+    "awayTeamId": "132335",
+    "homeTeam": "Çorum FK",
+    "awayTeam": "Amed SFK",
+    "lambdaHome": 1.3,
+    "lambdaAway": 2.31,
+    "predictionCapturedAt": "2026-12-07T23:06:36.206Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "0c2f46b2b8c90ee71e05c1bab5e917ba7d217e106238a540b48b0136c7d1c831",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:35.900Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:36.020Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:35.717Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:35.715Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.184Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900860",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T17:30Z",
+    "league": "ksa.1",
+    "homeTeamId": "2276",
+    "awayTeamId": "8346",
+    "homeTeam": "Al Ittihad",
+    "awayTeam": "Al Ahli",
+    "lambdaHome": 1.77,
+    "lambdaAway": 1.71,
+    "predictionCapturedAt": "2026-12-07T23:06:36.720Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "e6bc85d90208ed942d085d4814f7c1d35713eed54a62511053a24ca1595667b4",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:36.320Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:36.421Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.590Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ger.1:401884704",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T19:30Z",
+    "league": "ger.1",
+    "homeTeamId": "127",
+    "awayTeamId": "133",
+    "homeTeam": "Hamburg SV",
+    "awayTeam": "Schalke 04",
+    "lambdaHome": 1.84,
+    "lambdaAway": 1.08,
+    "predictionCapturedAt": "2026-12-07T23:06:37.333Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "2007dd20931a50f658bdfe5f5822805e10b380d17f5e4dc913b11fa28cc0bc89",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:36.950Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:37.046Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:36.776Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.774Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:37.319Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "ita.1:401874775",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T19:45Z",
+    "league": "ita.1",
+    "homeTeamId": "118",
+    "awayTeamId": "4057",
+    "homeTeam": "Udinese",
+    "awayTeam": "Frosinone",
+    "lambdaHome": 1.3,
+    "lambdaAway": 2.44,
+    "predictionCapturedAt": "2026-12-07T23:06:37.856Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "73fd2773ecae07f156386130d4f16a659519b5a7ddac38dfd797e76618c47a81",
+    "tipsAuditRecord": {
+      "id": 23366,
+      "hash": "73fae971b13e1d6a",
+      "league": "Serie A",
+      "home": "Udinese",
+      "away": "Frosinone",
+      "kickoffUtc": "2026-12-11T19:45:00+00:00",
+      "loggedAtUtc": "2026-12-04T06:00:19+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-04T06:00:19.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:37.653Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:37.751Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 20,
+        "updatedAt": "2026-12-07T23:06:37.389Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:37.370Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:37.843Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 1,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "fra.1:401876375",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T19:45Z",
+    "league": "fra.1",
+    "homeTeamId": "172",
+    "awayTeamId": "179",
+    "homeTeam": "AJ Auxerre",
+    "awayTeam": "Toulouse",
+    "lambdaHome": 1.25,
+    "lambdaAway": 1.69,
+    "predictionCapturedAt": "2026-12-07T23:06:38.346Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "1d9fa4cbc76a96958a1bf9589d9d92f2858aa3631e1989760537ccad7946ebb4",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:38.054Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:29.896Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:37.931Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:37.915Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:38.316Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "esp.1:401882773",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T20:00Z",
+    "league": "esp.1",
+    "homeTeamId": "3751",
+    "awayTeamId": "243",
+    "homeTeam": "Elche",
+    "awayTeam": "Sevilla",
+    "lambdaHome": 1.15,
+    "lambdaAway": 2.99,
+    "predictionCapturedAt": "2026-12-07T23:06:38.804Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "dbccd0358178eb065c2403e5821d8d036265ba57a2364b93e9b97c531fc46b8c",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:38.497Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:38.704Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 20,
+        "updatedAt": "2026-12-07T23:06:25.473Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:25.500Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 5,
+        "updatedAt": "2026-12-07T23:06:38.760Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "por.1:401885375",
+    "matchDate": "2026-12-11",
+    "kickoffUtc": "2026-12-11T20:15Z",
+    "league": "por.1",
+    "homeTeamId": "21607",
+    "awayTeamId": "15784",
+    "homeTeam": "Académico de Viseu",
+    "awayTeam": "Arouca",
+    "lambdaHome": 1.27,
+    "lambdaAway": 1.29,
+    "predictionCapturedAt": "2026-12-07T23:06:39.453Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "e969da89af71803c353be9629a6a0cff72751d291ede748b6c953b4ded92624b",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:38.997Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:39.079Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:38.849Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:38.845Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:39.230Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "tur.1:401888221",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T10:30Z",
+    "league": "tur.1",
+    "homeTeamId": "19267",
+    "awayTeamId": "6870",
+    "homeTeam": "Erzurum BB",
+    "awayTeam": "Kasimpasa",
+    "lambdaHome": 1.12,
+    "lambdaAway": 1.73,
+    "predictionCapturedAt": "2026-12-07T23:06:39.928Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "8979a88865a83a39b8a78c6942b36835c428d86481cd1f9e271c542747b230a9",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:39.566Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:39.744Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:35.717Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:35.715Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:39.886Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900855",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T12:40Z",
+    "league": "ksa.1",
+    "homeTeamId": "130899",
+    "awayTeamId": "18459",
+    "homeTeam": "Neom SC",
+    "awayTeam": "Al Taawoun",
+    "lambdaHome": 1.66,
+    "lambdaAway": 1.04,
+    "predictionCapturedAt": "2026-12-07T23:06:40.385Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "6690b34b9ac978db78dfb36ccd34b5d1ce847d996b5ca1f4feb0fabb53388974",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:40.066Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:35.356Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:40.356Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "esp.1:401882771",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T13:00Z",
+    "league": "esp.1",
+    "homeTeamId": "1538",
+    "awayTeamId": "96",
+    "homeTeam": "Levante",
+    "awayTeam": "Alavés",
+    "lambdaHome": 1.25,
+    "lambdaAway": 1.99,
+    "predictionCapturedAt": "2026-12-07T23:06:40.754Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "09b25d7ce510ef794de937f3e456fc544eb646ee5d98abdb48307ac2b7b57074",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:40.543Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:25.963Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 20,
+        "updatedAt": "2026-12-07T23:06:25.473Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:25.500Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 4,
+        "updatedAt": "2026-12-07T23:06:40.712Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "tur.1:401888226",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T13:00Z",
+    "league": "tur.1",
+    "homeTeamId": "9078",
+    "awayTeamId": "11429",
+    "homeTeam": "Alanyaspor",
+    "awayTeam": "Samsunspor",
+    "lambdaHome": 1.71,
+    "lambdaAway": 1.53,
+    "predictionCapturedAt": "2026-12-07T23:06:41.420Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "7dbe2ee2349d203ba5963a584d139b16a733ae8d6ba9539d2d32ff9e3b335366",
+    "tipsAuditRecord": {
+      "id": 23655,
+      "hash": "21772a47863ec996",
+      "league": "Süper Lig",
+      "home": "Alanyaspor",
+      "away": "Samsunspor",
+      "kickoffUtc": "2026-12-12T13:00:00+00:00",
+      "loggedAtUtc": "2026-12-05T06:00:19+00:00",
+      "pinFilledAtUtc": "2026-12-06T14:15:09+00:00",
+      "oddsCapturedAt": "2026-12-06T14:15:09.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:40.898Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:35.964Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:35.717Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:35.715Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:41.410Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ita.1:401874820",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T14:00Z",
+    "league": "ita.1",
+    "homeTeamId": "2925",
+    "awayTeamId": "17530",
+    "homeTeam": "Cagliari",
+    "awayTeam": "Venezia",
+    "lambdaHome": 1.31,
+    "lambdaAway": 1.05,
+    "predictionCapturedAt": "2026-12-07T23:06:41.884Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "ed7499bfb1d21f249db39ca8c71ca71880126739ed634c8b05bfbeca07d6f178",
+    "tipsAuditRecord": {
+      "id": 23657,
+      "hash": "5bf1cea65a11101d",
+      "league": "Serie A",
+      "home": "Cagliari",
+      "away": "Venezia",
+      "kickoffUtc": "2026-12-12T14:00:00+00:00",
+      "loggedAtUtc": "2026-12-05T06:00:19+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-05T06:00:19.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:41.572Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:41.696Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 20,
+        "updatedAt": "2026-12-07T23:06:37.389Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:37.370Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:41.870Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ksa.1:401900861",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T14:25Z",
+    "league": "ksa.1",
+    "homeTeamId": "8363",
+    "awayTeamId": "21964",
+    "homeTeam": "Al Ettifaq",
+    "awayTeam": "Al Hazem",
+    "lambdaHome": 1.61,
+    "lambdaAway": 1.69,
+    "predictionCapturedAt": "2026-12-07T23:06:42.383Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "c7e7a032fb85faafea5c2c259dbf263ca391dbe41147618e389e8f5242718c68",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:41.999Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:42.114Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:30.121Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:31.765Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:42.289Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  },
+  {
+    "fixtureId": "ger.1:401884709",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T14:30Z",
+    "league": "ger.1",
+    "homeTeamId": "124",
+    "awayTeamId": "3841",
+    "homeTeam": "Borussia Dortmund",
+    "awayTeam": "FC Augsburg",
+    "lambdaHome": 1.8,
+    "lambdaAway": 1.69,
+    "predictionCapturedAt": "2026-12-07T23:06:43.022Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "0b4066377d75c2b07894efe1d441879a3c12dda37022f0c964f97a2762792b8e",
+    "tipsAuditRecord": {
+      "id": 23668,
+      "hash": "30762073401f50e2",
+      "league": "Bundesliga",
+      "home": "Borussia Dortmund",
+      "away": "FC Augsburg",
+      "kickoffUtc": "2026-12-12T14:30:00+00:00",
+      "loggedAtUtc": "2026-12-05T06:00:19+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-05T06:00:19.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:26.853Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:27.008Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:36.776Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.774Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 3,
+        "updatedAt": "2026-12-07T23:06:42.893Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)",
+      "The Guardian (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "ger.1:401884703",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T14:30Z",
+    "league": "ger.1",
+    "homeTeamId": "122",
+    "awayTeamId": "11420",
+    "homeTeam": "FC Cologne",
+    "awayTeam": "RB Leipzig",
+    "lambdaHome": 1.81,
+    "lambdaAway": 2.11,
+    "predictionCapturedAt": "2026-12-07T23:06:43.541Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "80fd2be53134b7cbac56a873593d6167398f178a9ffb28f95063701ca48e229c",
+    "tipsAuditRecord": null,
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:43.132Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:42.769Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:36.776Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.774Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 2,
+        "updatedAt": "2026-12-07T23:06:43.524Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)",
+      "ESPN Team News (آخر 7 أيام)"
+    ]
+  },
+  {
+    "fixtureId": "ger.1:401884701",
+    "matchDate": "2026-12-12",
+    "kickoffUtc": "2026-12-12T14:30Z",
+    "league": "ger.1",
+    "homeTeamId": "3307",
+    "awayTeamId": "10388",
+    "homeTeam": "SC Paderborn 07",
+    "awayTeam": "SV Elversberg",
+    "lambdaHome": 2.14,
+    "lambdaAway": 1.49,
+    "predictionCapturedAt": "2026-12-07T23:06:44.095Z",
+    "sourceCohort": "prospective-v1",
+    "preKickoffSnapshotHash": "5903543e2a360107ab9673b549868e3df0740eedb9a5bd743510d9768047263c",
+    "tipsAuditRecord": {
+      "id": 23671,
+      "hash": "e06620d722fd9eb9",
+      "league": "Bundesliga",
+      "home": "SC Paderborn 07",
+      "away": "SV Elversberg",
+      "kickoffUtc": "2026-12-12T14:30:00+00:00",
+      "loggedAtUtc": "2026-12-05T06:00:19+00:00",
+      "pinFilledAtUtc": null,
+      "oddsCapturedAt": "2026-12-05T06:00:19.000Z",
+      "snapshotGeneratedAt": "2026-12-07T05:40:11+00:00"
+    },
+    "sourceRecords": [
+      {
+        "name": "ESPN Schedule & Team Stats",
+        "scope": "آخر 5 مباريات ونتائج الأرض والخارج والراحة",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:43.700Z"
+      },
+      {
+        "name": "ESPN Match Summary & Rosters",
+        "scope": "التسديدات، الاستحواذ، xG (إن وجد)، والتشكيلات",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 10,
+        "updatedAt": "2026-12-07T23:06:43.802Z"
+      },
+      {
+        "name": "ESPN League Standings",
+        "scope": "جدول الترتيب ومعدل نقاط الخصوم",
+        "status": "بيانات مسترجعة",
+        "articlesCount": 18,
+        "updatedAt": "2026-12-07T23:06:36.776Z"
+      },
+      {
+        "name": "ESPN Injuries Feed",
+        "scope": "الإصابات والإيقافات",
+        "status": "غير متاح",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:36.774Z"
+      },
+      {
+        "name": "ESPN Team News (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:44.032Z"
+      },
+      {
+        "name": "BBC Sport (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.819Z"
+      },
+      {
+        "name": "The Guardian (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.627Z"
+      },
+      {
+        "name": "Sky Sports (آخر 7 أيام)",
+        "scope": "أخبار الفريق والعودة للتدريبات خلال آخر 7 أيام",
+        "status": "متصل بلا نتائج",
+        "articlesCount": 0,
+        "updatedAt": "2026-12-07T23:06:18.803Z"
+      }
+    ],
+    "sourcesUsed": [
+      "ESPN Public Soccer API (site.api.espn.com)"
+    ]
+  }
+]
