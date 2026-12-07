@@ -26,6 +26,30 @@ export function poissonPmf(k: number, lambda: number): number {
   return (Math.exp(-lambda) * Math.pow(lambda, k)) / factorial(k);
 }
 
+/**
+ * Finds a score-grid limit from the Poisson tail itself, rather than imposing
+ * a fixed football score ceiling. The returned value leaves at most the
+ * requested probability mass above the grid for this team's goal count.
+ */
+export function poissonTailSafeMaxGoals(lambda: number, tailTolerance = 1e-12): number {
+  if (!Number.isFinite(lambda) || lambda < 0) {
+    throw new Error('Poisson lambda must be finite and non-negative.');
+  }
+  if (!Number.isFinite(tailTolerance) || tailTolerance <= 0 || tailTolerance >= 1) {
+    throw new Error('Poisson tail tolerance must be between 0 and 1.');
+  }
+
+  let probability = Math.exp(-lambda);
+  let cumulative = probability;
+  let goals = 0;
+  while (1 - cumulative > tailTolerance) {
+    goals += 1;
+    probability *= lambda / goals;
+    cumulative += probability;
+  }
+  return goals;
+}
+
 export function poissonOver25ProbabilityPct(lambdaHome: number, lambdaAway: number): number {
   if (
     !Number.isFinite(lambdaHome) ||
@@ -638,6 +662,16 @@ export function buildUnifiedPoissonMatrix(
 } {
   // Backward-compatible argument only; it no longer changes Poisson probabilities.
   void options;
+  if (!Number.isInteger(maxGoals) || maxGoals < 0) {
+    throw new Error('Minimum Poisson grid size must be a non-negative integer.');
+  }
+  // The legacy maxGoals argument is now only a minimum. Expand the grid until
+  // each team's omitted Poisson tail is negligible, with no fixed score ceiling.
+  const effectiveMaxGoals = Math.max(
+    maxGoals,
+    poissonTailSafeMaxGoals(lambdaHome),
+    poissonTailSafeMaxGoals(lambdaAway)
+  );
   let homeWin = 0;
   let draw = 0;
   let awayWin = 0;
@@ -657,9 +691,9 @@ export function buildUnifiedPoissonMatrix(
   const scoreProbs: CorrectScorePrediction[] = [];
   let rawMass = 0;
 
-  for (let h = 0; h <= maxGoals; h++) {
+  for (let h = 0; h <= effectiveMaxGoals; h++) {
     const ph = poissonPmf(h, lambdaHome);
-    for (let a = 0; a <= maxGoals; a++) {
+    for (let a = 0; a <= effectiveMaxGoals; a++) {
       const p = ph * poissonPmf(a, lambdaAway);
       rawMass += p;
       scoreProbs.push({ homeGoals: h, awayGoals: a, probability: p });
@@ -735,7 +769,7 @@ export function buildUnifiedPoissonMatrix(
 
   return {
     markets: {
-      maxGoalsGrid: maxGoals,
+      maxGoalsGrid: effectiveMaxGoals,
       rawMatrixMassPct,
       truncationResidualPct,
       homeWinProb,
