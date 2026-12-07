@@ -139,6 +139,8 @@ function formatMarketLabelAr(
       return `${homeNameAr} يفوز بأحد الشوطين على الأقل`;
     case 'away_win_either_half':
       return `${awayNameAr} يفوز بأحد الشوطين على الأقل`;
+    default:
+      return 'سوق أهداف متاح';
   }
 }
 
