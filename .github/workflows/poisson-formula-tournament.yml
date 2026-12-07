@@ -43,3 +43,5 @@ jobs:
           retention-days: 30
 
 # Trigger a fresh audited run after workflow installation.
+
+# Retry tournament after repairing the audit script syntax.
