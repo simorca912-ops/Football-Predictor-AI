@@ -111,7 +111,7 @@ test('unavailable fixtures stay visible with weak quality and a null Poisson pro
 test('daily report returns no more than 15 weak-quality fixtures instead of excluding them', () => {
   const unavailableMatches = Array.from({ length: 19 }, (_, index) => ({
     eventId: `unresolved-${index}`,
-    date: `2026-12-07T${String(10 + index).padStart(2, '0')}:00:00.000Z`,
+    date: '2026-12-07T12:00:00.000Z',
     competitionSlug: 'unknown',
     competitionNameEn: 'Unknown competition',
     competitionNameAr: 'مسابقة غير محددة',
