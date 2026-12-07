@@ -12,6 +12,7 @@ on:
       - 'src/shared/holdoutCohortGuard.ts'
       - 'tests/holdoutCohortGuard.test.ts'
       - '.github/workflows/exploratory-933-walk-forward.yml'
+      - 'docs/forecast-audit-v2-exploration.md'
 
 permissions:
   contents: write
