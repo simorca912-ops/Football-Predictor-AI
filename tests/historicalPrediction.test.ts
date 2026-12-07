@@ -139,7 +139,10 @@ test('changing the target final score cannot change the historical prediction', 
   assert.deepEqual(forecastLow, forecastBefore);
   assert.deepEqual(forecastHigh, forecastBefore);
   assert.ok(Array.isArray(forecastBefore.poisson.topCorrectScores));
-  assert.ok(forecastBefore.poisson.unifiedMarkets);
+  // unifiedMarkets is optional on PoissonPrediction and is absent from this
+  // intentionally minimal fixture. The full-object equality above still
+  // verifies that its value, when present, cannot vary with the target result.
+  assert.deepEqual(forecastBefore.poisson, before.adjustedPoisson);
   assert.ok(forecastBefore.bestBet);
   assert.ok(forecastBefore.probabilityValidation);
   assert.ok(forecastBefore.dataQuality);
