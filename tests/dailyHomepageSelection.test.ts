@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDailyTop4Report,
   chooseDailyHomepageMarkets,
   rankDailyHomepageCandidates,
 } from '../src/shared/dailyTop4.ts';
@@ -63,4 +64,46 @@ test('homepage ranks at most 15 matches and does not filter low data-quality sco
   assert.equal(visible[0].id, 0);
   assert.ok(visible.some((candidate) => candidate.qualityScore === 0));
   assert.ok(visible.every((candidate, index) => index === 0 || visible[index - 1].chosenMarket!.poissonProbPct >= candidate.chosenMarket!.poissonProbPct));
+});
+
+test('unavailable fixtures stay visible with weak quality and a null Poisson probability', () => {
+  const report = buildDailyTop4Report({
+    date: '2026-12-07',
+    totalMatchesFound: 1,
+    finishedMatchesCount: 0,
+    liveMatchesCount: 0,
+    unverifiedPreMatchCount: 1,
+    upcomingMatchesCount: 1,
+    evaluatedMatches: [],
+    unavailableMatches: [{
+      eventId: 'fixture-no-league',
+      date: '2026-12-07T22:00:00.000Z',
+      competitionSlug: 'unknown',
+      competitionNameEn: 'Unknown competition',
+      competitionNameAr: 'مسابقة غير محددة',
+      category: 'friendly',
+      categoryLabelAr: 'غير محدد',
+      homeTeamId: '',
+      homeTeamNameEn: 'Youth Home',
+      homeTeamNameAr: 'Youth Home',
+      homeLogo: null,
+      homeScore: null,
+      awayTeamId: '',
+      awayTeamNameEn: 'Youth Away',
+      awayTeamNameAr: 'Youth Away',
+      awayLogo: null,
+      awayScore: null,
+      statusState: 'pre',
+      statusText: 'معرّف الدوري غير متاح',
+      verifiedTeamsData: false,
+    }],
+    failedFetchMatches: [],
+    finishedOrLiveMatches: [],
+    unverifiedPreMatchMatches: [],
+  });
+  assert.equal(report.selectedMatches.length, 1);
+  assert.equal(report.selectedMatches[0].qualityTier, 'ضعيف');
+  assert.equal(report.selectedMatches[0].selectedMarketKey, null);
+  assert.equal(report.selectedMatches[0].poissonProbPct, null);
+  assert.equal(report.selectedMatches[0].canOpenDetailedAnalysis, false);
 });

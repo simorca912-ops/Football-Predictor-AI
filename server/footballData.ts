@@ -704,7 +704,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     }> = [];
     const EXTRA_CONCURRENCY = 6;
     let extraCursor = 0;
-    const extraCap = Math.min(extraEvents.length, 60);
+    const extraCap = extraEvents.length;
     const extraWorker = async () => {
       while (true) {
         const idx = extraCursor++;
@@ -4277,7 +4277,7 @@ export async function generateDailyTop4Report(
   const job = (async (): Promise<DailyTop4Report> => {
     const dailyData = await getDailyMatchesByDate(cleanDate);
 
-    // Strictly deduplicate both verified matches and unverified items by eventId so no match is ever double-counted
+    // Deduplicate verified and unverified fixtures by event ID.
     const seenEventIds = new Set<string>();
     const uniqueMatches: DailyMatchItem[] = [];
     for (const m of dailyData.matches) {
@@ -4287,22 +4287,45 @@ export async function generateDailyTop4Report(
       uniqueMatches.push(m);
     }
 
-    // Inspect all verified pre-match fixtures in the Morocco 11:00-21:30 window.
-    // The final 15 are selected only after Poisson/data-quality evaluation.
+    // Inspect every upcoming fixture for the requested Morocco date, regardless of kickoff time.
+    // Data quality is displayed as metadata, never used as an exclusion gate.
 
     const unverifiedPreMatchMatches: DailyTop4ExcludedMatch[] = [];
     const unavailableMatches: DailyMatchItem[] = [];
+    const finishedOrLiveMatches: DailyTop4ExcludedMatch[] = [];
+    let finishedMatchesCount = 0;
+    let liveMatchesCount = 0;
     for (const uv of dailyData.unverifiedItems) {
       const uvId = uv.eventId ? String(uv.eventId) : `uv-${unverifiedPreMatchMatches.length}`;
       if (uv.eventId && seenEventIds.has(uvId)) continue;
       if (uv.eventId) seenEventIds.add(uvId);
+      if (uv.match && uv.match.statusState !== 'pre') {
+        if (uv.match.statusState === 'post') finishedMatchesCount += 1;
+        else liveMatchesCount += 1;
+        finishedOrLiveMatches.push({
+          eventId: uvId,
+          date: uv.match.date,
+          matchTitleAr: `${uv.match.homeTeamNameAr} ضد ${uv.match.awayTeamNameAr}`,
+          competitionSlug: uv.match.competitionSlug,
+          competitionNameAr: uv.match.competitionNameAr,
+          statusState: uv.match.statusState,
+          exclusionCategory: 'finished_or_live',
+          inspectedDeeply: false,
+          qualityScore: null,
+          qualityTier: null,
+          bestMarketAttempted: null,
+          poissonProbPct: null,
+          exclusionReasons: ['المباراة جارية أو منتهية؛ لا تُعرض كتوقع قبل المباراة.'],
+        });
+        continue;
+      }
       if (uv.match) unavailableMatches.push(uv.match);
       unverifiedPreMatchMatches.push({
         eventId: uvId,
-        date: cleanDate,
-        matchTitleAr: uv.matchName,
-        competitionSlug: 'unknown',
-        competitionNameAr: 'مسابقة غير محددة',
+        date: uv.match?.date ?? cleanDate,
+        matchTitleAr: uv.match ? `${uv.match.homeTeamNameAr} ضد ${uv.match.awayTeamNameAr}` : uv.matchName,
+        competitionSlug: uv.match?.competitionSlug ?? 'unknown',
+        competitionNameAr: uv.match?.competitionNameAr ?? 'مسابقة غير محددة',
         statusState: 'pre',
         exclusionCategory: 'unverified',
         inspectedDeeply: false,
@@ -4314,9 +4337,6 @@ export async function generateDailyTop4Report(
       });
     }
 
-    const finishedOrLiveMatches: DailyTop4ExcludedMatch[] = [];
-    let finishedMatchesCount = 0;
-    let liveMatchesCount = 0;
     const inspectableMatches: DailyMatchItem[] = [];
 
     for (const match of uniqueMatches) {
@@ -4368,7 +4388,7 @@ export async function generateDailyTop4Report(
       inspectableMatches.push(match);
     }
 
-    // First-pass statistical/data-quality inspection of every eligible fixture; AI is reserved for the final top 15.
+    // First-pass Poisson/data inspection of every verified upcoming fixture; no AI calls or backtest writes.
     const evaluatedMatches: DailyTop4EvaluatedInput[] = [];
     const failedFetchMatches: DailyTop4ExcludedMatch[] = [];
     const CONCURRENCY = 5;
@@ -4439,8 +4459,7 @@ export async function generateDailyTop4Report(
       unverifiedPreMatchMatches,
     };
 
-    // First pass: select the 15 strongest evidence-qualified matches using Poisson only.
-    // Keep the daily pass Poisson/statistics-only. Full AI analysis runs only after a user opens a selected match.
+    // Select up to 15 fixtures by their highest available Poisson market probability.
     const report = buildDailyTop4Report(reportInput);
 
     // Save only the exact market displayed on the homepage. The backtest store keeps its first snapshot immutable.
