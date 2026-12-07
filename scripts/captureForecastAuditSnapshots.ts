@@ -28,11 +28,11 @@ async function loadTipsAudit(){
   const map=new Map<string,any>();
   for(const row of rows){
    if(row.logged_before_kickoff!==1||row.teams_reversed_after_logging===1||row.void_reason)continue;
-   const kickoff=Date.parse(row.kickoff_utc??'');const logged=Date.parse(row.logged_at_utc??'');
+   const kickoff=Date.parse(row.kickoff_utc??'');const logged=Date.parse(row.logged_at_utc??'');const snapshotAt=Date.parse(data.generated_at??'');
    const filled=row.pin_filled_at_utc?Date.parse(row.pin_filled_at_utc):logged;
-   if(!Number.isFinite(kickoff)||!Number.isFinite(logged)||!Number.isFinite(filled)||Math.max(logged,filled)>=kickoff)continue;
+   if(!Number.isFinite(kickoff)||!Number.isFinite(logged)||!Number.isFinite(filled)||!Number.isFinite(snapshotAt)||snapshotAt>=kickoff||Math.max(logged,filled)>=kickoff)continue;
    const key=[row.league,row.kickoff_utc.slice(0,10),norm(row.home),norm(row.away)].join('|');
-   map.set(key,{id:row.id,hash:row.hash,league:row.league,home:row.home,away:row.away,kickoffUtc:row.kickoff_utc,loggedAtUtc:row.logged_at_utc,pinFilledAtUtc:row.pin_filled_at_utc,oddsCapturedAt:new Date(Math.max(logged,filled)).toISOString(),snapshotGeneratedAt:data.generated_at});
+   map.set(key,{id:row.id,hash:row.hash,league:row.league,home:row.home,away:row.away,kickoffUtc:row.kickoff_utc,loggedAtUtc:row.logged_at_utc,pinFilledAtUtc:row.pin_filled_at_utc,oddsCapturedAt:new Date(Math.max(logged,filled)).toISOString(),snapshotGeneratedAt:data.generated_at,loggedBeforeKickoff:true,teamsReversedAfterLogging:false,voidReason:null});
   }
   return map;
  }catch(e){console.warn('[TIPS_AUDIT_UNAVAILABLE]',e instanceof Error?e.message:String(e));return new Map<string,any>();}
@@ -51,7 +51,7 @@ async function main(){
    try{
     const data:any=await json(url);
     for(const ev of data.events??[]){
-     const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime())continue;
+     const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime()||String(ev.date).slice(0,10)<=now.toISOString().slice(0,10))continue;
      const comp=ev.competitions?.[0];if(comp?.status?.type?.completed)continue;
      const home=comp?.competitors?.find((x:any)=>x.homeAway==='home');
      const away=comp?.competitors?.find((x:any)=>x.homeAway==='away');
