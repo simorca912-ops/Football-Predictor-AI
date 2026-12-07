@@ -54,12 +54,21 @@ const nbPmf=(k:number,mean:number,shape:number)=>{
   for(let i=0;i<k;i++)p*=((i+shape)/(i+1))*(mean/(shape+mean));
   return p;
 };
+const cmpPmfArray=(mean:number,nu:number,max:number)=>{
+  const logFact=[0];for(let k=1;k<=max;k++)logFact[k]=logFact[k-1]+Math.log(k);
+  const weights=(logLambda:number)=>{const raw=Array.from({length:max+1},(_,k)=>Math.exp(Math.max(-745,Math.min(700,k*logLambda-nu*logFact[k]))));const z=raw.reduce((a,b)=>a+b,0);return raw.map(x=>x/Math.max(1e-300,z));};
+  let lo=-8,hi=6;
+  for(let i=0;i<70;i++){const mid=(lo+hi)/2,p=weights(mid),m=p.reduce((sum,x,k)=>sum+x*k,0);if(m<mean)lo=mid;else hi=mid;}
+  return weights((lo+hi)/2);
+};
 type Cell={h:number;a:number;p:number};
 type Dist={grid:number[][];top:Cell[];homeWin:number;draw:number;awayWin:number;btts:number;over25:number};
-function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip',options:any={}):Dist{
+function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp',options:any={}):Dist{
   lh=Math.max(.05,Math.min(5,lh));la=Math.max(.05,Math.min(5,la));
   const shared=kind==='biv'?Math.max(0,Math.min(Math.min(lh,la)*.45,options.shared??0)):0;
   const max=Math.max(18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
+  const cmpHome=kind==='cmp'?cmpPmfArray(lh,options.nuHome??1,max):null;
+  const cmpAway=kind==='cmp'?cmpPmfArray(la,options.nuAway??1,max):null;
   const grid:number[][]=[];const cells:Cell[]=[];let total=0,homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
   for(let h=0;h<=max;h++){
     grid[h]=[];
@@ -67,6 +76,8 @@ function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip',opti
       let p=0;
       if(kind==='biv'){
         for(let k=0;k<=Math.min(h,a);k++)p+=poissonPmf(h-k,lh-shared)*poissonPmf(a-k,la-shared)*poissonPmf(k,shared);
+      }else if(kind==='cmp'){
+        p=(cmpHome?.[h]??0)*(cmpAway?.[a]??0);
       }else{
         const zipPmf=(k:number,lambda:number,pi:number)=>{const z=Math.max(0,Math.min(.25,pi));return k===0?z+(1-z)*poissonPmf(0,lambda/Math.max(.75,1-z)):(1-z)*poissonPmf(k,lambda/Math.max(.75,1-z));};
         const ph=kind==='nb'?nbPmf(h,lh,options.kHome):kind==='zip'?zipPmf(h,lh,options.piHome):poissonPmf(h,lh);
@@ -283,6 +294,12 @@ const candidates:Candidate[]=[
  ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}})),
  ...[.25,.5,.75,1].map(scale=>({name:'Venue-aware dynamic team state 120d x'+scale,family:'dynamic-team-venue',params:{scale}})),
  ...[180,365,730].flatMap(days=>[20,40].flatMap(priorStrength=>[.25,.5].map(scale=>({name:'League-normalized dynamic team residual '+days+'d prior'+priorStrength+' x'+scale,family:'league-normalized-team',params:{days,priorStrength,scale}})))),
+ ...[
+  {home:.8,away:.8,label:'overdispersed both'},
+  {home:1.2,away:1.2,label:'underdispersed both'},
+  {home:.8,away:1.2,label:'home over / away under'},
+  {home:1.2,away:.8,label:'home under / away over'}
+ ].map(v=>({name:'Conway-Maxwell-Poisson '+v.label,family:'cmp',params:{nuHome:v.home,nuAway:v.away}})),
  {name:'Ensemble NB + ZIP equal',family:'ensemble-nb-zip',params:{}},
  {name:'Ensemble NB + calibrated Poisson equal',family:'ensemble-nb-cal',params:{}},
  {name:'Ensemble NB + Dixon-Coles equal',family:'ensemble-nb-dc',params:{}},
@@ -320,6 +337,7 @@ for(const r of all){
     }
     if(c.family==='bivariate'){kind='biv';options.shared=ls.shared*scale;}
     if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
+    if(c.family==='cmp'){kind='cmp';options.nuHome=c.params.nuHome;options.nuAway=c.params.nuAway;}
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     if(c.family==='dynamic-team-state'){
