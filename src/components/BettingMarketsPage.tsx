@@ -1,6 +1,8 @@
 import { ArrowRight, BarChart3, Clock3, Goal, Lightbulb, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
 import type { PredictionResponse, PoissonPrediction } from '../shared/types.ts';
 import { calculateTeamHalfMarketProbabilities, splitLambdaByHalf } from '../shared/halfMarketCalculations.ts';
+import { DIXON_COLES_MIN_LOW_SCORE_SAMPLE, DIXON_COLES_MIN_SAMPLE } from '../shared/dixonColes.ts';
+import { formatMarketPercent, getAiProviderLabel } from '../shared/marketDisplay.ts';
 
 type ScoreEvent = (homeGoals: number, awayGoals: number) => boolean;
 type MarketRow = { key: string; label: string; poisson: number | null; ai: number | null; enhanced?: number | null };
@@ -232,9 +234,9 @@ function MarketCard({ row }: { row: MarketRow }) {
   return <article className="rounded-xl border border-slate-700/80 bg-[#111b2c] p-3 min-w-0">
     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed min-h-9">{row.label}</p>
     <div className="mt-2 grid grid-cols-3 gap-1.5 items-end">
-      <div className="min-w-0"><span className="block text-[9px] text-slate-400">Poisson</span><strong className="font-num text-base sm:text-xl text-sky-400">{row.poisson === null ? '—' : `${row.poisson}%`}</strong></div>
-      <div className="min-w-0"><span className="block text-[9px] text-amber-300">تصحيح</span><strong className="font-num text-base sm:text-xl text-amber-300">{row.enhanced == null ? '—' : `${row.enhanced}%`}</strong></div>
-      {row.ai !== null ? <div className="min-w-0 text-left"><span className="block text-[9px] text-emerald-300">AI</span><strong className="font-num text-base sm:text-lg text-emerald-400">{row.ai}%</strong></div> : <div />}
+      <div className="min-w-0"><span className="block text-[9px] text-slate-400">Poisson</span><strong className="block whitespace-nowrap font-num tabular-nums text-sm sm:text-lg leading-tight tracking-tight text-sky-400">{formatMarketPercent(row.poisson)}</strong></div>
+      <div className="min-w-0"><span className="block text-[9px] text-amber-300">تصحيح</span><strong className="block whitespace-nowrap font-num tabular-nums text-sm sm:text-lg leading-tight tracking-tight text-amber-300">{formatMarketPercent(row.enhanced)}</strong></div>
+      {row.ai !== null ? <div className="min-w-0 text-left"><span className="block text-[9px] text-emerald-300">AI*</span><strong className="block whitespace-nowrap font-num tabular-nums text-sm sm:text-lg leading-tight tracking-tight text-emerald-400">{formatMarketPercent(row.ai)}</strong></div> : <div />}
     </div>
   </article>;
 }
@@ -273,15 +275,32 @@ export function BettingMarketsPage({ data, onBack }: { data: PredictionResponse;
   rows.push(requestedTeamMarkets(homeName, awayName, halves, data.poisson, data.aiAnalysis?.aiPoisson));
 
   const aiAvailable = Boolean(data.aiAnalysis?.aiPoisson);
+  const aiProvider = data.aiAnalysis?.provider ?? data.aiStatus?.provider ?? (aiAvailable ? 'gemini' : 'poisson');
+  const aiProviderLabel = getAiProviderLabel(aiProvider);
+  const aiModelName = data.aiAnalysis?.modelName ?? data.aiStatus?.modelName ?? null;
+  const aiFallbackReason = data.aiAnalysis?.fallbackReason ?? data.aiStatus?.fallbackReason ?? null;
+  const dixonModel = data.enhancedMarketModel;
+  const dixonEligibilityNote = !dixonModel
+    ? null
+    : dixonModel.available
+      ? 'العينة مستوفية للشروط والتصحيح متاح.'
+      : dixonModel.sampleSize < DIXON_COLES_MIN_SAMPLE
+        ? 'عدد المباريات المكتملة ما زال أقل من الحد المطلوب.'
+        : dixonModel.lowScoreSampleSize < DIXON_COLES_MIN_LOW_SCORE_SAMPLE
+          ? 'عدد النتائج المنخفضة ما زال أقل من الحد المطلوب.'
+          : 'الأعداد كافية، لكن المعايرة لم تنتج تصحيحاً صالحاً لهذه المباراة.';
   return <div className="space-y-4" dir="rtl">
     <button onClick={onBack} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#111827] px-4 py-2.5 text-sm text-slate-200"><ArrowRight className="h-4 w-4"/>العودة إلى تحليل المباراة</button>
     <header className="rounded-2xl border border-slate-700 bg-gradient-to-br from-[#17243a] to-[#0c1321] p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-slate-400">{data.league.nameAr}</p><h1 className="mt-1 text-xl font-extrabold text-white">🎯 أسواق الرهان</h1><p className="mt-1 text-sm text-slate-300">{homeName} <span className="text-slate-500">ضد</span> {awayName}</p></div><Sparkles className="h-8 w-8 text-emerald-400"/></div>
-      <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: الحساب الأصلي</span><span className={`rounded-full px-3 py-1.5 ${enhanced?'bg-amber-400/10 text-amber-200':'bg-slate-700/60 text-slate-400'}`}>{enhanced?'Dixon-Coles: معايرة تاريخية متاحة':'Dixon-Coles: عينة تاريخية غير كافية'}</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?'AI: تحليل محفوظ مع المباراة':'AI: غير متاح لهذا التحليل'}</span></div>
+      <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><span className="rounded-full bg-sky-400/10 px-3 py-1.5 text-sky-300">Poisson: الحساب الأصلي</span><span className={`rounded-full px-3 py-1.5 ${enhanced?'bg-amber-400/10 text-amber-200':'bg-slate-700/60 text-slate-400'}`}>{enhanced?'Dixon-Coles: معايرة تاريخية متاحة':'Dixon-Coles: عينة تاريخية غير كافية'}</span><span className={`rounded-full px-3 py-1.5 ${aiAvailable?'bg-emerald-400/10 text-emerald-300':'bg-slate-700/60 text-slate-400'}`}>{aiAvailable?`AI: ${aiProviderLabel}`:'AI: غير متاح، Poisson فقط'}</span></div>
+      {aiAvailable && aiModelName && <p className="mt-3 text-xs text-slate-300">النموذج المستخدم: <span dir="ltr" className="font-num">{aiModelName}</span></p>}
+      {aiFallbackReason && <p className="mt-2 text-xs leading-relaxed text-amber-200">سبب التحويل إلى المحرك المستخدم: {aiFallbackReason}</p>}
+      {dixonModel && <div className="mt-3 rounded-xl border border-slate-700/70 bg-slate-950/30 p-3 text-xs leading-relaxed text-slate-300"><p className="font-semibold text-slate-100">عينة Dixon-Coles التاريخية</p><p className="mt-1">المباريات المكتملة: <span className="font-num">{dixonModel.sampleSize}/{DIXON_COLES_MIN_SAMPLE}</span> · النتائج المنخفضة: <span className="font-num">{dixonModel.lowScoreSampleSize}/{DIXON_COLES_MIN_LOW_SCORE_SAMPLE}</span></p><p className="mt-1">{dixonEligibilityNote}</p></div>}
       {data.enhancedMarketModel && <p className="mt-3 text-xs leading-relaxed text-slate-300">{data.enhancedMarketModel.note}</p>}
     </header>
     {!halves && <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">أسواق الشوطين ظاهرة، لكن نسبها غير متاحة لأن بيانات الأهداف حسب الأشواط غير مكتملة. لم نخمن أي نسبة.</div>}
     {groups.map((group,index)=>{const Icon=group.icon;const marketRows=rows[index];return <section key={group.title} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1422] p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="h-4 w-4 text-emerald-400"/>{group.title}</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{marketRows?.map(row=><MarketCard key={row.key} row={row}/>)}</div></section>})}
-    <footer className="flex items-start gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/20 p-4 text-xs leading-relaxed text-slate-300"><Lightbulb className="h-5 w-5 shrink-0 text-amber-300"/><p>Poisson هو الحساب الأصلي ولا تتغير نسبه. «محسّن» هو توزيع Dixon-Coles مستقل يعاير ترابط النتائج المنخفضة من مباريات مكتملة سابقة في نفس الدوري، ولا يظهر إلا عند كفاية العينة. الأسواق الخاصة بالأشواط لا تتوفر لها معايرة Dixon-Coles هنا. نسب AI مأخوذة من التحليل المحفوظ ولا تطلب اتصالاً جديداً. هذه احتمالات نموذجية وليست ضماناً للنتيجة.</p></footer>
+    <footer className="flex items-start gap-3 rounded-2xl border border-sky-700/50 bg-sky-950/20 p-4 text-xs leading-relaxed text-slate-300"><Lightbulb className="h-5 w-5 shrink-0 text-amber-300"/><p>Poisson هو المرجع الرياضي الأصلي ونسبه لا تتغير. «محسّن» هو توزيع Dixon-Coles مستقل ولا يظهر إلا عند استيفاء شروط العينة. اسم المحرك المعروض يحدد من أنجز المراجعة النصية فعلياً. علامة AI* لا تعني احتمالاً مستقلاً: النسب المعروضة بجانبها مشتقة من Lambda المرجعية نفسها التي يستعملها Poisson، ولا يطلب عرضها اتصالاً جديداً. هذه احتمالات نموذجية وليست ضماناً للنتيجة.</p></footer>
   </div>;
 }
