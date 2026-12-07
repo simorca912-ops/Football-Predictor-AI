@@ -41,7 +41,7 @@ function oddsAdjust(f:Forecast,r:Fixture):Forecast|null{
  if(!r.oddsCapturedAt||!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc))return null;
  let market:number[];
  const fair=[r.fairProbHome,r.fairProbDraw,r.fairProbAway];
- if(fair.every(x=>Number.isFinite(x)&&Number(x)>=0&&Number(x)<=1)&&Math.abs(fair.reduce((s,x)=>s+Number(x),0)-1)<=1e-4){
+ if(fair.every(x=>Number.isFinite(x)&&Number(x)>=0&&Number(x)<=1)&&Math.abs(fair.reduce<number>((s,x)=>s+Number(x),0)-1)<=1e-4){
   // TipsAudit fair probabilities are already de-vigged. Never remove margin twice.
   market=fair.map(Number);
  }else{
@@ -178,7 +178,7 @@ async function run(){
   if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
   if(r.oddsCapturedAt&&(!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc)))throw Error('Invalid or post-kickoff odds timestamp: '+r.fixtureId);
   const fair=[r.fairProbHome,r.fairProbDraw,r.fairProbAway];
-  if(fair.some(x=>x!==undefined)&&(!fair.every(x=>Number.isFinite(x)&&Number(x)>=0&&Number(x)<=1)||Math.abs(fair.reduce((s,x)=>s+Number(x),0)-1)>1e-4))throw Error('Invalid de-vigged fair probabilities: '+r.fixtureId);
+  if(fair.some(x=>x!==undefined)&&(!fair.every(x=>Number.isFinite(x)&&Number(x)>=0&&Number(x)<=1)||Math.abs(fair.reduce<number>((s,x)=>s+Number(x),0)-1)>1e-4))throw Error('Invalid de-vigged fair probabilities: '+r.fixtureId);
   const prices=[r.oddsHome,r.oddsDraw,r.oddsAway];
   if(prices.some(x=>x!==undefined)&&!prices.every(x=>Number.isFinite(x)&&Number(x)>1))throw Error('Invalid decimal odds: '+r.fixtureId);
   if((fair.some(x=>x!==undefined)||prices.some(x=>x!==undefined))&&!r.oddsCapturedAt)throw Error('Odds require a verified pre-kickoff capture timestamp: '+r.fixtureId);
