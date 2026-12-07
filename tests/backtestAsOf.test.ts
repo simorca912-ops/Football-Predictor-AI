@@ -28,3 +28,8 @@ test('never treats a fixture that starts at or after the target kickoff as prior
   assert.equal(isEligibleCompletedPriorFixture(targetKickoff, targetKickoff, true), false);
   assert.equal(isEligibleCompletedPriorFixture(targetKickoff + 1, targetKickoff, true), false);
 });
+
+test('never uses an in-progress target fixture as historical input, regardless of its live score', () => {
+  assert.equal(isEligibleCompletedPriorFixture(targetKickoff - 2 * 60 * 60 * 1000, targetKickoff, false), false);
+  assert.equal(isEligibleCompletedPriorFixture(targetKickoff, targetKickoff, false), false);
+});
