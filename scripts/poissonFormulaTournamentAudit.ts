@@ -213,6 +213,25 @@ function estimateLeagueNormalizedTeamState(prior:Rec[],teamId:string,targetTime:
   const defenseRatio=(teamDefenseObs/Math.max(.001,teamDefenseExp))/Math.max(.001,leagueRate);
   return {effectiveN,attack:Math.max(.9,Math.min(1.1,1+shrink*(attackRatio-1))),defenseLeak:Math.max(.9,Math.min(1.1,1+shrink*(defenseRatio-1)))};
 }
+
+function blendDistributions(distributions:Dist[],weights:number[]):Dist{
+  if(!distributions.length||distributions.length!==weights.length)throw new Error('Invalid ensemble inputs');
+  const max=Math.max(...distributions.map(d=>d.grid.length-1));
+  const raw=Array.from({length:max+1},(_,h)=>Array.from({length:max+1},(_,a)=>
+    distributions.reduce((sum,d,i)=>sum+weights[i]*(d.grid[h]?.[a]??0),0)
+  ));
+  const total=raw.reduce((sum,row)=>sum+row.reduce((a,p)=>a+p,0),0);
+  if(!(total>0))throw new Error('Ensemble has zero probability mass');
+  const cells:Cell[]=[];let homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
+  for(let h=0;h<=max;h++)for(let a=0;a<=max;a++){
+    const p=raw[h][a]/total;raw[h][a]=p;cells.push({h,a,p});
+    if(h>a)homeWin+=p;else if(h===a)draw+=p;else awayWin+=p;
+    if(h>0&&a>0)btts+=p;if(h+a>2.5)over25+=p;
+  }
+  cells.sort((x,y)=>y.p-x.p);
+  return {grid:raw,top:cells.slice(0,5),homeWin,draw,awayWin,btts,over25};
+}
+
 function makeStats(prior:Rec[]){
   const n=prior.length;
   const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
@@ -263,7 +282,16 @@ const candidates:Candidate[]=[
  ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}})),
  ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}})),
  ...[.25,.5,.75,1].map(scale=>({name:'Venue-aware dynamic team state 120d x'+scale,family:'dynamic-team-venue',params:{scale}})),
- ...[180,365,730].flatMap(days=>[20,40].flatMap(priorStrength=>[.25,.5].map(scale=>({name:'League-normalized dynamic team residual '+days+'d prior'+priorStrength+' x'+scale,family:'league-normalized-team',params:{days,priorStrength,scale}}))))
+ ...[180,365,730].flatMap(days=>[20,40].flatMap(priorStrength=>[.25,.5].map(scale=>({name:'League-normalized dynamic team residual '+days+'d prior'+priorStrength+' x'+scale,family:'league-normalized-team',params:{days,priorStrength,scale}})))),
+ {name:'Ensemble NB + ZIP equal',family:'ensemble-nb-zip',params:{}},
+ {name:'Ensemble NB + calibrated Poisson equal',family:'ensemble-nb-cal',params:{}},
+ {name:'Ensemble NB + Dixon-Coles equal',family:'ensemble-nb-dc',params:{}},
+ {name:'Ensemble ZIP + calibrated Poisson equal',family:'ensemble-zip-cal',params:{}},
+ {name:'Ensemble NB + ZIP + Dixon-Coles',family:'ensemble-nb-zip-dc',params:{}},
+ {name:'Ensemble NB + ZIP + Kernel',family:'ensemble-nb-zip-kernel',params:{}},
+ {name:'Ensemble NB + ZIP + Temperature',family:'ensemble-nb-zip-temperature',params:{}},
+ {name:'Ensemble baseline + NB + ZIP + Kernel',family:'ensemble-four-way',params:{}},
+ {name:'Ensemble NB + calibration + Dixon-Coles',family:'ensemble-nb-cal-dc',params:{}}
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -326,9 +354,29 @@ for(const r of all){
       la*=1+(aAttack-1)*scale;
       la*=1+(hLeak-1)*scale;
     }
-    let d=buildDist(lh,la,kind,options);
-    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
-    if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
+    let d:Dist;
+    if(c.family.startsWith('ensemble-')){
+      const baseDist=buildDist(lh,la,'poisson');
+      const nbDist=buildDist(lh,la,'nb',{kHome:ls.kHome>=99999?100000:ls.kHome,kAway:ls.kAway>=99999?100000:ls.kAway});
+      const zipDist=buildDist(lh,la,'zip',{piHome:ls.zipHome,piAway:ls.zipAway});
+      const calDist=buildDist(lh*(1+(ls.calibrationH-1)*.25),la*(1+(ls.calibrationA-1)*.25),'poisson');
+      const dcDist=buildDist(lh,la,'dc',{rho:ls.dcRho*.25});
+      const kernelDist=blendKernelScorelines(baseDist,localPrior,lh,la,.6,40);
+      const temperatureDistn=temperatureDist(baseDist,estimateScoreTemperature(localPrior,.5));
+      if(c.family==='ensemble-nb-zip')d=blendDistributions([nbDist,zipDist],[.5,.5]);
+      else if(c.family==='ensemble-nb-cal')d=blendDistributions([nbDist,calDist],[.5,.5]);
+      else if(c.family==='ensemble-nb-dc')d=blendDistributions([nbDist,dcDist],[.5,.5]);
+      else if(c.family==='ensemble-zip-cal')d=blendDistributions([zipDist,calDist],[.5,.5]);
+      else if(c.family==='ensemble-nb-zip-dc')d=blendDistributions([nbDist,zipDist,dcDist],[.34,.33,.33]);
+      else if(c.family==='ensemble-nb-zip-kernel')d=blendDistributions([nbDist,zipDist,kernelDist],[.3,.3,.4]);
+      else if(c.family==='ensemble-nb-zip-temperature')d=blendDistributions([nbDist,zipDist,temperatureDistn],[.3,.3,.4]);
+      else if(c.family==='ensemble-four-way')d=blendDistributions([baseDist,nbDist,zipDist,kernelDist],[.25,.25,.25,.25]);
+      else d=blendDistributions([nbDist,calDist,dcDist],[.34,.33,.33]);
+    }else{
+      d=buildDist(lh,la,kind,options);
+      if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
+      if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
+    }
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
     const loss=-Math.log(probability);
     const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
