@@ -7,7 +7,7 @@ type Fixture = {
   homeTeamId: string; awayTeamId: string; homeTeam: string; awayTeam: string;
   lambdaHome: number; lambdaAway: number; actualHomeGoals: number; actualAwayGoals: number;
   predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1';
-  oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;
+  oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;\n  fairProbHome?: number; fairProbDraw?: number; fairProbAway?: number; teamsReversedAfterLogging?: boolean;
 };
 type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
@@ -120,7 +120,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   const adj=holmAdjust(p);selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]={...bootstrap(results.Poisson.losses[market],results[name].losses[market]),holmAdjustedP:adj[i]};});
  }
  const perLeague:any={};for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
- return {protocol:'Forecast Audit v1 preregistration',holdoutOpened:openHoldout,holdoutRows:hold.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
+ return {protocol:'Forecast Audit v1 preregistration',holdoutOpened:openHoldout,holdoutRows:hold.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
 }
 async function run(){
  const args=process.argv.slice(2);const input=args[args.indexOf('--input')+1];const output=args.includes('--output')?args[args.indexOf('--output')+1]:'artifacts/forecast-audit-v1-report.json';const openHoldout=args.includes('--open-holdout');
@@ -129,7 +129,7 @@ async function run(){
  if(!Array.isArray(rows)||rows.length<100)throw Error('Need at least 100 prospective fixture rows');
  const ids=new Set<string>();
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
-  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
+  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');\n  if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
   if(Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction was not captured before kickoff: '+r.fixtureId);
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||!Number.isInteger(r.actualAwayGoals))throw Error('Unsettled/invalid score: '+r.fixtureId);
