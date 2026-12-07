@@ -64,4 +64,8 @@ Join only within the same competition and season where possible. Normalize Unico
 - reconciliation report
 - tuning/calibration report (no holdout metrics)
 - one-time holdout report with all model × market × league metrics, paired CIs, Holm p-values, and calibration diagnostics
+- pre-kickoff capture log: npm run audit:capture (uses analyzeMatchPrediction with skipBacktestSave=true and skipAiAnalysis=true; does not write to the app's prediction store)
+- settlement and odds-enrichment log: npm run audit:settle
+- runner preparation: npm run audit:prepare -- --input artifacts/forecast-audit-v1-ready.json
+- one-time evaluation only after a committed holdout claim: npm run audit:prepare -- --input artifacts/forecast-audit-v1-ready.json --open-holdout
 - run log with branch, commit, timestamps, fixture counts, exclusions, and errors
