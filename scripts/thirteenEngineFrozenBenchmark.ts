@@ -30,7 +30,17 @@ for(const league of leagues){
   } catch(e){ console.error('[COLLECT_FAILED]',league,e instanceof Error?e.message:String(e)); }
 }
 if(all.length<120) throw new Error('Insufficient frozen walk-forward records: '+all.length);
+// Discard the capture-pass predictions and rebuild every league from the frozen
+// ESPN response map. This makes the evaluated dataset a true deterministic replay.
 frozen=true;
+all.length=0;
+for(const league of leagues){
+  invalidateFootballDataCache();
+  const r=await runHistoricalWalkForwardBacktest(league,120,{persist:false});
+  all.push(...(r.previewRecords??[]).filter((x:Rec)=>x.actualResult&&x.adjustedPoisson&&x.baselinePoisson&&x.strengthSnapshot));
+  console.log('[FROZEN_REPLAY]',league,r.evaluatedFixtures);
+}
+if(all.length<120) throw new Error('Insufficient frozen replay records: '+all.length);
 const unique=new Map<string,Rec>();
 for(const r of all) unique.set(r.leagueSlug+':'+r.eventId,r);
 const records=[...unique.values()].sort((a,b)=>Date.parse(a.matchDate)-Date.parse(b.matchDate));
@@ -127,7 +137,7 @@ function metrics(rows:Rec[],preds:Map<string,Dist>){
  const n=rows.length||1,round=(x:number)=>Number((x/n).toFixed(5));
  return {n,accuracy1X2Pct:Number((hit/n*100).toFixed(2)),brier1X2:round(brier),logLoss1X2:round(ll),over25Brier:round(bo),over25LogLoss:round(lo),bttsBrier:round(bb),bttsLogLoss:round(lb),exactTop1Pct:Number((t1/n*100).toFixed(2)),exactTop3Pct:Number((t3/n*100).toFixed(2)),exactTop5Pct:Number((t5/n*100).toFixed(2))};
 }
-const output:any={generatedAt:new Date().toISOString(),snapshot:{responseCount:saved.size},method:'Frozen ESPN response capture then replay; chronological 60/20/20 split per league; validation chooses KNN k and all final metrics are untouched test only.',models:[],leagueResults:[],excludedLeagues:[]};
+const output:any={generatedAt:new Date().toISOString(),snapshot:{responseCount:saved.size},method:'Capture ESPN responses once, then discard capture predictions and replay all fixtures offline from the immutable response map; chronological 60/20/20 split per league; validation selects KNN k; final metrics use untouched test only.',models:[],leagueResults:[],excludedLeagues:[]};
 const modelLeagueMetrics=new Map<string,any[]>();
 for(const [league,part] of splits){
  const train=part.train,validation=part.validation,test=part.test;
