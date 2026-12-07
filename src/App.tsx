@@ -631,6 +631,7 @@ export default function App() {
                 <BettingAnalysisPage
                   data={prediction}
                   showDeepAuditLink={preferences.showDeepAuditLink}
+                  historicalMode={selectedMatch.statusState !== 'pre'}
                   onOpenBettingMarkets={() => {
                     setSubView('betting-markets');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
