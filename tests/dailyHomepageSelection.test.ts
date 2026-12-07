@@ -105,6 +105,9 @@ test('unavailable fixtures stay visible with weak quality and a null Poisson pro
   assert.equal(report.selectedMatches[0].qualityTier, 'ضعيف');
   assert.equal(report.selectedMatches[0].selectedMarketKey, null);
   assert.equal(report.selectedMatches[0].poissonProbPct, null);
+  assert.equal(report.selectedMatches[0].lambdaHome, null);
+  assert.equal(report.selectedMatches[0].lambdaAway, null);
+  assert.equal(report.selectedMatches[0].poissonAudit, null);
   assert.equal(report.selectedMatches[0].canOpenDetailedAnalysis, false);
 });
 

@@ -567,17 +567,23 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
                   {/* Unified Poisson Audit Bar */}
                   <div className="px-5 py-3 bg-[#0B111D]/50 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] tabular-nums">
-                    <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>مصفوفة بواسون الموحدة متطابقة (فحص ذاتي ناجح)</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
-                      <span>1X2: {m.poissonAudit.homeWinProb}% / {m.poissonAudit.drawProb}% / {m.poissonAudit.awayWinProb}%</span>
-                      <span>O/U 2.5: {m.poissonAudit.over25Prob}% / {m.poissonAudit.under25Prob}%</span>
-                      <span>BTTS: {m.poissonAudit.bttsYesProb}% / {m.poissonAudit.bttsNoProb}%</span>
-                      <span>تسجيل 1+: {m.poissonAudit.homeScore1PlusProb}% / {m.poissonAudit.awayScore1PlusProb}%</span>
-                      <span>متوقع الأهداف: {m.poissonAudit.expectedTotalGoalsMatrix} (λ={m.poissonAudit.expectedTotalGoalsLambdaSum})</span>
-                    </div>
+                    {m.poissonAudit ? (
+                      <>
+                        <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>مصفوفة بواسون الموحدة متطابقة (فحص ذاتي ناجح)</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
+                          <span>1X2: {m.poissonAudit.homeWinProb}% / {m.poissonAudit.drawProb}% / {m.poissonAudit.awayWinProb}%</span>
+                          <span>O/U 2.5: {m.poissonAudit.over25Prob}% / {m.poissonAudit.under25Prob}%</span>
+                          <span>BTTS: {m.poissonAudit.bttsYesProb}% / {m.poissonAudit.bttsNoProb}%</span>
+                          <span>تسجيل 1+: {m.poissonAudit.homeScore1PlusProb}% / {m.poissonAudit.awayScore1PlusProb}%</span>
+                          <span>متوقع الأهداف: {m.poissonAudit.expectedTotalGoalsMatrix} (λ={m.poissonAudit.expectedTotalGoalsLambdaSum})</span>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-amber-200">مصفوفة Poisson غير متاحة بسبب نقص بيانات المباراة. لم تُسند أي نسب افتراضية.</span>
+                    )}
                   </div>
 
                   {/* Body Grid: Breakdown, Rationale, Stats, Separated Team Absences, Risks */}
@@ -666,7 +672,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                           <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">
                             <div className="text-[11px] text-slate-400">متوسط أهداف بواسون</div>
                             <div className="font-bold text-slate-100 tabular-nums mt-0.5">
-                              {m.lambdaHome} — {m.lambdaAway}
+                              {m.lambdaHome !== null && m.lambdaAway !== null ? `${m.lambdaHome} — ${m.lambdaAway}` : 'غير متاح'}
                             </div>
                           </div>
                           <div className="bg-[#0B111D] border border-slate-800/80 rounded-lg p-2.5">

@@ -1262,9 +1262,9 @@ export interface DailyTop4SelectedMatch {
   historicalHitRatePct: number | null;
   historicalSampleSize: number;
   historicalSampleNote: string;
-  lambdaHome: number;
-  lambdaAway: number;
-  poissonAudit: DailyTop4PoissonAuditSummary;
+  lambdaHome: number | null;
+  lambdaAway: number | null;
+  poissonAudit: DailyTop4PoissonAuditSummary | null;
   selectionReasons: string[];
   marketDiversityNote: string | null;
   supportingStats: {
