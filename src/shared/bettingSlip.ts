@@ -247,7 +247,7 @@ export function buildBettingSlipReport(params: {
     const poisson = aiAnalysis?.aiPoisson ?? prediction.poisson;
     const matchLabel = `${match.homeTeamNameEn} vs ${match.awayTeamNameEn}`;
 
-    // Always calculate the 3 independent probabilities directly from the unified Poisson matrix
+    // Keep core 1X2, totals and BTTS diagnostics sourced from the unchanged unified Poisson matrix.
     const ft =
       poisson.unifiedMarkets ??
       buildUnifiedPoissonMatrix(poisson.lambdaHome, poisson.lambdaAway, 14).markets;
@@ -647,7 +647,7 @@ export function buildBettingSlipReport(params: {
         continue;
       }
 
-      // Fair, symmetric comparison across the eligible markets among the 3:
+      // Fair, symmetric comparison across every available and eligible market:
       // Highest Poisson probability wins directly; near-ties (< 0.5%) break by form alignment.
       eligibleOptions.sort((a, b) => {
         const probDiff = b.poissonProbPct - a.poissonProbPct;
