@@ -57,9 +57,20 @@ jobs:
       - name: Verify the exploratory report did not open Hold-out
         run: |
           node -e "const r=require('./artifacts/forecast-audit-v2-cycle-01-report.json'); if(r.status!=='EXPLORATORY_933_DEVELOPMENT_ONLY'||r.development.holdoutOpened!==false||r.development.holdoutRows!==0) process.exit(1); console.log(JSON.stringify({status:r.status,models:r.development.eligibleModels,validationRows:r.development.validationRows,holdoutRows:r.development.holdoutRows},null,2))"
+      - name: Preserve the exploratory input and full metric report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exploratory-933-cycle-01
+          path: |
+            artifacts/forecast-audit-v2-exploratory-933.json
+            artifacts/forecast-audit-v2-exploratory-933-manifest.json
+            artifacts/forecast-audit-v2-cycle-01-report.json
+          retention-days: 90
       - name: Remove source archive copy and commit reproducible exploratory inputs and report
         run: |
           rm -f artifacts/exploratory-933-source-snapshot.json
+          git fetch origin audit/exact-score-dixon-coles-20261207
+          git rebase origin/audit/exact-score-dixon-coles-20261207
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add artifacts/forecast-audit-v2-exploratory-933.json artifacts/forecast-audit-v2-exploratory-933-manifest.json artifacts/forecast-audit-v2-cycle-01-report.json
