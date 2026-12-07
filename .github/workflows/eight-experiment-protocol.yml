@@ -1,0 +1,27 @@
+name: Eight-Experiment Protocol Checks
+on:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+  pull_request:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
