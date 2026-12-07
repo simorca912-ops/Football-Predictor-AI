@@ -56,7 +56,7 @@ const nbPmf=(k:number,mean:number,shape:number)=>{
 };
 type Cell={h:number;a:number;p:number};
 type Dist={grid:number[][];top:Cell[];homeWin:number;draw:number;awayWin:number;btts:number;over25:number};
-function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv',options:any={}):Dist{
+function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip',options:any={}):Dist{
   lh=Math.max(.05,Math.min(5,lh));la=Math.max(.05,Math.min(5,la));
   const shared=kind==='biv'?Math.max(0,Math.min(Math.min(lh,la)*.45,options.shared??0)):0;
   const max=Math.max(18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
@@ -68,8 +68,9 @@ function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv',options:an
       if(kind==='biv'){
         for(let k=0;k<=Math.min(h,a);k++)p+=poissonPmf(h-k,lh-shared)*poissonPmf(a-k,la-shared)*poissonPmf(k,shared);
       }else{
-        const ph=kind==='nb'?nbPmf(h,lh,options.kHome):poissonPmf(h,lh);
-        const pa=kind==='nb'?nbPmf(a,la,options.kAway):poissonPmf(a,la);
+        const zipPmf=(k:number,lambda:number,pi:number)=>{const z=Math.max(0,Math.min(.25,pi));return k===0?z+(1-z)*poissonPmf(0,lambda/Math.max(.75,1-z)):(1-z)*poissonPmf(k,lambda/Math.max(.75,1-z));};
+        const ph=kind==='nb'?nbPmf(h,lh,options.kHome):kind==='zip'?zipPmf(h,lh,options.piHome):poissonPmf(h,lh);
+        const pa=kind==='nb'?nbPmf(a,la,options.kAway):kind==='zip'?zipPmf(a,la,options.piAway):poissonPmf(a,la);
         const tau=kind==='dc'?dixonColesTau(h,a,lh,la,options.rho??0):1;
         p=ph*pa*tau;
       }
@@ -98,6 +99,11 @@ function makeStats(prior:Rec[]){
   const shrink=n/(n+100);
   const calibrationH=Math.max(.85,Math.min(1.15,1+shrink*(ratioH-1)));
   const calibrationA=Math.max(.85,Math.min(1.15,1+shrink*(ratioA-1)));
+  const estimateZero=(side:'home'|'away')=>{
+    const observed=prior.filter(r=>(side==='home'?r.actualResult.homeGoals:r.actualResult.awayGoals)===0).length/Math.max(1,n);
+    const expected=prior.reduce((s,r)=>s+Math.exp(-(side==='home'?r.adjustedPoisson.lambdaHome:r.adjustedPoisson.lambdaAway)),0)/Math.max(1,n);
+    return Math.max(0,Math.min(.25,observed-expected))*shrink;
+  };
   const estimateK=(side:'home'|'away')=>{
     if(n<60)return 100000;
     const goals=sum(r=>side==='home'?r.actualResult.homeGoals:r.actualResult.awayGoals)/n;
@@ -114,7 +120,7 @@ function makeStats(prior:Rec[]){
     const covariance=residuals.reduce((s,x)=>s+(x[0]-mh)*(x[1]-ma),0)/Math.max(1,n-1);
     shared=Math.max(0,covariance)*shrink;
   }
-  return {n,dcRho:dc?.rho??0,dcAvailable:Boolean(dc),calibrationH,calibrationA,kHome:estimateK('home'),kAway:estimateK('away'),shared};
+  return {n,dcRho:dc?.rho??0,dcAvailable:Boolean(dc),calibrationH,calibrationA,kHome:estimateK('home'),kAway:estimateK('away'),zipHome:estimateZero('home'),zipAway:estimateZero('away'),shared};
 }
 type Candidate={name:string;family:string;params:any};
 const candidates:Candidate[]=[
@@ -124,7 +130,8 @@ const candidates:Candidate[]=[
  ...[.25,.5,.75,1].map(s=>({name:'League goal-rate calibration x'+s,family:'calibration',params:{scale:s}})),
  ...[.25,.5,1].map(s=>({name:'Negative-binomial score marginals x'+s,family:'nb',params:{scale:s}})),
  ...[.25,.5,1].map(s=>({name:'Bivariate Poisson shared-goal x'+s,family:'bivariate',params:{scale:s}})),
- ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}}))
+ ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}})),
+ ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -139,7 +146,7 @@ for(const r of all){
   const actualH=r.actualResult.homeGoals,actualA=r.actualResult.awayGoals;
   for(const c of candidates){
     let lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway;
-    let kind:'poisson'|'dc'|'nb'|'biv'='poisson',options:any={};
+    let kind:'poisson'|'dc'|'nb'|'biv'|'zip'='poisson',options:any={};
     const scale=c.params.scale??1;
     if(c.family==='dc'){kind='dc';options.rho=ls.dcRho*scale;}
     if(c.family==='global-dc'){kind='dc';options.rho=gs.dcRho*scale;}
@@ -151,6 +158,7 @@ for(const r of all){
       options.kAway=alphaA===0?100000:1/Math.max(.00001,alphaA*scale);
     }
     if(c.family==='bivariate'){kind='biv';options.shared=ls.shared*scale;}
+    if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     const d=buildDist(lh,la,kind,options);
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
