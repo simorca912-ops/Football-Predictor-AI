@@ -132,10 +132,23 @@ test('changing the target final score cannot change the historical prediction', 
   const forecastHigh = buildHistoricalPredictionResponse(afterHighScore);
 
   assert.ok(forecastBefore && forecastLow && forecastHigh);
-  assert.deepEqual(forecastBefore.poisson, forecastLow.poisson);
-  assert.deepEqual(forecastBefore.poisson, forecastHigh.poisson);
-  assert.deepEqual(forecastBefore.home, forecastHigh.home);
+
+  // Compare the entire standard response, not only Poisson percentages.
+  // This catches target-result leakage into team snapshots, markets, confidence,
+  // warnings, or the UI-facing audit metadata.
+  assert.deepEqual(forecastLow, forecastBefore);
+  assert.deepEqual(forecastHigh, forecastBefore);
+  assert.ok(Array.isArray(forecastBefore.poisson.topCorrectScores));
+  assert.ok(forecastBefore.poisson.unifiedMarkets);
+  assert.ok(forecastBefore.bestBet);
+  assert.ok(forecastBefore.probabilityValidation);
+  assert.ok(forecastBefore.dataQuality);
+  assert.ok(forecastBefore.warnings);
+  assert.ok(forecastBefore.analysisAudit);
   assert.deepEqual(before, beforeCopy);
+  assert.equal(before.actualResult, null);
+  assert.equal(afterLowScore.actualResult?.homeGoals, 0);
+  assert.equal(afterHighScore.actualResult?.homeGoals, 7);
 });
 
 test('refuses to build a full analysis when the pre-kickoff snapshot is missing', () => {
