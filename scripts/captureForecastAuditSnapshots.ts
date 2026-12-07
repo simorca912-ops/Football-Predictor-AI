@@ -45,20 +45,23 @@ async function main(){
  const seen=new Set(existing.map(x=>x.fixtureId));
  const candidates:any[]=[];
  for(const league of LEAGUES){
-  const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+league.slug+'/scoreboard?dates='+ymd(now)+'-'+ymd(end)+'&limit=500';
-  try{
-   const data:any=await json(url);
-   for(const ev of data.events??[]){
-    const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime())continue;
-    const comp=ev.competitions?.[0];if(comp?.status?.type?.completed)continue;
-    const home=comp?.competitors?.find((x:any)=>x.homeAway==='home');
-    const away=comp?.competitors?.find((x:any)=>x.homeAway==='away');
-    if(!home?.id||!away?.id)continue;
-    const fixtureId=league.slug+':'+String(ev.id);
-    if(seen.has(fixtureId))continue;
-    candidates.push({league,ev,comp,home,away,kickoff,fixtureId});
-   }
-  }catch(e){console.warn('[SCOREBOARD_UNAVAILABLE]',league.slug,e instanceof Error?e.message:String(e));}
+  for(let day=0;day<=WINDOW_DAYS;day++){
+   const date=new Date(now.getTime()+day*86400000);
+   const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+league.slug+'/scoreboard?dates='+ymd(date)+'&limit=100';
+   try{
+    const data:any=await json(url);
+    for(const ev of data.events??[]){
+     const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime())continue;
+     const comp=ev.competitions?.[0];if(comp?.status?.type?.completed)continue;
+     const home=comp?.competitors?.find((x:any)=>x.homeAway==='home');
+     const away=comp?.competitors?.find((x:any)=>x.homeAway==='away');
+     if(!home?.id||!away?.id)continue;
+     const fixtureId=league.slug+':'+String(ev.id);
+     if(seen.has(fixtureId)||candidates.some(x=>x.fixtureId===fixtureId))continue;
+     candidates.push({league,ev,comp,home,away,kickoff,fixtureId});
+    }
+   }catch(e){console.warn('[SCOREBOARD_UNAVAILABLE]',league.slug,ymd(date),e instanceof Error?e.message:String(e));}
+  }
  }
  candidates.sort((a,b)=>a.kickoff-b.kickoff);
  const captured:any[]=[],failures:any[]=[];
