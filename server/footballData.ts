@@ -4928,15 +4928,11 @@ export async function analyzeMatchHtFtPrediction(
       available: true,
       provider: usedHtFtProvider,
       modelName: aiResult.aiAnalysis.modelName,
-      fallbackOccurred: usedHtFtProvider === 'groq',
+      fallbackOccurred: usedHtFtProvider !== 'gemini',
       fallbackReason: aiResult.aiAnalysis.fallbackReason ?? null,
       errorMessage: null,
     };
-    sourcesUsed.unshift(
-      usedHtFtProvider === 'groq'
-        ? `Groq Fallback HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
-        : `Gemini HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
-    );
+    sourcesUsed.unshift(`${getAiProviderLabel(usedHtFtProvider)} HT/FT Analyst (${aiResult.aiAnalysis.modelName})`);
   } catch (err) {
     const geminiErr =
       err instanceof GeminiAnalystError
