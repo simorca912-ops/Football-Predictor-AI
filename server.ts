@@ -1322,6 +1322,27 @@ async function startServer() {
     }
   });
 
+  // Read-only daily homepage result markers from the immutable pre-kickoff ledger.
+  app.get('/api/backtest/homepage-results', async (req, res) => {
+    const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة.' });
+      return;
+    }
+    try {
+      await syncCompletedBacktestResults();
+      const records = loadBacktestStore().records.filter((record) =>
+        record.recordOrigin === 'pre_kickoff_saved' &&
+        record.matchDate.slice(0, 10) === date
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ records });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر تحميل نتائج توقعات الرئيسية';
+      res.status(500).json({ error: message });
+    }
+  });
+
   // Get backtesting & accuracy tracker report
   app.get('/api/backtest', async (req, res) => {
     try {
