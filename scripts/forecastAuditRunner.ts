@@ -105,7 +105,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
  const tune=part.tuning;
- const experts:['Poisson+Odds'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson']=['Poisson+Odds','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
+ const experts:('Poisson+Odds'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson')[]=['Poisson+Odds','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
  const expertLoss=experts.map(name=>({name,loss:tune.reduce((s,r)=>s+logLossScore(forecasts.get(name)!.get(r.fixtureId)!,r),0)/tune.length})).sort((a,b)=>a.loss-b.loss);
  const best=expertLoss[0].name;
  const wGrid=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];let bestW=.5,bestWL=Infinity;
