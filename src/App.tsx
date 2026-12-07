@@ -641,6 +641,12 @@ export default function App() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
+                {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && (
+                  <PredictionResults
+                    data={prediction}
+                    onOpenBacktest={() => setSubView('backtest')}
+                  />
+                )}
                 {selectedMatch.statusState === 'pre' && (
                   <LiveMatchRadar match={selectedMatch} prediction={prediction} />
                 )}
