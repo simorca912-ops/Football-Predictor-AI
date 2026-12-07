@@ -59,12 +59,12 @@ function predict(r:Rec,nuH:number,nuA:number):Dist{
  // adjustedPoisson.lambdaHome/Away already includes Simou Kora's production
  // form, venue/home advantage, opponent strength, season totals, rank/shrinkage,
  // xG only when supported, and confirmed key-absence adjustments.
- const lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway,n=14;
- const ph=cmpPmf(n,lh,nuH),pa=cmpPmf(n,la,nuA);
+ const lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway,n=80;
+ const ph=cmpPmf(80,lh,nuH),pa=cmpPmf(80,la,nuA);
  return summarize(Array.from({length:n+1},(_,i)=>Array.from({length:n+1},(_,j)=>ph[i]*pa[j])));
 }
 function metrics(rows:Rec[],get:(r:Rec)=>Dist){
- let hit=0,brier=0,ll=0,bo=0,lo=0,bb=0,lb=0,t1=0,t3=0,t5=0,lhErr=0,laErr=0;
+ let hit=0,brier=0,ll=0,bo=0,lo=0,bb=0,lb=0,t1=0,t3=0,t5=0,exactLL=0,lhErr=0,laErr=0;
  const actual=[0,0,0],predicted=[0,0,0],correct=[0,0,0];
  for(const r of rows){
   const p=get(r),y=r.actualResult.outcome,yi=y==='1'?0:y==='X'?1:2,one=yi===0?1:0,draw=yi===1?1:0,two=yi===2?1:0;
@@ -74,14 +74,14 @@ function metrics(rows:Rec[],get:(r:Rec)=>Dist){
   const yo=r.actualResult.totalGoals>=3?1:0,yb=r.actualResult.btts?1:0;
   bo+=(p.o-yo)**2;lo-=Math.log(clamp(yo?p.o:1-p.o));bb+=(p.b-yb)**2;lb-=Math.log(clamp(yb?p.b:1-p.b));
   const score=r.actualResult.homeGoals+','+r.actualResult.awayGoals,top=p.top.map(x=>x[0]+','+x[1]);
-  if(top[0]===score)t1++;if(top.slice(0,3).includes(score))t3++;if(top.slice(0,5).includes(score))t5++;
+  if(top[0]===score)t1++;if(top.slice(0,3).includes(score))t3++;if(top.slice(0,5).includes(score))t5++;exactLL-=Math.log(clamp(p.grid[r.actualResult.homeGoals]?.[r.actualResult.awayGoals]??1e-9));
   let mass=0,eh=0,ea=0;for(let i=0;i<p.grid.length;i++)for(let j=0;j<p.grid[i].length;j++){const v=p.grid[i][j];mass+=v;eh+=i*v;ea+=j*v;}
   lhErr+=Math.abs(eh/mass-r.actualResult.homeGoals);laErr+=Math.abs(ea/mass-r.actualResult.awayGoals);
  }
  const n=rows.length||1,avg=(x:number)=>Number((x/n).toFixed(5)),ph=hit/n,z=1.96,den=1+z*z/n,center=(ph+z*z/(2*n))/den,half=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/den;
- return {n,accuracy1X2Pct:Number((ph*100).toFixed(2)),accuracy95WilsonPct:[Number((Math.max(0,center-half)*100).toFixed(2)),Number((Math.min(1,center+half)*100).toFixed(2))],outcomeBreakdown:{home:{actual:actual[0],predicted:predicted[0],correct:correct[0]},draw:{actual:actual[1],predicted:predicted[1],correct:correct[1]},away:{actual:actual[2],predicted:predicted[2],correct:correct[2]}},lambdaHomeMAE:avg(lhErr),lambdaAwayMAE:avg(laErr),brier1X2:avg(brier),logLoss1X2:avg(ll),over25Brier:avg(bo),over25LogLoss:avg(lo),bttsBrier:avg(bb),bttsLogLoss:avg(lb),exactTop1Pct:Number((t1/n*100).toFixed(2)),exactTop3Pct:Number((t3/n*100).toFixed(2)),exactTop5Pct:Number((t5/n*100).toFixed(2))};
+ return {n,accuracy1X2Pct:Number((ph*100).toFixed(2)),accuracy95WilsonPct:[Number((Math.max(0,center-half)*100).toFixed(2)),Number((Math.min(1,center+half)*100).toFixed(2))],outcomeBreakdown:{home:{actual:actual[0],predicted:predicted[0],correct:correct[0]},draw:{actual:actual[1],predicted:predicted[1],correct:correct[1]},away:{actual:actual[2],predicted:predicted[2],correct:correct[2]}},lambdaHomeMAE:avg(lhErr),lambdaAwayMAE:avg(laErr),brier1X2:avg(brier),logLoss1X2:avg(ll),over25Brier:avg(bo),over25LogLoss:avg(lo),bttsBrier:avg(bb),bttsLogLoss:avg(lb),exactScoreLogLoss:avg(exactLL),exactTop1Pct:Number((t1/n*100).toFixed(2)),exactTop3Pct:Number((t3/n*100).toFixed(2)),exactTop5Pct:Number((t5/n*100).toFixed(2))};
 }
-const output:any={generatedAt:new Date().toISOString(),method:'Paired frozen ESPN replay; chronological per-league 60/20/20 split. Both models receive the exact same production adjustedPoisson lambdas per fixture. CMP dispersion is fitted on train only and selected on validation only by exact-score negative log likelihood; untouched test is used once for final metrics.',snapshot:{espnResponses:saved.size,fixtureCount:all.length},models:[],leagueResults:[]};
+const output:any={generatedAt:new Date().toISOString(),method:'Paired frozen ESPN replay; chronological per-league 60/20/20 split. Both models receive the exact same production adjustedPoisson lambdas per fixture. CMP uses a wider 0..80 score support to avoid truncating its heavier dispersion tails; production Poisson uses 0..30. CMP dispersion is fitted on train only and selected on validation only by exact-score negative log likelihood; untouched test is used once for final metrics. Pooled test metrics are weighted by fixture count; macro league averages are secondary.',snapshot:{espnResponses:saved.size,fixtureCount:all.length},models:[],leagueResults:[]};
 for(const league of leagues){
  const rows=all.filter(r=>r.leagueSlug===league);if(rows.length<30)continue;
  const a=Math.floor(rows.length*.6),b=Math.floor(rows.length*.8),train=rows.slice(0,a),validation=rows.slice(a,b),test=rows.slice(b);
@@ -98,12 +98,20 @@ for(const league of leagues){
   loss/=Math.max(1,validation.length);if(loss<best.loss)best={nuH,nuA,loss};
  }
  const cmp=metrics(test,r=>predict(r,best.nuH,best.nuA));
- const prod=metrics(test,r=>{const lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway,n=14,g=Array.from({length:n+1},(_,i)=>Array.from({length:n+1},(_,j)=>Math.exp(-lh)*Math.pow(lh,i)/fact(i)*Math.exp(-la)*Math.pow(la,j)/fact(j)));return summarize(g);});
+ const prod=metrics(test,r=>{const lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway,n=30,g=Array.from({length:n+1},(_,i)=>Array.from({length:n+1},(_,j)=>Math.exp(-lh)*Math.pow(lh,i)/fact(i)*Math.exp(-la)*Math.pow(la,j)/fact(j)));return summarize(g);});
  output.leagueResults.push({league,train:train.length,validation:validation.length,test:test.length,cmpNu:{home:Number(best.nuH.toFixed(4)),away:Number(best.nuA.toFixed(4)),validationExactScoreLogLoss:Number(best.loss.toFixed(5))},production:prod,cmp});
  console.log('[PAIRED_LEAGUE]',league,'test',test.length,'production exactTop5',prod.exactTop5Pct,'CMP exactTop5',cmp.exactTop5Pct);
 }
-const keys=['accuracy1X2Pct','brier1X2','logLoss1X2','over25Brier','over25LogLoss','bttsBrier','bttsLogLoss','exactTop1Pct','exactTop3Pct','exactTop5Pct','lambdaHomeMAE','lambdaAwayMAE'];
-for(const model of ['production','cmp']){const rows=output.leagueResults.map((x:any)=>x[model]);output.models.push({model:model==='production'?'Simou Kora adjustedPoisson':'CMP + Simou Kora production adjustments',leagueCount:rows.length,macroAverage:Object.fromEntries(keys.map(k=>[k,rows.length?Number((rows.reduce((s:number,r:any)=>s+r[k],0)/rows.length).toFixed(5)):null]))});}
+const keys=['accuracy1X2Pct','brier1X2','logLoss1X2','over25Brier','over25LogLoss','bttsBrier','bttsLogLoss','exactScoreLogLoss','exactTop1Pct','exactTop3Pct','exactTop5Pct','lambdaHomeMAE','lambdaAwayMAE'];
+for(const model of ['production','cmp']){
+ const rows=output.leagueResults.map((x:any)=>x[model]);
+ const n=rows.reduce((s:number,r:any)=>s+r.n,0);
+ const pooled:any=Object.fromEntries(keys.map(k=>[k,n?Number((rows.reduce((s:number,r:any)=>s+r.n*r[k],0)/n).toFixed(5)):null]));
+ const accuracy=pooled.accuracy1X2Pct/100,z=1.96,den=1+z*z/n,center=(accuracy+z*z/(2*n))/den,half=z*Math.sqrt(accuracy*(1-accuracy)/n+z*z/(4*n*n))/den;
+ pooled.n=n;
+ pooled.accuracy95WilsonPct=[Number((Math.max(0,center-half)*100).toFixed(2)),Number((Math.min(1,center+half)*100).toFixed(2))];
+ output.models.push({model:model==='production'?'Simou Kora adjustedPoisson':'CMP + Simou Kora production adjustments',leagueCount:rows.length,pooledTest:pooled,macroAverage:Object.fromEntries(keys.map(k=>[k,rows.length?Number((rows.reduce((s:number,r:any)=>s+r[k],0)/rows.length).toFixed(5)):null]))});
+}
 if(output.leagueResults.length!==leagues.length)throw new Error('Paired benchmark incomplete: one or more leagues did not produce a test split.');
 await mkdir('artifacts',{recursive:true});
 await writeFile('artifacts/cmp-vs-production-report.json',JSON.stringify(output,null,2));
