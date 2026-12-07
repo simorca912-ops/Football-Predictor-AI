@@ -1,0 +1,35 @@
+name: 13-Engine Frozen Walk-Forward Benchmark
+on:
+  push:
+    branches:
+      - audit/12-model-vs-production-20261207
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run independent 13-engine frozen walk-forward benchmark
+        run: npx tsx scripts/thirteenEngineFrozenBenchmark.ts
+      - name: Upload frozen snapshot and benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thirteen-engine-frozen-walk-forward-results
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
