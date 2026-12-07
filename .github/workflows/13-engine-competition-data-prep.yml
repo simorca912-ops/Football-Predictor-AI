@@ -1,4 +1,4 @@
-name: 13-Engine Competition - Data Preparation
+name: 13-Engine Competition - Audit Branch Validation
 
 on:
   push:
@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  collect-frozen-historical-data:
+  validate-audit-branch:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - name: Checkout audit branch
         uses: actions/checkout@v4
@@ -21,16 +21,10 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm install
-      - name: Type-check without changing production
+        run: npm ci
+      - name: Type-check
         run: npm run lint
-      - name: Collect strictly pre-match frozen snapshots
-        run: npx tsx scripts/modelWalkForwardSnapshotAudit.ts
-      - name: Upload frozen historical dataset and audit artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: 13-engine-competition-data-preparation
-          path: artifacts/
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Regression tests
+        run: npm test
+      - name: Production build verification (audit branch only)
+        run: npm run build
