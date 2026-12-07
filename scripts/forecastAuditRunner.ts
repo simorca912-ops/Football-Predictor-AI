@@ -7,7 +7,8 @@ type Fixture = {
   homeTeamId: string; awayTeamId: string; homeTeam: string; awayTeam: string;
   lambdaHome: number; lambdaAway: number; actualHomeGoals: number; actualAwayGoals: number;
   predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1';
-  oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;\n  fairProbHome?: number; fairProbDraw?: number; fairProbAway?: number; teamsReversedAfterLogging?: boolean;
+  oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;
+  fairProbHome?: number; fairProbDraw?: number; fairProbAway?: number; teamsReversedAfterLogging?: boolean;
 };
 type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
@@ -129,7 +130,8 @@ async function run(){
  if(!Array.isArray(rows)||rows.length<100)throw Error('Need at least 100 prospective fixture rows');
  const ids=new Set<string>();
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
-  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');\n  if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
+  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
+  if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
   if(Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction was not captured before kickoff: '+r.fixtureId);
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||!Number.isInteger(r.actualAwayGoals))throw Error('Unsettled/invalid score: '+r.fixtureId);
