@@ -8,6 +8,8 @@ on:
     paths:
       - 'src/shared/forecastEvaluation.ts'
       - 'tests/forecastEvaluation.test.ts'
+      - 'scripts/forecastAuditRunner.ts'
+      - 'docs/forecast-audit-v1-preregistration.md'
       - '.github/workflows/forecast-evaluation-guards.yml'
 
 permissions:
