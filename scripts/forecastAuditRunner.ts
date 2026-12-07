@@ -56,11 +56,15 @@ function oddsAdjust(f:Forecast,r:Fixture):Forecast|null{
  const grid=f.grid.map((row,h)=>row.map((p,a)=>{const k=h>a?0:h===a?1:2;return p*(.5+.5*market[k]/Math.max(EPS,groups[k]));}));
  return summarize(normalize(grid));
 }
-function teamCorrection(prior:Fixture[],team:string,target:string){
+function teamCorrection(prior:Fixture[],team:string,target:string,mode:'attack'|'defense'){
  let obs=0,exp=0,w=0,w2=0;const t=Date.parse(target);
- for(const r of prior){if(r.matchDate.slice(0,10)>=target.slice(0,10))continue;const home=r.homeTeamId===team,away=r.awayTeamId===team;if(!home&&!away)continue;
+ for(const r of prior){
+  if(r.matchDate.slice(0,10)>=target.slice(0,10))continue;
+  const home=r.homeTeamId===team,away=r.awayTeamId===team;if(!home&&!away)continue;
   const age=Math.max(0,t-Date.parse(r.kickoffUtc)),weight=Math.pow(.5,age/(180*86400000));
-  obs+=weight*(home?r.actualHomeGoals:r.actualAwayGoals);exp+=weight*(home?r.lambdaHome:r.lambdaAway);w+=weight;w2+=weight*weight;
+  const goalsObserved=mode==='attack'?(home?r.actualHomeGoals:r.actualAwayGoals):(home?r.actualAwayGoals:r.actualHomeGoals);
+  const goalsExpected=mode==='attack'?(home?r.lambdaHome:r.lambdaAway):(home?r.lambdaAway:r.lambdaHome);
+  obs+=weight*goalsObserved;exp+=weight*goalsExpected;w+=weight;w2+=weight*weight;
  }
  const n=w*w/Math.max(EPS,w2),shrink=n/(n+30);return Math.max(.85,Math.min(1.15,1+shrink*(obs/Math.max(EPS,exp)-1)));
 }
@@ -127,7 +131,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   const prior=history.filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10));
   const base=poissonForecast(r.lambdaHome,r.lambdaAway);
   const odds=oddsAdjust(base,r)??base;
-  const time=poissonForecast(r.lambdaHome*teamCorrection(prior,r.homeTeamId,r.matchDate),r.lambdaAway*teamCorrection(prior,r.awayTeamId,r.matchDate));
+  const homeAttack=teamCorrection(prior,r.homeTeamId,r.matchDate,'attack'),homeDefense=teamCorrection(prior,r.homeTeamId,r.matchDate,'defense');\n  const awayAttack=teamCorrection(prior,r.awayTeamId,r.matchDate,'attack'),awayDefense=teamCorrection(prior,r.awayTeamId,r.matchDate,'defense');\n  const time=poissonForecast(r.lambdaHome*homeAttack*awayDefense,r.lambdaAway*awayAttack*homeDefense);
   const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate));
   const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate));
   for(const [name,f] of [['Poisson',base],['Poisson+Odds',odds],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
@@ -157,9 +161,9 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const comparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){
   const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss']:['logLoss','brier','accuracy'];
   for(const measure of measures){
-   const p=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]).pValue);
-   const adj=holmAdjust(p);
-   selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]??={};comparisons[name][market][measure]={...bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]),holmAdjustedP:adj[i]};});
+   const paired=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]));
+   const adj=holmAdjust(paired.map(x=>x.pValue));
+   selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]??={};comparisons[name][market][measure]={...paired[i],holmAdjustedP:adj[i]};});
   }
  }
  const perLeague:any={};for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
@@ -174,7 +178,7 @@ async function run(){
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
   if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
   if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
-  if(!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction must be captured after preregistration and before kickoff: '+r.fixtureId);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.matchDate)||!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc)||r.matchDate<=r.predictionCapturedAt.slice(0,10))throw Error('Prediction must be captured after preregistration and before the target UTC day: '+r.fixtureId);
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
   if(r.oddsCapturedAt&&(!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc)))throw Error('Invalid or post-kickoff odds timestamp: '+r.fixtureId);
