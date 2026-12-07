@@ -39,7 +39,7 @@ Optional xG extension is a separately registered addendum, not silently folded i
 - BTTS: LogLoss, Brier, Accuracy.
 - Exact Score: categorical LogLoss; Top-1/Top-3/Top-5 are descriptive only.
 - For the requested summary table, Brier and Accuracy are N/A for Exact Score because the registered primary exact-score evaluation is categorical LogLoss only.
-- Report every model × market overall and per league, with paired 95% bootstrap confidence intervals versus E0 and Holm-adjusted p-values across the registered comparisons.
+- Report every model × market overall and per league, with paired 95% bootstrap confidence intervals versus E0 and Holm-adjusted p-values across the eight registered challengers, separately for every reported proper score and Accuracy error rate. Exact Score uses LogLoss only.
 - Report sample size and data coverage per metric; comparisons use identical fixture rows.
 
 ## Decision rule
