@@ -9,6 +9,9 @@ on:
       - 'src/shared/forecastEvaluation.ts'
       - 'tests/forecastEvaluation.test.ts'
       - 'scripts/forecastAuditRunner.ts'
+      - 'scripts/captureForecastAuditSnapshots.ts'
+      - 'scripts/settleForecastAuditSnapshots.ts'
+      - 'package.json'
       - 'docs/forecast-audit-v1-preregistration.md'
       - '.github/workflows/forecast-evaluation-guards.yml'
 
