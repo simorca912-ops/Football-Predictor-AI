@@ -48,6 +48,7 @@ function uniqueDateGroups<T extends FrozenFixture>(rows: T[]) {
  */
 export function splitFrozenDevelopment<T extends FrozenFixture>(
   input: T[],
+  frozenHoldoutStartDate: string,
   expectedTotal = 931,
   expectedHoldout = 189,
   tuningShareOfDevelopment = 0.7
@@ -55,6 +56,7 @@ export function splitFrozenDevelopment<T extends FrozenFixture>(
   if (!Array.isArray(input) || input.length !== expectedTotal) {
     throw new Error("Frozen dataset row count mismatch: expected " + expectedTotal + ", received " + (input?.length ?? 0));
   }
+  assertDate(frozenHoldoutStartDate, "frozen holdout manifest");
   if (!(tuningShareOfDevelopment > 0 && tuningShareOfDevelopment < 1)) throw new Error("Invalid tuning share");
   const ids = new Set<string>();
   for (const row of input) {
@@ -63,16 +65,12 @@ export function splitFrozenDevelopment<T extends FrozenFixture>(
   }
   const sorted = [...input].sort((a, b) => a.matchDate.localeCompare(b.matchDate) || a.fixtureId.localeCompare(b.fixtureId));
   const groups = uniqueDateGroups(sorted);
-  let holdoutStartIndex = groups.length;
-  let count = 0;
-  while (holdoutStartIndex > 0 && count < expectedHoldout) {
-    holdoutStartIndex--;
-    count += groups[holdoutStartIndex][1].length;
+  const developmentGroups = groups.filter(([date]) => date < frozenHoldoutStartDate);
+  const holdoutGroups = groups.filter(([date]) => date >= frozenHoldoutStartDate);
+  const holdoutCount = holdoutGroups.reduce((sum, [, rows]) => sum + rows.length, 0);
+  if (holdoutCount !== expectedHoldout || developmentGroups.reduce((sum, [, rows]) => sum + rows.length, 0) !== expectedTotal - expectedHoldout) {
+    throw new Error("Frozen holdout manifest does not reproduce the registered " + expectedHoldout + "/" + (expectedTotal - expectedHoldout) + " split; hold-out remains sealed");
   }
-  if (count !== expectedHoldout || holdoutStartIndex === 0) {
-    throw new Error("Cannot preserve the registered " + expectedHoldout + "-match hold-out without splitting a UTC match date; hold-out remains sealed");
-  }
-  const developmentGroups = groups.slice(0, holdoutStartIndex);
   const devDates = developmentGroups.map(([date]) => date);
   const tuningDateCount = Math.max(1, Math.min(devDates.length - 1, Math.floor(devDates.length * tuningShareOfDevelopment)));
   const tuningDates = new Set(devDates.slice(0, tuningDateCount));
@@ -82,16 +80,15 @@ export function splitFrozenDevelopment<T extends FrozenFixture>(
   return {
     tuning,
     validation,
-    holdoutCount: expectedHoldout,
+    holdoutCount,
     cutoffs: {
       tuningEnd: devDates[tuningDateCount - 1],
       validationStart: devDates[tuningDateCount],
       validationEnd: devDates[devDates.length - 1],
-      holdoutStart: groups[holdoutStartIndex][0]
+      holdoutStart: frozenHoldoutStartDate
     }
   };
 }
-
 export type PairedComparison = {
   n: number;
   meanImprovement: number;
