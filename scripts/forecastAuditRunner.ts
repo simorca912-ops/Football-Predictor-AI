@@ -1,0 +1,150 @@
+import { mkdir, readFile, writeFile, open } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { binaryForecastMetrics, threeWayForecastMetrics, chronologicalPartitions, pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
+
+type Fixture = {
+  fixtureId: string; matchDate: string; kickoffUtc: string; league: string;
+  homeTeamId: string; awayTeamId: string; homeTeam: string; awayTeam: string;
+  lambdaHome: number; lambdaAway: number; actualHomeGoals: number; actualAwayGoals: number;
+  predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1';
+  oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;
+};
+type Cell = { h:number; a:number; p:number };
+type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
+type ModelName = 'Poisson'|'Poisson+Odds'|'Temperature'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson';
+const MODEL_NAMES: ModelName[] = ['Poisson','Poisson+Odds','Temperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
+const EPS=1e-12, clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
+const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+const poisson=(k:number,l:number)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;};
+function summarize(grid:number[][]):Forecast{
+ let h=0,d=0,a=0,o=0,b=0;for(let i=0;i<grid.length;i++)for(let j=0;j<grid[i].length;j++){const p=grid[i][j];if(i>j)h+=p;else if(i===j)d+=p;else a+=p;if(i+j>=3)o+=p;if(i>0&&j>0)b+=p;}
+ return {grid,p1x2:[h,d,a],over25:o,btts:b};
+}
+function normalize(grid:number[][]):number[][]{const z=grid.flat().reduce((s,x)=>s+x,0);if(!(z>0))throw Error('Zero probability mass');return grid.map(r=>r.map(x=>x/z));}
+function poissonForecast(lh:number,la:number,rho=0,shared=0,temp=1):Forecast{
+ lh=Math.max(.05,Math.min(6,lh));la=Math.max(.05,Math.min(6,la));shared=Math.max(0,Math.min(Math.min(lh,la)*.4,shared));
+ const max=15,grid=Array.from({length:max+1},()=>Array(max+1).fill(0));
+ for(let h=0;h<=max;h++)for(let a=0;a<=max;a++){
+  let p=0;
+  if(shared>0){for(let k=0;k<=Math.min(h,a);k++)p+=poisson(h-k,lh-shared)*poisson(a-k,la-shared)*poisson(k,shared);}
+  else p=poisson(h,lh)*poisson(a,la);
+  if(rho!==0){const tau=h===0&&a===0?1-lh*la*rho:h===0&&a===1?1+lh*rho:h===1&&a===0?1+la*rho:h===1&&a===1?1-rho:1;p*=Math.max(.05,tau);}
+  grid[h][a]=p;
+ }
+ let out=normalize(grid);
+ if(temp!==1)out=normalize(out.map(r=>r.map(p=>Math.pow(Math.max(EPS,p),1/temp))));
+ return summarize(out);
+}
+function oddsAdjust(f:Forecast,r:Fixture):Forecast|null{
+ if(!r.oddsHome||!r.oddsDraw||!r.oddsAway||!r.oddsCapturedAt||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc))return null;
+ const raw=[1/r.oddsHome,1/r.oddsDraw,1/r.oddsAway],z=raw.reduce((s,x)=>s+x,0),market=raw.map(x=>x/z);
+ const groups=[0,1,2].map(k=>{let s=0;for(let h=0;h<f.grid.length;h++)for(let a=0;a<f.grid.length;a++)if((h>a?0:h===a?1:2)===k)s+=f.grid[h][a];return s;});
+ const grid=f.grid.map((row,h)=>row.map((p,a)=>{const k=h>a?0:h===a?1:2;return p*(.5+.5*market[k]/Math.max(EPS,groups[k]));}));
+ return summarize(normalize(grid));
+}
+function teamCorrection(prior:Fixture[],team:string,target:string){
+ let obs=0,exp=0,w=0,w2=0;const t=Date.parse(target);
+ for(const r of prior){if(r.matchDate.slice(0,10)>=target.slice(0,10))continue;const home=r.homeTeamId===team,away=r.awayTeamId===team;if(!home&&!away)continue;
+  const age=Math.max(0,t-Date.parse(r.kickoffUtc)),weight=Math.pow(.5,age/(180*86400000));
+  obs+=weight*(home?r.actualHomeGoals:r.actualAwayGoals);exp+=weight*(home?r.lambdaHome:r.lambdaAway);w+=weight;w2+=weight*weight;
+ }
+ const n=w*w/Math.max(EPS,w2),shrink=n/(n+30);return Math.max(.85,Math.min(1.15,1+shrink*(obs/Math.max(EPS,exp)-1)));
+}
+function rhoEstimate(prior:Fixture[],target:string){
+ const rows=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10)&&r.actualHomeGoals<=1&&r.actualAwayGoals<=1);
+ if(rows.length<20)return 0;let num=0,den=0;
+ for(const r of rows){const age=Date.parse(target)-Date.parse(r.kickoffUtc),w=Math.pow(.5,Math.max(0,age)/(180*86400000));const h=r.actualHomeGoals,a=r.actualAwayGoals;num+=w*((h===0&&a===0)?-1:(h===0&&a===1)?1:(h===1&&a===0)?1:(h===1&&a===1)?-1:0);den+=w*(h===0&&a===0?r.lambdaHome*r.lambdaAway:h===0&&a===1?r.lambdaHome:h===1&&a===0?r.lambdaAway:h===1&&a===1?1:0);}
+ return Math.max(-.12,Math.min(.12,num/Math.max(100,den)*.05));
+}
+function sharedEstimate(prior:Fixture[],target:string){
+ if(prior.length<40)return 0;const xs=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10));if(xs.length<40)return 0;
+ const mh=xs.reduce((s,r)=>s+r.actualHomeGoals-r.lambdaHome,0)/xs.length,ma=xs.reduce((s,r)=>s+r.actualAwayGoals-r.lambdaAway,0)/xs.length;
+ const cov=xs.reduce((s,r)=>s+(r.actualHomeGoals-r.lambdaHome-mh)*(r.actualAwayGoals-r.lambdaAway-ma),0)/(xs.length-1);
+ return Math.max(0,Math.min(.45,cov*xs.length/(xs.length+100)));
+}
+function logLossScore(f:Forecast,r:Fixture){return -Math.log(clamp(f.grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}
+function temperatureFit(rows:Fixture[],base:Map<string,Forecast>){
+ let best=1,bestLoss=Infinity;for(let t=.7;t<=1.501;t+=.05){let loss=0;for(const r of rows){const f=base.get(r.fixtureId)!;const g=normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/t))));loss-=Math.log(clamp(g[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}if(loss<bestLoss){bestLoss=loss;best=Number(t.toFixed(2));}}return best;
+}
+function isotonicFit(points:{p:number;y:number}[]){
+ const sorted=[...points].sort((a,b)=>a.p-b.p);const blocks:{lo:number;hi:number;sum:number;n:number}[]=[];
+ for(const x of sorted){blocks.push({lo:x.p,hi:x.p,sum:x.y,n:1});while(blocks.length>1){const b=blocks[blocks.length-1],a=blocks[blocks.length-2];if(a.sum/a.n<=b.sum/b.n)break;a.hi=b.hi;a.sum+=b.sum;a.n+=b.n;blocks.pop();}}
+ return (p:number)=>{const b=blocks.find(x=>p>=x.lo&&p<=x.hi)??(p<blocks[0].lo?blocks[0]:blocks[blocks.length-1]);return b.sum/b.n;};
+}
+function outcome(f:Forecast,r:Fixture){return r.actualHomeGoals>r.actualAwayGoals?0:r.actualHomeGoals===r.actualAwayGoals?1:2;}
+function metrics(rows:Fixture[],forecasts:Forecast[]){
+ const three=rows.map((r,i)=>({probabilities:forecasts[i].p1x2,actual:outcome(forecasts[i],r) as 0|1|2}));
+ const over=rows.map((r,i)=>({probability:forecasts[i].over25,actual:(r.actualHomeGoals+r.actualAwayGoals>=3?1:0) as 0|1}));
+ const btts=rows.map((r,i)=>({probability:forecasts[i].btts,actual:(r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0) as 0|1}));
+ const exact=rows.map((r,i)=>-Math.log(clamp(forecasts[i].grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS)));
+ return {oneXtwo:threeWayForecastMetrics(three),over25:binaryForecastMetrics(over),btts:binaryForecastMetrics(btts),exactScore:{n:exact.length,logLoss:exact.reduce((s,x)=>s+x,0)/exact.length},losses:{oneXtwo:three.map(x=>-Math.log(clamp(x.probabilities[x.actual]))),over25:over.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability)))),btts:btts.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability)))),exact}};
+}
+function bootstrap(a:number[],b:number[]){return pairedBootstrapDifference(a,b,{replicates:10000,seed:20261207});}
+function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];holdout:Fixture[]},openHoldout:boolean){
+ const sorted=[...rows].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
+ const forecasts=new Map<ModelName,Map<string,Forecast>>(MODEL_NAMES.map(n=>[n,new Map()]));
+ const history:Fixture[]=[];
+ for(const r of sorted){
+  const prior=history.filter(x=>x.matchDate.slice(0,10)<r.matchDate.slice(0,10));
+  const base=poissonForecast(r.lambdaHome,r.lambdaAway);
+  const odds=oddsAdjust(base,r)??base;
+  const time=poissonForecast(r.lambdaHome*teamCorrection(prior,r.homeTeamId,r.matchDate),r.lambdaAway*teamCorrection(prior,r.awayTeamId,r.matchDate));
+  const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate));
+  const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate));
+  for(const [name,f] of [['Poisson',base],['Poisson+Odds',odds],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
+  history.push(r);
+ }
+ const calibration=part.calibration;
+ const temp=temperatureFit(calibration,forecasts.get('Poisson')!);
+ const calibratedTemp=new Map<string,Forecast>();
+ for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;calibratedTemp.set(r.fixtureId,summarize(normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/temp))))));}
+ forecasts.get('Temperature')!.clear();for(const [id,f] of calibratedTemp)forecasts.get('Temperature')!.set(id,f);
+ const calRows=calibration.map(r=>{const f=forecasts.get('Poisson')!.get(r.fixtureId)!;return {r,f};});
+ const iso1=[0,1,2].map(k=>isotonicFit(calRows.map(({r,f})=>({p:f.p1x2[k],y:outcome(f,r)===k?1:0}))));
+ const isoOver=isotonicFit(calRows.map(({r,f})=>({p:f.over25,y:r.actualHomeGoals+r.actualAwayGoals>=3?1:0})));
+ const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
+ for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
+ const tune=part.tuning;
+ const experts:['Poisson+Odds'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson']=['Poisson+Odds','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
+ const expertLoss=experts.map(name=>({name,loss:tune.reduce((s,r)=>s+logLossScore(forecasts.get(name)!.get(r.fixtureId)!,r),0)/tune.length})).sort((a,b)=>a.loss-b.loss);
+ const best=expertLoss[0].name;
+ const wGrid=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1];let bestW=.5,bestWL=Infinity;
+ for(const w of wGrid){let loss=0;for(const r of tune){const a=forecasts.get('Poisson')!.get(r.fixtureId)!,b=forecasts.get(best)!.get(r.fixtureId)!;const g=normalize(a.grid.map((row,h)=>row.map((p,j)=>(1-w)*p+w*b.grid[h][j])));loss-=Math.log(clamp(g[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}if(loss<bestWL){bestWL=loss;bestW=w;}}
+ for(const r of sorted){const a=forecasts.get('Poisson')!.get(r.fixtureId)!,b=forecasts.get(best)!.get(r.fixtureId)!;forecasts.get('Ensemble50')!.set(r.fixtureId,summarize(normalize(a.grid.map((row,h)=>row.map((p,j)=>(.5*p+.5*b.grid[h][j]))))));forecasts.get('EnsembleTuned')!.set(r.fixtureId,summarize(normalize(a.grid.map((row,h)=>row.map((p,j)=>(1-bestW)*p+bestW*b.grid[h][j])))));}
+ const hold=part.holdout;
+ const selected:ModelName[]=['Poisson','Poisson+Odds','Temperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
+ const holdForecast=(name:ModelName)=>hold.map(r=>forecasts.get(name)!.get(r.fixtureId)!);
+ const results:any={};for(const name of selected){const fs=holdForecast(name);results[name]=metrics(hold,fs);}
+ const comparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){
+  const p=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market],results[name].losses[market]).pValue);
+  const adj=holmAdjust(p);selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]={...bootstrap(results.Poisson.losses[market],results[name].losses[market]),holmAdjustedP:adj[i]};});
+ }
+ const perLeague:any={};for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
+ return {protocol:'Forecast Audit v1 preregistration',holdoutOpened:openHoldout,holdoutRows:hold.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
+}
+async function run(){
+ const args=process.argv.slice(2);const input=args[args.indexOf('--input')+1];const output=args.includes('--output')?args[args.indexOf('--output')+1]:'artifacts/forecast-audit-v1-report.json';const openHoldout=args.includes('--open-holdout');
+ if(!input)throw Error('Usage: tsx scripts/forecastAuditRunner.ts --input <prospective-fixtures.json> [--output <report.json>] [--open-holdout]');
+ const raw=await readFile(input,'utf8'),rows=JSON.parse(raw) as Fixture[];
+ if(!Array.isArray(rows)||rows.length<100)throw Error('Need at least 100 prospective fixture rows');
+ const ids=new Set<string>();
+ for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
+  if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
+  if(Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction was not captured before kickoff: '+r.fixtureId);
+  if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
+  if(!Number.isInteger(r.actualHomeGoals)||!Number.isInteger(r.actualAwayGoals))throw Error('Unsettled/invalid score: '+r.fixtureId);
+  if(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Post-kickoff odds leakage: '+r.fixtureId);
+ }
+ const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();if(dates.length<10)throw Error('Need at least 10 distinct UTC match dates');
+ const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),.6,.2);
+ const part={tuning:split.tuning,calibration:split.calibration,holdout:split.holdout};
+ const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,calibration:part.calibration.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
+ await mkdir('artifacts',{recursive:true});
+ if(!openHoldout){await writeFile(output,JSON.stringify({status:'PREPARED_NOT_SCORED',...base,registeredModels:MODEL_NAMES},null,2));console.log('PREPARED_NOT_SCORED',JSON.stringify(base));return;}
+ const lockPath='artifacts/forecast-audit-v1-holdout-consumed.json';let lock;
+ try{lock=await open(lockPath,'wx');await lock.writeFile(JSON.stringify({consumedAt:new Date().toISOString(),inputHash,commit:process.env.GITHUB_SHA??'local',rows:rows.length}));await lock.close();}
+ catch{throw Error('HOLDOUT ALREADY CLAIMED: one-time evaluation blocked');}
+ const report=mainReport(rows,part,true);const final={status:'HOLDOUT_SCORED_ONCE',...base,inputHash,report};
+ await writeFile(output,JSON.stringify(final,null,2));console.log('HOLDOUT_SCORED_ONCE',output,JSON.stringify({inputHash,holdoutRows:part.holdout.length}));
+}
+run().catch(e=>{console.error('[FORECAST_AUDIT_ABORTED]',e instanceof Error?e.stack:e);process.exitCode=1;});
