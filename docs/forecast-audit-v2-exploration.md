@@ -44,7 +44,7 @@ Odds and xG are optional extensions, not silent inputs to the 13-engine core. Th
 - 1X2: LogLoss, multiclass Brier, RPS, Accuracy.
 - Over 2.5: LogLoss, Brier, Accuracy.
 - BTTS: LogLoss, Brier, Accuracy.
-- Exact Score: categorical score-grid LogLoss. Top-1/Top-3/Top-5 are descriptive only.
+- Exact Score: categorical score-grid LogLoss (primary), 361-cell multiclass Brier and Top-1 Accuracy (secondary). Top-3/Top-5 remain descriptive only.
 - Compare every challenger to the unchanged Poisson reference on identical validation fixtures.
 - Paired bootstrap: 10,000 replicates, 95% confidence intervals.
 - Holm correction is applied separately by market and metric.
