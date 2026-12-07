@@ -109,3 +109,5 @@ await mkdir('artifacts',{recursive:true});
 await writeFile('artifacts/cmp-vs-production-report.json',JSON.stringify(output,null,2));
 await writeFile('artifacts/cmp-vs-production-frozen-snapshot.json',JSON.stringify({capturedAt:output.generatedAt,responses:Object.fromEntries(saved)},null,2));
 console.log('[CMP_VS_PRODUCTION_FINAL]',JSON.stringify(output,null,2));
+
+// Paired benchmark revision trigger.
