@@ -1,0 +1,14 @@
+{
+  "status": "EXPLORATORY_INPUT_BUILT_NOT_SCORED",
+  "snapshotCapturedAt": "2026-12-07T22:36:45.755Z",
+  "snapshotResponses": 1164,
+  "snapshotSha256": "adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0",
+  "fixtureCount": 933,
+  "leagueCount": 10,
+  "firstMatchDate": "2026-08-28",
+  "lastMatchDate": "2026-12-07",
+  "inputSha256": "347c0921eaf66e050c0accb674d1b692f37c096097601a76fd9df8fbf2c6ad8b",
+  "walkForwardSource": "runHistoricalWalkForwardBacktest; strictly prior fixtures; six-hour completion buffer; target result read after forecast",
+  "holdoutStartDate": "2026-12-08",
+  "holdoutRowsRead": 0
+}
