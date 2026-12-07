@@ -234,7 +234,8 @@ const candidates:Candidate[]=[
  ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}}))),
  ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),
  ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}})),
- ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}}))
+ ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}})),
+ ...[.25,.5,.75,1].map(scale=>({name:'Venue-aware dynamic team state 120d x'+scale,family:'dynamic-team-venue',params:{scale}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -271,6 +272,22 @@ for(const r of all){
       lh*=1+(as.defenseLeak-1)*scale;
       la*=1+(as.attack-1)*scale;
       la*=1+(hs.defenseLeak-1)*scale;
+    }
+    if(c.family==='dynamic-team-venue'){
+      const homeId=String(r.homeTeamId),awayId=String(r.awayTeamId);
+      const hs=estimateDynamicTeamState(globalPrior,homeId,date,120);
+      const as=estimateDynamicTeamState(globalPrior,awayId,date,120);
+      const hVenue=estimateDynamicTeamState(globalPrior.filter(x=>String(x.homeTeamId)===homeId),homeId,date,120);
+      const aVenue=estimateDynamicTeamState(globalPrior.filter(x=>String(x.awayTeamId)===awayId),awayId,date,120);
+      const hw=hVenue.effectiveN/(hVenue.effectiveN+8),aw=aVenue.effectiveN/(aVenue.effectiveN+8);
+      const hAttack=hs.attack*(1-hw)+hVenue.attack*hw;
+      const hLeak=hs.defenseLeak*(1-hw)+hVenue.defenseLeak*hw;
+      const aAttack=as.attack*(1-aw)+aVenue.attack*aw;
+      const aLeak=as.defenseLeak*(1-aw)+aVenue.defenseLeak*aw;
+      lh*=1+(hAttack-1)*scale;
+      lh*=1+(aLeak-1)*scale;
+      la*=1+(aAttack-1)*scale;
+      la*=1+(hLeak-1)*scale;
     }
     let d=buildDist(lh,la,kind,options);
     if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
