@@ -259,7 +259,7 @@ async function run(){
  const part=exploratory933
   ?{tuning:split.tuning,calibration:split.tuning,validation:[...split.calibration,...split.holdout],holdout:[]}
   :{tuning:split.tuning,calibration:split.tuning,validation:split.calibration,holdout:split.holdout};
- const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,validation:part.validation.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
+ const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,validation:part.validation.length,holdout:part.holdout.length,cutoffs:exploratory933?{tuningEnd:split.cutoffs.tuningEnd,validationStart:part.validation[0]?.matchDate.slice(0,10),validationEnd:part.validation[part.validation.length-1]?.matchDate.slice(0,10)}:split.cutoffs}};
  await mkdir('artifacts',{recursive:true});
  if(!openHoldout){
   const validationStart=part.validation[0]?.matchDate;if(!validationStart)throw Error('Validation partition is empty');
