@@ -41,3 +41,5 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+
+# Trigger a fresh audited run after workflow installation.
