@@ -117,7 +117,7 @@ export function BettingSlipPage({
               <span>ورقة الرهانات التلقائية</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              يفرز النظام مباريات التاريخ المختار إحصائياً ويختار أفضل 6 رهانات مختلفة من بين الفائز (دون التعادل) أو أكثر من 2.5 هدف أو كلا الفريقين يسجل. التحليل الكامل يبدأ فقط عند فتح المباراة.
+              يفرز النظام مباريات التاريخ المختار ويقارن الأسواق المتاحة والمدعومة من نموذج Poisson، مع حد أقصى مباراتين من كل دوري ومنع تكرار الفريق داخل الورقة. يستبعد المباريات التي بدأت أو بقي على انطلاقها أقل من 30 دقيقة.
             </p>
           </div>
 
@@ -466,8 +466,21 @@ export function BettingSlipPage({
             })}
           </section>
           <p className="text-[11px] text-slate-400 text-center">
-            كل ورقة تعتمد مباريات مختلفة عن الأخرى. لا يتكرر نفس رهان المباراة بين الورقتين، وقد يتكرر نوع السوق في مباريات مختلفة إذا كان هو الأنسب إحصائياً.
+            كل ورقة تعتمد مباريات مختلفة عن الأخرى. لا يتكرر نفس رهان المباراة بين الورقتين، ولا يتكرر الفريق داخل الورقة الواحدة، مع حد أقصى مباراتين من الدوري نفسه.
           </p>
+
+          <section className="bg-[#111827] border border-emerald-500/25 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <div>
+              <p className="text-sm font-bold text-slate-100">احتمال نجاح الورقة كاملة</p>
+              <p className="text-[11px] text-slate-400">تقدير نظري، ماشي ضمان. يفترض استقلال نتائج الاختيارات.</p>
+            </div>
+            <p className="text-xl font-bold font-num text-emerald-400">
+              {(activeSlip === 1 ? report.combinedProbabilityPct : report.combinedProbabilityPct2) === null ||
+              (activeSlip === 1 ? report.combinedProbabilityPct : report.combinedProbabilityPct2) === undefined
+                ? 'غير متاح: الورقة ناقصة'
+                : `${(activeSlip === 1 ? report.combinedProbabilityPct : report.combinedProbabilityPct2)?.toFixed(2)}%`}
+            </p>
+          </section>
 
           {/* Direct Final Predictions Slip */}
           {activeSelections.length > 0 && (
