@@ -324,17 +324,43 @@ function summarize(model: 'A' | 'B' | 'C' | 'D', subset: BacktestPredictionRecor
   };
 }
 
+function macroSummary(model: 'A' | 'B' | 'C' | 'D', block: 'training' | 'validation' | 'finalTest') {
+  const perLeague = [...partitionsByLeague.entries()].map(([league, partition]) => ({
+    league,
+    result: summarize(model, partition[block]),
+  })).filter(item => item.result.matches > 0);
+  const mean = (key: keyof ReturnType<typeof summarize>) => {
+    const values = perLeague.map(item => item.result[key]).filter((value): value is number => typeof value === 'number');
+    return values.length ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6)) : null;
+  };
+  return {
+    competitions: perLeague.length,
+    matches: perLeague.reduce((sum, item) => sum + item.result.matches, 0),
+    accuracy1X2Pct: mean('accuracy1X2Pct'),
+    over25AccuracyPct: mean('over25AccuracyPct'),
+    bttsAccuracyPct: mean('bttsAccuracyPct'),
+    exactScoreTop1Pct: mean('exactScoreTop1Pct'),
+    exactScoreTop3Pct: mean('exactScoreTop3Pct'),
+    exactScoreTop5Pct: mean('exactScoreTop5Pct'),
+    brier1X2: mean('brier1X2'),
+    logLoss1X2: mean('logLoss1X2'),
+    brierOver25: mean('brierOver25'),
+    brierBtts: mean('brierBtts'),
+    homeLambdaMAE: mean('homeLambdaMAE'),
+    awayLambdaMAE: mean('awayLambdaMAE'),
+  };
+}
 const validationResults = {
-  A: summarize('A', validation),
-  B: summarize('B', validation),
-  C: summarize('C', validation),
-  D: summarize('D', validation),
+  A: macroSummary('A', 'validation'),
+  B: macroSummary('B', 'validation'),
+  C: macroSummary('C', 'validation'),
+  D: macroSummary('D', 'validation'),
 };
 const finalTestResults = {
-  A: summarize('A', finalTest),
-  B: summarize('B', finalTest),
-  C: summarize('C', finalTest),
-  D: summarize('D', finalTest),
+  A: macroSummary('A', 'finalTest'),
+  B: macroSummary('B', 'finalTest'),
+  C: macroSummary('C', 'finalTest'),
+  D: macroSummary('D', 'finalTest'),
 };
 const validationScores = (['B', 'C', 'D'] as const).map(model => ({
   model,
@@ -396,6 +422,7 @@ const output = {
       D: summarize('D', rows),
     }];
   })),
+  aggregationRule: 'Overall metrics are macro averages: each competition has equal weight, regardless of match count. Per-competition results are provided separately. No pooled match-weighted leaderboard is used to select the winner.',
   note: 'Validation chooses the candidate only; finalTest is an untouched later chronological block and is the only block for the final confirmation. All metrics are also reported per competition. Historical injury news and official lineups are not reconstructed when ESPN did not provide reliable dated evidence. No model or production file is changed by this audit.',
 };
 await mkdir('artifacts', { recursive: true });
