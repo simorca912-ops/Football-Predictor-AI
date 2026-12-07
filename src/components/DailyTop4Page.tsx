@@ -354,7 +354,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             جارٍ فرز مباريات تاريخ <span dir="ltr" className="tabular-nums">{selectedDate}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-            يتم عرض حتى 15 مباراة مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة. التحليل التفصيلي الكامل يبدأ عندما تفتح المباراة.
+            يتم عرض حتى 15 مباراة مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة. التحليل التفصيلي يبدأ عند فتح المباراة، والتوقع المحفوظ قبل البداية لا يُستبدل بعد ذلك.
           </p>
         </section>
       )}
