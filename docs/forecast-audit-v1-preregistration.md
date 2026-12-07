@@ -9,7 +9,7 @@ Base commit: e7333b1f0881e91b34c62f4ca277c32364b01e35
 - Historical Tournament outputs and runs 47935696004 / 47935695886 are excluded from all v1 fitting, selection, and scoring.
 - The previously inspected 931-fixture cohort is not a fresh holdout. It is ineligible for confirmatory claims.
 - No candidate may be added, removed, or retuned after the holdout file is frozen.
-- The holdout is prospective: predictions and source snapshots must be hashed and timestamped before kickoff; outcomes are joined only after settlement.
+- The holdout is prospective: predictions must be captured after this preregistration commit (2026-12-07 22:55:41 UTC) and before kickoff; source snapshots must be hashed; outcomes are joined only after settlement. Any earlier prediction is ineligible.
 - The holdout may be scored exactly once. A failed/partial run is not silently retried; it is recorded and reviewed before any new cohort is designated.
 
 ## Frozen eight experiments
