@@ -151,6 +151,8 @@ function metrics(rows:Fixture[],forecasts:Forecast[]){
  const over=rows.map((r,i)=>({probability:forecasts[i].over25,actual:(r.actualHomeGoals+r.actualAwayGoals>=3?1:0) as 0|1}));
  const btts=rows.map((r,i)=>({probability:forecasts[i].btts,actual:(r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0) as 0|1}));
  const exact=rows.map((r,i)=>-Math.log(clamp(forecasts[i].grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS)));
+ const exactBrier=rows.map((r,i)=>{let score=0;for(let h=0;h<forecasts[i].grid.length;h++)for(let a=0;a<forecasts[i].grid[h].length;a++)score+=(forecasts[i].grid[h][a]-((h===r.actualHomeGoals&&a===r.actualAwayGoals)?1:0))**2;return score;});
+ const exactAccuracy=rows.map((r,i)=>{let bestH=0,bestA=0,bestP=-1;for(let h=0;h<forecasts[i].grid.length;h++)for(let a=0;a<forecasts[i].grid[h].length;a++)if(forecasts[i].grid[h][a]>bestP){bestP=forecasts[i].grid[h][a];bestH=h;bestA=a;}return bestH===r.actualHomeGoals&&bestA===r.actualAwayGoals?0:1;});
  const oneXtwoLoss=three.map(x=>-Math.log(clamp(x.probabilities[x.actual])));
  const oneXtwoBrier=three.map(x=>x.probabilities.reduce((sum,p,i)=>sum+(p-(i===x.actual?1:0))**2,0));
  const oneXtwoRps=three.map(x=>{const c0=x.probabilities[0]-(x.actual<=0?1:0),c1=x.probabilities[0]+x.probabilities[1]-(x.actual<=1?1:0);return (c0*c0+c1*c1)/2;});
@@ -161,12 +163,12 @@ function metrics(rows:Fixture[],forecasts:Forecast[]){
  const bttsBrier=btts.map(x=>(x.probability-x.actual)**2),bttsAccuracy=btts.map(x=>(x.probability>=.5?1:0)===x.actual?0:1);
  return {
   oneXtwo:threeWayForecastMetrics(three),over25:binaryForecastMetrics(over),btts:binaryForecastMetrics(btts),
-  exactScore:{n:exact.length,logLoss:exact.reduce((sum,x)=>sum+x,0)/exact.length},
+  exactScore:{n:exact.length,logLoss:exact.reduce((sum,x)=>sum+x,0)/exact.length,brier:exactBrier.reduce((sum,x)=>sum+x,0)/exactBrier.length,accuracy:1-exactAccuracy.reduce((sum,x)=>sum+x,0)/exactAccuracy.length},
   losses:{
    oneXtwo:{logLoss:oneXtwoLoss,brier:oneXtwoBrier,rps:oneXtwoRps,accuracy:oneXtwoAccuracy},
    over25:{logLoss:overLoss,brier:overBrier,accuracy:overAccuracy},
    btts:{logLoss:bttsLoss,brier:bttsBrier,accuracy:bttsAccuracy},
-   exactScore:{logLoss:exact}
+   exactScore:{logLoss:exact,brier:exactBrier,accuracy:exactAccuracy}
   }
  }; 
 }
@@ -208,7 +210,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const validation=part.validation;
  const selected:ModelName[]=MODEL_NAMES;
  const validationResults:any={};for(const name of selected)validationResults[name]=metrics(validation,validation.map(r=>forecasts.get(name)!.get(r.fixtureId)!));
- const validationComparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss']:['logLoss','brier','accuracy'];for(const measure of measures){const paired=selected.slice(1).map(name=>bootstrap(validationResults.Poisson.losses[market][measure],validationResults[name].losses[market][measure]));const adj=holmAdjust(paired.map(x=>x.pValue));selected.slice(1).forEach((name,i)=>{validationComparisons[name]??={};validationComparisons[name][market]??={};validationComparisons[name][market][measure]={...paired[i],holmAdjustedP:adj[i]};});}}
+ const validationComparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss','brier','accuracy']:['logLoss','brier','accuracy'];for(const measure of measures){const paired=selected.slice(1).map(name=>bootstrap(validationResults.Poisson.losses[market][measure],validationResults[name].losses[market][measure]));const adj=holmAdjust(paired.map(x=>x.pValue));selected.slice(1).forEach((name,i)=>{validationComparisons[name]??={};validationComparisons[name][market]??={};validationComparisons[name][market][measure]={...paired[i],holmAdjustedP:adj[i]};});}}
  const hold=openHoldout?part.holdout:[];
  const holdForecast=(name:ModelName)=>hold.map(r=>forecasts.get(name)!.get(r.fixtureId)!);
  const results:any={};if(openHoldout)for(const name of selected){const fs=holdForecast(name);results[name]=metrics(hold,fs);}
