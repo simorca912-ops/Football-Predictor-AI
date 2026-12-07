@@ -192,7 +192,7 @@ export function MatchSelectionPage({
       {!loading && isFinished && (
         <div className="pt-4 border-t border-slate-800/80 flex flex-col items-center gap-3">
           <p className="text-center text-sm font-semibold text-slate-300">
-            انتهت المباراة. لن يتم إنشاء توقع جديد أو تغيير التوقع المحفوظ قبل انطلاقها.
+سيُعاد بناء التوقع باستعمال بيانات ما قبل انطلاق المباراة فقط. التوقع الأصلي المحفوظ لن يتغير.
           </p>
           <button
             type="button"
@@ -200,7 +200,7 @@ export function MatchSelectionPage({
             disabled={backtestLoading}
             className="min-h-[46px] px-6 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-60 text-slate-950 text-sm font-bold transition-colors whitespace-nowrap cursor-pointer"
           >
-            {backtestLoading ? 'جاري إعداد التحليل التاريخي...' : 'Backtest · تحليل تاريخي'}
+            {backtestLoading ? 'جاري تحليل المباراة...' : 'تحليل المباراة'}
           </button>
         </div>
       )}
