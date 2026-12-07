@@ -53,7 +53,13 @@ export function assertStrictlyPrior(targetDate: string, sourceDates: string[], b
   const target = Date.parse(targetDate);
   if (!Number.isFinite(target) || bufferMs < 0) throw new Error('Invalid target date or buffer');
   const cutoff = target - bufferMs;
-  const violations = sourceDates.filter(date => !Number.isFinite(Date.parse(date)) || Date.parse(date) >= cutoff);
+  const targetDay = new Date(target).toISOString().slice(0,10);
+  const violations = sourceDates.filter(date => {
+    const sourceTime = Date.parse(date);
+    if (!Number.isFinite(sourceTime)) return true;
+    const sourceDay = new Date(sourceTime).toISOString().slice(0,10);
+    return sourceDay >= targetDay || sourceTime >= cutoff;
+  });
   if (violations.length) throw new Error('Data leakage: source records are not strictly prior to target cutoff: ' + violations.join(','));
   return { ok: true as const, cutoff: new Date(cutoff).toISOString(), checked: sourceDates.length };
 }
