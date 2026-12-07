@@ -15,7 +15,7 @@ type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
 type ModelName = 'Poisson'|'Poisson+Odds'|'Temperature'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson';
 const MODEL_NAMES: ModelName[] = ['Poisson','Poisson+Odds','Temperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson'];
-const EPS=1e-12, clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
+const EPS=1e-12, PREREGISTERED_AT_UTC='2026-12-07T22:55:41Z', clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const poisson=(k:number,l:number)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;};
 function summarize(grid:number[][]):Forecast{
@@ -162,7 +162,7 @@ async function run(){
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
   if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
   if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
-  if(!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Invalid timestamp or prediction was not captured before kickoff: '+r.fixtureId);
+  if(!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction must be captured after preregistration and before kickoff: '+r.fixtureId);
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
   if(r.oddsCapturedAt&&(!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc)))throw Error('Invalid or post-kickoff odds timestamp: '+r.fixtureId);
