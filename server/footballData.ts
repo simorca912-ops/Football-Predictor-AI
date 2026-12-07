@@ -57,6 +57,7 @@ import {
 } from '../src/shared/dailyTop4.ts';
 import {
   buildBettingSlipReport,
+  isBettingSlipKickoffEligible,
   type BettingSlipEvaluatedInput,
 } from '../src/shared/bettingSlip.ts';
 import {
@@ -4470,6 +4471,10 @@ export async function generateBettingSlipReport(
         finishedOrLiveSkipped++;
         continue;
       }
+      if (!isBettingSlipKickoffEligible(match.date)) {
+        finishedOrLiveSkipped++;
+        continue;
+      }
       if (!match.verifiedTeamsData || !isValidLeagueSlug(match.competitionSlug)) {
         unverifiedCount++;
         continue;
@@ -4542,10 +4547,10 @@ export async function generateBettingSlipReport(
       }
 
       const topRawMarketProb = Math.max(
-        poisson.homeWinProb,
-        poisson.awayWinProb,
-        poisson.over25Prob,
-        poisson.bttsYesProb
+        0,
+        ...prediction.bestBet.allAnalyzedMarkets
+          .filter((market) => market.available && Number.isFinite(market.poissonProbPct))
+          .map((market) => market.poissonProbPct)
       );
       const tenMatchesBonus =
         Math.min(10, home.last10Matches?.length ?? home.last5Matches.length) +

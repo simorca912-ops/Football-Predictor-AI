@@ -51,3 +51,18 @@ test('returns no saved slip after the Morocco day expires', () => {
 
   assert.equal(loadBettingSlipReport(reportDate, getMoroccoDayExpiry(reportDate), storePath), null);
 });
+
+test('discards the previous local betting-slip store schema after the cache version change', () => {
+  const storePath = makeStorePath();
+  fs.writeFileSync(storePath, JSON.stringify({
+    version: 4,
+    reports: {
+      [reportDate]: {
+        expiresAt: Date.parse('2026-12-05T00:00:00Z'),
+        report: sampleReport,
+      },
+    },
+  }));
+
+  assert.equal(loadBettingSlipReport(reportDate, Date.parse('2026-12-04T12:00:00Z'), storePath), null);
+});

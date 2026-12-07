@@ -1480,8 +1480,12 @@ export interface BettingSlipReport {
   excludedCount: number;
   selectedCount: number;
   selections: BettingSlipSelection[];
+  /** Theoretical product of the six selected market probabilities; null for incomplete slips. */
+  combinedProbabilityPct?: number | null;
   selectedCount2: number;
   selections2: BettingSlipSelection[];
+  /** Theoretical product of the six selected market probabilities; null for incomplete slips. */
+  combinedProbabilityPct2?: number | null;
   statusMessage: string;
   exclusionReasonsSummary: Array<{ reason: string; count: number }>;
   methodologyNote: string;
