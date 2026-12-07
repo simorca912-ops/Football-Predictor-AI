@@ -186,6 +186,33 @@ function estimateDynamicTeamState(prior:Rec[],teamId:string,targetTime:number,ha
     defenseLeak:Math.max(.8,Math.min(1.2,1+shrink*(defenseRatio-1)))
   };
 }
+// League-normalized team residual state: compare a team's observed/expected
+// attack and defensive leakage with the same league's contemporaneous residual baseline.
+// This isolates team-specific residuals instead of re-applying league-wide bias.
+function estimateLeagueNormalizedTeamState(prior:Rec[],teamId:string,targetTime:number,halfLifeDays:number,priorStrength:number){
+  let teamAttackObs=0,teamAttackExp=0,teamDefenseObs=0,teamDefenseExp=0,teamWeight=0,teamWeightSq=0;
+  let leagueGoals=0,leagueExpected=0,leagueWeight=0;
+  for(const r of prior){
+    const age=Math.max(0,targetTime-Date.parse(r.matchDate));
+    const w=Math.pow(.5,age/(halfLifeDays*86400000));
+    const hg=r.actualResult.homeGoals,ag=r.actualResult.awayGoals;
+    const eh=r.adjustedPoisson.lambdaHome,ea=r.adjustedPoisson.lambdaAway;
+    leagueGoals+=w*(hg+ag);leagueExpected+=w*(eh+ea);leagueWeight+=w;
+    const isHome=String(r.homeTeamId)===teamId,isAway=String(r.awayTeamId)===teamId;
+    if(!isHome&&!isAway)continue;
+    teamAttackObs+=w*(isHome?hg:ag);
+    teamAttackExp+=w*(isHome?eh:ea);
+    teamDefenseObs+=w*(isHome?ag:hg);
+    teamDefenseExp+=w*(isHome?ea:eh);
+    teamWeight+=w;teamWeightSq+=w*w;
+  }
+  const effectiveN=teamWeight*teamWeight/Math.max(1e-9,teamWeightSq);
+  const shrink=effectiveN/(effectiveN+priorStrength);
+  const leagueRate=leagueGoals/Math.max(.001,leagueExpected);
+  const attackRatio=(teamAttackObs/Math.max(.001,teamAttackExp))/Math.max(.001,leagueRate);
+  const defenseRatio=(teamDefenseObs/Math.max(.001,teamDefenseExp))/Math.max(.001,leagueRate);
+  return {effectiveN,attack:Math.max(.9,Math.min(1.1,1+shrink*(attackRatio-1))),defenseLeak:Math.max(.9,Math.min(1.1,1+shrink*(defenseRatio-1)))};
+}
 function makeStats(prior:Rec[]){
   const n=prior.length;
   const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
@@ -235,7 +262,8 @@ const candidates:Candidate[]=[
  ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),
  ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}})),
  ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}})),
- ...[.25,.5,.75,1].map(scale=>({name:'Venue-aware dynamic team state 120d x'+scale,family:'dynamic-team-venue',params:{scale}}))
+ ...[.25,.5,.75,1].map(scale=>({name:'Venue-aware dynamic team state 120d x'+scale,family:'dynamic-team-venue',params:{scale}})),
+ ...[180,365,730].flatMap(days=>[20,40].flatMap(priorStrength=>[.25,.5].map(scale=>({name:'League-normalized dynamic team residual '+days+'d prior'+priorStrength+' x'+scale,family:'league-normalized-team',params:{days,priorStrength,scale}}))))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -268,6 +296,15 @@ for(const r of all){
     if(c.family==='dynamic-team-state'){
       const hs=estimateDynamicTeamState(globalPrior,String(r.homeTeamId),date,120);
       const as=estimateDynamicTeamState(globalPrior,String(r.awayTeamId),date,120);
+      lh*=1+(hs.attack-1)*scale;
+      lh*=1+(as.defenseLeak-1)*scale;
+      la*=1+(as.attack-1)*scale;
+      la*=1+(hs.defenseLeak-1)*scale;
+    }
+    if(c.family==='league-normalized-team'){
+      const homeId=String(r.homeTeamId),awayId=String(r.awayTeamId);
+      const hs=estimateLeagueNormalizedTeamState(localPrior,homeId,date,c.params.days,c.params.priorStrength);
+      const as=estimateLeagueNormalizedTeamState(localPrior,awayId,date,c.params.days,c.params.priorStrength);
       lh*=1+(hs.attack-1)*scale;
       lh*=1+(as.defenseLeak-1)*scale;
       la*=1+(as.attack-1)*scale;
