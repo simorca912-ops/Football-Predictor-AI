@@ -67,5 +67,7 @@ Join only within the same competition and season where possible. Normalize Unico
 - pre-kickoff capture log: npm run audit:capture (uses analyzeMatchPrediction with skipBacktestSave=true and skipAiAnalysis=true; does not write to the app's prediction store)
 - settlement and odds-enrichment log: npm run audit:settle
 - runner preparation: npm run audit:prepare -- --input artifacts/forecast-audit-v1-ready.json
-- one-time evaluation only after a committed holdout claim: npm run audit:prepare -- --input artifacts/forecast-audit-v1-ready.json --open-holdout
+- before the one-time evaluation, create and commit artifacts/forecast-audit-v1-holdout-claim.json with status=CLAIMED, branch=audit/exact-score-dixon-coles-20261207, the exact SHA-256 inputHash of forecast-audit-v1-ready.json, and claimedAt after preregistration
+- one-time evaluation only after that claim is committed: npm run audit:prepare -- --input artifacts/forecast-audit-v1-ready.json --open-holdout
+- after the run, commit the automatically updated claim (CONSUMED or FAILED_CONSUMED), local lock file and report; never rerun the same holdout
 - run log with branch, commit, timestamps, fixture counts, exclusions, and errors
