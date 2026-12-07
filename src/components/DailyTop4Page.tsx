@@ -469,7 +469,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       <button
                         type="button"
-                        disabled={!m.canOpenDetailedAnalysis}
+                        disabled={!m.poissonAudit}
                         onClick={() => setExpandedMatchId((current) => current === m.eventId ? null : m.eventId)}
                         className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/70 text-xs font-bold text-slate-100 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
@@ -492,7 +492,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                     <div className="rounded-2xl bg-[#091321] border border-sky-400/20 p-3"><p className="text-[10px] text-slate-500">جودة التحليل والبيانات</p><p className={`text-2xl font-black mt-1 tabular-nums ${qualityColorClass(m.qualityScore)}`}>{m.qualityScore}<span className="text-xs text-slate-500"> / 100</span></p><p className="text-[10px] mt-1 text-slate-400">{m.qualityScore < 70 ? 'جودة ضعيفة' : m.qualityScore < 85 ? 'جودة متوسطة' : 'جودة جيدة'}</p>{showSmallSample && <span className="inline-flex mt-1 rounded-md bg-amber-400/10 text-amber-200 px-2 py-1 text-[10px] font-semibold">عينة صغيرة (&lt; 8 مباريات)</span>}</div>
                     <div className="rounded-2xl bg-[#091321] border border-violet-400/20 p-3"><p className="text-[10px] text-slate-500">السجل التاريخي للسوق</p><p className="text-sm font-bold text-sky-300 mt-1">{m.historicalSampleSize >= 10 && m.historicalHitRatePct !== null ? `${m.historicalHitRatePct}%` : `عينة ${m.historicalSampleSize}/10`}</p><p className="text-[10px] text-slate-500 mt-1">{m.historicalSampleSize >= 10 ? m.historicalSampleNote : 'لا نعرض نسبة قبل اكتمال العينة'}</p></div>
                   </div>
-                  {expandedMatchId === m.eventId && m.canOpenDetailedAnalysis && (
+                  {expandedMatchId === m.eventId && m.poissonAudit !== null && (
                   <>
                   {/* Strictly Separated 3 Core Metrics Strip */}
                   <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-slate-700/70 border-b border-slate-700/70">

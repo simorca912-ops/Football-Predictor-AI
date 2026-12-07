@@ -4464,7 +4464,7 @@ export async function generateDailyTop4Report(
 
     // Save only the exact market displayed on the homepage. The backtest store keeps its first snapshot immutable.
     await Promise.all(report.selectedMatches
-      .filter((selected) => selected.canOpenDetailedAnalysis)
+      .filter((selected) => selected.canOpenDetailedAnalysis && selected.poissonAudit !== null)
       .map(async (selected) => {
         try {
           await runWithTimeout(
