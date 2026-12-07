@@ -19,7 +19,8 @@ test('splits 931 fixtures into development and a sealed 189-row holdout', () => 
     fixtureId: 'fixture-' + i,
     matchDate: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10)
   }));
-  const split = splitFrozenDevelopment(rows);
+  const holdoutStart = new Date(Date.UTC(2020, 0, 1 + 742)).toISOString().slice(0, 10);
+  const split = splitFrozenDevelopment(rows, holdoutStart);
   assert.equal(split.tuning.length + split.validation.length, 742);
   assert.equal(split.holdoutCount, 189);
   assert.ok(split.cutoffs.tuningEnd < split.cutoffs.validationStart);
@@ -32,7 +33,8 @@ test('refuses to split a UTC date across the holdout boundary', () => {
     fixtureId: 'fixture-' + i,
     matchDate: new Date(Date.UTC(2020, 0, 1 + Math.floor((i + 1) / 2))).toISOString().slice(0, 10)
   }));
-  assert.throws(() => splitFrozenDevelopment(rows), /without splitting a UTC match date/);
+  const holdoutStart = new Date(Date.UTC(2020, 0, 1 + Math.floor((742 + 1) / 2))).toISOString().slice(0, 10);
+  assert.throws(() => splitFrozenDevelopment(rows, holdoutStart), /does not reproduce the registered/);
 });
 
 test('paired bootstrap is deterministic and measures baseline minus candidate loss', () => {
