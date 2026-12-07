@@ -1,0 +1,197 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { runHistoricalWalkForwardBacktest, invalidateFootballDataCache } from '../server/footballData.ts';
+import { estimateDixonColesRho, dixonColesTau, type DixonColesTrainingSample } from '../src/shared/dixonColes.ts';
+import { poissonTailSafeMaxGoals } from '../src/shared/poisson.ts';
+
+type Rec = any;
+type Saved = { status:number; statusText:string; headers:[string,string][]; body:string };
+const saved = new Map<string,Saved>();
+const nativeFetch = globalThis.fetch.bind(globalThis);
+let frozen = false;
+globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  if (!url.includes('site.api.espn.com/apis/site/v2/sports/soccer/')) return nativeFetch(input,init);
+  const hit = saved.get(url);
+  if (hit) return new Response(Buffer.from(hit.body,'base64'),{status:hit.status,statusText:hit.statusText,headers:hit.headers});
+  if (frozen) throw new Error('Frozen snapshot miss: '+url);
+  const res = await nativeFetch(input,init);
+  const body = Buffer.from(await res.clone().arrayBuffer()).toString('base64');
+  if (res.ok || (res.status !== 429 && res.status < 500)) saved.set(url,{status:res.status,statusText:res.statusText,headers:Array.from(res.headers.entries()),body});
+  return new Response(Buffer.from(body,'base64'),{status:res.status,statusText:res.statusText,headers:res.headers});
+};
+
+const leagues = ['eng.1','esp.1','ita.1','ger.1','fra.1','uefa.champions','ksa.1','ned.1','por.1','tur.1'];
+const captured:Rec[]=[];
+for(const league of leagues){
+  invalidateFootballDataCache();
+  const result=await runHistoricalWalkForwardBacktest(league,120,{persist:false});
+  captured.push(...(result.previewRecords??[]).filter((r:Rec)=>r.actualResult&&r.adjustedPoisson&&Number.isFinite(r.adjustedPoisson.lambdaHome)&&Number.isFinite(r.adjustedPoisson.lambdaAway)));
+  console.log('[CAPTURE]',league,result.evaluatedFixtures);
+}
+frozen=true;
+const replayed:Rec[]=[];
+for(const league of leagues){
+  invalidateFootballDataCache();
+  const result=await runHistoricalWalkForwardBacktest(league,120,{persist:false});
+  replayed.push(...(result.previewRecords??[]).filter((r:Rec)=>r.actualResult&&r.adjustedPoisson&&Number.isFinite(r.adjustedPoisson.lambdaHome)&&Number.isFinite(r.adjustedPoisson.lambdaAway)));
+  console.log('[FROZEN_REPLAY]',league,result.evaluatedFixtures);
+}
+const unique=new Map<string,Rec>();
+for(const r of replayed)unique.set(r.leagueSlug+':'+r.eventId,r);
+const all=[...unique.values()].sort((a,b)=>Date.parse(a.matchDate)-Date.parse(b.matchDate));
+if(all.length<601) throw new Error('Need more than 600 independent walk-forward fixtures; available='+all.length);
+console.log('[FIXTURE_COUNT]',all.length,'[ESPN_RESPONSES]',saved.size);
+
+const clamp=(x:number)=>Math.max(1e-12,Math.min(1-1e-12,x));
+const poissonPmf=(k:number,lambda:number)=>{
+  let f=1;for(let i=2;i<=k;i++)f*=i;
+  return Math.exp(-lambda)*Math.pow(lambda,k)/f;
+};
+const nbPmf=(k:number,mean:number,shape:number)=>{
+  const p0=Math.pow(shape/(shape+mean),shape);
+  let p=p0;
+  for(let i=0;i<k;i++)p*=((i+shape)/(i+1))*(mean/(shape+mean));
+  return p;
+};
+type Cell={h:number;a:number;p:number};
+type Dist={grid:number[][];top:Cell[];homeWin:number;draw:number;awayWin:number;btts:number;over25:number};
+function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv',options:any={}):Dist{
+  lh=Math.max(.05,Math.min(5,lh));la=Math.max(.05,Math.min(5,la));
+  const shared=kind==='biv'?Math.max(0,Math.min(Math.min(lh,la)*.45,options.shared??0)):0;
+  const max=Math.max(18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
+  const grid:number[][]=[];const cells:Cell[]=[];let total=0,homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
+  for(let h=0;h<=max;h++){
+    grid[h]=[];
+    for(let a=0;a<=max;a++){
+      let p=0;
+      if(kind==='biv'){
+        for(let k=0;k<=Math.min(h,a);k++)p+=poissonPmf(h-k,lh-shared)*poissonPmf(a-k,la-shared)*poissonPmf(k,shared);
+      }else{
+        const ph=kind==='nb'?nbPmf(h,lh,options.kHome):poissonPmf(h,lh);
+        const pa=kind==='nb'?nbPmf(a,la,options.kAway):poissonPmf(a,la);
+        const tau=kind==='dc'?dixonColesTau(h,a,lh,la,options.rho??0):1;
+        p=ph*pa*tau;
+      }
+      if(!Number.isFinite(p)||p<0)throw new Error('Invalid score probability');
+      grid[h][a]=p;total+=p;
+    }
+  }
+  if(!(total>0))throw new Error('Zero probability mass');
+  for(let h=0;h<=max;h++)for(let a=0;a<=max;a++){
+    const p=grid[h][a]/total;grid[h][a]=p;cells.push({h,a,p});
+    if(h>a)homeWin+=p;else if(h===a)draw+=p;else awayWin+=p;
+    if(h>0&&a>0)btts+=p;if(h+a>2.5)over25+=p;
+  }
+  cells.sort((x,y)=>y.p-x.p);
+  return {grid,top:cells.slice(0,5),homeWin,draw,awayWin,btts,over25};
+}
+function makeStats(prior:Rec[]){
+  const n=prior.length;
+  const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
+  const meanH=sum(r=>r.adjustedPoisson.lambdaHome)/Math.max(1,n);
+  const meanA=sum(r=>r.adjustedPoisson.lambdaAway)/Math.max(1,n);
+  const rhoSamples:DixonColesTrainingSample[]=prior.map(r=>({lambdaHome:r.adjustedPoisson.lambdaHome,lambdaAway:r.adjustedPoisson.lambdaAway,homeGoals:r.actualResult.homeGoals,awayGoals:r.actualResult.awayGoals}));
+  const dc=n>=60?estimateDixonColesRho(rhoSamples,meanH,meanA):null;
+  const ratioH=sum(r=>r.actualResult.homeGoals)/Math.max(.001,sum(r=>r.adjustedPoisson.lambdaHome));
+  const ratioA=sum(r=>r.actualResult.awayGoals)/Math.max(.001,sum(r=>r.adjustedPoisson.lambdaAway));
+  const shrink=n/(n+100);
+  const calibrationH=Math.max(.85,Math.min(1.15,1+shrink*(ratioH-1)));
+  const calibrationA=Math.max(.85,Math.min(1.15,1+shrink*(ratioA-1)));
+  const estimateK=(side:'home'|'away')=>{
+    if(n<60)return 100000;
+    const goals=sum(r=>side==='home'?r.actualResult.homeGoals:r.actualResult.awayGoals)/n;
+    const variance=sum(r=>{const g=side==='home'?r.actualResult.homeGoals:r.actualResult.awayGoals;return (g-goals)**2;})/Math.max(1,n-1);
+    const excess=Math.max(0,variance-goals);
+    if(excess<=.0001||goals<=0)return 100000;
+    const alpha=(excess/(goals*goals))*shrink;
+    return Math.max(2,Math.min(100000,1/Math.max(.00001,alpha)));
+  };
+  let shared=0;
+  if(n>=60){
+    const residuals=prior.map(r=>[r.actualResult.homeGoals-r.adjustedPoisson.lambdaHome,r.actualResult.awayGoals-r.adjustedPoisson.lambdaAway] as const);
+    const mh=residuals.reduce((s,x)=>s+x[0],0)/n,ma=residuals.reduce((s,x)=>s+x[1],0)/n;
+    const covariance=residuals.reduce((s,x)=>s+(x[0]-mh)*(x[1]-ma),0)/Math.max(1,n-1);
+    shared=Math.max(0,covariance)*shrink;
+  }
+  return {n,dcRho:dc?.rho??0,dcAvailable:Boolean(dc),calibrationH,calibrationA,kHome:estimateK('home'),kAway:estimateK('away'),shared};
+}
+type Candidate={name:string;family:string;params:any};
+const candidates:Candidate[]=[
+ {name:'Current app adjustedPoisson',family:'baseline',params:{}},
+ ...[.25,.5,.75,1,1.25].map(s=>({name:'Rolling league Dixon-Coles x'+s,family:'dc',params:{scale:s}})),
+ ...[.25,.5,.75,1].map(s=>({name:'Rolling global Dixon-Coles x'+s,family:'global-dc',params:{scale:s}})),
+ ...[.25,.5,.75,1].map(s=>({name:'League goal-rate calibration x'+s,family:'calibration',params:{scale:s}})),
+ ...[.25,.5,1].map(s=>({name:'Negative-binomial score marginals x'+s,family:'nb',params:{scale:s}})),
+ ...[.25,.5,1].map(s=>({name:'Bivariate Poisson shared-goal x'+s,family:'bivariate',params:{scale:s}})),
+ ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}}))
+];
+const outcomes:any={};
+for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
+const globalHistory:Rec[]=[];
+const leagueHistory=new Map<string,Rec[]>();
+for(const r of all){
+  const date=Date.parse(r.matchDate);
+  const local=leagueHistory.get(r.leagueSlug)??[];
+  const localPrior=local.filter(x=>Date.parse(x.matchDate)<date);
+  const globalPrior=globalHistory.filter(x=>Date.parse(x.matchDate)<date);
+  const ls=makeStats(localPrior),gs=makeStats(globalPrior);
+  const actualH=r.actualResult.homeGoals,actualA=r.actualResult.awayGoals;
+  for(const c of candidates){
+    let lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway;
+    let kind:'poisson'|'dc'|'nb'|'biv'='poisson',options:any={};
+    const scale=c.params.scale??1;
+    if(c.family==='dc'){kind='dc';options.rho=ls.dcRho*scale;}
+    if(c.family==='global-dc'){kind='dc';options.rho=gs.dcRho*scale;}
+    if(c.family==='calibration'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;}
+    if(c.family==='nb'){
+      kind='nb';
+      const alphaH=ls.kHome>=99999?0:1/ls.kHome,alphaA=ls.kAway>=99999?0:1/ls.kAway;
+      options.kHome=alphaH===0?100000:1/Math.max(.00001,alphaH*scale);
+      options.kAway=alphaA===0?100000:1/Math.max(.00001,alphaA*scale);
+    }
+    if(c.family==='bivariate'){kind='biv';options.shared=ls.shared*scale;}
+    if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
+    const d=buildDist(lh,la,kind,options);
+    const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
+    const loss=-Math.log(probability);
+    const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
+    const actual=actualH+','+actualA,ranked=d.top.map(x=>x.h+','+x.a);
+    if(ranked[0]===actual)m.top1++;if(ranked.slice(0,3).includes(actual))m.top3++;if(ranked.slice(0,5).includes(actual))m.top5++;
+    const probs=[d.homeWin,d.draw,d.awayWin],actualIndex=actualH>actualA?0:actualH===actualA?1:2;
+    m.oneXtwoLogLoss-=Math.log(clamp(probs[actualIndex]));
+    m.oneXtwoBrier+=probs.reduce((s,p,i)=>s+(p-(i===actualIndex?1:0))**2,0);
+    const bttsActual=actualH>0&&actualA>0?1:0,overActual=actualH+actualA>2.5?1:0;
+    m.bttsBrier+=(d.btts-bttsActual)**2;m.over25Brier+=(d.over25-overActual)**2;
+  }
+  local.push(r);leagueHistory.set(r.leagueSlug,local);globalHistory.push(r);
+}
+const baseline=outcomes[candidates[0].name];
+const results=candidates.map(c=>{
+  const m=outcomes[c.name],n=m.n||1;
+  const mean=m.logLoss/n,baseMean=baseline.logLoss/Math.max(1,baseline.n);
+  const deltas=baseline.perMatch.map((x:number,i:number)=>x-m.perMatch[i]);
+  const delta=deltas.reduce((s:number,x:number)=>s+x,0)/Math.max(1,n);
+  const variance=deltas.reduce((s:number,x:number)=>s+(x-delta)**2,0)/Math.max(1,n-1);
+  const se=Math.sqrt(variance/Math.max(1,n));
+  const top3=100*m.top3/n,top5=100*m.top5/n;
+  const baseTop3=100*baseline.top3/Math.max(1,baseline.n),baseTop5=100*baseline.top5/Math.max(1,baseline.n);
+  const improvementPct=100*(baseMean-mean)/Math.max(.000001,baseMean);
+  return {model:c.name,family:c.family,n,exactScoreLogLoss:Number(mean.toFixed(6)),exactScoreLogLossImprovementPct:Number(improvementPct.toFixed(3)),exactTop1Pct:Number((100*m.top1/n).toFixed(3)),exactTop3Pct:Number(top3.toFixed(3)),exactTop5Pct:Number(top5.toFixed(3)),top3DeltaPct:Number((top3-baseTop3).toFixed(3)),top5DeltaPct:Number((top5-baseTop5).toFixed(3)),oneXtwoLogLoss:Number((m.oneXtwoLogLoss/n).toFixed(6)),oneXtwoBrier:Number((m.oneXtwoBrier/n).toFixed(6)),bttsBrier:Number((m.bttsBrier/n).toFixed(6)),over25Brier:Number((m.over25Brier/n).toFixed(6)),pairedLogLossImprovement:Number(delta.toFixed(6)),paired95CI:[Number((delta-1.96*se).toFixed(6)),Number((delta+1.96*se).toFixed(6))],meetsFivePercentTarget:improvementPct>=5&&top3>=baseTop3&&top5>=baseTop5&&m.oneXtwoBrier/n<=baseline.oneXtwoBrier/baseline.n*1.005};
+});
+results.sort((a,b)=>b.exactScoreLogLossImprovementPct-a.exactScoreLogLossImprovementPct);
+const winner=results.find(x=>x.model!=='Current app adjustedPoisson'&&x.meetsFivePercentTarget)??null;
+const report={
+ generatedAt:new Date().toISOString(),
+ protocol:'All scored fixtures are strictly out-of-sample walk-forward predictions produced before their actual result. Every learned correction is recalibrated using only fixtures in the same league (or global pool) with kickoff strictly earlier than the target. No random split and no future labels. Identical adjustedPoisson lambdas are used for the unmodified baseline. Frozen ESPN response replay guarantees identical inputs across candidate models.',
+ snapshot:{espnResponses:saved.size,uniqueFixtures:all.length,scoredTestFixtures:baseline.n,leagueCount:new Set(all.map(x=>x.leagueSlug)).size},
+ baseline:results.find(x=>x.model==='Current app adjustedPoisson'),
+ candidates:results.filter(x=>x.model!=='Current app adjustedPoisson'),
+ winner,
+ stoppingRule:'Stop only if a candidate improves exact-score log loss by at least 5% relative to the current app, does not reduce Exact Top 3 or Top 5, and does not worsen 1X2 Brier by more than 0.5%. Otherwise continue with a new formula family / parameter round.',
+ nextRoundRequired:!winner
+};
+await mkdir('artifacts',{recursive:true});
+await writeFile('artifacts/poisson-formula-tournament-report.json',JSON.stringify(report,null,2));
+await writeFile('artifacts/poisson-formula-tournament-frozen-snapshot.json',JSON.stringify({capturedAt:report.generatedAt,responses:Object.fromEntries(saved)},null,2));
+console.log('[POISSON_FORMULA_TOURNAMENT_FINAL]',JSON.stringify(report,null,2));
