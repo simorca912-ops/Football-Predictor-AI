@@ -23,8 +23,8 @@ const leagues=['eng.1','esp.1','ita.1','ger.1','fra.1','uefa.champions','ksa.1',
 const records:Rec[]=[];
 for(const league of leagues){
   invalidateFootballDataCache();
-  const result=await runHistoricalWalkForwardBacktest(league,120,{persist:false});
-  records.push(...(result.previewRecords??[]).filter((r:Rec)=>r.actualResult&&r.adjustedPoisson&&r.strengthSnapshot));
+  const result=await runHistoricalWalkForwardBacktest(league,250,{persist:false});
+  records.push(...(result.previewRecords??[]).filter((r:Rec)=>r.actualResult&&r.adjustedPoisson&&r.baselinePoisson&&r.strengthSnapshot));
   console.log('[CAPTURE]',league,result.evaluatedFixtures);
 }
 if(records.length<120) throw new Error('Insufficient captured walk-forward records: '+records.length);
