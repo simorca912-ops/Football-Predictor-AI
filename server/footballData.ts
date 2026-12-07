@@ -563,7 +563,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const stateRaw = comp?.status?.type?.state || ev.status?.type?.state || 'pre';
     const statusState: DailyMatchItem['statusState'] =
       stateRaw === 'post' || comp?.status?.type?.completed ? 'post' : stateRaw === 'in' ? 'in' : 'pre';
-    const eventNameParts = String(ev.name || ev.shortName || '').split(/\\s+(?:vs\\.?|v)\\s+/i);
+    const eventNameParts = String(ev.name || ev.shortName || '').split(/\s+(?:vs\.?|v)\s+/i);
     const homeEn = home?.team?.displayName || eventNameParts[0] || 'Unknown team';
     const awayEn = away?.team?.displayName || eventNameParts[1] || 'Unknown team';
     return {
