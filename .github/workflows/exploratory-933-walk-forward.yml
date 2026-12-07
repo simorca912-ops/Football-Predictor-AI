@@ -1,4 +1,5 @@
 name: Isolated 933-Fixture Exploratory Walk-Forward
+# Re-run after fail-closed guard regex correction.
 
 on:
   workflow_dispatch:
