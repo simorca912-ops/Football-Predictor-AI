@@ -324,7 +324,7 @@ for(const r of all){
   const actualH=r.actualResult.homeGoals,actualA=r.actualResult.awayGoals;
   for(const c of candidates){
     let lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway;
-    let kind:'poisson'|'dc'|'nb'|'biv'|'zip'='poisson',options:any={};
+    let kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp'='poisson',options:any={};
     const scale=c.params.scale??1;
     if(c.family==='dc'){kind='dc';options.rho=ls.dcRho*scale;}
     if(c.family==='global-dc'){kind='dc';options.rho=gs.dcRho*scale;}
