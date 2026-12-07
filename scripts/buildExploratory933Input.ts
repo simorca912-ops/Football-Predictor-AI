@@ -11,7 +11,10 @@ const sha=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).di
 async function main(){
  const args=process.argv.slice(2),snapshotPath=args[args.indexOf('--snapshot')+1];
  if(!snapshotPath)throw new Error('Usage: npm run audit:build-exploratory -- --snapshot <frozen-espn-snapshot.json>');
- const snapshot=JSON.parse(await readFile(snapshotPath,'utf8')) as {capturedAt:string;responses:Record<string,Saved>};
+ const snapshotRaw=await readFile(snapshotPath,'utf8');
+ const snapshotSha=createHash('sha256').update(snapshotRaw).digest('hex');
+ if(snapshotSha!=='adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0')throw new Error('Frozen ESPN snapshot SHA-256 mismatch');
+ const snapshot=JSON.parse(snapshotRaw) as {capturedAt:string;responses:Record<string,Saved>};
  const saved=new Map(Object.entries(snapshot.responses));
  if(!snapshot.capturedAt||saved.size<100)throw new Error('Frozen ESPN snapshot is missing or incomplete');
  globalThis.fetch=async(input:RequestInfo|URL,init?:RequestInit):Promise<Response>=>{
@@ -47,12 +50,13 @@ async function main(){
  }
  const rows=[...byId.values()].sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.fixtureId.localeCompare(b.fixtureId));
  const maxDate=rows.at(-1)?.matchDate;
+ const cohortManifest=JSON.parse(await readFile('artifacts/forecast-audit-v2-holdout-manifest.json','utf8'));
  if(rows.length!==933)throw new Error('Expected exactly 933 unique frozen fixtures, received '+rows.length);
- if(maxDate!=='2026-12-04')throw new Error('Frozen 933 cohort end-date mismatch: '+maxDate);
+ if(maxDate!==cohortManifest.exploration.inclusiveMaxMatchDate||maxDate>=cohortManifest.holdout.startDateInclusive)throw new Error('Frozen 933 cohort / holdout boundary mismatch: maxDate='+maxDate+' holdoutStart='+cohortManifest.holdout.startDateInclusive);
  const inputHash=sha(JSON.stringify(rows));
  await mkdir('artifacts',{recursive:true});
  await writeFile('artifacts/forecast-audit-v2-exploratory-933.json',JSON.stringify(rows));
- const report={status:'EXPLORATORY_INPUT_BUILT_NOT_SCORED',snapshotCapturedAt:snapshot.capturedAt,snapshotResponses:saved.size,fixtureCount:rows.length,leagueCount:new Set(rows.map(x=>x.league)).size,firstMatchDate:rows[0].matchDate,lastMatchDate:maxDate,inputSha256:inputHash,walkForwardSource:'runHistoricalWalkForwardBacktest; strictly prior fixtures; six-hour completion buffer; target result read after forecast',holdoutStartDate:'2026-12-05',holdoutRowsRead:0};
+ const report={status:'EXPLORATORY_INPUT_BUILT_NOT_SCORED',snapshotCapturedAt:snapshot.capturedAt,snapshotResponses:saved.size,snapshotSha256:snapshotSha,fixtureCount:rows.length,leagueCount:new Set(rows.map(x=>x.league)).size,firstMatchDate:rows[0].matchDate,lastMatchDate:maxDate,inputSha256:inputHash,walkForwardSource:'runHistoricalWalkForwardBacktest; strictly prior fixtures; six-hour completion buffer; target result read after forecast',holdoutStartDate:cohortManifest.holdout.startDateInclusive,holdoutRowsRead:0};
  await writeFile('artifacts/forecast-audit-v2-exploratory-933-manifest.json',JSON.stringify(report,null,2));
  console.log('[EXPLORATORY_933_INPUT]',JSON.stringify(report));
 }
