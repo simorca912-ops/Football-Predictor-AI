@@ -636,6 +636,8 @@ export function buildUnifiedPoissonMatrix(
   markets: FullTimeMatrixProbs;
   topCorrectScores: CorrectScorePrediction[];
 } {
+  // Backward-compatible argument only; it no longer changes Poisson probabilities.
+  void options;
   let homeWin = 0;
   let draw = 0;
   let awayWin = 0;
