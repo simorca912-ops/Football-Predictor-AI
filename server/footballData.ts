@@ -30,7 +30,7 @@ import {
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
-import { isEligibleCompletedPriorFixture, excludeTargetFixtureFromHistoricalContext, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
+import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
@@ -3896,7 +3896,7 @@ export async function runHistoricalWalkForwardBacktest(
     }
 
     const historicalContext = buildAsOfLeagueContext(
-      excludeTargetFixtureFromHistoricalContext(Array.from(candidateMap.values()), eventId),
+      selectHistoricalContextFixtures(Array.from(candidateMap.values()), eventId, kickoffMs, priorBufferMs),
       kickoffMs,
       // Targeted previews must not inherit the current season's team count.
       options?.targetEventId ? 0 : teamsData.teams.length,
