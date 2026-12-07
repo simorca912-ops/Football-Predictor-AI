@@ -30,7 +30,7 @@ test('splits 931 fixtures into development and a sealed 189-row holdout', () => 
 test('refuses to split a UTC date across the holdout boundary', () => {
   const rows = Array.from({ length: 931 }, (_, i) => ({
     fixtureId: 'fixture-' + i,
-    matchDate: new Date(Date.UTC(2020, 0, 1 + Math.floor(i / 2))).toISOString().slice(0, 10)
+    matchDate: new Date(Date.UTC(2020, 0, 1 + Math.floor((i + 1) / 2))).toISOString().slice(0, 10)
   }));
   assert.throws(() => splitFrozenDevelopment(rows), /without splitting a UTC match date/);
 });
