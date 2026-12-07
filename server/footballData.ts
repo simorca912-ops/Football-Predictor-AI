@@ -726,7 +726,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       Array.from({ length: Math.min(EXTRA_CONCURRENCY, extraCap) }, () => extraWorker())
     );
     for (const item of resolvedExtras) {
-      if (item.lSlug && isValidLeagueSlug(item.lSlug)) {
+      if (item.lSlug && item.lSlug.toLowerCase() !== 'unknown' && isValidLeagueSlug(item.lSlug)) {
         registerMatch(item.ev, item.lSlug, item.lName);
       } else {
         const reason = 'تعذر استرجاع معرّف دوري صالح من ملخص المباراة؛ ستظهر بجودة ضعيفة وبدون احتمال Poisson.';
@@ -4229,21 +4229,6 @@ export function getBacktestReport(filters: BacktestFilterOptions): BacktestSumma
 const DAILY_HOME_TIMEZONE = 'Africa/Casablanca';
 const DAILY_HOME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-function getCasablancaKickoffMinutes(isoDate: string): number | null {
-  const timestamp = new Date(isoDate).getTime();
-  if (!Number.isFinite(timestamp)) return null;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: DAILY_HOME_TIMEZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(timestamp));
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
-  const minute = Number(parts.find((part) => part.type === 'minute')?.value);
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
-  return hour * 60 + minute;
-}
-
 const dailyTop4Cache = new Map<string, { expiresAt: number; report: DailyTop4Report }>();
 const dailyTop4InFlight = new Map<string, Promise<DailyTop4Report>>();
 
@@ -4359,7 +4344,7 @@ export async function generateDailyTop4Report(
         continue;
       }
 
-      if (!match.verifiedTeamsData || !isValidLeagueSlug(match.competitionSlug)) {
+      if (!match.verifiedTeamsData || match.competitionSlug.toLowerCase() === 'unknown' || !isValidLeagueSlug(match.competitionSlug)) {
         unavailableMatches.push(match);
         unverifiedPreMatchMatches.push({
           eventId: match.eventId,
