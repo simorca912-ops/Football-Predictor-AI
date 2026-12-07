@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile, open } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { binaryForecastMetrics, threeWayForecastMetrics, chronologicalPartitions, pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
 import { dixonColesTau } from '../src/shared/dixonColes.ts';
 
@@ -189,10 +190,25 @@ async function run(){
  const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,calibration:part.calibration.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
  await mkdir('artifacts',{recursive:true});
  if(!openHoldout){await writeFile(output,JSON.stringify({status:'PREPARED_NOT_SCORED',...base,registeredModels:MODEL_NAMES},null,2));console.log('PREPARED_NOT_SCORED',JSON.stringify(base));return;}
+ const claimPath='artifacts/forecast-audit-v1-holdout-claim.json';
+ let claim:any;
+ try{claim=JSON.parse(await readFile(claimPath,'utf8'));}catch{throw Error('Missing committed holdout claim file; holdout remains sealed.');}
+ const branch=process.env.GITHUB_REF_NAME??execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim();
+ const dirtyClaim=execFileSync('git',['status','--porcelain','--',claimPath],{encoding:'utf8'}).trim();
+ if(dirtyClaim)throw Error('Holdout claim must be committed before the one-time run.');
+ if(claim.status!=='CLAIMED'||claim.inputHash!==inputHash||claim.branch!=='audit/exact-score-dixon-coles-20261207'||!claim.claimedAt||Date.parse(claim.claimedAt)<Date.parse(PREREGISTERED_AT_UTC))throw Error('Committed holdout claim does not match this frozen input / branch.');
  const lockPath='artifacts/forecast-audit-v1-holdout-consumed.json';let lock;
- try{lock=await open(lockPath,'wx');await lock.writeFile(JSON.stringify({consumedAt:new Date().toISOString(),inputHash,commit:process.env.GITHUB_SHA??'local',rows:rows.length}));await lock.close();}
+ try{lock=await open(lockPath,'wx');await lock.writeFile(JSON.stringify({claimedAt:claim.claimedAt,consumedAt:new Date().toISOString(),inputHash,commit:process.env.GITHUB_SHA??execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),rows:rows.length}));await lock.close();}
  catch{throw Error('HOLDOUT ALREADY CLAIMED: one-time evaluation blocked');}
- const report=mainReport(rows,part,true);const final={status:'HOLDOUT_SCORED_ONCE',...base,inputHash,report};
- await writeFile(output,JSON.stringify(final,null,2));console.log('HOLDOUT_SCORED_ONCE',output,JSON.stringify({inputHash,holdoutRows:part.holdout.length}));
+ try{
+  const report=mainReport(rows,part,true);const final={status:'HOLDOUT_SCORED_ONCE',...base,inputHash,report};
+  await writeFile(output,JSON.stringify(final,null,2));
+  claim.status='CONSUMED';claim.consumedAt=new Date().toISOString();claim.reportHash=sha(JSON.stringify(final));claim.holdoutRows=part.holdout.length;
+  await writeFile(claimPath,JSON.stringify(claim,null,2));
+  console.log('HOLDOUT_SCORED_ONCE',output,JSON.stringify({inputHash,holdoutRows:part.holdout.length}));
+ }catch(e){
+  claim.status='FAILED_CONSUMED';claim.failedAt=new Date().toISOString();claim.failure=e instanceof Error?e.message:String(e);
+  await writeFile(claimPath,JSON.stringify(claim,null,2));throw e;
+ }
 }
 run().catch(e=>{console.error('[FORECAST_AUDIT_ABORTED]',e instanceof Error?e.stack:e);process.exitCode=1;});
