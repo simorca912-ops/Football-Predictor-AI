@@ -26,7 +26,7 @@ export const OPTIONAL_ODDS_EXPERIMENT = {
 export const REQUIRED_MARKETS = ["1X2", "Over 2.5", "BTTS", "Exact Score"] as const;
 
 function assertDate(value: string, id: string) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || !Number.isFinite(Date.parse(value + "T00:00:00Z"))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value + "T00:00:00Z"))) {
     throw new Error("Invalid UTC matchDate for " + id);
   }
 }
