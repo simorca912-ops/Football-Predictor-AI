@@ -12,12 +12,14 @@ import { TeamLogo } from './TeamLogo.tsx';
 interface BettingAnalysisPageProps {
   data: PredictionResponse;
   showDeepAuditLink: boolean;
+  historicalMode?: boolean;
   onOpenDeepAudit?: () => void;
   onOpenBettingMarkets?: () => void;
 }
 
 export function BettingAnalysisPage({
   data,
+  historicalMode = false,
   onOpenDeepAudit,
   onOpenBettingMarkets,
 }: BettingAnalysisPageProps) {
@@ -149,7 +151,7 @@ export function BettingAnalysisPage({
           </div>
         )}
 
-        {(data.aiStatus && !data.aiStatus.available) || !aiAnalysis ? (
+        {!historicalMode && ((data.aiStatus && !data.aiStatus.available) || !aiAnalysis) ? (
           <div
             role="status"
             className="bg-amber-950/25 border border-amber-700/50 rounded-xl px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5"
