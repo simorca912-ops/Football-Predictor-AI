@@ -295,7 +295,7 @@ const candidates:Candidate[]=[
  ...[25,50,100].map(eta=>({name:'Adaptive prior-loss ensemble NB + ZIP + DC + calibration eta'+eta,family:'ensemble-adaptive',params:{eta}}))
 ];
 const outcomes:any={};
-for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
+for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[],datedLosses:[] as {date:number;loss:number}[]};
 const globalHistory:Rec[]=[];
 const leagueHistory=new Map<string,Rec[]>();
 for(const r of all){
@@ -375,7 +375,7 @@ for(const r of all){
       else if(c.family==='ensemble-adaptive'){
         const expertNames=['Negative-binomial score marginals x1','Zero-inflated Poisson marginals x1','Rolling league Dixon-Coles x0.25','League goal-rate calibration x0.25'];
         const expertDists=[nbDist,zipDist,dcDist,calDist];
-        const recentLosses=expertNames.map(name=>outcomes[name].perMatch.slice(-120));
+        const recentLosses=expertNames.map(name=>outcomes[name].datedLosses.filter((entry:{date:number;loss:number})=>entry.date<date).slice(-120).map((entry:{date:number;loss:number})=>entry.loss));
         const means=recentLosses.map(xs=>xs.length>=30?xs.reduce((sum:number,x:number)=>sum+x,0)/xs.length:3.15);
         const minLoss=Math.min(...means),rawWeights=means.map(loss=>Math.exp(-c.params.eta*(loss-minLoss)));
         const weightTotal=rawWeights.reduce((sum:number,x:number)=>sum+x,0);
@@ -390,7 +390,7 @@ for(const r of all){
     }
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
     const loss=-Math.log(probability);
-    const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
+    const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);m.datedLosses.push({date,loss});
     const actual=actualH+','+actualA,ranked=d.top.map(x=>x.h+','+x.a);
     if(ranked[0]===actual)m.top1++;if(ranked.slice(0,3).includes(actual))m.top3++;if(ranked.slice(0,5).includes(actual))m.top5++;
     const probs=[d.homeWin,d.draw,d.awayWin],actualIndex=actualH>actualA?0:actualH===actualA?1:2;
