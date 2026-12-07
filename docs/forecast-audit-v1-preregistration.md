@@ -31,7 +31,7 @@ Optional xG extension is a separately registered addendum, not silently folded i
 - Tuning selects model family settings and ensemble weights.
 - Calibration fits temperature and isotonic mappings. It cannot inspect holdout.
 - Holdout remains sealed until the candidate registry, data dictionary, matching report, and code commit are frozen.
-- For every target fixture, all team-form, xG, and dependence estimates use dates strictly earlier than the target UTC day. Same-day data is rejected.
+- Every forecast must be captured on a UTC calendar day strictly before kickoff day; same-day targets are rejected. All team-form, xG, and dependence estimates use fixtures strictly earlier than the target UTC day.
 
 ## Markets and metrics
 - 1X2: LogLoss, multiclass Brier, RPS, Accuracy.
