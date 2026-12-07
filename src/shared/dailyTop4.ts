@@ -783,8 +783,7 @@ export function buildDailyTop4Report(params: {
   const remaining = rankedPool.slice(MAX_DAILY_SELECTED_MATCHES);
   const cutoffProbability = picked[picked.length - 1]?.chosenMarket?.poissonProbPct ?? null;
 
-  // Runners-up are QUALIFIED matches outside Top 15 — tracked separately so they are NEVER double-counted in excludedCount
-  const cutoffProbability = picked[picked.length - 1]?.chosenMarket.poissonProbPct ?? 0;
+  // Runners-up are inspected matches outside the Top 15; quality never acts as an exclusion gate.
   const runnersUpMatches: DailyTop4ExcludedMatch[] = remaining.map((runnerUp) => ({
     eventId: runnerUp.match.eventId,
     date: runnerUp.match.date,
