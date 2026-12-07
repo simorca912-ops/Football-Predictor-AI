@@ -163,7 +163,7 @@ function metrics(rows:Fixture[],forecasts:Forecast[]){
  const bttsBrier=btts.map(x=>(x.probability-x.actual)**2),bttsAccuracy=btts.map(x=>(x.probability>=.5?1:0)===x.actual?0:1);
  return {
   oneXtwo:threeWayForecastMetrics(three),over25:binaryForecastMetrics(over),btts:binaryForecastMetrics(btts),
-  exactScore:{n:exact.length,logLoss:exact.reduce((sum,x)=>sum+x,0)/exact.length,brier:exactBrier.reduce((sum,x)=>sum+x,0)/exactBrier.length,accuracy:1-exactAccuracy.reduce((sum,x)=>sum+x,0)/exactAccuracy.length},
+  exactScore:{n:exact.length,logLoss:exact.reduce((sum,x)=>sum+x,0)/exact.length,brier:exactBrier.reduce((sum,x)=>sum+x,0)/exactBrier.length,accuracy:1-exactAccuracy.reduce<number>((sum,x)=>sum+x,0)/exactAccuracy.length},
   losses:{
    oneXtwo:{logLoss:oneXtwoLoss,brier:oneXtwoBrier,rps:oneXtwoRps,accuracy:oneXtwoAccuracy},
    over25:{logLoss:overLoss,brier:overBrier,accuracy:overAccuracy},
