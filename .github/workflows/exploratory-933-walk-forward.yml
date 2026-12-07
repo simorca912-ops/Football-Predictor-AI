@@ -70,7 +70,7 @@ jobs:
         run: |
           rm -f artifacts/exploratory-933-source-snapshot.json
           git fetch origin audit/exact-score-dixon-coles-20261207
-          git rebase origin/audit/exact-score-dixon-coles-20261207
+          git rebase --autostash origin/audit/exact-score-dixon-coles-20261207
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add artifacts/forecast-audit-v2-exploratory-933.json artifacts/forecast-audit-v2-exploratory-933-manifest.json artifacts/forecast-audit-v2-cycle-01-report.json
