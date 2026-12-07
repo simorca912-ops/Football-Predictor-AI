@@ -1,4 +1,5 @@
 import type { CorrectScorePrediction, DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
+import { poissonTailSafeMaxGoals } from './poisson.ts';
 
 export interface DixonColesTrainingSample {
   lambdaHome: number;
@@ -94,7 +95,15 @@ function buildDixonColesScoreGrid(
 ): { cells: DixonColesScoreCell[]; totalMass: number } | null {
   if (!Number.isFinite(lambdaHome) || lambdaHome <= 0 ||
       !Number.isFinite(lambdaAway) || lambdaAway <= 0 ||
-      !Number.isFinite(rho) || Math.abs(rho) > 0.15) return null;
+      !Number.isFinite(rho) || Math.abs(rho) > 0.15 ||
+      !Number.isInteger(maxGoals) || maxGoals < 0) return null;
+  // Keep the legacy grid argument as a minimum and expand to the negligible-tail
+  // threshold so the enhanced market panel has no fixed full-time score ceiling.
+  const effectiveMaxGoals = Math.max(
+    maxGoals,
+    poissonTailSafeMaxGoals(lambdaHome),
+    poissonTailSafeMaxGoals(lambdaAway)
+  );
   const tauChecks = [
     dixonColesTau(0, 0, lambdaHome, lambdaAway, rho),
     dixonColesTau(0, 1, lambdaHome, lambdaAway, rho),
@@ -105,9 +114,9 @@ function buildDixonColesScoreGrid(
 
   const cells: DixonColesScoreCell[] = [];
   let totalMass = 0;
-  for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals += 1) {
+  for (let homeGoals = 0; homeGoals <= effectiveMaxGoals; homeGoals += 1) {
     const homeP = poissonPmf(homeGoals, lambdaHome);
-    for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals += 1) {
+    for (let awayGoals = 0; awayGoals <= effectiveMaxGoals; awayGoals += 1) {
       const probability = homeP * poissonPmf(awayGoals, lambdaAway) *
         dixonColesTau(homeGoals, awayGoals, lambdaHome, lambdaAway, rho);
       if (!Number.isFinite(probability) || probability < 0) return null;
