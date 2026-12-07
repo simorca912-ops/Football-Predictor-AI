@@ -16,7 +16,7 @@ const LEAGUES=[
  {slug:'tur.1',tips:'Süper Lig'},
 ];
 const OUT='artifacts/forecast-audit-v1-pending.json';
-const MAX_FIXTURES=40, WINDOW_DAYS=35;
+const MAX_FIXTURES=60, WINDOW_DAYS=180;
 const norm=(s:string)=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const ymd=(d:Date)=>d.toISOString().slice(0,10).replace(/-/g,'');
 const sha=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
