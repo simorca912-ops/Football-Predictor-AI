@@ -146,7 +146,8 @@ const candidates:Candidate[]=[
  ...[.25,.5,1].map(s=>({name:'Negative-binomial score marginals x'+s,family:'nb',params:{scale:s}})),
  ...[.25,.5,1].map(s=>({name:'Bivariate Poisson shared-goal x'+s,family:'bivariate',params:{scale:s}})),
  ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}})),
- ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),\n ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}})))
+ ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),
+ ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}})))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -173,7 +174,8 @@ for(const r of all){
       options.kAway=alphaA===0?100000:1/Math.max(.00001,alphaA*scale);
     }
     if(c.family==='bivariate'){kind='biv';options.shared=ls.shared*scale;}
-    if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}\n    if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
+    if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
+    if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     const d=buildDist(lh,la,kind,options);
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
