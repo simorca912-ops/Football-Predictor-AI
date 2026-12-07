@@ -118,8 +118,9 @@ function predict(name:string,r:Rec,train:Rec[],f:any,knnK=25):Dist{
  if(name==='KNN'){
   const near=train.map(t=>({t,d:(Math.log(t.adjustedPoisson.lambdaHome/lh))**2+(Math.log(t.adjustedPoisson.lambdaAway/la))**2})).sort((a,b)=>a.d-b.d).slice(0,Math.min(knnK,train.length));
   if(!near.length)return independent(lh,la);
-  const g=Array.from({length:15},()=>Array(15).fill(.02));
-  for(const x of near)g[Math.min(14,x.t.actualResult.homeGoals)][Math.min(14,x.t.actualResult.awayGoals)]+=1/near.length;
+  const priorGrid=independent(lh,la).grid;
+  const g=priorGrid.map(row=>row.map(v=>v*0.1));
+  for(const x of near)g[Math.min(14,x.t.actualResult.homeGoals)][Math.min(14,x.t.actualResult.awayGoals)]+=.9/near.length;
   return summarize(g);
  }
  if(name==='Dixon-Coles'){
