@@ -29,6 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
 import { isEligibleCompletedPriorFixture, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
@@ -3171,14 +3172,11 @@ export async function analyzeMatchPrediction(
         available: true,
         provider: usedProvider,
         modelName: aiAnalysis.modelName,
-        fallbackOccurred: usedProvider === 'groq',
+        fallbackOccurred: usedProvider !== 'gemini',
         fallbackReason: aiAnalysis.fallbackReason ?? null,
         errorMessage: null,
       };
-      const analystSourceTitle =
-        usedProvider === 'groq'
-          ? `Groq Fallback Football Analyst (${aiAnalysis.modelName})`
-          : `Gemini Football Analyst (${aiAnalysis.modelName})`;
+      const analystSourceTitle = `${getAiProviderLabel(usedProvider)} Football Analyst (${aiAnalysis.modelName})`;
       sourcesUsed.unshift(analystSourceTitle);
       sourceRecords.unshift({
         name: analystSourceTitle,
@@ -3213,7 +3211,7 @@ export async function analyzeMatchPrediction(
       };
       warnings.unshift({
         code: 'GEMINI_AI_UNAVAILABLE',
-        title: 'تم استخدام نموذج Poisson الرياضي فقط (تعذر التحليل عبر Gemini وGroq)',
+        title: 'تم استخدام نموذج Poisson الرياضي فقط (تعذر التحليل عبر جميع محركات الذكاء الاصطناعي)',
         message: `${geminiErr.message} تم حساب وعرض التوقعات بالاعتماد على محرك Poisson الرياضي وإحصائيات الفريقين الحقيقية دون تدخل الذكاء الاصطناعي.`,
         severity: 'warning',
       });
@@ -4930,15 +4928,11 @@ export async function analyzeMatchHtFtPrediction(
       available: true,
       provider: usedHtFtProvider,
       modelName: aiResult.aiAnalysis.modelName,
-      fallbackOccurred: usedHtFtProvider === 'groq',
+      fallbackOccurred: usedHtFtProvider !== 'gemini',
       fallbackReason: aiResult.aiAnalysis.fallbackReason ?? null,
       errorMessage: null,
     };
-    sourcesUsed.unshift(
-      usedHtFtProvider === 'groq'
-        ? `Groq Fallback HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
-        : `Gemini HT/FT Analyst (${aiResult.aiAnalysis.modelName})`
-    );
+    sourcesUsed.unshift(`${getAiProviderLabel(usedHtFtProvider)} HT/FT Analyst (${aiResult.aiAnalysis.modelName})`);
   } catch (err) {
     const geminiErr =
       err instanceof GeminiAnalystError
