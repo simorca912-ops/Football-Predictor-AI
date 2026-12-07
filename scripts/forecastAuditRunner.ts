@@ -241,7 +241,7 @@ async function run(){
   }else{
    if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
    if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.matchDate)||!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc)||r.matchDate<=r.predictionCapturedAt.slice(0,10))throw Error('Prediction must be captured after preregistration and before the target UTC day: '+r.fixtureId);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(r.matchDate)||!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc)||r.matchDate<=r.predictionCapturedAt.slice(0,10))throw Error('Prediction must be captured after preregistration and before the target UTC day: '+r.fixtureId);
   }
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
   if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
