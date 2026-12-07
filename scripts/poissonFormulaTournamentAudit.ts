@@ -66,7 +66,7 @@ type Dist={grid:number[][];top:Cell[];homeWin:number;draw:number;awayWin:number;
 function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp',options:any={}):Dist{
   lh=Math.max(.05,Math.min(5,lh));la=Math.max(.05,Math.min(5,la));
   const shared=kind==='biv'?Math.max(0,Math.min(Math.min(lh,la)*.45,options.shared??0)):0;
-  const max=Math.max(18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
+  const max=Math.max(kind==='cmp'?32:18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
   const cmpHome=kind==='cmp'?cmpPmfArray(lh,options.nuHome??1,max):null;
   const cmpAway=kind==='cmp'?cmpPmfArray(la,options.nuAway??1,max):null;
   const grid:number[][]=[];const cells:Cell[]=[];let total=0,homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
