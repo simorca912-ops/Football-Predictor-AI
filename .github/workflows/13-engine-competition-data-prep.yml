@@ -1,0 +1,36 @@
+name: 13-Engine Competition - Data Preparation
+
+on:
+  push:
+    branches:
+      - audit/12-model-vs-production-20261207
+
+permissions:
+  contents: read
+
+jobs:
+  collect-frozen-historical-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check without changing production
+        run: npm run lint
+      - name: Collect strictly pre-match frozen snapshots
+        run: npx tsx scripts/modelWalkForwardSnapshotAudit.ts
+      - name: Upload frozen historical dataset and audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 13-engine-competition-data-preparation
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
