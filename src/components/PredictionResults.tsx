@@ -800,10 +800,9 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     { label: 'كلا الفريقين يسجل: لا (BTTS No)', value: poisson.bttsNoProb, color: 'bg-slate-400', confidenceNote: 'ثقة ضعيفة حالياً: لم يثبت الاختبار التاريخي وجود أفضلية واضحة لهذا السوق.' },
   ];
 
-  const displayedCorrectScores =
-    enhancedMarketModel?.available && enhancedMarketModel.topCorrectScores?.length
-      ? enhancedMarketModel.topCorrectScores
-      : poisson.topCorrectScores;
+  // Keep exact-score ranking on the independent Poisson matrix until a
+  // separate chronological audit proves an alternative improves accuracy.
+  const displayedCorrectScores = poisson.topCorrectScores;
 
   const restAdvantageText = (() => {
     const hDays = home.congestion.daysSinceLastMatch;
@@ -1096,11 +1095,6 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
               <div style={{ width: `${poisson.drawProb}%` }} className="bg-amber-400 h-full transition-all" />
               <div style={{ width: `${poisson.awayWinProb}%` }} className="bg-sky-400 h-full transition-all" />
             </div>
-            {poisson.unifiedMarkets?.winCeilingApplied && (
-              <p className="text-[11px] text-sky-200 leading-relaxed">
-                تم تطبيق سقف معايرة الفوز 75% على توزيع النتائج بالكامل، للحفاظ على اتساق 1X2 والنتائج الدقيقة وأسواق الأهداف. لا يُرفع السقف إلا بتجاوز استثنائي مصادق عليه بشكل مستقل.
-              </p>
-            )}
           </div>
 
           {/* Over / Under & BTTS */}
