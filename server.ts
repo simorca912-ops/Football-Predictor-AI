@@ -953,7 +953,7 @@ async function startServer() {
     res.json({ report });
   });
 
-  // Generate 6-match betting slip from real matches across 3 markets (Home Win, BTTS, Over 2.5)
+  // Generate two diversified 6-match betting slips from every available, data-supported Poisson market.
   app.get('/api/betting-slip', async (req, res) => {
     const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
     if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
