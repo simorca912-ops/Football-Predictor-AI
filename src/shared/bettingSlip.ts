@@ -23,6 +23,66 @@ const MIN_DATA_QUALITY_SCORE = 55;
 const MIN_SLIP_POISSON_PROB_PCT = 55;
 const NEAR_TIE_PROB_DELTA_PCT = 0.5;
 
+const SLIP_KICKOFF_CUTOFF_MS = 30 * 60 * 1000;
+
+export function isBettingSlipKickoffEligible(matchDate: string, now = Date.now()): boolean {
+  const kickoffMs = Date.parse(matchDate);
+  return Number.isFinite(kickoffMs) && kickoffMs - now >= SLIP_KICKOFF_CUTOFF_MS;
+}
+
+export function selectDiverseSlipPicks<T extends {
+  competitionSlug: string;
+  homeTeamId: string;
+  awayTeamId: string;
+}>(
+  rankedItems: T[],
+  targetCount = SLIP_TARGET_COUNT,
+  maxPerLeague = 2
+): { selected: T[]; remaining: T[]; skippedForDiversity: number } {
+  const selected: T[] = [];
+  const remaining: T[] = [];
+  const teamIds = new Set<string>();
+  const leagueCounts = new Map<string, number>();
+  let skippedForDiversity = 0;
+
+  for (const item of rankedItems) {
+    if (selected.length >= targetCount) {
+      remaining.push(item);
+      continue;
+    }
+
+    const leagueCount = leagueCounts.get(item.competitionSlug) ?? 0;
+    const repeatsTeam = teamIds.has(item.homeTeamId) || teamIds.has(item.awayTeamId);
+    if (leagueCount >= maxPerLeague || repeatsTeam) {
+      remaining.push(item);
+      skippedForDiversity++;
+      continue;
+    }
+
+    selected.push(item);
+    teamIds.add(item.homeTeamId);
+    teamIds.add(item.awayTeamId);
+    leagueCounts.set(item.competitionSlug, leagueCount + 1);
+  }
+
+  return { selected, remaining, skippedForDiversity };
+}
+
+export function calculateSlipCombinedProbabilityPct(
+  selections: Array<{ poissonProbPct: number }>,
+  requiredCount = SLIP_TARGET_COUNT
+): number | null {
+  if (selections.length !== requiredCount || selections.some((item) =>
+    !Number.isFinite(item.poissonProbPct) || item.poissonProbPct < 0 || item.poissonProbPct > 100
+  )) return null;
+
+  const probability = selections.reduce(
+    (product, item) => product * (item.poissonProbPct / 100),
+    1
+  );
+  return Number((probability * 100).toFixed(4));
+}
+
 function formatMarketLabelAr(
   marketKey: BettingSlipMarketKey,
   homeNameAr: string,
@@ -33,12 +93,52 @@ function formatMarketLabelAr(
       return `فوز ${homeNameAr}`;
     case 'away_win':
       return `فوز ${awayNameAr}`;
+    case 'over_15':
+      return 'أكثر من 1.5 هدف';
+    case 'under_15':
+      return 'أقل من 1.5 هدف';
     case 'over_25':
-      return 'أكثر من 2.5 هدف (Over 2.5 Goals)';
+      return 'أكثر من 2.5 هدف';
+    case 'under_25':
+      return 'أقل من 2.5 هدف';
+    case 'over_35':
+      return 'أكثر من 3.5 هدف';
+    case 'under_35':
+      return 'أقل من 3.5 هدف';
+    case 'home_score_1plus':
+      return `${homeNameAr} يسجل هدفاً واحداً أو أكثر`;
+    case 'away_score_1plus':
+      return `${awayNameAr} يسجل هدفاً واحداً أو أكثر`;
     case 'btts_yes':
-      return 'كلا الفريقين يسجل (BTTS - YES)';
-    default:
-      return marketKey;
+      return 'كلا الفريقين يسجل';
+    case 'btts_no':
+      return 'أحد الفريقين على الأقل لا يسجل';
+    case 'home_over_15':
+      return `${homeNameAr} يسجل أكثر من 1.5 هدف`;
+    case 'home_under_15':
+      return `${homeNameAr} يسجل أقل من 1.5 هدف`;
+    case 'away_over_15':
+      return `${awayNameAr} يسجل أكثر من 1.5 هدف`;
+    case 'away_under_15':
+      return `${awayNameAr} يسجل أقل من 1.5 هدف`;
+    case 'fh_over_05':
+      return 'أكثر من 0.5 هدف في الشوط الأول';
+    case 'fh_over_15':
+      return 'أكثر من 1.5 هدف في الشوط الأول';
+    case 'fh_under_15':
+      return 'أقل من 1.5 هدف في الشوط الأول';
+    case 'fh_home_score_1plus':
+      return `${homeNameAr} يسجل في الشوط الأول`;
+    case 'fh_away_score_1plus':
+      return `${awayNameAr} يسجل في الشوط الأول`;
+    case 'fh_home_more_goals':
+      return `${homeNameAr} يسجل أهدافاً أكثر في الشوط الأول`;
+    case 'fh_away_more_goals':
+      return `${awayNameAr} يسجل أهدافاً أكثر في الشوط الأول`;
+    case 'home_win_either_half':
+      return `${homeNameAr} يفوز بأحد الشوطين على الأقل`;
+    case 'away_win_either_half':
+      return `${awayNameAr} يفوز بأحد الشوطين على الأقل`;
   }
 }
 
@@ -134,6 +234,10 @@ export function buildBettingSlipReport(params: {
   const hasAnyAiAnalyzedMatch = evaluatedMatches.some((e) => Boolean(e.prediction.aiAnalysis));
 
   for (const { match, prediction } of evaluatedMatches) {
+    if (!isBettingSlipKickoffEligible(match.date)) {
+      recordExclusion('تم استبعاد المباراة لأنها بدأت أو بقي على انطلاقها أقل من 30 دقيقة أو أن موعدها غير صالح');
+      continue;
+    }
     if (seenEventIds.has(match.eventId)) continue;
     seenEventIds.add(match.eventId);
 
@@ -461,7 +565,7 @@ export function buildBettingSlipReport(params: {
           status: 'excluded',
           lambdaHome: poisson.lambdaHome,
           lambdaAway: poisson.lambdaAway,
-          allThreeMarketsEvaluated: evaluatedOptions.length === 3,
+          allThreeMarketsEvaluated: evaluatedOptions.length > 0,
           homeWinProbPct,
           awayWinProbPct,
           drawProbPct,
@@ -495,7 +599,7 @@ export function buildBettingSlipReport(params: {
           status: 'excluded',
           lambdaHome: poisson.lambdaHome,
           lambdaAway: poisson.lambdaAway,
-          allThreeMarketsEvaluated: evaluatedOptions.length === 3,
+          allThreeMarketsEvaluated: evaluatedOptions.length > 0,
           homeWinProbPct,
           awayWinProbPct,
           drawProbPct,
@@ -525,7 +629,7 @@ export function buildBettingSlipReport(params: {
           status: 'excluded',
           lambdaHome: poisson.lambdaHome,
           lambdaAway: poisson.lambdaAway,
-          allThreeMarketsEvaluated: evaluatedOptions.length === 3,
+          allThreeMarketsEvaluated: evaluatedOptions.length > 0,
           homeWinProbPct,
           awayWinProbPct,
           drawProbPct,
@@ -536,7 +640,7 @@ export function buildBettingSlipReport(params: {
           selectedMarketKey: null,
           selectedMarketLabelAr: null,
           selectedProbPct: null,
-          selectionReason: `Excluded after comparing all 3 markets [Win(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%]: none met min prob >=${MIN_SLIP_POISSON_PROB_PCT}% and shared confidence/draw-risk guards must pass.`,
+          selectionReason: `Excluded after comparing all available markets [Win(${bestWinnerMarketKey})=${bestWinnerProbPct}%, Over2.5=${over25ProbPct}%, BTTS=${bttsYesProbPct}%]: none met min prob >=${MIN_SLIP_POISSON_PROB_PCT}% and shared confidence/draw-risk guards must pass.`,
         });
         continue;
       }
@@ -599,7 +703,7 @@ export function buildBettingSlipReport(params: {
       status: 'qualified_not_top6',
       lambdaHome: poisson.lambdaHome,
       lambdaAway: poisson.lambdaAway,
-      allThreeMarketsEvaluated: evaluatedOptions.length === 3,
+      allThreeMarketsEvaluated: evaluatedOptions.length > 0,
       homeWinProbPct,
       awayWinProbPct,
       drawProbPct,
@@ -660,8 +764,12 @@ export function buildBettingSlipReport(params: {
     return (b.dataConfidenceScore ?? b.dataQualityScore) - (a.dataConfidenceScore ?? a.dataQualityScore);
   });
 
-  const selections: BettingSlipSelection[] = qualified
-    .slice(0, SLIP_TARGET_COUNT)
+  const firstSlip = selectDiverseSlipPicks(qualified, SLIP_TARGET_COUNT, 2);
+  const secondSlip = selectDiverseSlipPicks(firstSlip.remaining, SLIP_TARGET_COUNT, 2);
+  const diversitySkippedCount =
+    firstSlip.skippedForDiversity + secondSlip.skippedForDiversity;
+
+  const selections: BettingSlipSelection[] = firstSlip.selected
     .map((item, idx) => {
       const diag = diagnosticMap.get(item.eventId);
       if (diag) {
@@ -675,8 +783,7 @@ export function buildBettingSlipReport(params: {
 
   // Build a second independent slip from the next-best qualified fixtures.
   // A fixture can appear in only one slip, so no exact match/market bet is repeated.
-  const selections2: BettingSlipSelection[] = qualified
-    .slice(SLIP_TARGET_COUNT, SLIP_TARGET_COUNT * 2)
+  const selections2: BettingSlipSelection[] = secondSlip.selected
     .map((item, idx) => {
       const diag = diagnosticMap.get(item.eventId);
       if (diag) {
@@ -704,10 +811,10 @@ export function buildBettingSlipReport(params: {
     statusMessage = hasAnyAiAnalyzedMatch
       ? `اكتملت ورقتان مستقلتان (${slipAiLabel})، كل واحدة تضم 6 مباريات مختلفة، من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`
       : `اكتملت ورقتان مستقلتان بنموذج Poisson، كل واحدة تضم 6 مباريات مختلفة، من أصل ${qualified.length} مباراة مؤهلة بتاريخ ${date}.`;
-  } else if (selections.length > 0) {
-    statusMessage = `توفرت ${selections.length} اختيارات في الورقة 1 و${selections2.length} في الورقة 2 من أصل ${evaluatedMatches.length} مباراة مفحوصة. لم يتم فرض اختيارات ضعيفة لإكمال العدد.`;
+  } else if (selections.length > 0 || selections2.length > 0) {
+    statusMessage = `توفرت ${selections.length} اختيارات في الورقة 1 و${selections2.length} في الورقة 2. بعد تطبيق حد أقصى مباراتين من نفس الدوري ومنع تكرار الفريق داخل كل ورقة، لم تتوفر اختيارات كافية لإكمال العدد دون إضعاف الشروط.`;
   } else {
-    statusMessage = `لا توجد اختيارات مؤهلة بتاريخ ${date}: لم تحقق المباريات المفحوصة (${evaluatedMatches.length}) المعايير المطلوبة لأي من الأسواق الثلاثة.`;
+    statusMessage = `لا توجد اختيارات مؤهلة بتاريخ ${date}: لم تحقق المباريات المفحوصة (${evaluatedMatches.length}) المعايير المطلوبة لأي من الأسواق المتاحة.`;
   }
 
   const exclusionReasonsSummary = Array.from(reasonCounts.entries())
@@ -724,13 +831,15 @@ export function buildBettingSlipReport(params: {
     excludedCount,
     selectedCount: selections.length,
     selections,
+    combinedProbabilityPct: calculateSlipCombinedProbabilityPct(selections),
     selectedCount2: selections2.length,
     selections2,
+    combinedProbabilityPct2: calculateSlipCombinedProbabilityPct(selections2),
     statusMessage,
     exclusionReasonsSummary,
     methodologyNote: hasAnyAiAnalyzedMatch
-      ? 'تم تحليل المباريات المرشحة عبر الذكاء الاصطناعي عند توفره، بينما بقيت المباريات خارج دفعة AI على تقييم Poisson فقط وبشكل معلن. تم تقييم الأسواق الثلاثة المسموحة لكل مباراة واختيار السوق الأنسب إحصائياً دون استخدام الكوط.'
-      : 'تم تقييم الأسواق الثلاثة المسموحة لكل مباراة (الفائز دون التعادل، أكثر من 2.5 هدف، BTTS Yes) واختيار الرهان الأعلى دعماً إحصائياً عبر نموذج بواسون دون أي كوط مراهنات.',
+      ? 'تم تحليل المباريات المرشحة عبر الذكاء الاصطناعي عند توفره، بينما بقيت المباريات خارج دفعة AI على تقييم Poisson فقط وبشكل معلن. تم تقييم جميع الأسواق المتاحة والمدعومة لكل مباراة واختيار السوق الأنسب إحصائياً دون استخدام الكوط.'
+      : 'تم تقييم جميع الأسواق المتاحة والمدعومة من نموذج Poisson لكل مباراة، واختيار الرهان الأعلى دعماً إحصائياً دون استخدام الكوط.',
     generatedAt: new Date().toISOString(),
     internalDiagnostics,
   };
