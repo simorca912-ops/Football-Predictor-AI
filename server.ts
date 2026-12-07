@@ -1329,7 +1329,7 @@ async function startServer() {
   // Read-only daily homepage result markers from the immutable pre-kickoff ledger.
   app.get('/api/backtest/homepage-results', async (req, res) => {
     const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       res.status(400).json({ error: 'صيغة التاريخ غير صحيحة.' });
       return;
     }
