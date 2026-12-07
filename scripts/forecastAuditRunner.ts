@@ -11,7 +11,7 @@ type Fixture = {
   lambdaHome: number; lambdaAway: number; actualHomeGoals: number; actualAwayGoals: number;
   xgHome?: number; xgAway?: number; xgCapturedAt?: string;
   predictionCapturedAt: string; preKickoffSnapshotHash: string; sourceCohort: 'prospective-v1'|'exploratory-933';
-  walkForwardAsOf?: boolean; historyCutoffDate?: string;
+  walkForwardAsOf?: boolean; historyCutoffUtc?: string;
   oddsHome?: number; oddsDraw?: number; oddsAway?: number; oddsCapturedAt?: string;
   fairProbHome?: number; fairProbDraw?: number; fairProbAway?: number; teamsReversedAfterLogging?: boolean;
 };
