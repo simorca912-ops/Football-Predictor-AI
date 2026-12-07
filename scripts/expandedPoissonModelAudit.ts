@@ -102,9 +102,21 @@ for (const record of records) byId.set(record.leagueSlug + ':' + record.eventId,
 const chronological = [...byId.values()].sort((a, b) =>
   new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime()
 );
-const splitIndex = Math.max(1, Math.floor(chronological.length * 0.7));
-const training = chronological.slice(0, splitIndex);
-const holdout = chronological.slice(splitIndex);
+// Split each competition independently in chronological order: 60% train, 20% validation, 20% untouched final test.
+const partitionsByLeague = new Map<string, { training: BacktestPredictionRecord[]; validation: BacktestPredictionRecord[]; finalTest: BacktestPredictionRecord[] }>();
+for (const league of [...new Set(chronological.map(record => record.leagueSlug))]) {
+  const rows = chronological.filter(record => record.leagueSlug === league);
+  const trainEnd = Math.floor(rows.length * 0.6);
+  const validationEnd = Math.floor(rows.length * 0.8);
+  partitionsByLeague.set(league, {
+    training: rows.slice(0, trainEnd),
+    validation: rows.slice(trainEnd, validationEnd),
+    finalTest: rows.slice(validationEnd),
+  });
+}
+const training = [...partitionsByLeague.values()].flatMap(part => part.training);
+const validation = [...partitionsByLeague.values()].flatMap(part => part.validation);
+const finalTest = [...partitionsByLeague.values()].flatMap(part => part.finalTest);
 
 type Cell = { home: number; away: number; p: number };
 type Distribution = { cells: Cell[]; lambdaHome: number; lambdaAway: number };
@@ -230,13 +242,18 @@ function compositeBrier(distribution: Distribution, record: BacktestPredictionRe
   return (e.brier1X2 + e.brierOver25 + e.brierBtts) / 3;
 }
 
-// Select the alternative shrinkage prior using training fixtures only.
-const priorScores = priors.map(priorMatches => {
-  const scores = training.map(record => compositeBrier(candidateC(record, priorMatches), record));
-  return { priorMatches, trainingCompositeBrier: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null };
-}).filter(item => item.trainingCompositeBrier !== null);
-priorScores.sort((a, b) => (a.trainingCompositeBrier ?? Infinity) - (b.trainingCompositeBrier ?? Infinity));
-const selectedPrior = priorScores[0]?.priorMatches ?? 12;
+// Select C's shrinkage prior separately inside each competition using only that competition's training block.
+const priorScoresByLeague: Record<string, Array<{ priorMatches: number; trainingCompositeBrier: number | null }>> = {};
+const selectedPriorByLeague = new Map<string, number>();
+for (const [league, partition] of partitionsByLeague) {
+  const scores = priors.map(priorMatches => {
+    const values = partition.training.map(record => compositeBrier(candidateC(record, priorMatches), record));
+    return { priorMatches, trainingCompositeBrier: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null };
+  }).filter(item => item.trainingCompositeBrier !== null);
+  scores.sort((a, b) => (a.trainingCompositeBrier ?? Infinity) - (b.trainingCompositeBrier ?? Infinity));
+  priorScoresByLeague[league] = scores;
+  selectedPriorByLeague.set(league, scores[0]?.priorMatches ?? 12);
+}
 
 const orderedByLeague = new Map<string, BacktestPredictionRecord[]>();
 for (const record of chronological) {
@@ -274,7 +291,7 @@ for (const record of chronological) {
     lowScoreSampleSize: rhoEstimate?.lowScoreSampleSize ?? trainingSamples.filter(s => s.homeGoals <= 1 && s.awayGoals <= 1).length,
   });
   const b = buildDistribution(a.lambdaHome, a.lambdaAway, rho);
-  const c = candidateC(record, selectedPrior);
+  const c = candidateC(record, selectedPriorByLeague.get(record.leagueSlug) ?? 12);
   const d = ensemble([a, b, c]);
   predictionByRecord.set(record.id, { A: a, B: b, C: c, D: d });
 }
@@ -307,18 +324,38 @@ function summarize(model: 'A' | 'B' | 'C' | 'D', subset: BacktestPredictionRecor
   };
 }
 
-const holdoutResults = {
-  A: summarize('A', holdout),
-  B: summarize('B', holdout),
-  C: summarize('C', holdout),
-  D: summarize('D', holdout),
+const validationResults = {
+  A: summarize('A', validation),
+  B: summarize('B', validation),
+  C: summarize('C', validation),
+  D: summarize('D', validation),
 };
-const leagueBreakdown = [...new Set(holdout.map(record => record.leagueSlug))].sort().map(league => ({
+const finalTestResults = {
+  A: summarize('A', finalTest),
+  B: summarize('B', finalTest),
+  C: summarize('C', finalTest),
+  D: summarize('D', finalTest),
+};
+const validationScores = (['B', 'C', 'D'] as const).map(model => ({
+  model,
+  compositeBrier: [
+    validationResults[model].brier1X2,
+    validationResults[model].brierOver25,
+    validationResults[model].brierBtts,
+  ].every(value => typeof value === 'number')
+    ? (validationResults[model].brier1X2! + validationResults[model].brierOver25! + validationResults[model].brierBtts!) / 3
+    : Infinity,
+}));
+validationScores.sort((a, b) => a.compositeBrier - b.compositeBrier);
+const validationWinner = validationScores[0]?.model ?? null;
+const leagueBreakdown = [...partitionsByLeague.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([league, part]) => ({
   league,
-  matches: holdout.filter(record => record.leagueSlug === league).length,
+  training: part.training.length,
+  validation: part.validation.length,
+  finalTest: part.finalTest.length,
 }));
 const output = {
-  audit: 'Expanded chronological A/B/C/D Poisson model benchmark',
+  audit: 'Independent per-competition chronological A/B/C/D Poisson benchmark',
   frozenAt,
   leaguesRequested: leagues,
   leagueCaptureCounts: captureCounts,
@@ -331,22 +368,35 @@ const output = {
   data: {
     uniqueCompletedFixtures: chronological.length,
     trainingCount: training.length,
-    holdoutCount: holdout.length,
-    holdoutLeagueBreakdown: leagueBreakdown,
-    chronologicalSplit: 'oldest 70% training, newest 30% holdout',
-    preMatchRule: 'Each target forecast uses its stored pre-kickoff snapshot. Dixon-Coles rho uses only same-league records completed at least six hours before target kickoff.',
+    validationCount: validation.length,
+    untouchedFinalTestCount: finalTest.length,
+    perCompetitionBreakdown: leagueBreakdown,
+    chronologicalSplit: 'Within each competition separately: oldest 60% training, next 20% validation, newest 20% untouched final test',
+    preMatchRule: 'Each target forecast uses its stored pre-kickoff snapshot. Dixon-Coles rho uses only same-competition records completed at least six hours before target kickoff. No competition contributes training records to another competition.',
   },
   models: {
     A: 'Current Simou Kora production walk-forward adjustedPoisson distribution (unchanged)',
-    B: 'A lambda + Dixon-Coles low-score correction, rho estimated only from earlier same-league fixtures',
-    C: 'Alternative sample-size shrinkage prior selected from [0,4,8,12,16,24] using training set only',
+    B: 'A lambda + Dixon-Coles low-score correction, rho estimated only from earlier same-competition fixtures',
+    C: 'Alternative sample-size shrinkage prior selected separately per competition using training block only',
     D: 'Equal-weight score-distribution ensemble of A, B and C',
   },
-  selectedShrinkagePriorForC: selectedPrior,
-  shrinkageTrainingScores: priorScores,
+  selectedShrinkagePriorForCByCompetition: Object.fromEntries(selectedPriorByLeague),
+  shrinkageTrainingScoresByCompetition: priorScoresByLeague,
   dixonColesAppliedFixtures: dixonColesApplied,
-  holdoutResults,
-  note: 'All four models are evaluated on identical chronological holdout fixtures. A is the app backtest production forecast; historical injury news and official lineups are not reconstructed when ESPN did not provide reliable dated evidence. No model or production file is changed by this audit.',
+  validationResults,
+  validationWinnerAmongNewModels: validationWinner,
+  validationRanking: validationScores,
+  untouchedFinalTestResults: finalTestResults,
+  finalTestPerCompetition: Object.fromEntries([...partitionsByLeague.keys()].sort().map(league => {
+    const rows = partitionsByLeague.get(league)!.finalTest;
+    return [league, {
+      A: summarize('A', rows),
+      B: summarize('B', rows),
+      C: summarize('C', rows),
+      D: summarize('D', rows),
+    }];
+  })),
+  note: 'Validation chooses the candidate only; finalTest is an untouched later chronological block and is the only block for the final confirmation. All metrics are also reported per competition. Historical injury news and official lineups are not reconstructed when ESPN did not provide reliable dated evidence. No model or production file is changed by this audit.',
 };
 await mkdir('artifacts', { recursive: true });
 await writeFile('artifacts/expanded-poisson-abcd-results.json', JSON.stringify(output, null, 2));
@@ -365,8 +415,8 @@ console.log('[ABCD_FINAL_RESULT]', JSON.stringify(output, null, 2));
 if (chronological.length < 100) {
   throw new Error('Expanded benchmark underpowered: fewer than 100 unique completed fixtures.');
 }
-if (holdout.length < 30) {
-  throw new Error('Expanded benchmark underpowered: fewer than 30 chronological holdout fixtures.');
+if (finalTest.length < 30) {
+  throw new Error('Expanded benchmark underpowered: fewer than 30 untouched final-test fixtures.');
 }
 if (summaryFetchFailures > 0 || failures.some(f => f.phase === 'replay')) {
   throw new Error('Frozen replay incomplete: missing ESPN summaries or league replay failures.');
