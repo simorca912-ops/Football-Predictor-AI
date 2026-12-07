@@ -68,16 +68,29 @@ const generalizedPoissonArray=(mean:number,delta:number,max:number)=>{
   const raw=Array.from({length:max+1},(_,k)=>k===0?Math.exp(-lambda):Math.exp(Math.log(lambda)+(k-1)*Math.log(lambda+delta*k)-lambda-delta*k-logFact[k]));
   const z=raw.reduce((a,b)=>a+b,0);return raw.map(x=>x/Math.max(1e-300,z));
 };
+const poissonLognormalArray=(mean:number,sigma:number,max:number)=>{
+  const nodes=[-2.5,-1.8,-1.2,-.6,0,.6,1.2,1.8,2.5];
+  const rawWeights=nodes.map(z=>Math.exp(-.5*z*z));const wz=rawWeights.reduce((a,b)=>a+b,0);const weights=rawWeights.map(x=>x/wz);
+  const out=Array(max+1).fill(0);
+  for(let i=0;i<nodes.length;i++){
+    const rate=mean*Math.exp(sigma*nodes[i]-.5*sigma*sigma);
+    let p=Math.exp(-rate);out[0]+=weights[i]*p;
+    for(let k=1;k<=max;k++){p*=rate/k;out[k]+=weights[i]*p;}
+  }
+  const z=out.reduce((a,b)=>a+b,0);return out.map(x=>x/Math.max(1e-300,z));
+};
 type Cell={h:number;a:number;p:number};
 type Dist={grid:number[][];top:Cell[];homeWin:number;draw:number;awayWin:number;btts:number;over25:number};
-function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp'|'gpois',options:any={}):Dist{
+function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp'|'gpois'|'pln',options:any={}):Dist{
   lh=Math.max(.05,Math.min(5,lh));la=Math.max(.05,Math.min(5,la));
   const shared=kind==='biv'?Math.max(0,Math.min(Math.min(lh,la)*.45,options.shared??0)):0;
-  const max=Math.max(kind==='cmp'?32:18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
+  const max=Math.max(kind==='cmp'||kind==='pln'?36:18,poissonTailSafeMaxGoals(lh),poissonTailSafeMaxGoals(la));
   const cmpHome=kind==='cmp'?cmpPmfArray(lh,options.nuHome??1,max):null;
   const cmpAway=kind==='cmp'?cmpPmfArray(la,options.nuAway??1,max):null;
   const gpHome=kind==='gpois'?generalizedPoissonArray(lh,options.deltaHome??0,max):null;
   const gpAway=kind==='gpois'?generalizedPoissonArray(la,options.deltaAway??0,max):null;
+  const plnHome=kind==='pln'?poissonLognormalArray(lh,options.sigmaHome??.2,max):null;
+  const plnAway=kind==='pln'?poissonLognormalArray(la,options.sigmaAway??.2,max):null;
   const grid:number[][]=[];const cells:Cell[]=[];let total=0,homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
   for(let h=0;h<=max;h++){
     grid[h]=[];
@@ -89,6 +102,8 @@ function buildDist(lh:number,la:number,kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp
         p=(cmpHome?.[h]??0)*(cmpAway?.[a]??0);
       }else if(kind==='gpois'){
         p=(gpHome?.[h]??0)*(gpAway?.[a]??0);
+      }else if(kind==='pln'){
+        p=(plnHome?.[h]??0)*(plnAway?.[a]??0);
       }else{
         const zipPmf=(k:number,lambda:number,pi:number)=>{const z=Math.max(0,Math.min(.25,pi));return k===0?z+(1-z)*poissonPmf(0,lambda/Math.max(.75,1-z)):(1-z)*poissonPmf(k,lambda/Math.max(.75,1-z));};
         const ph=kind==='nb'?nbPmf(h,lh,options.kHome):kind==='zip'?zipPmf(h,lh,options.piHome):poissonPmf(h,lh);
@@ -320,6 +335,15 @@ const candidates:Candidate[]=[
   {home:.1,away:.2,label:'home moderate / away strong'},
   {home:.2,away:.1,label:'home strong / away moderate'}
  ].map(v=>({name:'Generalized Poisson '+v.label,family:'gpois',params:{deltaHome:v.home,deltaAway:v.away}})),
+ ...[
+  {home:.15,away:.15,label:'low volatility'},
+  {home:.25,away:.25,label:'moderate volatility'},
+  {home:.4,away:.4,label:'high volatility'},
+  {home:.15,away:.25,label:'home low / away moderate'},
+  {home:.25,away:.15,label:'home moderate / away low'},
+  {home:.25,away:.4,label:'home moderate / away high'},
+  {home:.4,away:.25,label:'home high / away moderate'}
+ ].map(v=>({name:'Poisson-lognormal '+v.label,family:'pln',params:{sigmaHome:v.home,sigmaAway:v.away}})),
  {name:'Ensemble NB + ZIP equal',family:'ensemble-nb-zip',params:{}},
  {name:'Ensemble NB + calibrated Poisson equal',family:'ensemble-nb-cal',params:{}},
  {name:'Ensemble NB + Dixon-Coles equal',family:'ensemble-nb-dc',params:{}},
@@ -344,7 +368,7 @@ for(const r of all){
   const actualH=r.actualResult.homeGoals,actualA=r.actualResult.awayGoals;
   for(const c of candidates){
     let lh=r.adjustedPoisson.lambdaHome,la=r.adjustedPoisson.lambdaAway;
-    let kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp'|'gpois'='poisson',options:any={};
+    let kind:'poisson'|'dc'|'nb'|'biv'|'zip'|'cmp'|'gpois'|'pln'='poisson',options:any={};
     const scale=c.params.scale??1;
     if(c.family==='dc'){kind='dc';options.rho=ls.dcRho*scale;}
     if(c.family==='global-dc'){kind='dc';options.rho=gs.dcRho*scale;}
@@ -359,6 +383,7 @@ for(const r of all){
     if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
     if(c.family==='cmp'){kind='cmp';options.nuHome=c.params.nuHome;options.nuAway=c.params.nuAway;}
     if(c.family==='gpois'){kind='gpois';options.deltaHome=c.params.deltaHome;options.deltaAway=c.params.deltaAway;}
+    if(c.family==='pln'){kind='pln';options.sigmaHome=c.params.sigmaHome;options.sigmaAway=c.params.sigmaAway;}
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
     if(c.family==='dynamic-team-state'){
