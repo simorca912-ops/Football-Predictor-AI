@@ -1335,7 +1335,7 @@ export interface DailyTop4RefreshSummary {
   recommendationChanges?: Array<{
     eventId: string;
     previousMarketLabel: string;
-    previousPoissonProbPct: number;
+    previousPoissonProbPct: number | null;
     marketChanged: boolean;
     probabilityChanged: boolean;
   }>;

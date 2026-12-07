@@ -138,18 +138,22 @@ function buildDailyHomeRefreshSummary(
 
     recommendationChanges.push({
       eventId: match.eventId,
-      previousMarketLabel: oldMatch.selectedMarketLabel,
+      previousMarketLabel: oldMatch.selectedMarketLabel ?? 'غير متاح',
       previousPoissonProbPct: oldMatch.poissonProbPct,
       marketChanged: oldMatch.selectedMarketKey !== match.selectedMarketKey,
-      probabilityChanged: Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1,
+      probabilityChanged: oldMatch.poissonProbPct === null || match.poissonProbPct === null
+        ? oldMatch.poissonProbPct !== match.poissonProbPct
+        : Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1,
     });
 
     const changes: string[] = [];
     if (oldMatch.rank !== match.rank) changes.push(`تغير الترتيب من ${oldMatch.rank} إلى ${match.rank}`);
     if (oldMatch.selectedMarketKey !== match.selectedMarketKey) {
-      changes.push(`تغير الاختيار من «${oldMatch.selectedMarketLabel}» إلى «${match.selectedMarketLabel}»`);
+      changes.push(`تغير الاختيار من «${oldMatch.selectedMarketLabel ?? 'غير متاح'}» إلى «${match.selectedMarketLabel ?? 'غير متاح'}»`);
     }
-    if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
+    if (oldMatch.poissonProbPct === null || match.poissonProbPct === null) {
+      if (oldMatch.poissonProbPct !== match.poissonProbPct) changes.push('تغير توفر احتمال Poisson بين التحديثين');
+    } else if (Math.abs(oldMatch.poissonProbPct - match.poissonProbPct) >= 0.1) {
       changes.push(`تغيرت نسبة بواسون من ${oldMatch.poissonProbPct.toFixed(1)}% إلى ${match.poissonProbPct.toFixed(1)}%`);
     }
 
