@@ -158,6 +158,34 @@ function estimateScoreTemperature(prior:Rec[],strength:number){
   const shrink=effectiveN/(effectiveN+40)*strength;
   return Math.max(.7,Math.min(1.5,1+(best-1)*shrink));
 }
+// Dynamic team-state correction: estimate each team's attack and defensive leakage
+// from strictly prior fixtures, with exponential decay and strong shrinkage.
+function estimateDynamicTeamState(prior:Rec[],teamId:string,targetTime:number,halfLifeDays=120){
+  let attackObserved=0,attackExpected=0,defenseObserved=0,defenseExpected=0,weightSum=0,weightSq=0;
+  for(const r of prior){
+    const isHome=String(r.homeTeamId)===teamId;
+    const isAway=String(r.awayTeamId)===teamId;
+    if(!isHome&&!isAway)continue;
+    const age=Math.max(0,targetTime-Date.parse(r.matchDate));
+    const w=Math.pow(.5,age/(halfLifeDays*86400000));
+    const scored=isHome?r.actualResult.homeGoals:r.actualResult.awayGoals;
+    const conceded=isHome?r.actualResult.awayGoals:r.actualResult.homeGoals;
+    const expectedFor=isHome?r.adjustedPoisson.lambdaHome:r.adjustedPoisson.lambdaAway;
+    const expectedAgainst=isHome?r.adjustedPoisson.lambdaAway:r.adjustedPoisson.lambdaHome;
+    attackObserved+=w*scored;attackExpected+=w*expectedFor;
+    defenseObserved+=w*conceded;defenseExpected+=w*expectedAgainst;
+    weightSum+=w;weightSq+=w*w;
+  }
+  const effectiveN=weightSum*weightSum/Math.max(1e-9,weightSq);
+  const shrink=effectiveN/(effectiveN+12);
+  const attackRatio=attackObserved/Math.max(.001,attackExpected);
+  const defenseRatio=defenseObserved/Math.max(.001,defenseExpected);
+  return {
+    effectiveN,
+    attack:Math.max(.8,Math.min(1.2,1+shrink*(attackRatio-1))),
+    defenseLeak:Math.max(.8,Math.min(1.2,1+shrink*(defenseRatio-1)))
+  };
+}
 function makeStats(prior:Rec[]){
   const n=prior.length;
   const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
@@ -205,7 +233,8 @@ const candidates:Candidate[]=[
  ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),
  ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}}))),
  ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}}))),
- ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}}))
+ ...[.5,1].map(strength=>({name:'Walk-forward scoreline temperature calibration x'+strength,family:'temperature',params:{strength}})),
+ ...[.25,.5,.75,1].map(scale=>({name:'Dynamic team attack-defence state 120d x'+scale,family:'dynamic-team-state',params:{scale}}))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -235,6 +264,14 @@ for(const r of all){
     if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
+    if(c.family==='dynamic-team-state'){
+      const hs=estimateDynamicTeamState(globalPrior,String(r.homeTeamId),date,120);
+      const as=estimateDynamicTeamState(globalPrior,String(r.awayTeamId),date,120);
+      lh*=1+(hs.attack-1)*scale;
+      lh*=1+(as.defenseLeak-1)*scale;
+      la*=1+(as.attack-1)*scale;
+      la*=1+(hs.defenseLeak-1)*scale;
+    }
     let d=buildDist(lh,la,kind,options);
     if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
     if(c.family==='temperature')d=temperatureDist(d,estimateScoreTemperature(localPrior,c.params.strength));
