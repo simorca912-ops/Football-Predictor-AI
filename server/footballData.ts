@@ -4028,13 +4028,23 @@ export async function runHistoricalWalkForwardBacktest(
     const wfScore = Math.round(
       ((homePrior5.length + awayPrior5.length) / 10) * 45 + (usedLeagueBaselineFallback ? 15 : 30)
     );
+    const averageAvailable = (values: Array<number | null | undefined>): number | null => {
+      const available = values.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
+      return available.length > 0
+        ? Number((available.reduce((sum, value) => sum + value, 0) / available.length).toFixed(2))
+        : null;
+    };
     const wfMinimalAnalysis = (
       tid: string,
       tEn: string,
       tAr: string,
       tLogo: string | null,
       mList: MatchRecord[],
-      str: { attackStrength: number; defenseStrength: number; opponentQualityScore: number | null; opponentQualityLabel: string }
+      str: { attackStrength: number; defenseStrength: number; opponentQualityScore: number | null; opponentQualityLabel: string },
+      seasonOverall: SplitStats,
+      seasonHome: SplitStats,
+      seasonAway: SplitStats,
+      last10: MatchRecord[]
     ): TeamDetailedAnalysis => ({
       team: {
         id: tid,
@@ -4051,14 +4061,14 @@ export async function runHistoricalWalkForwardBacktest(
       last5Overall: computeSplitStats(mList),
       last5Home: computeSplitStats(mList.filter((m) => m.isHome)),
       last5Away: computeSplitStats(mList.filter((m) => !m.isHome)),
-      seasonHome: null,
-      seasonAway: null,
-      seasonOverall: null,
-      avgXG: null,
-      avgXGA: null,
-      avgShots: null,
-      avgShotsOnTarget: null,
-      avgPossession: null,
+      seasonHome,
+      seasonAway,
+      seasonOverall,
+      avgXG: averageAvailable(mList.map((m) => m.xG)),
+      avgXGA: averageAvailable(mList.map((m) => m.xGA)),
+      avgShots: averageAvailable(mList.map((m) => m.shots)),
+      avgShotsOnTarget: averageAvailable(mList.map((m) => m.shotsOnTarget)),
+      avgPossession: averageAvailable(mList.map((m) => m.possession)),
       attackStrength: str.attackStrength,
       defenseStrength: str.defenseStrength,
       opponentQualityScore: str.opponentQualityScore,
@@ -4112,6 +4122,10 @@ export async function runHistoricalWalkForwardBacktest(
       fetchedNewsCount: 0,
       verificationSourcesChecked: [],
       playerReadinessTable: [],
+      last10Matches: last10,
+      last10Overall: computeSplitStats(last10),
+      last10Home: computeSplitStats(last10.filter((m) => m.isHome)),
+      last10Away: computeSplitStats(last10.filter((m) => !m.isHome)),
       lineupChangesReport: {
         expectedLineupIsOfficial: false,
         expectedLineupLabel: 'غير متاح',
@@ -4133,16 +4147,8 @@ export async function runHistoricalWalkForwardBacktest(
 
     const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
       leagueNameAr: league.nameAr,
-      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
-        ...rankAdjustedHome,
-        opponentQualityScore: homeStrength.opponentQualityScore,
-        opponentQualityLabel: homeStrength.opponentQualityLabel,
-      }),
-      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
-        ...rankAdjustedAway,
-        opponentQualityScore: awayStrength.opponentQualityScore,
-        opponentQualityLabel: awayStrength.opponentQualityLabel,
-      }),
+      home: wfHomeAnalysis,
+      away: wfAwayAnalysis,
       poisson: adjustedPoisson,
       baselinePoisson,
       absenceAdjustmentApplied: hasAbsAdj,
@@ -4157,6 +4163,28 @@ export async function runHistoricalWalkForwardBacktest(
     const wfBestBetSnap = buildBestBetSnapshot(
       wfBestBetAnalysis,
       new Date(strictCutoffMs).toISOString()
+    );
+    const wfHomeAnalysis = wfMinimalAnalysis(
+      homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
+        ...rankAdjustedHome,
+        opponentQualityScore: homeStrength.opponentQualityScore,
+        opponentQualityLabel: homeStrength.opponentQualityLabel,
+      },
+      homeSeasonOverall,
+      computeSplitStats(homePriorAll.filter((m) => m.isHome)),
+      computeSplitStats(homePriorAll.filter((m) => !m.isHome)),
+      homePriorAll.slice(-10)
+    );
+    const wfAwayAnalysis = wfMinimalAnalysis(
+      awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
+        ...rankAdjustedAway,
+        opponentQualityScore: awayStrength.opponentQualityScore,
+        opponentQualityLabel: awayStrength.opponentQualityLabel,
+      },
+      awaySeasonOverall,
+      computeSplitStats(awayPriorAll.filter((m) => m.isHome)),
+      computeSplitStats(awayPriorAll.filter((m) => !m.isHome)),
+      awayPriorAll.slice(-10)
     );
 
     const absParts = [homeRed.note, awayRed.note].filter((x): x is string => Boolean(x));
@@ -4178,6 +4206,18 @@ export async function runHistoricalWalkForwardBacktest(
       awayTeamNameAr: awayNameAr,
       awayTeamNameEn: awayEn,
       awayLogo: awayTeam?.logo || aComp.team?.logos?.[0]?.href || null,
+      historicalSnapshot: {
+        league: {
+          slug,
+          nameAr: league.nameAr,
+          nameEn: league.nameEn,
+          countryAr: league.countryAr,
+        },
+        home: wfHomeAnalysis,
+        away: wfAwayAnalysis,
+        bestBet: wfBestBetAnalysis,
+        dataQualityScore: wfScore,
+      },
       strengthSnapshot: {
         homeAttackStrength: homeStrength.rawAttackStrength,
         homeDefenseStrength: homeStrength.rawDefenseStrength,
