@@ -351,3 +351,11 @@ test('legacy exceptional-win option cannot reweight the independent Poisson matr
   const legacyOption = buildUnifiedPoissonMatrix(4.2, 0.25, 14, { allowExceptionalWinProbability: true });
   assert.deepEqual(legacyOption, standard);
 });
+
+test('Poisson score grid expands with the goal rates instead of imposing a fixed score ceiling', () => {
+  const highScoring = buildUnifiedPoissonMatrix(4.2, 4.2);
+  assert.ok(highScoring.markets.maxGoalsGrid > 14);
+  assert.ok(highScoring.markets.truncationResidualPct < 0.0001);
+  assert.ok(Math.abs(highScoring.markets.expectedTotalGoals! - 8.4) < 0.01);
+  assert.ok(highScoring.topCorrectScores.some((score) => score.homeGoals >= 4 && score.awayGoals >= 4));
+});
