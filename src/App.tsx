@@ -271,7 +271,10 @@ export default function App() {
           setHistoricalBacktestLoading(true);
           setHistoricalBacktestError(null);
           setHistoricalBacktestRecord(null);
-          const historical = await safeFetchJson<{ record: BacktestPredictionRecord }>(
+          const historical = await safeFetchJson<{
+            record: BacktestPredictionRecord;
+            prediction: PredictionResponse;
+          }>(
             '/api/backtest/fixture',
             {
               method: 'POST',
@@ -286,6 +289,7 @@ export default function App() {
             'تعذر إنشاء توقع ما قبل المباراة من البيانات التاريخية'
           );
           setHistoricalBacktestRecord(historical.record);
+          setPrediction(historical.prediction);
           return;
         }
         const params = new URLSearchParams({
@@ -600,6 +604,18 @@ export default function App() {
               showEnglishNames={preferences.showEnglishNames}
             />
 
+            {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && prediction && (
+              <div
+                role="status"
+                className="rounded-xl border border-sky-700/50 bg-sky-950/25 px-4 py-3 text-sm text-sky-100"
+              >
+                <p className="font-semibold">تحليل تاريخي، ماشي توقع حي</p>
+                <p className="mt-1 text-xs text-sky-200/85">
+                  بُنيت احتمالات Poisson باستعمال البيانات المكتملة قبل انطلاق المباراة فقط. النتيجة الحالية أو النهائية مستعملة للمقارنة فقط، وما دخلاتش فالحساب.
+                </p>
+              </div>
+            )}
+
             {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && (
               <MatchBacktestPanel
                 savedRecord={savedPreKickoffRecord}
@@ -624,7 +640,9 @@ export default function App() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
-                <LiveMatchRadar match={selectedMatch} prediction={prediction} />
+                {selectedMatch.statusState === 'pre' && (
+                  <LiveMatchRadar match={selectedMatch} prediction={prediction} />
+                )}
               </>
             )}
           </div>
