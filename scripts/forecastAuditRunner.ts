@@ -228,8 +228,8 @@ async function run(){
  }
  const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();if(dates.length<10)throw Error('Need at least 10 distinct UTC match dates');
  const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),.6,.2);
- const part={tuning:split.tuning,calibration:split.calibration,holdout:split.holdout};
- const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,calibration:part.calibration.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
+ const part={tuning:split.tuning,calibration:split.tuning,validation:split.calibration,holdout:split.holdout};
+ const inputHash=sha(raw),base={inputHash,rows:rows.length,split:{tuning:part.tuning.length,validation:part.validation.length,holdout:part.holdout.length,cutoffs:split.cutoffs}};
  await mkdir('artifacts',{recursive:true});
  if(!openHoldout){const validationStart=part.validation[0]?.matchDate;if(!validationStart)throw Error('Validation partition is empty');const developmentRows=rows.filter(r=>r.matchDate.slice(0,10)<=part.validation[part.validation.length-1].matchDate.slice(0,10));const developmentPart={tuning:part.tuning,calibration:part.calibration,validation:part.validation,holdout:[]};const development=mainReport(developmentRows,developmentPart,false);await writeFile(output,JSON.stringify({status:'DEVELOPMENT_SCORED_HOLDOUT_SEALED',...base,registeredModels:MODEL_NAMES,development},null,2));console.log('DEVELOPMENT_SCORED_HOLDOUT_SEALED',JSON.stringify({inputHash,rows:developmentRows.length,validationRows:part.validation.length}));return;}
  const claimPath='artifacts/forecast-audit-v1-holdout-claim.json';
