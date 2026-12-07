@@ -102,6 +102,33 @@ function makeRecencyCalibration(prior:Rec[],targetTime:number,halfLifeDays:numbe
     awayFactor:Math.max(.85,Math.min(1.15,1+shrink*(observedA/Math.max(.001,expectedA)-1)))
   };
 }
+function blendKernelScorelines(base:Dist,prior:Rec[],lh:number,la:number,bandwidth:number,priorStrength:number):Dist{
+  const max=base.grid.length-1;
+  const empirical=Array.from({length:max+1},()=>Array(max+1).fill(0));
+  let weightSum=0;
+  for(const r of prior){
+    const ph=r.adjustedPoisson.lambdaHome,pa=r.adjustedPoisson.lambdaAway;
+    if(!Number.isFinite(ph)||!Number.isFinite(pa))continue;
+    const distance2=((ph-lh)*(ph-lh)+(pa-la)*(pa-la))/(bandwidth*bandwidth);
+    const w=Math.exp(-0.5*distance2);
+    if(w<1e-8)continue;
+    const h=r.actualResult.homeGoals,a=r.actualResult.awayGoals;
+    if(h<=max&&a<=max){empirical[h][a]+=w;weightSum+=w;}
+  }
+  if(weightSum<=1e-8)return base;
+  const blend=weightSum/(weightSum+priorStrength);
+  const cells:Cell[]=[];
+  const grid=base.grid.map((row,h)=>row.map((p,a)=>{
+    const ep=empirical[h][a]/weightSum;
+    const mixed=(1-blend)*p+blend*ep;
+    cells.push({h,a,p:mixed});
+    return mixed;
+  }));
+  cells.sort((x,y)=>y.p-x.p);
+  let homeWin=0,draw=0,awayWin=0,btts=0,over25=0;
+  for(const x of cells){if(x.h>x.a)homeWin+=x.p;else if(x.h===x.a)draw+=x.p;else awayWin+=x.p;if(x.h>0&&x.a>0)btts+=x.p;if(x.h+x.a>2.5)over25+=x.p;}
+  return {grid,top:cells.slice(0,5),homeWin,draw,awayWin,btts,over25};
+}
 function makeStats(prior:Rec[]){
   const n=prior.length;
   const sum=(f:(r:Rec)=>number)=>prior.reduce((s,r)=>s+f(r),0);
@@ -147,7 +174,8 @@ const candidates:Candidate[]=[
  ...[.25,.5,1].map(s=>({name:'Bivariate Poisson shared-goal x'+s,family:'bivariate',params:{scale:s}})),
  ...[.25,.5,.75].map(s=>({name:'Calibrated Poisson + Dixon-Coles x'+s,family:'calibrated-dc',params:{scale:s}})),
  ...[.25,.5,.75,1].map(s=>({name:'Zero-inflated Poisson marginals x'+s,family:'zip',params:{scale:s}})),
- ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}})))
+ ...[60,120,240].flatMap(days=>[.5,1].map(scale=>({name:'Recency-weighted league calibration '+days+'d x'+scale,family:'ew-calibration',params:{days,scale}}))),
+ ...[.35,.6,1,1.5].flatMap(bandwidth=>[15,40,80].map(priorStrength=>({name:'Kernel scoreline empirical Bayes bw'+bandwidth+' prior'+priorStrength,family:'kernel-scoreline',params:{bandwidth,priorStrength}})))
 ];
 const outcomes:any={};
 for(const c of candidates)outcomes[c.name]={n:0,logLoss:0,top1:0,top3:0,top5:0,oneXtwoLogLoss:0,oneXtwoBrier:0,bttsBrier:0,over25Brier:0,perMatch:[] as number[]};
@@ -177,7 +205,8 @@ for(const r of all){
     if(c.family==='zip'){kind='zip';options.piHome=ls.zipHome*scale;options.piAway=ls.zipAway*scale;}
     if(c.family==='ew-calibration'){const rec=makeRecencyCalibration(localPrior,date,c.params.days);lh*=1+(rec.homeFactor-1)*scale;la*=1+(rec.awayFactor-1)*scale;}
     if(c.family==='calibrated-dc'){lh*=1+(ls.calibrationH-1)*scale;la*=1+(ls.calibrationA-1)*scale;kind='dc';options.rho=ls.dcRho*scale;}
-    const d=buildDist(lh,la,kind,options);
+    let d=buildDist(lh,la,kind,options);
+    if(c.family==='kernel-scoreline')d=blendKernelScorelines(d,localPrior,lh,la,c.params.bandwidth,c.params.priorStrength);
     const probability=clamp(d.grid[actualH]?.[actualA]??1e-12);
     const loss=-Math.log(probability);
     const m=outcomes[c.name];m.n++;m.logLoss+=loss;m.perMatch.push(loss);
