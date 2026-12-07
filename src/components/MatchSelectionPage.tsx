@@ -230,7 +230,7 @@ export function MatchSelectionPage({
             onClick={onRunAnalysis}
             className="min-h-[46px] px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-sm font-bold transition-colors whitespace-nowrap cursor-pointer"
           >
-            بدء تحليل الرهان
+            تحليل المباراة
           </button>
         </div>
       )}
