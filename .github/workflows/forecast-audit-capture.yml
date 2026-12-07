@@ -1,0 +1,45 @@
+name: Prospective Forecast Audit Capture
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - '.github/workflows/forecast-audit-capture.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forecast-audit-v1-capture
+  cancel-in-progress: false
+
+jobs:
+  capture-and-settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/exact-score-dixon-coles-20261207
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Capture pre-kickoff forecasts (no app-store writes, no AI calls)
+        run: npm run audit:capture
+      - name: Settle completed fixtures and enrich verified TipsAudit fair odds
+        run: npm run audit:settle
+      - name: Commit audit-only snapshots to experiment branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/forecast-audit-v1-pending.json artifacts/forecast-audit-v1-ready.json artifacts/forecast-audit-v1-capture-log.json artifacts/forecast-audit-v1-settlement-log.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Capture prospective forecast audit snapshots"
+            git push origin audit/exact-score-dixon-coles-20261207
+          else
+            echo "No new audit snapshots to commit."
+          fi
