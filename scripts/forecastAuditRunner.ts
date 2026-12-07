@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile, open } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { binaryForecastMetrics, threeWayForecastMetrics, chronologicalPartitions, pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
+import { dixonColesTau } from '../src/shared/dixonColes.ts';
 
 type Fixture = {
   fixtureId: string; matchDate: string; kickoffUtc: string; league: string;
@@ -24,7 +25,7 @@ function summarize(grid:number[][]):Forecast{
 function normalize(grid:number[][]):number[][]{const z=grid.flat().reduce((s,x)=>s+x,0);if(!(z>0))throw Error('Zero probability mass');return grid.map(r=>r.map(x=>x/z));}
 function poissonForecast(lh:number,la:number,rho=0,shared=0,temp=1):Forecast{
  lh=Math.max(.05,Math.min(6,lh));la=Math.max(.05,Math.min(6,la));shared=Math.max(0,Math.min(Math.min(lh,la)*.4,shared));
- const max=15,grid=Array.from({length:max+1},()=>Array(max+1).fill(0));
+ const max=18,grid=Array.from({length:max+1},()=>Array(max+1).fill(0));
  for(let h=0;h<=max;h++)for(let a=0;a<=max;a++){
   let p=0;
   if(shared>0){for(let k=0;k<=Math.min(h,a);k++)p+=poisson(h-k,lh-shared)*poisson(a-k,la-shared)*poisson(k,shared);}
@@ -53,9 +54,17 @@ function teamCorrection(prior:Fixture[],team:string,target:string){
 }
 function rhoEstimate(prior:Fixture[],target:string){
  const rows=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10)&&r.actualHomeGoals<=1&&r.actualAwayGoals<=1);
- if(rows.length<20)return 0;let num=0,den=0;
- for(const r of rows){const age=Date.parse(target)-Date.parse(r.kickoffUtc),w=Math.pow(.5,Math.max(0,age)/(180*86400000));const h=r.actualHomeGoals,a=r.actualAwayGoals;num+=w*((h===0&&a===0)?-1:(h===0&&a===1)?1:(h===1&&a===0)?1:(h===1&&a===1)?-1:0);den+=w*(h===0&&a===0?r.lambdaHome*r.lambdaAway:h===0&&a===1?r.lambdaHome:h===1&&a===0?r.lambdaAway:h===1&&a===1?1:0);}
- return Math.max(-.12,Math.min(.12,num/Math.max(100,den)*.05));
+ if(rows.length<20)return 0;
+ const targetTime=Date.parse(target);
+ const weighted=rows.map(r=>({r,w:Math.pow(.5,Math.max(0,targetTime-Date.parse(r.kickoffUtc))/(180*86400000))}));
+ let bestRho=0,bestLikelihood=Number.NEGATIVE_INFINITY;
+ for(let step=-120;step<=120;step++){
+  const rho=step/1000;let likelihood=0,valid=true;
+  for(const {r,w} of weighted){const tau=dixonColesTau(r.actualHomeGoals,r.actualAwayGoals,r.lambdaHome,r.lambdaAway,rho);if(!(tau>0)||!Number.isFinite(tau)){valid=false;break;}likelihood+=w*Math.log(tau);}
+  if(valid&&likelihood>bestLikelihood){bestLikelihood=likelihood;bestRho=rho;}
+ }
+ const weightSum=weighted.reduce((sum,x)=>sum+x.w,0),shrink=weightSum/(weightSum+100);
+ return Math.max(-.12,Math.min(.12,bestRho*shrink));
 }
 function sharedEstimate(prior:Fixture[],target:string){
  if(prior.length<40)return 0;const xs=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10));if(xs.length<40)return 0;
@@ -132,10 +141,10 @@ async function run(){
  for(const r of rows){if(!r.fixtureId||ids.has(r.fixtureId))throw Error('Missing/duplicate fixtureId');ids.add(r.fixtureId);
   if(r.sourceCohort!=='prospective-v1'||!r.preKickoffSnapshotHash)throw Error('Only hashed prospective-v1 snapshots are eligible; legacy tournament data is forbidden');
   if(r.teamsReversedAfterLogging===true)throw Error('Team order was reversed after odds logging; fixture rejected: '+r.fixtureId);
-  if(Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Prediction was not captured before kickoff: '+r.fixtureId);
+  if(!Number.isFinite(Date.parse(r.kickoffUtc))||!Number.isFinite(Date.parse(r.predictionCapturedAt))||Date.parse(r.predictionCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Invalid timestamp or prediction was not captured before kickoff: '+r.fixtureId);
   if(!Number.isFinite(r.lambdaHome)||r.lambdaHome<=0||!Number.isFinite(r.lambdaAway)||r.lambdaAway<=0)throw Error('Invalid Poisson lambdas: '+r.fixtureId);
-  if(!Number.isInteger(r.actualHomeGoals)||!Number.isInteger(r.actualAwayGoals))throw Error('Unsettled/invalid score: '+r.fixtureId);
-  if(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc))throw Error('Post-kickoff odds leakage: '+r.fixtureId);
+  if(!Number.isInteger(r.actualHomeGoals)||r.actualHomeGoals<0||!Number.isInteger(r.actualAwayGoals)||r.actualAwayGoals<0)throw Error('Unsettled/invalid score: '+r.fixtureId);
+  if(r.oddsCapturedAt&&(!Number.isFinite(Date.parse(r.oddsCapturedAt))||Date.parse(r.oddsCapturedAt)>=Date.parse(r.kickoffUtc)))throw Error('Invalid or post-kickoff odds timestamp: '+r.fixtureId);
  }
  const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();if(dates.length<10)throw Error('Need at least 10 distinct UTC match dates');
  const split=chronologicalPartitions(rows.map(r=>({date:r.matchDate,value:r})),.6,.2);
