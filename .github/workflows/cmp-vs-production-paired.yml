@@ -42,4 +42,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Re-run after CMP support and pooled-metric audit corrections.
+# Three-arm raw-vs-enhanced CMP ablation; rerun after each benchmark revision.
