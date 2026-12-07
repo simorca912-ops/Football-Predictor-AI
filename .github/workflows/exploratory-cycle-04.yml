@@ -1,0 +1,59 @@
+name: Exploratory Engine Cycle 04
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/forecastAuditRunner.ts'
+      - '.github/workflows/exploratory-cycle-04.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exploratory-cycle-04
+  cancel-in-progress: false
+
+jobs:
+  cycle-04:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/exact-score-dixon-coles-20261207
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Tune time-decay, Dixon-Coles, Bivariate and Elo on Tuning only
+        run: npm run audit:exploratory -- --cycle 4 --input artifacts/forecast-audit-v2-exploratory-933.json --output artifacts/forecast-audit-v2-cycle-04-report.json
+      - name: Verify cycle 04 stayed isolated
+        run: |
+          node -e "const r=require('./artifacts/forecast-audit-v2-cycle-04-report.json'); if(r.status!=='EXPLORATORY_933_CYCLE_04_DEVELOPMENT_ONLY'||r.development.holdoutOpened!==false||r.development.holdoutRows!==0||r.development.validationRows!==339||r.development.cycleNumber!==4) process.exit(1); console.log(JSON.stringify({status:r.status,cycle:r.cycleNumber,tuned:r.development.tunedHyperparameters,validationRows:r.development.validationRows,holdoutRows:r.development.holdoutRows},null,2))"
+      - name: Preserve full cycle 04 report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exploratory-933-cycle-04
+          path: artifacts/forecast-audit-v2-cycle-04-report.json
+          retention-days: 90
+      - name: Commit cycle 04 report
+        run: |
+          git fetch origin audit/exact-score-dixon-coles-20261207
+          git rebase --autostash origin/audit/exact-score-dixon-coles-20261207
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/forecast-audit-v2-cycle-04-report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Run isolated 933-fixture exploratory cycle 04"
+            git push origin audit/exact-score-dixon-coles-20261207
+          fi
