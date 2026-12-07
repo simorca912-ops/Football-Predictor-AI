@@ -1,4 +1,5 @@
 name: 13-Engine Frozen Walk-Forward Benchmark
+# Uses npm install because this repository intentionally has no package lockfile.
 on:
   push:
     branches:
