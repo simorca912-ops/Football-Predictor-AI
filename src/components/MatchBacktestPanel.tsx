@@ -100,8 +100,8 @@ function PredictionSnapshot({ record, title, historical = false }: {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="rounded-xl bg-[#090D16] p-4 space-y-2">
           <h4 className="text-sm font-bold text-slate-200">الأهداف المتوقعة وقوة الفريقين</h4>
-          <ProbabilityRow label={record.homeTeamNameAr + ' · Lambda'} value={p.lambdaHome} />
-          <ProbabilityRow label={record.awayTeamNameAr + ' · Lambda'} value={p.lambdaAway} />
+          <div className="flex justify-between gap-3 text-sm"><span className="text-slate-400">{record.homeTeamNameAr} · Lambda</span><strong className="font-num text-slate-100">{p.lambdaHome.toFixed(2)}</strong></div>
+          <div className="flex justify-between gap-3 text-sm"><span className="text-slate-400">{record.awayTeamNameAr} · Lambda</span><strong className="font-num text-slate-100">{p.lambdaAway.toFixed(2)}</strong></div>
           {strength && <>
             <div className="my-2 border-t border-slate-800" />
             <p className="text-xs font-semibold text-slate-400">قوة الهجوم والدفاع المحسوبة تاريخياً</p>
