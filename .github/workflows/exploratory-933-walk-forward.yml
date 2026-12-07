@@ -3,17 +3,6 @@ name: Isolated 933-Fixture Exploratory Walk-Forward
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - audit/exact-score-dixon-coles-20261207
-    paths:
-      - 'scripts/buildExploratory933Input.ts'
-      - 'scripts/forecastAuditRunner.ts'
-      - 'src/shared/holdoutCohortGuard.ts'
-      - 'tests/holdoutCohortGuard.test.ts'
-      - '.github/workflows/exploratory-933-walk-forward.yml'
-      - 'docs/forecast-audit-v2-exploration.md'
-
 permissions:
   contents: write
   actions: read
