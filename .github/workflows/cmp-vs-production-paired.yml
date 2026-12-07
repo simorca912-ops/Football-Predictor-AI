@@ -8,6 +8,7 @@ on:
       - audit/cmp-original-vs-enhanced-20261207
     paths:
       - 'scripts/cmpVsProductionPairedBenchmark.ts'
+      - 'scripts/cmpOriginalVsEnhancedBenchmark.ts'
       - 'server/footballData.ts'
       - 'src/shared/poisson.ts'
       - '.github/workflows/cmp-vs-production-paired.yml'
@@ -33,7 +34,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: Run paired frozen CMP vs production benchmark
-        run: npx tsx scripts/cmpVsProductionPairedBenchmark.ts
+        run: npx tsx scripts/cmpOriginalVsEnhancedBenchmark.ts
       - name: Upload paired report and frozen snapshot
         uses: actions/upload-artifact@v4
         with:
