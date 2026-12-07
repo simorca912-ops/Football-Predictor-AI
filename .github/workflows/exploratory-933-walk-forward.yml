@@ -1,0 +1,66 @@
+name: Isolated 933-Fixture Exploratory Walk-Forward
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/buildExploratory933Input.ts'
+      - 'scripts/forecastAuditRunner.ts'
+      - 'src/shared/holdoutCohortGuard.ts'
+      - 'tests/holdoutCohortGuard.test.ts'
+      - '.github/workflows/exploratory-933-walk-forward.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: exploratory-933-walk-forward
+  cancel-in-progress: false
+
+jobs:
+  exploratory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/exact-score-dixon-coles-20261207
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Download the already-frozen 933-fixture ESPN snapshot artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts
+          gh api /repos/${GITHUB_REPOSITORY}/actions/artifacts/16115315406/zip > /tmp/frozen-audit.zip
+          unzip -p /tmp/frozen-audit.zip exact-score-dixon-coles-frozen-snapshot.json > artifacts/exploratory-933-source-snapshot.json
+          test -s artifacts/exploratory-933-source-snapshot.json
+      - name: Rebuild the 933 historical walk-forward rows from frozen source only
+        run: npm run audit:build-exploratory -- --snapshot artifacts/exploratory-933-source-snapshot.json
+      - name: Run exploratory tuning and validation only
+        run: npm run audit:exploratory -- --input artifacts/forecast-audit-v2-exploratory-933.json --output artifacts/forecast-audit-v2-cycle-01-report.json
+      - name: Verify the exploratory report did not open Hold-out
+        run: |
+          node -e "const r=require('./artifacts/forecast-audit-v2-cycle-01-report.json'); if(r.status!=='EXPLORATORY_933_DEVELOPMENT_ONLY'||r.development.holdoutOpened!==false||r.development.holdoutRows!==0) process.exit(1); console.log(JSON.stringify({status:r.status,models:r.development.eligibleModels,validationRows:r.development.validationRows,holdoutRows:r.development.holdoutRows},null,2))"
+      - name: Remove source archive copy and commit reproducible exploratory inputs and report
+        run: |
+          rm -f artifacts/exploratory-933-source-snapshot.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/forecast-audit-v2-exploratory-933.json artifacts/forecast-audit-v2-exploratory-933-manifest.json artifacts/forecast-audit-v2-cycle-01-report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Run isolated 933-fixture exploratory cycle 01"
+            git push origin audit/exact-score-dixon-coles-20261207
+          fi
