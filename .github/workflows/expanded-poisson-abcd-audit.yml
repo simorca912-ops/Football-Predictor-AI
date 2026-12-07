@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - audit/ab-cd-expanded-20261207
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
