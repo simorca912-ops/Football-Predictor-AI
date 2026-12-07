@@ -40,3 +40,5 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
+
+# Re-run after CMP support and pooled-metric audit corrections.
