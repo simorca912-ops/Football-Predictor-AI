@@ -28,6 +28,7 @@ import { TeamLogo } from './TeamLogo.tsx';
 import { PlayerReadinessSection } from './PlayerReadinessSection.tsx';
 import { BestBetSection } from './BestBetSection.tsx';
 import { ProbabilityValidationSection } from './ProbabilityValidationSection.tsx';
+import { getAiProviderLabel } from '../shared/marketDisplay.ts';
 
 interface PredictionResultsProps {
   data: PredictionResponse;
@@ -777,6 +778,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
     backtestSaved,
     headToHead,
     aiAnalysis,
+    aiStatus,
   } = data;
   const [activeTeamTab, setActiveTeamTab] = useState<'home' | 'away'>('home');
   const [activeVerifTab, setActiveVerifTab] = useState<'home' | 'away'>('home');
@@ -1272,7 +1274,7 @@ export function PredictionResults({ data, onOpenBacktest }: PredictionResultsPro
                 <span>مراجعة الذكاء الاصطناعي للبيانات والغيابات</span>
               </h3>
               <p className="text-xs text-slate-400 mt-0.5 font-num">
-                النموذج: <span dir="ltr">{aiAnalysis.modelName}</span> · تحديث{' '}
+                المحرك: <strong>{getAiProviderLabel(aiAnalysis.provider ?? aiStatus?.provider ?? 'gemini')}</strong> · النموذج: <span dir="ltr">{aiAnalysis.modelName}</span> · تحديث{' '}
                 {formatDateTimeAr(aiAnalysis.generatedAt)}
               </p>
             </div>
