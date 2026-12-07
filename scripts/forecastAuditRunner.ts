@@ -87,7 +87,24 @@ function metrics(rows:Fixture[],forecasts:Forecast[]){
  const over=rows.map((r,i)=>({probability:forecasts[i].over25,actual:(r.actualHomeGoals+r.actualAwayGoals>=3?1:0) as 0|1}));
  const btts=rows.map((r,i)=>({probability:forecasts[i].btts,actual:(r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0) as 0|1}));
  const exact=rows.map((r,i)=>-Math.log(clamp(forecasts[i].grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS)));
- return {oneXtwo:threeWayForecastMetrics(three),over25:binaryForecastMetrics(over),btts:binaryForecastMetrics(btts),exactScore:{n:exact.length,logLoss:exact.reduce((s,x)=>s+x,0)/exact.length},losses:{oneXtwo:three.map(x=>-Math.log(clamp(x.probabilities[x.actual]))),over25:over.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability)))),btts:btts.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability)))),exact}};
+ const oneXtwoLoss=three.map(x=>-Math.log(clamp(x.probabilities[x.actual])));
+ const oneXtwoBrier=three.map(x=>x.probabilities.reduce((sum,p,i)=>sum+(p-(i===x.actual?1:0))**2,0));
+ const oneXtwoRps=three.map(x=>{const c0=x.probabilities[0]-(x.actual<=0?1:0),c1=x.probabilities[0]+x.probabilities[1]-(x.actual<=1?1:0);return (c0*c0+c1*c1)/2;});
+ const oneXtwoAccuracy=three.map(x=>x.probabilities.indexOf(Math.max(...x.probabilities))===x.actual?0:1);
+ const overLoss=over.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability))));
+ const overBrier=over.map(x=>(x.probability-x.actual)**2),overAccuracy=over.map(x=>(x.probability>=.5?1:0)===x.actual?0:1);
+ const bttsLoss=btts.map(x=>-(x.actual?Math.log(clamp(x.probability)):Math.log(clamp(1-x.probability))));
+ const bttsBrier=btts.map(x=>(x.probability-x.actual)**2),bttsAccuracy=btts.map(x=>(x.probability>=.5?1:0)===x.actual?0:1);
+ return {
+  oneXtwo:threeWayForecastMetrics(three),over25:binaryForecastMetrics(over),btts:binaryForecastMetrics(btts),
+  exactScore:{n:exact.length,logLoss:exact.reduce((sum,x)=>sum+x,0)/exact.length},
+  losses:{
+   oneXtwo:{logLoss:oneXtwoLoss,brier:oneXtwoBrier,rps:oneXtwoRps,accuracy:oneXtwoAccuracy},
+   over25:{logLoss:overLoss,brier:overBrier,accuracy:overAccuracy},
+   btts:{logLoss:bttsLoss,brier:bttsBrier,accuracy:bttsAccuracy},
+   exactScore:{logLoss:exact}
+  }
+ }; 
 }
 function bootstrap(a:number[],b:number[]){return pairedBootstrapDifference(a,b,{replicates:10000,seed:20261207});}
 function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];holdout:Fixture[]},openHoldout:boolean){
@@ -126,8 +143,12 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const holdForecast=(name:ModelName)=>hold.map(r=>forecasts.get(name)!.get(r.fixtureId)!);
  const results:any={};for(const name of selected){const fs=holdForecast(name);results[name]=metrics(hold,fs);}
  const comparisons:any={};for(const market of ['oneXtwo','over25','btts','exactScore'] as const){
-  const p=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market],results[name].losses[market]).pValue);
-  const adj=holmAdjust(p);selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]={...bootstrap(results.Poisson.losses[market],results[name].losses[market]),holmAdjustedP:adj[i]};});
+  const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss']:['logLoss','brier','accuracy'];
+  for(const measure of measures){
+   const p=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]).pValue);
+   const adj=holmAdjust(p);
+   selected.slice(1).forEach((name,i)=>{comparisons[name]??={};comparisons[name][market]??={};comparisons[name][market][measure]={...bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]),holmAdjustedP:adj[i]};});
+  }
  }
  const perLeague:any={};for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
  return {protocol:'Forecast Audit v1 preregistration',holdoutOpened:openHoldout,holdoutRows:hold.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
