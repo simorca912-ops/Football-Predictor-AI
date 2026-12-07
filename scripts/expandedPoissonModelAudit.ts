@@ -12,6 +12,7 @@ import { dixonColesTau, estimateDixonColesRho, type DixonColesTrainingSample } f
 
 type SavedResponse = { status: number; statusText: string; headers: [string, string][]; bodyBase64: string };
 const snapshot = new Map<string, SavedResponse>();
+const attemptedEspnUrls = new Set<string>();
 const nativeFetch = globalThis.fetch.bind(globalThis);
 let replayOnly = false;
 
@@ -24,6 +25,7 @@ function toResponse(saved: SavedResponse): Response {
 globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
   if (!url.includes('site.api.espn.com/apis/site/v2/sports/soccer/')) return nativeFetch(input, init);
+  attemptedEspnUrls.add(url);
   const existing = snapshot.get(url);
   if (existing) return toResponse(existing);
   if (replayOnly) throw new Error('Frozen ESPN snapshot is missing URL: ' + url);
@@ -50,20 +52,6 @@ const leagues = [
   'arg.1', 'usa.1', 'mex.1', 'uefa.europa', 'caf.champions', 'afc.champions',
 ] as const;
 
-function collectEventIds(value: unknown, ids: Set<string>): void {
-  if (!value || typeof value !== 'object') return;
-  if (Array.isArray(value)) {
-    for (const item of value) collectEventIds(item, ids);
-    return;
-  }
-  const object = value as Record<string, unknown>;
-  if (Array.isArray(object.events)) {
-    for (const event of object.events) {
-      if (event && typeof event === 'object' && 'id' in event) ids.add(String((event as { id: unknown }).id));
-    }
-  }
-  for (const child of Object.values(object)) collectEventIds(child, ids);
-}
 
 const failures: Array<{ league: string; phase: string; error: string }> = [];
 const captureCounts: Record<string, number> = {};
@@ -80,37 +68,12 @@ for (const league of leagues) {
   }
 }
 
-// Freeze every ESPN event summary referenced by the captured schedules before replay.
-const summaryRequests = new Set<string>();
-for (const [url, saved] of snapshot) {
-  const leagueMatch = url.match(/\/sports\/soccer\/([^/]+)\//);
-  if (!leagueMatch) continue;
-  let parsed: unknown;
-  try { parsed = JSON.parse(Buffer.from(saved.bodyBase64, 'base64').toString('utf8')); } catch { continue; }
-  const ids = new Set<string>();
-  collectEventIds(parsed, ids);
-  for (const id of ids) {
-    summaryRequests.add(
-      'https://site.api.espn.com/apis/site/v2/sports/soccer/' +
-      leagueMatch[1] + '/summary?event=' + encodeURIComponent(id)
-    );
-  }
-}
-let summaryFetchFailures = 0;
-for (const url of summaryRequests) {
-  if (snapshot.has(url)) continue;
-  let fetched = false;
-  for (let attempt = 0; attempt < 3 && !fetched; attempt += 1) {
-    try {
-      const response = await globalThis.fetch(url);
-      fetched = response.ok;
-    } catch {
-      // Retry below; failed transient responses are deliberately not frozen.
-    }
-    if (!fetched) await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
-  }
-  if (!fetched) summaryFetchFailures += 1;
-}
+// Freeze exactly the ESPN URLs requested by the first walk-forward pass.
+// Every summary actually used for target/prior-match construction is already in this set.
+const summaryRequests = new Set(
+  [...attemptedEspnUrls].filter(url => url.includes('/summary?event='))
+);
+const summaryFetchFailures = [...summaryRequests].filter(url => !snapshot.has(url)).length;
 replayOnly = true;
 const frozenAt = new Date().toISOString();
 console.log('[ABCD_SNAPSHOT_FROZEN]', JSON.stringify({
@@ -295,8 +258,8 @@ for (const record of chronological) {
   const trainingSamples: DixonColesTrainingSample[] = priorRecords
     .filter(candidate => candidate.actualResult && candidate.baselinePoisson)
     .map(candidate => ({
-      lambdaHome: candidate.baselinePoisson.lambdaHome,
-      lambdaAway: candidate.baselinePoisson.lambdaAway,
+      lambdaHome: candidate.adjustedPoisson.lambdaHome,
+      lambdaAway: candidate.adjustedPoisson.lambdaAway,
       homeGoals: candidate.actualResult!.homeGoals,
       awayGoals: candidate.actualResult!.awayGoals,
     }));
