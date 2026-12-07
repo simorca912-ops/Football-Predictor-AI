@@ -61,6 +61,7 @@ export interface DailyMatchesResponse {
     eventId: string;
     matchName: string;
     reason: string;
+    match?: DailyMatchItem;
   }>;
   competitions: DiscoveredCompetition[];
   matches: DailyMatchItem[];
@@ -1241,11 +1242,15 @@ export interface DailyTop4SelectedMatch {
   qualityScore: number;
   qualityTier: DailyTop4QualityTier;
   scoreBreakdown: DailyTop4ScoreBreakdown;
-  selectedMarketKey: BestBetMarketKey;
-  selectedMarketLabel: string;
-  selectedCategoryLabel: string;
+  selectedMarketKey: BestBetMarketKey | null;
+  selectedMarketLabel: string | null;
+  selectedCategoryLabel: string | null;
+  alternativeMarket: { marketKey: BestBetMarketKey; marketLabel: string; poissonProbPct: number } | null;
+  homeVenueSampleSize: number | null;
+  awayVenueSampleSize: number | null;
+  canOpenDetailedAnalysis: boolean;
   supportTier: BestBetSupportTier;
-  poissonProbPct: number;
+  poissonProbPct: number | null;
   aiPowered: boolean;
   aiProvider: AiProvider | 'poisson';
   aiModelName: string | null;
