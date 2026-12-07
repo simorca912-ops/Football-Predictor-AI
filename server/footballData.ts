@@ -30,7 +30,7 @@ import {
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
-import { isEligibleCompletedPriorFixture, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
+import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
@@ -3829,7 +3829,8 @@ export async function runHistoricalWalkForwardBacktest(
   const candidateMap = new Map<string, EspnScheduleEvent>();
   for (const events of teamSchedules.values()) {
     for (const ev of events) {
-      if (ev.competitions?.[0]?.status?.type?.completed) {
+      if (ev.competitions?.[0]?.status?.type?.completed ||
+          (options?.targetEventId && String(ev.id) === options.targetEventId)) {
         candidateMap.set(String(ev.id), ev);
       }
     }
@@ -3859,9 +3860,10 @@ export async function runHistoricalWalkForwardBacktest(
 
     const homeId = String(hComp.id);
     const awayId = String(aComp.id);
-    const hg = Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10);
-    const ag = Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10);
-    if (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0) continue;
+    // Do not read the target fixture's live or final score before forecasting.
+    // Its result is parsed only after the historical Poisson forecast is complete.
+    const targetCompleted = comp?.status?.type?.completed === true;
+    if (!targetCompleted && !options?.targetEventId) continue;
 
     // Ensure both schedules are fetched
     for (const tid of [homeId, awayId]) {
@@ -3894,7 +3896,7 @@ export async function runHistoricalWalkForwardBacktest(
     }
 
     const historicalContext = buildAsOfLeagueContext(
-      Array.from(candidateMap.values()),
+      selectHistoricalContextFixtures(Array.from(candidateMap.values()), eventId, kickoffMs, priorBufferMs),
       kickoffMs,
       // Targeted previews must not inherit the current season's team count.
       options?.targetEventId ? 0 : teamsData.teams.length,
@@ -3996,7 +3998,16 @@ export async function runHistoricalWalkForwardBacktest(
         })
       : baselinePoisson;
 
-    const actualResult: BacktestActualResult = {
+    // The forecast above is now fully calculated from pre-kickoff records.
+    // Only at this point may the finished target score be read, strictly for evaluation.
+    const hg = targetCompleted
+      ? Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    const ag = targetCompleted
+      ? Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    const hasValidFinalScore = Number.isFinite(hg) && Number.isFinite(ag) && hg >= 0 && ag >= 0;
+    const actualResult: BacktestActualResult | null = targetCompleted && hasValidFinalScore ? {
       homeGoals: hg,
       awayGoals: ag,
       totalGoals: hg + ag,
@@ -4004,7 +4015,7 @@ export async function runHistoricalWalkForwardBacktest(
       btts: hg > 0 && ag > 0,
       fetchedAt: new Date().toISOString(),
       source: 'ESPN Official Match Result',
-    };
+    } : null;
 
     const homeTeam = teamInfoMap.get(homeId);
     const awayTeam = teamInfoMap.get(awayId);
@@ -4017,13 +4028,23 @@ export async function runHistoricalWalkForwardBacktest(
     const wfScore = Math.round(
       ((homePrior5.length + awayPrior5.length) / 10) * 45 + (usedLeagueBaselineFallback ? 15 : 30)
     );
+    const averageAvailable = (values: Array<number | null | undefined>): number | null => {
+      const available = values.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
+      return available.length > 0
+        ? Number((available.reduce((sum, value) => sum + value, 0) / available.length).toFixed(2))
+        : null;
+    };
     const wfMinimalAnalysis = (
       tid: string,
       tEn: string,
       tAr: string,
       tLogo: string | null,
       mList: MatchRecord[],
-      str: { attackStrength: number; defenseStrength: number; opponentQualityScore: number | null; opponentQualityLabel: string }
+      str: { attackStrength: number; defenseStrength: number; opponentQualityScore: number | null; opponentQualityLabel: string },
+      seasonOverall: SplitStats,
+      seasonHome: SplitStats,
+      seasonAway: SplitStats,
+      last10: MatchRecord[]
     ): TeamDetailedAnalysis => ({
       team: {
         id: tid,
@@ -4040,14 +4061,14 @@ export async function runHistoricalWalkForwardBacktest(
       last5Overall: computeSplitStats(mList),
       last5Home: computeSplitStats(mList.filter((m) => m.isHome)),
       last5Away: computeSplitStats(mList.filter((m) => !m.isHome)),
-      seasonHome: null,
-      seasonAway: null,
-      seasonOverall: null,
-      avgXG: null,
-      avgXGA: null,
-      avgShots: null,
-      avgShotsOnTarget: null,
-      avgPossession: null,
+      seasonHome,
+      seasonAway,
+      seasonOverall,
+      avgXG: averageAvailable(mList.map((m) => m.xG)),
+      avgXGA: averageAvailable(mList.map((m) => m.xGA)),
+      avgShots: averageAvailable(mList.map((m) => m.shots)),
+      avgShotsOnTarget: averageAvailable(mList.map((m) => m.shotsOnTarget)),
+      avgPossession: averageAvailable(mList.map((m) => m.possession)),
       attackStrength: str.attackStrength,
       defenseStrength: str.defenseStrength,
       opponentQualityScore: str.opponentQualityScore,
@@ -4101,6 +4122,10 @@ export async function runHistoricalWalkForwardBacktest(
       fetchedNewsCount: 0,
       verificationSourcesChecked: [],
       playerReadinessTable: [],
+      last10Matches: last10,
+      last10Overall: computeSplitStats(last10),
+      last10Home: computeSplitStats(last10.filter((m) => m.isHome)),
+      last10Away: computeSplitStats(last10.filter((m) => !m.isHome)),
       lineupChangesReport: {
         expectedLineupIsOfficial: false,
         expectedLineupLabel: 'غير متاح',
@@ -4120,18 +4145,33 @@ export async function runHistoricalWalkForwardBacktest(
       halfTimeStats: null,
     });
 
-    const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
-      leagueNameAr: league.nameAr,
-      home: wfMinimalAnalysis(homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
+    const wfHomeAnalysis = wfMinimalAnalysis(
+      homeId, homeEn, homeNameAr, homeTeam?.logo || null, homePrior5, {
         ...rankAdjustedHome,
         opponentQualityScore: homeStrength.opponentQualityScore,
         opponentQualityLabel: homeStrength.opponentQualityLabel,
-      }),
-      away: wfMinimalAnalysis(awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
+      },
+      homeSeasonOverall,
+      computeSplitStats(homePriorAll.filter((m) => m.isHome)),
+      computeSplitStats(homePriorAll.filter((m) => !m.isHome)),
+      homePriorAll.slice(-10)
+    );
+    const wfAwayAnalysis = wfMinimalAnalysis(
+      awayId, awayEn, awayNameAr, awayTeam?.logo || null, awayPrior5, {
         ...rankAdjustedAway,
         opponentQualityScore: awayStrength.opponentQualityScore,
         opponentQualityLabel: awayStrength.opponentQualityLabel,
-      }),
+      },
+      awaySeasonOverall,
+      computeSplitStats(awayPriorAll.filter((m) => m.isHome)),
+      computeSplitStats(awayPriorAll.filter((m) => !m.isHome)),
+      awayPriorAll.slice(-10)
+    );
+
+    const { bestBet: wfBestBetAnalysis } = analyzeBestBet({
+      leagueNameAr: league.nameAr,
+      home: wfHomeAnalysis,
+      away: wfAwayAnalysis,
       poisson: adjustedPoisson,
       baselinePoisson,
       absenceAdjustmentApplied: hasAbsAdj,
@@ -4147,7 +4187,6 @@ export async function runHistoricalWalkForwardBacktest(
       wfBestBetAnalysis,
       new Date(strictCutoffMs).toISOString()
     );
-
     const absParts = [homeRed.note, awayRed.note].filter((x): x is string => Boolean(x));
 
     newRecords.push({
@@ -4167,6 +4206,18 @@ export async function runHistoricalWalkForwardBacktest(
       awayTeamNameAr: awayNameAr,
       awayTeamNameEn: awayEn,
       awayLogo: awayTeam?.logo || aComp.team?.logos?.[0]?.href || null,
+      historicalSnapshot: {
+        league: {
+          slug,
+          nameAr: league.nameAr,
+          nameEn: league.nameEn,
+          countryAr: league.countryAr,
+        },
+        home: wfHomeAnalysis,
+        away: wfAwayAnalysis,
+        bestBet: wfBestBetAnalysis,
+        dataQualityScore: wfScore,
+      },
       strengthSnapshot: {
         homeAttackStrength: homeStrength.rawAttackStrength,
         homeDefenseStrength: homeStrength.rawDefenseStrength,
@@ -4191,13 +4242,13 @@ export async function runHistoricalWalkForwardBacktest(
           ? absParts.join(' | ')
           : 'اختبار رجعي (بيانات ما قبل المباراة فقط — دون إصابات تاريخية غير موثقة)',
       bestBet: wfBestBetSnap,
-      status: 'completed',
+      status: actualResult ? 'completed' : 'pending',
       actualResult,
-      evaluation: {
+      evaluation: actualResult ? {
         baseline: evaluateSingleModel(baselinePoisson, actualResult),
         adjusted: evaluateSingleModel(adjustedPoisson, actualResult),
         bestBet: evaluateBestBetOutcome(wfBestBetSnap, actualResult),
-      },
+      } : null,
     });
   }
 

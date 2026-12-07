@@ -262,18 +262,36 @@ export default function App() {
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext, forceRefresh = false) => {
       if (!ctx.homeTeamId || !ctx.awayTeamId || ctx.homeTeamId === ctx.awayTeamId) return;
-      if (ctx.statusState === 'post' || ctx.statusState === 'in') {
-        setPrediction(null);
-        setPredictError(ctx.statusState === 'post'
-          ? 'المباراة انتهت. اعرض التوقع الأصلي من سجل التوقعات أو استعمل Backtest للتحليل التاريخي.'
-          : 'المباراة جارية. لا يمكن إنشاء توقع ما قبل المباراة بعد انطلاقها.');
-        return;
-      }
       setPredictLoading(true);
       setPredictError(null);
       setRefreshConfirmation(null);
 
       try {
+        if (ctx.statusState === 'post' || ctx.statusState === 'in') {
+          setHistoricalBacktestLoading(true);
+          setHistoricalBacktestError(null);
+          setHistoricalBacktestRecord(null);
+          const historical = await safeFetchJson<{
+            record: BacktestPredictionRecord;
+            prediction: PredictionResponse;
+          }>(
+            '/api/backtest/fixture',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                league: ctx.leagueSlug,
+                eventId: ctx.eventId,
+                homeId: ctx.homeTeamId,
+                awayId: ctx.awayTeamId,
+              }),
+            },
+            'تعذر إنشاء توقع ما قبل المباراة من البيانات التاريخية'
+          );
+          setHistoricalBacktestRecord(historical.record);
+          setPrediction(historical.prediction);
+          return;
+        }
         const params = new URLSearchParams({
           league: ctx.leagueSlug,
           homeId: ctx.homeTeamId,
@@ -308,23 +326,13 @@ export default function App() {
           );
         }
       } catch (err) {
-        // A server 409 means the fixture was verified as live or finished.
-        // Remove any cached pre-match prediction so it cannot remain visible.
-        if (err instanceof SafeFetchError && err.status === 409) {
-          setPrediction(null);
-          removeLocalPrediction(ctx);
-          if (ctx.eventId && /^\d+$/.test(ctx.eventId)) {
-            void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
-              '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
-              undefined,
-              'تعذر تحميل التوقع الأصلي المحفوظ'
-            ).then((saved) => setSavedPreKickoffRecord(saved.record)).catch(() => setSavedPreKickoffRecord(null)).finally(() => setSavedPreKickoffLoading(false));
-          }
+        if (ctx.statusState === 'post' || ctx.statusState === 'in') {
+          setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إنشاء التوقع التاريخي');
+        } else {
+          setPredictError(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل');
         }
-        setPredictError(
-          err instanceof Error ? err.message : 'تعذر الاتصال بالخادم لإجراء التحليل'
-        );
       } finally {
+        setHistoricalBacktestLoading(false);
         setPredictLoading(false);
       }
     },
@@ -335,11 +343,11 @@ export default function App() {
     (ctx: SelectedMatchContext, preparedPrediction?: PredictionResponse) => {
       setSelectedMatch(ctx);
       setSavedPreKickoffRecord(null);
-      setSavedPreKickoffLoading(ctx.statusState === 'post' && Boolean(ctx.eventId));
+      setSavedPreKickoffLoading((ctx.statusState === 'post' || ctx.statusState === 'in') && Boolean(ctx.eventId));
       setHistoricalBacktestRecord(null);
       setHistoricalBacktestError(null);
       setHistoricalBacktestLoading(false);
-      if (ctx.statusState === 'post' && ctx.eventId && /^\d+$/.test(ctx.eventId)) {
+      if ((ctx.statusState === 'post' || ctx.statusState === 'in') && ctx.eventId && /^\d+$/.test(ctx.eventId)) {
         void safeFetchJson<{ record: BacktestPredictionRecord | null }>(
           '/api/backtest/fixture?league=' + encodeURIComponent(ctx.leagueSlug) + '&eventId=' + encodeURIComponent(ctx.eventId),
           undefined,
@@ -418,7 +426,7 @@ export default function App() {
   );
 
   const runFixtureHistoricalBacktest = useCallback(async () => {
-    if (!selectedMatch || selectedMatch.statusState !== 'post' || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
+    if (!selectedMatch || (selectedMatch.statusState !== 'post' && selectedMatch.statusState !== 'in') || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
     setHistoricalBacktestLoading(true);
     setHistoricalBacktestError(null);
     setHistoricalBacktestRecord(null);
@@ -435,11 +443,11 @@ export default function App() {
             awayId: selectedMatch.awayTeamId,
           }),
         },
-        'تعذر إجراء Backtest التاريخي'
+        'تعذر إنشاء توقع ما قبل المباراة من البيانات التاريخية'
       );
       setHistoricalBacktestRecord(data.record);
     } catch (err) {
-      setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إجراء Backtest التاريخي');
+      setHistoricalBacktestError(err instanceof Error ? err.message : 'تعذر إنشاء التوقع التاريخي');
     } finally {
       setHistoricalBacktestLoading(false);
     }
@@ -579,7 +587,7 @@ export default function App() {
               loading={predictLoading}
               error={predictError}
               hasPrediction={Boolean(prediction)}
-              isFinished={selectedMatch.statusState === 'post'}
+              isFinished={selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in'}
               backtestLoading={historicalBacktestLoading}
               onRunBacktest={() => void runFixtureHistoricalBacktest()}
               refreshConfirmation={refreshConfirmation}
@@ -596,7 +604,19 @@ export default function App() {
               showEnglishNames={preferences.showEnglishNames}
             />
 
-            {selectedMatch.statusState === 'post' && (
+            {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && prediction && (
+              <div
+                role="status"
+                className="rounded-xl border border-sky-700/50 bg-sky-950/25 px-4 py-3 text-sm text-sky-100"
+              >
+                <p className="font-semibold">تحليل تاريخي، ماشي توقع حي</p>
+                <p className="mt-1 text-xs text-sky-200/85">
+                  بُنيت احتمالات Poisson باستعمال البيانات المكتملة قبل انطلاق المباراة فقط. النتيجة الحالية أو النهائية مستعملة للمقارنة فقط، وما دخلاتش فالحساب.
+                </p>
+              </div>
+            )}
+
+            {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && (
               <MatchBacktestPanel
                 savedRecord={savedPreKickoffRecord}
                 savedRecordLoading={savedPreKickoffLoading}
@@ -611,6 +631,7 @@ export default function App() {
                 <BettingAnalysisPage
                   data={prediction}
                   showDeepAuditLink={preferences.showDeepAuditLink}
+                  historicalMode={selectedMatch.statusState !== 'pre'}
                   onOpenBettingMarkets={() => {
                     setSubView('betting-markets');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -620,7 +641,15 @@ export default function App() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
-                <LiveMatchRadar match={selectedMatch} prediction={prediction} />
+                {(selectedMatch.statusState === 'post' || selectedMatch.statusState === 'in') && (
+                  <PredictionResults
+                    data={prediction}
+                    onOpenBacktest={() => setSubView('backtest')}
+                  />
+                )}
+                {selectedMatch.statusState === 'pre' && (
+                  <LiveMatchRadar match={selectedMatch} prediction={prediction} />
+                )}
               </>
             )}
           </div>

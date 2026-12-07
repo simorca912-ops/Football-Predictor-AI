@@ -887,6 +887,14 @@ export interface BacktestPredictionRecord {
   awayTeamNameEn: string;
   awayLogo: string | null;
   strengthSnapshot?: BacktestStrengthSnapshot | null;
+  /** Complete pre-kickoff-only presentation snapshot for rendering the standard analysis UI. */
+  historicalSnapshot?: {
+    league: LeagueInfo;
+    home: TeamDetailedAnalysis;
+    away: TeamDetailedAnalysis;
+    bestBet: BestBetAnalysis;
+    dataQualityScore: number;
+  } | null;
   baselinePoisson: PoissonPrediction;
   adjustedPoisson: PoissonPrediction;
   /** Uncalibrated post-absence Poisson snapshot used as the learning baseline. */

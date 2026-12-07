@@ -34,6 +34,7 @@ import { runSingleFlight } from './server/requestDeduplication.ts';
 import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
+import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 
@@ -1308,8 +1309,8 @@ async function startServer() {
     }
     try {
       const status = await getMatchStatusByEventId(league, eventId, homeId, awayId);
-      if (status.state !== 'post') {
-        res.status(409).json({ error: 'يتوفر Backtest الفردي للمباريات المنتهية والمؤكدة فقط.' });
+      if (status.state !== 'post' && status.state !== 'in') {
+        res.status(409).json({ error: 'لا يمكن إعادة بناء توقع موثوق قبل تأكيد حالة المباراة.' });
         return;
       }
       const result = await runHistoricalWalkForwardBacktest(league, 1, {
@@ -1322,17 +1323,25 @@ async function startServer() {
         });
         return;
       }
+      const historicalPrediction = buildHistoricalPredictionResponse(result.previewRecord);
+      if (!historicalPrediction) {
+        res.status(422).json({
+          error: 'تعذر عرض التحليل الكامل: لم يتوفر سجل تاريخي مكتمل للفرق قبل موعد انطلاق المباراة.',
+        });
+        return;
+      }
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         record: result.previewRecord,
-        label: 'تحليل تاريخي، ماشي توقع حي',
-        methodology: 'استُعملت المباريات المكتملة قبل موعد انطلاق المباراة فقط، واستُبعدت نتيجة المباراة المستهدفة وكل المباريات اللاحقة.',
+        prediction: historicalPrediction,
+        label: status.state === 'post' ? 'تحليل تاريخي لمباراة منتهية' : 'تحليل تاريخي لمباراة جارية',
+        methodology: 'استُعملت المباريات المكتملة قبل موعد انطلاق المباراة فقط. لم تُستخدم نتيجة المباراة المستهدفة أو إحصاءاتها الحية أو أي مباراة لاحقة في حساب التوقع.',
         savedToPredictionHistory: false,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر إنشاء التحليل التاريخي';
       console.error('[POST /api/backtest/fixture] Failed:', { league, eventId, message: msg, err });
-      res.status(500).json({ error: 'فشل Backtest التاريخي: ' + msg });
+      res.status(500).json({ error: 'تعذر إنشاء توقع ما قبل المباراة من السجل التاريخي: ' + msg });
     }
   });
 
