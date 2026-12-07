@@ -57,7 +57,7 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
 const activePredictionRequests = new Map<string, Promise<{ prediction: unknown; cacheStatus: 'persistent' | 'saved' | 'refreshed' }>>();
 
 const MATCH_ANALYSIS_CACHE_VERSION = 6;
-const BETTING_SLIP_CACHE_VERSION = 5;
+const BETTING_SLIP_CACHE_VERSION = 6;
 
 async function loadDailyHome(date: string) {
   return loadCloudFirst('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${date}`, () => loadDailyHomeReport(date));
