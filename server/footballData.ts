@@ -3829,7 +3829,8 @@ export async function runHistoricalWalkForwardBacktest(
   const candidateMap = new Map<string, EspnScheduleEvent>();
   for (const events of teamSchedules.values()) {
     for (const ev of events) {
-      if (ev.competitions?.[0]?.status?.type?.completed) {
+      if (ev.competitions?.[0]?.status?.type?.completed ||
+          (options?.targetEventId && String(ev.id) === options.targetEventId)) {
         candidateMap.set(String(ev.id), ev);
       }
     }
@@ -3859,9 +3860,15 @@ export async function runHistoricalWalkForwardBacktest(
 
     const homeId = String(hComp.id);
     const awayId = String(aComp.id);
-    const hg = Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10);
-    const ag = Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10);
-    if (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0) continue;
+    const targetCompleted = comp?.status?.type?.completed === true;
+    const hg = targetCompleted
+      ? Number.parseInt(String(hComp.score?.value ?? hComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    const ag = targetCompleted
+      ? Number.parseInt(String(aComp.score?.value ?? aComp.score?.displayValue ?? ''), 10)
+      : Number.NaN;
+    if (targetCompleted && (!Number.isFinite(hg) || !Number.isFinite(ag) || hg < 0 || ag < 0)) continue;
+    if (!targetCompleted && !options?.targetEventId) continue;
 
     // Ensure both schedules are fetched
     for (const tid of [homeId, awayId]) {
@@ -3996,7 +4003,7 @@ export async function runHistoricalWalkForwardBacktest(
         })
       : baselinePoisson;
 
-    const actualResult: BacktestActualResult = {
+    const actualResult: BacktestActualResult | null = targetCompleted ? {
       homeGoals: hg,
       awayGoals: ag,
       totalGoals: hg + ag,
@@ -4004,7 +4011,7 @@ export async function runHistoricalWalkForwardBacktest(
       btts: hg > 0 && ag > 0,
       fetchedAt: new Date().toISOString(),
       source: 'ESPN Official Match Result',
-    };
+    } : null;
 
     const homeTeam = teamInfoMap.get(homeId);
     const awayTeam = teamInfoMap.get(awayId);
@@ -4191,13 +4198,13 @@ export async function runHistoricalWalkForwardBacktest(
           ? absParts.join(' | ')
           : 'اختبار رجعي (بيانات ما قبل المباراة فقط — دون إصابات تاريخية غير موثقة)',
       bestBet: wfBestBetSnap,
-      status: 'completed',
+      status: actualResult ? 'completed' : 'pending',
       actualResult,
-      evaluation: {
+      evaluation: actualResult ? {
         baseline: evaluateSingleModel(baselinePoisson, actualResult),
         adjusted: evaluateSingleModel(adjustedPoisson, actualResult),
         bestBet: evaluateBestBetOutcome(wfBestBetSnap, actualResult),
-      },
+      } : null,
     });
   }
 
