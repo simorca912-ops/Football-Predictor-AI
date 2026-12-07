@@ -35,7 +35,7 @@ export function assertExploratory933Isolation(rows: ExploratoryFixture[], manife
     if (blocked.has(row.fixtureId)) throw new Error("Hold-out fixture ID is blocked from exploratory scoring: " + row.fixtureId);
     if (row.matchDate > maxDate || row.matchDate >= start) throw new Error("Exploratory row crosses sealed hold-out date boundary: " + row.fixtureId);
     if (row.sourceCohort !== "exploratory-933" || row.walkForwardAsOf !== true) throw new Error("Exploratory rows must be tagged as walk-forward historical replay");
-    if (!row.kickoffUtc || !row.historyCutoffUtc || !Number.isFinite(Date.parse(row.kickoffUtc)) || !Number.isFinite(Date.parse(row.historyCutoffUtc)) || Date.parse(row.historyCutoffUtc) >= Date.parse(row.kickoffUtc)) throw new Error("Walk-forward history cutoff must be strictly before target kickoff: " + row.fixtureId);
+    if (!row.kickoffUtc || !row.historyCutoffUtc || !Number.isFinite(Date.parse(row.kickoffUtc)) || !Number.isFinite(Date.parse(row.historyCutoffUtc)) || Date.parse(row.kickoffUtc) - Date.parse(row.historyCutoffUtc) < 6 * 60 * 60 * 1000) throw new Error("Walk-forward history cutoff must be strictly before target kickoff: " + row.fixtureId);
   }
   if (rows.length !== 933) throw new Error("Exploratory frozen cohort must contain exactly 933 fixtures; received " + rows.length);
   return { ok: true as const, rows: rows.length, maxExplorationDate: maxDate, holdoutStartDate: start, blockedFixtureIds: blocked.size };
