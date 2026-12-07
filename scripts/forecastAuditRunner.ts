@@ -215,7 +215,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const holdForecast=(name:ModelName)=>hold.map(r=>forecasts.get(name)!.get(r.fixtureId)!);
  const results:any={};if(openHoldout)for(const name of selected){const fs=holdForecast(name);results[name]=metrics(hold,fs);}
  const comparisons:any={};if(openHoldout)for(const market of ['oneXtwo','over25','btts','exactScore'] as const){
-  const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss']:['logLoss','brier','accuracy'];
+  const measures=market==='oneXtwo'?['logLoss','brier','rps','accuracy']:market==='exactScore'?['logLoss','brier','accuracy']:['logLoss','brier','accuracy'];
   for(const measure of measures){
    const paired=selected.slice(1).map(name=>bootstrap(results.Poisson.losses[market][measure],results[name].losses[market][measure]));
    const adj=holmAdjust(paired.map(x=>x.pValue));
