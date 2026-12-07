@@ -1,4 +1,5 @@
-import { mkdir, writeFile, createWriteStream } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
 import { once } from 'node:events';
 import { Buffer } from 'node:buffer';
 import type { BacktestPredictionRecord, BacktestActualResult } from '../src/shared/types.ts';
