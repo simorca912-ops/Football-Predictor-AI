@@ -30,7 +30,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Capture pre-kickoff forecasts (daily ESPN dates; no app-store writes or AI calls)
+      - name: Capture next-day pre-kickoff forecasts (batch 2; audit-only)
         run: npm run audit:capture
       - name: Settle completed fixtures and enrich verified TipsAudit fair odds
         run: npm run audit:settle
