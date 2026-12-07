@@ -24,9 +24,11 @@ async function csvOdds(){
 }
 async function main(){
  const pending=JSON.parse(await readFile(PENDING,'utf8')) as any[];
+ let priorReady:any[]=[];try{priorReady=JSON.parse(await readFile(READY,'utf8'));}catch{}
  let odds:{map:Map<string,any>;hash:string;rows:number}={map:new Map(),hash:'unavailable',rows:0};try{odds=await csvOdds();}catch(e){console.warn('[TIPS_AUDIT_CSV_UNAVAILABLE]',e instanceof Error?e.message:String(e));}
- const ready:any[]=[],unsettled:any[]=[],rejected:any[]=[];let oddsJoined=0;
+ const ready:any[]=[...priorReady],unsettled:any[]=[],rejected:any[]=[];const settledIds=new Set(priorReady.map(x=>x.fixtureId));let oddsJoined=0;
  for(const row of pending){
+  if(settledIds.has(row.fixtureId))continue;
   const eventId=String(row.fixtureId).split(':').pop()??'',slug=row.league;if(!eventId){rejected.push({fixtureId:row.fixtureId,reason:'missing_event_id'});continue;}
   try{
    const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+slug+'/summary?event='+encodeURIComponent(eventId);
@@ -44,11 +46,11 @@ async function main(){
    const tip=row.tipsAuditRecord;
    if(tip?.id!==undefined&&tip?.hash){const market=odds.map.get(String(tip.id)+'|'+String(tip.hash));if(market&&[market.fairProbHome,market.fairProbDraw,market.fairProbAway].every((x:number)=>Number.isFinite(x)&&x>=0&&x<=1)&&Math.abs(market.fairProbHome+market.fairProbDraw+market.fairProbAway-1)<=1e-4){Object.assign(result,market,{oddsCapturedAt:tip.oddsCapturedAt,oddsSource:'TipsAudit CC-BY-4.0',oddsRecordHash:tip.hash});oddsJoined++;}}
    delete result.tipsAuditRecord;
-   ready.push(result);
+   ready.push(result);settledIds.add(row.fixtureId);
   }catch(e){unsettled.push({fixtureId:row.fixtureId,reason:e instanceof Error?e.message:String(e)});}
  }
  await mkdir('artifacts',{recursive:true});await writeFile(READY,JSON.stringify(ready,null,2));
- const report={settledAt:new Date().toISOString(),pendingRows:pending.length,settledRows:ready.length,unsettledRows:unsettled.length,rejectedRows:rejected.length,oddsJoined,oddsSourceRows:odds.rows,oddsCsvSha256:odds.hash,unsettled,rejected};
+ const report={settledAt:new Date().toISOString(),pendingRows:pending.length,previouslySettledRows:priorReady.length,newlySettledRows:ready.length-priorReady.length,settledRows:ready.length,unsettledRows:unsettled.length,rejectedRows:rejected.length,oddsJoined,oddsSourceRows:odds.rows,oddsCsvSha256:odds.hash,unsettled,rejected};
  await writeFile('artifacts/forecast-audit-v1-settlement-log.json',JSON.stringify(report,null,2));
  console.log('[FORECAST_AUDIT_SETTLEMENT]',JSON.stringify(report,null,2));
 }
