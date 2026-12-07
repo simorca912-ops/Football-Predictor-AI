@@ -7,7 +7,7 @@
   "leagueCount": 10,
   "firstMatchDate": "2026-08-28",
   "lastMatchDate": "2026-12-07",
-  "inputSha256": "347c0921eaf66e050c0accb674d1b692f37c096097601a76fd9df8fbf2c6ad8b",
+  "inputSha256": "139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44",
   "walkForwardSource": "runHistoricalWalkForwardBacktest; strictly prior fixtures; six-hour completion buffer; target result read after forecast",
   "holdoutStartDate": "2026-12-08",
   "holdoutRowsRead": 0
