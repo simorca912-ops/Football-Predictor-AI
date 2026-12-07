@@ -16,7 +16,8 @@ const rows = () => Array.from({ length: 933 }, (_, i) => ({
   matchDate: "2026-08-01",
   sourceCohort: "exploratory-933",
   walkForwardAsOf: true,
-  historyCutoffDate: "2026-07-31"
+  kickoffUtc: "2026-08-01T12:00:00Z",
+  historyCutoffUtc: "2026-08-01T06:00:00Z"
 }));
 
 test("accepts exactly the historical exploratory cohort", () => {
@@ -31,7 +32,7 @@ test("blocks pending and settled holdout fixture IDs", () => {
   assert.throws(() => assertExploratory933Isolation(x, manifest), /Hold-out fixture ID/);
 });
 test("blocks same-day/future history leakage", () => {
-  const x = rows(); x[0].historyCutoffDate = x[0].matchDate;
+  const x = rows(); x[0].historyCutoffUtc = x[0].kickoffUtc;
   assert.throws(() => assertExploratory933Isolation(x, manifest), /strictly before/);
 });
 test("rejects partial or enlarged cohorts", () => {
