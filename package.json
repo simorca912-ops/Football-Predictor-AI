@@ -10,7 +10,10 @@
     "preview": "tsx server.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "audit:capture": "tsx scripts/captureForecastAuditSnapshots.ts",
+    "audit:settle": "tsx scripts/settleForecastAuditSnapshots.ts",
+    "audit:prepare": "tsx scripts/forecastAuditRunner.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
