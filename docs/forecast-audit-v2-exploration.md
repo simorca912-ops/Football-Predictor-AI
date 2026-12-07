@@ -6,7 +6,7 @@ Branch: `audit/exact-score-dixon-coles-20261207`
 ## Historical exploratory cohort
 
 - Exactly 933 unique fixtures from the frozen ESPN snapshot.
-- Ten leagues; the last completed fixture date in this snapshot is 2026-12-04.
+- Ten leagues; the last completed fixture date in this snapshot is 2026-12-07.
 - Frozen snapshot SHA-256: `adc4d6cdfb1d18dcc4c4b01829238a9056baaf7c3a00e15a620da0e0e641fec0`.
 - This cohort is exploratory only. It is not a fresh hold-out and cannot support a confirmatory claim.
 - Rebuild historical lambdas through `runHistoricalWalkForwardBacktest` against the frozen ESPN responses only. Live ESPN fallback is forbidden.
@@ -19,7 +19,7 @@ Branch: `audit/exact-score-dixon-coles-20261207`
 - First 70% of dates: Tuning. All calibration mappings and ensemble weights are fitted here.
 - Remaining 30% of dates: Validation.
 - There is no exploratory hold-out partition. The v2 prospective hold-out is a separate cohort and cannot be loaded by exploratory mode.
-- Every run checks the committed cohort manifest, rejects dates on/after 2026-12-05, rejects any registered hold-out fixture ID, requires exactly 933 fixtures, and requires a walk-forward cutoff at least six hours before kickoff.
+- Every run checks the committed cohort manifest, rejects dates on/after 2026-12-08, rejects any registered hold-out fixture ID, requires exactly 933 fixtures, and requires a walk-forward cutoff at least six hours before kickoff.
 
 ## Fixed 13-engine core
 
@@ -52,7 +52,7 @@ Odds and xG are optional extensions, not silent inputs to the 13-engine core. Th
 
 ## New prospective hold-out cohort
 
-- Boundary: fixtures on or after 2026-12-05, strictly after the last fixture in the 933 cohort.
+- Boundary: fixtures on or after 2026-12-08, strictly after the last fixture in the 933 cohort.
 - Minimum final size: 200 unique completed fixtures with a hashed pre-kickoff prediction snapshot and verified official result.
 - Current state at the first registration: 40 upcoming audit-only captures, 0 settled fixtures, 0 final hold-out rows.
 - Those 40 rows were captured with `skipBacktestSave=true`; they are not represented as production `pre_kickoff_saved` records. They remain separate from the app's production prediction store.
