@@ -27,3 +27,7 @@ The Top 1 and MRR point estimates improved, but paired 95% intervals cross zero.
 **INCONCLUSIVE, NO PROMOTION.** The result is a useful candidate for future independent prospective testing, not proof of a reliable improvement. Keep production Poisson unchanged.
 
 Runner: `scripts/simouDixonColesRhoResearch.py`. Report: `artifacts/simou-dixon-coles-rho-tuning-report.json`.
+
+
+## Automated verification
+The CI workflow now compiles and runs the research runner against the frozen tuning-only cohort and uploads its JSON report. A successful run verifies execution, not independent generalization.
