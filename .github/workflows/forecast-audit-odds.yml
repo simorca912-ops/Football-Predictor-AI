@@ -45,6 +45,8 @@ jobs:
           git add artifacts/forecast-audit-v2-odds-joined-933.json artifacts/forecast-audit-v2-odds-report.json
           if ! git diff --cached --quiet; then
             git commit -m "Record verified historical odds audit on frozen 933"
+            git fetch origin audit/exact-score-dixon-coles-20261207
+            git rebase origin/audit/exact-score-dixon-coles-20261207
             git push origin audit/exact-score-dixon-coles-20261207
           else
             echo "No odds audit artifacts changed."
