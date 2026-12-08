@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_LEAGUES } from '../src/shared/arabicNames.ts';
@@ -12,7 +13,7 @@ import {
   getLeagueTeamsAndFixtures,
   getMatchStatusByEventId,
 } from './footballData.ts';
-import { getSupabaseStorageStatus } from './supabaseStore.ts';
+import { acquireSimouHybridLease, getSupabaseStorageStatus, releaseSimouHybridLease } from './supabaseStore.ts';
 import { fetchLiveFeatureSnapshot } from './simouHybridLiveFeatures.ts';
 import {
   listProspectiveOutcomes,
@@ -233,7 +234,7 @@ async function captureFixture(
   }
 }
 
-async function scanUpcomingFixtures(model: FrozenHybridV3Model): Promise<void> {
+async function scanUpcomingFixtures(model: FrozenHybridV3Model, workerMode = false): Promise<void> {
   if (scanInFlight) return;
   scanInFlight = true;
   try {
@@ -255,6 +256,7 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model): Promise<void> {
       }
     });
 
+    const dueCaptures: Array<{ slug: string; fixture: UpcomingFixture; teamIds: string[] }> = [];
     for (const league of leagues) {
       const teamIds = league.teams.map(team => team.id);
       for (const fixture of league.fixtures) {
@@ -266,8 +268,9 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model): Promise<void> {
         const window = prospectiveCaptureWindow(kickoffMs);
         if (now > window.cutoffAtMs) continue;
         if (now >= window.triggerAtMs) {
-          void captureFixture(model, league.slug, fixture, teamIds);
-        } else {
+          if (workerMode) dueCaptures.push({ slug: league.slug, fixture, teamIds });
+          else void captureFixture(model, league.slug, fixture, teamIds);
+        } else if (!workerMode) {
           const timer = setTimeout(() => {
             scheduledTimers.delete(key);
             void captureFixture(model, league.slug, fixture, teamIds);
@@ -275,6 +278,10 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model): Promise<void> {
           scheduledTimers.set(key, timer);
         }
       }
+    }
+    if (workerMode) {
+      await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds));
+      console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length });
     }
   } finally {
     scanInFlight = false;
@@ -337,6 +344,48 @@ async function syncOfficialOutcomes(model: FrozenHybridV3Model): Promise<void> {
     });
   } finally {
     resultSyncInFlight = false;
+  }
+}
+
+/**
+ * One-shot entry point for an externally scheduled Cloud Run Job.
+ * It does not use process-local timers: every invocation scans and captures
+ * only fixtures currently inside the strict six-hour capture window.
+ */
+export async function runSimouHybridProspectiveWorkerOnce(): Promise<{ acquired: boolean }> {
+  if (!getSupabaseStorageStatus().configured) {
+    throw new Error('Hybrid prospective worker requires configured Supabase storage.');
+  }
+  const model = readFrozenModel();
+  const leaseKey = 'worker:' + model.modelId;
+  const leaseOwner = randomUUID();
+  const acquired = await acquireSimouHybridLease(leaseKey, leaseOwner, 1800);
+  if (!acquired) {
+    console.info('[Simou Hybrid Worker] Another invocation owns the active lease; skipping this tick.');
+    return { acquired: false };
+  }
+
+  try {
+    const [predictions, outcomes] = await Promise.all([
+      listProspectivePredictions(model.modelId),
+      listProspectiveOutcomes(model.modelId),
+    ]);
+    knownPredictions.clear();
+    knownOutcomes.clear();
+    for (const record of predictions) knownPredictions.add(fixtureKey(record.leagueSlug, record.eventId));
+    for (const record of outcomes) knownOutcomes.add(fixtureKey(record.leagueSlug, record.eventId));
+
+    await scanUpcomingFixtures(model, true);
+    await syncOfficialOutcomes(model);
+    console.info('[Simou Hybrid Worker] Invocation completed', {
+      modelId: model.modelId,
+      competitions: SUPPORTED_LEAGUES.length,
+      restoredPredictions: predictions.length,
+      restoredOutcomes: outcomes.length,
+    });
+    return { acquired: true };
+  } finally {
+    await releaseSimouHybridLease(leaseKey, leaseOwner);
   }
 }
 
