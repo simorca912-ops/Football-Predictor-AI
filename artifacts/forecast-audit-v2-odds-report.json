@@ -1,6 +1,6 @@
 {
   "schema": "forecast-audit-historical-odds-join/v1",
-  "generatedAt": "2026-12-08T10:25:37.833Z",
+  "generatedAt": "2026-12-08T10:26:31.826Z",
   "cohort": {
     "frozenRows": 933,
     "inputHash": "139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44",
@@ -34,7 +34,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/E0.csv",
       "status": "downloaded",
       "sha256": "1ad528cbcaa65b766057ba169a064f686cc97fa321144f5faf3b7874dd7e3ba9",
-      "retrievedAt": "2026-12-08T10:25:34.819Z",
+      "retrievedAt": "2026-12-08T10:26:29.040Z",
       "dataRows": 140,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -61,7 +61,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/SP1.csv",
       "status": "downloaded",
       "sha256": "a1a1efd6c42486520ceabcd1d796c72261b348c03db2700e4a85582e5f76ce40",
-      "retrievedAt": "2026-12-08T10:25:35.188Z",
+      "retrievedAt": "2026-12-08T10:26:29.463Z",
       "dataRows": 151,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -88,7 +88,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/I1.csv",
       "status": "downloaded",
       "sha256": "12f01a46e1572c7d04ca13a2a79fb05b73027ab3dac858efafa1b6d3d0fa0559",
-      "retrievedAt": "2026-12-08T10:25:35.551Z",
+      "retrievedAt": "2026-12-08T10:26:29.794Z",
       "dataRows": 140,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -115,7 +115,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/D1.csv",
       "status": "downloaded",
       "sha256": "7cbfd037c1e7f6ba633deb239f64d391110ea595e92dcc9bd2fa0405057cdf64",
-      "retrievedAt": "2026-12-08T10:25:35.879Z",
+      "retrievedAt": "2026-12-08T10:26:30.103Z",
       "dataRows": 108,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -142,7 +142,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/F1.csv",
       "status": "downloaded",
       "sha256": "a309a330ce2eb65b90442fc02b5c305ca308af67a386ddefaa8cae48cc980d25",
-      "retrievedAt": "2026-12-08T10:25:36.221Z",
+      "retrievedAt": "2026-12-08T10:26:30.415Z",
       "dataRows": 117,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -169,7 +169,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/N1.csv",
       "status": "downloaded",
       "sha256": "3ea6b5ea97c545cf641d63ac71951c4f4806d2ca9c0f6f7466529a1dbc015a02",
-      "retrievedAt": "2026-12-08T10:25:36.566Z",
+      "retrievedAt": "2026-12-08T10:26:30.732Z",
       "dataRows": 134,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -196,7 +196,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/P1.csv",
       "status": "downloaded",
       "sha256": "d0c06ecf9caaec8fbc7cb1da4f5771ab1199d36ffa83b0bf46b34f8a1fd66a23",
-      "retrievedAt": "2026-12-08T10:25:36.911Z",
+      "retrievedAt": "2026-12-08T10:26:31.046Z",
       "dataRows": 116,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -223,7 +223,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/T1.csv",
       "status": "downloaded",
       "sha256": "062ced8c765ff1ee9edade07a8fc5a4fcda22a94090689f24304a1bccc7f289b",
-      "retrievedAt": "2026-12-08T10:25:37.249Z",
+      "retrievedAt": "2026-12-08T10:26:31.363Z",
       "dataRows": 126,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -246,44 +246,443 @@
       ]
     }
   },
-  "matchedFixtures": 795,
-  "matched1X2": 795,
-  "matchedOver25": 795,
-  "rejectedFixtures": 6,
-  "rejectionReasons": {
-    "no_safe_same_date_candidate": 6
-  },
+  "matchedFixtures": 801,
+  "matched1X2": 801,
+  "matchedOver25": 801,
+  "rejectedFixtures": 0,
+  "rejectionReasons": {},
   "matchMethods": {
-    "canonical_team_date": 748,
-    "unique_date_score_time_team_evidence": 47
+    "canonical_team_date": 767,
+    "unique_date_score_time_team_evidence": 34
   },
-  "timeMismatchWarnings": [],
+  "timeMismatchWarnings": [
+    {
+      "fixtureId": "tur.1:401888266",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888376",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888264",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888267",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888265",
+      "league": "tur.1",
+      "sourceTime": "18:30",
+      "localKickoff": "21:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888259",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888373",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888257",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888258",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888374",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888261",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888263",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888262",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888260",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888256",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888255",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888250",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888252",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888371",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888253",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888372",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888254",
+      "league": "tur.1",
+      "sourceTime": "15:30",
+      "localKickoff": "18:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888251",
+      "league": "tur.1",
+      "sourceTime": "18:00",
+      "localKickoff": "21:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888247",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888245",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888369",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888244",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888243",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888246",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888248",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888249",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888370",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888240",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888241",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888236",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888368",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888367",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888242",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888238",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888239",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888237",
+      "league": "tur.1",
+      "sourceTime": "18:00",
+      "localKickoff": "21:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888231",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888232",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888365",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888234",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888229",
+      "league": "tur.1",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888230",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888233",
+      "league": "tur.1",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888366",
+      "league": "tur.1",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    },
+    {
+      "fixtureId": "tur.1:401888235",
+      "league": "tur.1",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00",
+      "timeDifferenceMinutes": 180,
+      "matchMethod": "canonical_team_date"
+    }
+  ],
   "partitions": {
     "tuning": {
-      "n": 498,
+      "n": 500,
       "oneXtwo": {
-        "matchedRows": 498,
+        "matchedRows": 500,
         "poisson": {
-          "n": 498,
-          "logLoss": 1.00501510571687,
-          "brier": 0.6006045654450506,
-          "rps": 0.21433673401006972,
-          "accuracy": 0.4939759036144578
+          "n": 500,
+          "logLoss": 1.0046052706433566,
+          "brier": 0.600221565468531,
+          "rps": 0.21385557189102206,
+          "accuracy": 0.494
         },
         "poissonPlusOdds": {
-          "n": 498,
-          "logLoss": 0.968486738662818,
-          "brier": 0.5733006546122833,
-          "rps": 0.20156199607771566,
-          "accuracy": 0.5381526104417671
+          "n": 500,
+          "logLoss": 0.9680763135741193,
+          "brier": 0.572952459094061,
+          "rps": 0.20112080182315584,
+          "accuracy": 0.538
         },
-        "relativeLogLossImprovementPct": 3.634608758243143,
+        "relativeLogLossImprovementPct": 3.636150250918343,
         "pairedBootstrap": {
-          "n": 498,
-          "observedMeanImprovement": 0.03652836705405326,
+          "n": 500,
+          "observedMeanImprovement": 0.036528957069238595,
           "confidence95": [
-            0.023134231880520037,
-            0.04945819821218549
+            0.023615236125993422,
+            0.049428363913823686
           ],
           "pValue": 0.00019998000199980003,
           "replicates": 10000,
@@ -291,14 +690,14 @@
         },
         "byActualOutcome": {
           "homeWin": {
-            "n": 224,
-            "poissonLogLoss": 0.8354709503732508,
-            "poissonPlusOddsLogLoss": 0.775254998358578
+            "n": 225,
+            "poissonLogLoss": 0.8330222818617318,
+            "poissonPlusOddsLogLoss": 0.7730735460373902
           },
           "draw": {
-            "n": 110,
-            "poissonLogLoss": 1.486039865278788,
-            "poissonPlusOddsLogLoss": 1.4433422521784558
+            "n": 111,
+            "poissonLogLoss": 1.4863511470275883,
+            "poissonPlusOddsLogLoss": 1.4433782022208572
           },
           "awayWin": {
             "n": 164,
@@ -308,30 +707,30 @@
         }
       },
       "over25": {
-        "matchedRows": 498,
+        "matchedRows": 500,
         "poisson": {
-          "n": 498,
-          "logLoss": 0.668220509796157,
-          "brier": 0.23776810130535697,
-          "accuracy": 0.5843373493975904
+          "n": 500,
+          "logLoss": 0.670119920634992,
+          "brier": 0.23867109697167943,
+          "accuracy": 0.582
         },
         "poissonPlusOdds": {
-          "n": 498,
-          "logLoss": 0.6568789131494948,
-          "brier": 0.2323518013831883,
-          "accuracy": 0.6184738955823293
+          "n": 500,
+          "logLoss": 0.6587301752576009,
+          "brier": 0.2332359790585732,
+          "accuracy": 0.616
         },
-        "relativeLogLossImprovementPct": 1.6972835284750578,
+        "relativeLogLossImprovementPct": 1.6996577816398046,
         "pairedBootstrap": {
-          "n": 498,
-          "observedMeanImprovement": 0.011341596646662505,
+          "n": 500,
+          "observedMeanImprovement": 0.011389745377391191,
           "confidence95": [
-            0.0030487246747722043,
-            0.019703052598385253
+            0.0031744610601969255,
+            0.01965182729888947
           ],
-          "pValue": 0.008799120087991202,
+          "pValue": 0.005599440055994401,
           "replicates": 10000,
-          "holmAdjustedPValue": 0.008799120087991202
+          "holmAdjustedPValue": 0.005599440055994401
         }
       },
       "perLeague": {
@@ -558,32 +957,32 @@
           }
         },
         "ger.1": {
-          "n": 44,
+          "n": 45,
           "oneXtwo": {
-            "matchedRows": 44,
+            "matchedRows": 45,
             "poisson": {
-              "n": 44,
-              "logLoss": 1.0606373492727197,
-              "brier": 0.6448093180195207,
-              "rps": 0.23407834523761425,
-              "accuracy": 0.45454545454545453
+              "n": 45,
+              "logLoss": 1.0708585668310062,
+              "brier": 0.650840527823393,
+              "rps": 0.23227216335167003,
+              "accuracy": 0.4444444444444444
             },
             "poissonPlusOdds": {
-              "n": 44,
-              "logLoss": 1.0407889121835743,
-              "brier": 0.6297686663023861,
-              "rps": 0.22592197899346456,
-              "accuracy": 0.4772727272727273
+              "n": 45,
+              "logLoss": 1.0498232187324945,
+              "brier": 0.6353114424756537,
+              "rps": 0.2241711532998001,
+              "accuracy": 0.4666666666666667
             },
-            "relativeLogLossImprovementPct": 1.8713688616335742,
+            "relativeLogLossImprovementPct": 1.9643441954021672,
             "pairedBootstrap": {
-              "n": 44,
-              "observedMeanImprovement": 0.019848437089145108,
+              "n": 45,
+              "observedMeanImprovement": 0.02103534809851166,
               "confidence95": [
-                -0.0268396915541377,
-                0.07112483521161371
+                -0.024889185634436917,
+                0.06973415333412396
               ],
-              "pValue": 0.41955804419558046,
+              "pValue": 0.37616238376162386,
               "replicates": 10000
             },
             "byActualOutcome": {
@@ -593,9 +992,9 @@
                 "poissonPlusOddsLogLoss": 0.7270936390000922
               },
               "draw": {
-                "n": 10,
-                "poissonLogLoss": 1.6197939249800608,
-                "poissonPlusOddsLogLoss": 1.591107311508765
+                "n": 11,
+                "poissonLogLoss": 1.610775580836021,
+                "poissonPlusOddsLogLoss": 1.5780368929066027
               },
               "awayWin": {
                 "n": 13,
@@ -605,28 +1004,28 @@
             }
           },
           "over25": {
-            "matchedRows": 44,
+            "matchedRows": 45,
             "poisson": {
-              "n": 44,
-              "logLoss": 0.6469567686436533,
-              "brier": 0.2273358416096589,
-              "accuracy": 0.6363636363636364
+              "n": 45,
+              "logLoss": 0.6593926504555601,
+              "brier": 0.23319705891953027,
+              "accuracy": 0.6222222222222222
             },
             "poissonPlusOdds": {
-              "n": 44,
-              "logLoss": 0.6311109134352904,
-              "brier": 0.22081277141392966,
-              "accuracy": 0.6363636363636364
+              "n": 45,
+              "logLoss": 0.6407006358977715,
+              "brier": 0.22542401194604586,
+              "accuracy": 0.6222222222222222
             },
-            "relativeLogLossImprovementPct": 2.4492912009536254,
+            "relativeLogLossImprovementPct": 2.8347320135998886,
             "pairedBootstrap": {
-              "n": 44,
-              "observedMeanImprovement": 0.01584585520836302,
+              "n": 45,
+              "observedMeanImprovement": 0.01869201455778869,
               "confidence95": [
-                -0.010489176316462533,
-                0.04487446452145091
+                -0.007422813269009279,
+                0.04704982817908428
               ],
-              "pValue": 0.25717428257174285,
+              "pValue": 0.18118188181181882,
               "replicates": 10000
             }
           }
@@ -854,39 +1253,39 @@
           }
         },
         "tur.1": {
-          "n": 62,
+          "n": 63,
           "oneXtwo": {
-            "matchedRows": 62,
+            "matchedRows": 63,
             "poisson": {
-              "n": 62,
-              "logLoss": 0.9315554613145409,
-              "brier": 0.5516281135746578,
-              "rps": 0.2056673024744245,
-              "accuracy": 0.5645161290322581
+              "n": 63,
+              "logLoss": 0.9212850656632221,
+              "brier": 0.5443561654772271,
+              "rps": 0.2029629365323889,
+              "accuracy": 0.5714285714285714
             },
             "poissonPlusOdds": {
-              "n": 62,
-              "logLoss": 0.9049842251636708,
-              "brier": 0.5290839921126946,
-              "rps": 0.19515473932695682,
-              "accuracy": 0.5645161290322581
+              "n": 63,
+              "logLoss": 0.8951341299403005,
+              "brier": 0.5221669439206524,
+              "rps": 0.19261882349790926,
+              "accuracy": 0.5714285714285714
             },
-            "relativeLogLossImprovementPct": 2.852351497502335,
+            "relativeLogLossImprovementPct": 2.838528127458123,
             "pairedBootstrap": {
-              "n": 62,
-              "observedMeanImprovement": 0.026571236150869898,
+              "n": 63,
+              "observedMeanImprovement": 0.026150935722921584,
               "confidence95": [
-                -0.008735582354435927,
-                0.06140368490490153
+                -0.00863871639756212,
+                0.06133186964916309
               ],
-              "pValue": 0.13458654134586542,
+              "pValue": 0.13998600139986,
               "replicates": 10000
             },
             "byActualOutcome": {
               "homeWin": {
-                "n": 30,
-                "poissonLogLoss": 0.7689339278968743,
-                "poissonPlusOddsLogLoss": 0.7236002871276648
+                "n": 31,
+                "poissonLogLoss": 0.7533076894254094,
+                "poissonPlusOddsLogLoss": 0.7094334464490735
               },
               "draw": {
                 "n": 10,
@@ -901,28 +1300,28 @@
             }
           },
           "over25": {
-            "matchedRows": 62,
+            "matchedRows": 63,
             "poisson": {
-              "n": 62,
-              "logLoss": 0.6656127676412559,
-              "brier": 0.23637050536782409,
-              "accuracy": 0.5967741935483871
+              "n": 63,
+              "logLoss": 0.672183596549019,
+              "brier": 0.23953832933370084,
+              "accuracy": 0.5873015873015873
             },
             "poissonPlusOdds": {
-              "n": 62,
-              "logLoss": 0.6474261144076482,
-              "brier": 0.2273401813436627,
-              "accuracy": 0.6451612903225806
+              "n": 63,
+              "logLoss": 0.6558279293552282,
+              "brier": 0.23132642997471048,
+              "accuracy": 0.6349206349206349
             },
-            "relativeLogLossImprovementPct": 2.7323173649532086,
+            "relativeLogLossImprovementPct": 2.4332142702917254,
             "pairedBootstrap": {
-              "n": 62,
-              "observedMeanImprovement": 0.01818665323360786,
+              "n": 63,
+              "observedMeanImprovement": 0.016355667193791067,
               "confidence95": [
-                -0.004663949254865529,
-                0.041831280687066555
+                -0.006118340325641109,
+                0.03924560041855491
               ],
-              "pValue": 0.11838816118388161,
+              "pValue": 0.1615838416158384,
               "replicates": 10000
             }
           }
@@ -930,30 +1329,30 @@
       }
     },
     "validation": {
-      "n": 297,
+      "n": 301,
       "oneXtwo": {
-        "matchedRows": 297,
+        "matchedRows": 301,
         "poisson": {
-          "n": 297,
-          "logLoss": 1.0098594557500753,
-          "brier": 0.6031118169783446,
-          "rps": 0.2090077320048507,
-          "accuracy": 0.5218855218855218
+          "n": 301,
+          "logLoss": 1.0044522558045863,
+          "brier": 0.5992025479193437,
+          "rps": 0.20794778467337113,
+          "accuracy": 0.5282392026578073
         },
         "poissonPlusOdds": {
-          "n": 297,
-          "logLoss": 0.9768014716849824,
-          "brier": 0.5794037525502228,
-          "rps": 0.1981454315884595,
-          "accuracy": 0.5454545454545454
+          "n": 301,
+          "logLoss": 0.9735747076930622,
+          "brier": 0.577102858130724,
+          "rps": 0.19780926248924993,
+          "accuracy": 0.5514950166112956
         },
-        "relativeLogLossImprovementPct": 3.273523248890012,
+        "relativeLogLossImprovementPct": 3.074068272840959,
         "pairedBootstrap": {
-          "n": 297,
-          "observedMeanImprovement": 0.03305798406509273,
+          "n": 301,
+          "observedMeanImprovement": 0.030877548111524003,
           "confidence95": [
-            0.017519832566771375,
-            0.04859863123461637
+            0.015301926183923616,
+            0.04662640613824898
           ],
           "pValue": 0.00019998000199980003,
           "replicates": 10000,
@@ -961,9 +1360,9 @@
         },
         "byActualOutcome": {
           "homeWin": {
-            "n": 124,
-            "poissonLogLoss": 0.8240758968467581,
-            "poissonPlusOddsLogLoss": 0.7454201787075595
+            "n": 126,
+            "poissonLogLoss": 0.8224246082675928,
+            "poissonPlusOddsLogLoss": 0.7456884837489814
           },
           "draw": {
             "n": 74,
@@ -971,37 +1370,37 @@
             "poissonPlusOddsLogLoss": 1.4476598450145481
           },
           "awayWin": {
-            "n": 99,
-            "poissonLogLoss": 0.8835039766839853,
-            "poissonPlusOddsLogLoss": 0.9146576404002617
+            "n": 101,
+            "poissonLogLoss": 0.8756304445386532,
+            "poissonPlusOddsLogLoss": 0.9105189062590452
           }
         }
       },
       "over25": {
-        "matchedRows": 297,
+        "matchedRows": 301,
         "poisson": {
-          "n": 297,
-          "logLoss": 0.6788654631562021,
-          "brier": 0.24260758665249477,
-          "accuracy": 0.5622895622895623
+          "n": 301,
+          "logLoss": 0.6790596302706197,
+          "brier": 0.24272100967549848,
+          "accuracy": 0.5614617940199336
         },
         "poissonPlusOdds": {
-          "n": 297,
-          "logLoss": 0.6612573213370708,
-          "brier": 0.23476643104374112,
-          "accuracy": 0.5723905723905723
+          "n": 301,
+          "logLoss": 0.6622918176488182,
+          "brier": 0.2352711056526067,
+          "accuracy": 0.5714285714285714
         },
-        "relativeLogLossImprovementPct": 2.593760144648834,
+        "relativeLogLossImprovementPct": 2.4692695419280284,
         "pairedBootstrap": {
-          "n": 297,
-          "observedMeanImprovement": 0.017608141819130924,
+          "n": 301,
+          "observedMeanImprovement": 0.016767812621801263,
           "confidence95": [
-            0.005842438149134229,
-            0.029792803498936826
+            0.005115837383608646,
+            0.02873160538123934
           ],
-          "pValue": 0.0037996200379962005,
+          "pValue": 0.0035996400359964,
           "replicates": 10000,
-          "holmAdjustedPValue": 0.0037996200379962005
+          "holmAdjustedPValue": 0.0035996400359964
         }
       },
       "perLeague": {
@@ -1524,39 +1923,39 @@
           }
         },
         "tur.1": {
-          "n": 32,
+          "n": 36,
           "oneXtwo": {
-            "matchedRows": 32,
+            "matchedRows": 36,
             "poisson": {
-              "n": 32,
-              "logLoss": 0.8982344533799255,
-              "brier": 0.5273640807409213,
-              "rps": 0.1791698507298908,
-              "accuracy": 0.5625
+              "n": 36,
+              "logLoss": 0.8654270318768258,
+              "brier": 0.5030946629128777,
+              "rps": 0.17362283346112667,
+              "accuracy": 0.6111111111111112
             },
             "poissonPlusOdds": {
-              "n": 32,
-              "logLoss": 0.8522434317256469,
-              "brier": 0.49497367217127747,
-              "rps": 0.1640241066997719,
-              "accuracy": 0.625
+              "n": 36,
+              "logLoss": 0.8391038816775731,
+              "brier": 0.4851167583170189,
+              "rps": 0.16500461783012385,
+              "accuracy": 0.6666666666666666
             },
-            "relativeLogLossImprovementPct": 5.120157825300631,
+            "relativeLogLossImprovementPct": 3.0416371605779933,
             "pairedBootstrap": {
-              "n": 32,
-              "observedMeanImprovement": 0.045991021654278486,
+              "n": 36,
+              "observedMeanImprovement": 0.026323150199252635,
               "confidence95": [
-                -0.0010802772391306885,
-                0.09326694717120093
+                -0.02181715769450436,
+                0.07347336186474357
               ],
-              "pValue": 0.056394360563943605,
+              "pValue": 0.27757224277572246,
               "replicates": 10000
             },
             "byActualOutcome": {
               "homeWin": {
-                "n": 14,
-                "poissonLogLoss": 0.6608042194875697,
-                "poissonPlusOddsLogLoss": 0.5613506656830686
+                "n": 16,
+                "poissonLogLoss": 0.6682092815965409,
+                "poissonPlusOddsLogLoss": 0.5864722570123274
               },
               "draw": {
                 "n": 7,
@@ -1564,35 +1963,35 @@
                 "poissonPlusOddsLogLoss": 1.4674683133579696
               },
               "awayWin": {
-                "n": 11,
-                "poissonLogLoss": 0.7911489445147527,
-                "poissonPlusOddsLogLoss": 0.8309638456501776
+                "n": 13,
+                "poissonLogLoss": 0.7441861227962862,
+                "poissonPlusOddsLogLoss": 0.8116850334376623
               }
             }
           },
           "over25": {
-            "matchedRows": 32,
+            "matchedRows": 36,
             "poisson": {
-              "n": 32,
-              "logLoss": 0.6911240248141042,
-              "brier": 0.24847951918692482,
-              "accuracy": 0.53125
+              "n": 36,
+              "logLoss": 0.6913854152254403,
+              "brier": 0.2487754247365474,
+              "accuracy": 0.5277777777777778
             },
             "poissonPlusOdds": {
-              "n": 32,
-              "logLoss": 0.6606379554657721,
-              "brier": 0.2336413475748128,
-              "accuracy": 0.5625
+              "n": 36,
+              "logLoss": 0.6693563125024702,
+              "brier": 0.23798599732881995,
+              "accuracy": 0.5555555555555556
             },
-            "relativeLogLossImprovementPct": 4.4110851676053535,
+            "relativeLogLossImprovementPct": 3.186226124800023,
             "pairedBootstrap": {
-              "n": 32,
-              "observedMeanImprovement": 0.03048606934833193,
+              "n": 36,
+              "observedMeanImprovement": 0.02202910272297001,
               "confidence95": [
-                0.003048440273023279,
-                0.05866967146597344
+                -0.004801780662243017,
+                0.04990539843890471
               ],
-              "pValue": 0.028597140285971403,
+              "pValue": 0.1095890410958904,
               "replicates": 10000
             }
           }
@@ -1600,330 +1999,5 @@
       }
     }
   },
-  "rejections": [
-    {
-      "fixtureId": "ger.1:401884749",
-      "league": "ger.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-10-31",
-      "fixtureHome": "Borussia Mönchengladbach",
-      "fixtureAway": "SC Paderborn 07",
-      "fixtureTime": "15:30",
-      "fixtureScore": [
-        0,
-        0
-      ],
-      "sameDateSourceRows": 6,
-      "dateCandidates": [
-        {
-          "sourceRow": 68,
-          "sourceHomeTeam": "M'gladbach",
-          "sourceAwayTeam": "Paderborn",
-          "sourceTime": "14:30",
-          "sourceScore": [
-            0,
-            0
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0.3333333333333333
-        },
-        {
-          "sourceRow": 66,
-          "sourceHomeTeam": "Augsburg",
-          "sourceAwayTeam": "Freiburg",
-          "sourceTime": "14:30",
-          "sourceScore": [
-            1,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 67,
-          "sourceHomeTeam": "Leverkusen",
-          "sourceAwayTeam": "Stuttgart",
-          "sourceTime": "14:30",
-          "sourceScore": [
-            2,
-            4
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 69,
-          "sourceHomeTeam": "Schalke 04",
-          "sourceAwayTeam": "RB Leipzig",
-          "sourceTime": "14:30",
-          "sourceScore": [
-            0,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 70,
-          "sourceHomeTeam": "Werder Bremen",
-          "sourceAwayTeam": "Hoffenheim",
-          "sourceTime": "14:30",
-          "sourceScore": [
-            2,
-            0
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        }
-      ]
-    },
-    {
-      "fixtureId": "tur.1:401888263",
-      "league": "tur.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-11-01",
-      "fixtureHome": "Trabzonspor",
-      "fixtureAway": "Gaziantep FK",
-      "fixtureTime": "16:00",
-      "fixtureScore": [
-        2,
-        0
-      ],
-      "sameDateSourceRows": 4,
-      "dateCandidates": [
-        {
-          "sourceRow": 89,
-          "sourceHomeTeam": "Trabzonspor",
-          "sourceAwayTeam": "Gaziantep",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            2,
-            0
-          ],
-          "homeSimilarity": 1,
-          "awaySimilarity": 0.5
-        },
-        {
-          "sourceRow": 87,
-          "sourceHomeTeam": "Amedspor",
-          "sourceAwayTeam": "Eyupspor",
-          "sourceTime": "10:30",
-          "sourceScore": [
-            5,
-            1
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 88,
-          "sourceHomeTeam": "Buyuksehyr",
-          "sourceAwayTeam": "Samsunspor",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            5,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 90,
-          "sourceHomeTeam": "Kasimpasa",
-          "sourceAwayTeam": "Besiktas",
-          "sourceTime": "16:00",
-          "sourceScore": [
-            2,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        }
-      ]
-    },
-    {
-      "fixtureId": "tur.1:401888256",
-      "league": "tur.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-11-06",
-      "fixtureHome": "Gaziantep FK",
-      "fixtureAway": "Kasimpasa",
-      "fixtureTime": "20:00",
-      "fixtureScore": [
-        0,
-        2
-      ],
-      "sameDateSourceRows": 1,
-      "dateCandidates": [
-        {
-          "sourceRow": 92,
-          "sourceHomeTeam": "Gaziantep",
-          "sourceAwayTeam": "Kasimpasa",
-          "sourceTime": "17:00",
-          "sourceScore": [
-            0,
-            2
-          ],
-          "homeSimilarity": 0.5,
-          "awaySimilarity": 1
-        }
-      ]
-    },
-    {
-      "fixtureId": "tur.1:401888247",
-      "league": "tur.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-11-21",
-      "fixtureHome": "Genclerbirligi",
-      "fixtureAway": "Gaziantep FK",
-      "fixtureTime": "13:30",
-      "fixtureScore": [
-        1,
-        0
-      ],
-      "sameDateSourceRows": 4,
-      "dateCandidates": [
-        {
-          "sourceRow": 101,
-          "sourceHomeTeam": "Genclerbirligi",
-          "sourceAwayTeam": "Gaziantep",
-          "sourceTime": "10:30",
-          "sourceScore": [
-            1,
-            0
-          ],
-          "homeSimilarity": 1,
-          "awaySimilarity": 0.5
-        },
-        {
-          "sourceRow": 102,
-          "sourceHomeTeam": "Amedspor",
-          "sourceAwayTeam": "Rizespor",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            0,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 103,
-          "sourceHomeTeam": "Galatasaray",
-          "sourceAwayTeam": "Samsunspor",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            2,
-            1
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 104,
-          "sourceHomeTeam": "Kocaelispor",
-          "sourceAwayTeam": "Fenerbahce",
-          "sourceTime": "16:00",
-          "sourceScore": [
-            2,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        }
-      ]
-    },
-    {
-      "fixtureId": "tur.1:401888368",
-      "league": "tur.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-11-28",
-      "fixtureHome": "Gaziantep FK",
-      "fixtureAway": "Amed SFK",
-      "fixtureTime": "19:00",
-      "fixtureScore": [
-        1,
-        2
-      ],
-      "sameDateSourceRows": 2,
-      "dateCandidates": [
-        {
-          "sourceRow": 113,
-          "sourceHomeTeam": "Gaziantep",
-          "sourceAwayTeam": "Amedspor",
-          "sourceTime": "16:00",
-          "sourceScore": [
-            1,
-            2
-          ],
-          "homeSimilarity": 0.5,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 112,
-          "sourceHomeTeam": "Samsunspor",
-          "sourceAwayTeam": "Genclerbirligi",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            3,
-            1
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        }
-      ]
-    },
-    {
-      "fixtureId": "tur.1:401888232",
-      "league": "tur.1",
-      "reason": "no_safe_same_date_candidate",
-      "fixtureDate": "2026-12-05",
-      "fixtureHome": "Konyaspor",
-      "fixtureAway": "Gaziantep FK",
-      "fixtureTime": "13:30",
-      "fixtureScore": [
-        2,
-        0
-      ],
-      "sameDateSourceRows": 3,
-      "dateCandidates": [
-        {
-          "sourceRow": 120,
-          "sourceHomeTeam": "Konyaspor",
-          "sourceAwayTeam": "Gaziantep",
-          "sourceTime": "10:30",
-          "sourceScore": [
-            2,
-            0
-          ],
-          "homeSimilarity": 1,
-          "awaySimilarity": 0.5
-        },
-        {
-          "sourceRow": 121,
-          "sourceHomeTeam": "Amedspor",
-          "sourceAwayTeam": "Alanyaspor",
-          "sourceTime": "13:00",
-          "sourceScore": [
-            1,
-            1
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        },
-        {
-          "sourceRow": 122,
-          "sourceHomeTeam": "Buyuksehyr",
-          "sourceAwayTeam": "Fenerbahce",
-          "sourceTime": "16:00",
-          "sourceScore": [
-            2,
-            2
-          ],
-          "homeSimilarity": 0,
-          "awaySimilarity": 0
-        }
-      ]
-    }
-  ]
+  "rejections": []
 }
