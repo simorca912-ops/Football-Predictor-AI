@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
+type ScoreValue = string | number | { value?: number; displayValue?: string };
 type Target = {
   fixtureId: string;
   eventId: string;
@@ -19,7 +20,7 @@ type RawEvent = {
     competitors?: Array<{
       id?: string;
       homeAway?: 'home' | 'away';
-      score?: string | number | { value?: number; displayValue?: string };
+      score?: ScoreValue;
       team?: { displayName?: string };
     }>;
   }>;
@@ -51,7 +52,7 @@ const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const cache = new Map<string, unknown>();
 
 function abort(message: string): never { throw new Error('[FEATURE_SNAPSHOT_ABORT] ' + message); }
-function parseScore(value: RawEvent['competitions'][number]['competitors'][number]['score']): number {
+function parseScore(value: ScoreValue | undefined): number {
   if (typeof value === 'number') return value;
   if (typeof value === 'string') return Number(value);
   if (value && typeof value === 'object') return Number(value.value ?? value.displayValue);
