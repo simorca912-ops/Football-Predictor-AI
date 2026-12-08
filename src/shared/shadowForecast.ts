@@ -111,7 +111,8 @@ export async function loadShadowForecastFactory(){
   for(const [name,f] of Object.entries(result))validate(f,name);
   return Object.fromEntries(Object.entries(result).map(([name,f])=>[name,{
    p1x2:{home:f.p1x2[0],draw:f.p1x2[1],away:f.p1x2[2]},
-   over25:f.over25,btts:f.btts,exactScoreGrid:f.grid
+   over25:f.over25,btts:f.btts,exactScoreGrid:f.grid,
+   ...(name==='Poisson'&&(f as any).exactScoreTop5?{exactScoreTop5:(f as any).exactScoreTop5}:{})
   }]));
  };
 }
