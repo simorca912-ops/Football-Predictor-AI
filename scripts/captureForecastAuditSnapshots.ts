@@ -45,7 +45,7 @@ async function main(){
  const buildShadowForecasts=await loadShadowForecastFactory();
  let existing:any[]=[];try{existing=JSON.parse(await readFile(OUT,'utf8'));}catch{}
  // Recapture a provisional legacy row only while its kickoff is still in the future.
- const seen=new Set(existing.filter(x=>x.forecasts||Date.parse(x.kickoffUtc)<=now.getTime()).map(x=>x.fixtureId));
+ const seen=new Set(existing.filter(x=>(x.forecasts?.Poisson?.exactScoreTop5&&Object.prototype.hasOwnProperty.call(x,'poissonLearning'))||Date.parse(x.kickoffUtc)<=now.getTime()).map(x=>x.fixtureId));
  const candidates:any[]=[];
  for(const league of LEAGUES){
   for(let day=0;day<=WINDOW_DAYS;day++){
