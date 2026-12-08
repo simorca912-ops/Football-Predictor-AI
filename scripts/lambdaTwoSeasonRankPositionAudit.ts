@@ -214,18 +214,6 @@ async function main(){
   }
   const n=479;pooled[model]={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(mrr/n).toFixed(6),baselineMeanReciprocalRank:+(baseMrr/n).toFixed(6),deltaMeanReciprocalRank:+((mrr-baseMrr)/n).toFixed(6),top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldAlphas:foldReports.map(r=>r.selected[model].alpha)};
  }
- let championHits=0,championBaseHits=0,championLl=0,championBaseLl=0,championBrier=0,championBaseBrier=0,championMrr=0,championBaseMrr=0;
- const championRanks=[0,0,0,0,0],championBaseRanks=[0,0,0,0,0],championPairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
- for(const fr of foldReports){
-  const mm=fr.championHeldOut as ReturnType<typeof metrics>;
-  championHits+=mm.top1Hits;championBaseHits+=mm.baselineTop1Hits;
-  championLl+=mm.meanExactScoreLogLoss*mm.matches;championBaseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;
-  championBrier+=mm.meanExactScoreBrier*mm.matches;championBaseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;championMrr+=mm.meanReciprocalRank*mm.matches;championBaseMrr+=mm.baselineMeanReciprocalRank*mm.matches;
-  for(let i=0;i<5;i++){championRanks[i]+=mm.rankCounts[i];championBaseRanks[i]+=mm.baselineRankCounts[i];}
-  championPairs.push(...mm.pairs);
- }
- const championN=479;
- const exactScoreChampion={matches:championN,top1Hits:championHits,baselineTop1Hits:championBaseHits,top1Rate:+(championHits/championN).toFixed(6),baselineTop1Rate:+(championBaseHits/championN).toFixed(6),rankCounts:championRanks,baselineRankCounts:championBaseRanks,top5Hits:championRanks.reduce((a,b)=>a+b,0),baselineTop5Hits:championBaseRanks.reduce((a,b)=>a+b,0),meanReciprocalRank:+(championMrr/championN).toFixed(6),baselineMeanReciprocalRank:+(championBaseMrr/championN).toFixed(6),deltaMeanReciprocalRank:+((championMrr-championBaseMrr)/championN).toFixed(6),meanExactScoreLogLoss:+(championLl/championN).toFixed(6),baselineMeanExactScoreLogLoss:+(championBaseLl/championN).toFixed(6),meanExactScoreBrier:+(championBrier/championN).toFixed(6),baselineMeanExactScoreBrier:+(championBaseBrier/championN).toFixed(6),deltaLogLoss:+((championLl-championBaseLl)/championN).toFixed(6),deltaBrier:+((championBrier-championBaseBrier)/championN).toFixed(6),bootstrap:bootstrapCI(championPairs),foldSelections:foldReports.map(fr=>fr.championSelection)};
  function aggregateChampion(field:'championHeldOut'|'championHeldOutGuarded'){
   let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0,mrr=0,baseMrr=0;
   const ranks=[0,0,0,0,0],baseRanks=[0,0,0,0,0],pairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
