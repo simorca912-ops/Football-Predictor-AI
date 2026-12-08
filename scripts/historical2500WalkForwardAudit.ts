@@ -133,6 +133,58 @@ function stratifiedSelection(pool: any[], target: number) {
   return {selected:selected.sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId)),quotas:quotas.map(q=>({league:q.league,available:q.rows.length,selected:q.quota}))};
 }
 
+
+function chronologicalThreeWaySplit(rows: any[]) {
+  const ordered = [...rows].sort((a,b)=>Date.parse(a.matchDate)-Date.parse(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId));
+  const groups = new Map<number,any[]>();
+  for (const row of ordered) {
+    const kickoff = Date.parse(row.matchDate);
+    if (!Number.isFinite(kickoff)) abort('invalid kickoff timestamp while splitting: ' + row.fixtureId);
+    const group = groups.get(kickoff) ?? [];
+    group.push(row); groups.set(kickoff,group);
+  }
+  const buckets = [...groups.entries()].sort((a,b)=>a[0]-b[0]);
+  if (buckets.length < 3) abort('not enough distinct kickoff timestamps for three-way split');
+  const chooseBoundary = (start: number, end: number, target: number, used: number) => {
+    let cumulative = used, best = -1, bestDistance = Number.POSITIVE_INFINITY;
+    for (let i=start;i<end;i++) {
+      cumulative += buckets[i][1].length;
+      const distance = Math.abs(cumulative-target);
+      if (distance < bestDistance) { best=i; bestDistance=distance; }
+    }
+    if (best < start) abort('unable to create chronological split boundary');
+    return best;
+  };
+  const first = chooseBoundary(0,buckets.length-2,rows.length*0.6,0);
+  const tuningCount = buckets.slice(0,first+1).reduce((n,x)=>n+x[1].length,0);
+  const second = chooseBoundary(first+1,buckets.length-1,rows.length*0.8,tuningCount);
+  const tuning = buckets.slice(0,first+1).flatMap(x=>x[1]);
+  const selection = buckets.slice(first+1,second+1).flatMap(x=>x[1]);
+  const reservedEvaluation = buckets.slice(second+1).flatMap(x=>x[1]);
+  const key = (x:any) => x.fixtureId;
+  const allIds = [...tuning,...selection,...reservedEvaluation].map(key);
+  if (allIds.length!==rows.length || new Set(allIds).size!==rows.length) abort('three-way split lost or duplicated fixtures');
+  const range = (xs:any[]) => ({count:xs.length,from:xs[0]?.matchDate??null,to:xs[xs.length-1]?.matchDate??null,sha256:createHash('sha256').update(JSON.stringify(xs)).digest('hex')});
+  const maxTime = (xs:any[]) => Math.max(...xs.map(x=>Date.parse(x.matchDate)));
+  const minTime = (xs:any[]) => Math.min(...xs.map(x=>Date.parse(x.matchDate)));
+  if (!tuning.length || !selection.length || !reservedEvaluation.length ||
+      !(maxTime(tuning)<minTime(selection) && maxTime(selection)<minTime(reservedEvaluation))) {
+    abort('chronological split boundary validation failed');
+  }
+  return {
+    tuning,selection,reservedEvaluation,
+    manifest:{
+      protocol:'chronological-60-20-20-with-identical-kickoff-groups-kept-together',
+      tuning:range(tuning),selection:range(selection),reservedEvaluation:range(reservedEvaluation),
+      noFixtureOverlap:true,strictChronologicalOrder:true,sameKickoffNeverSplit:true,
+      targetProportions:{tuning:0.6,selection:0.2,reservedEvaluation:0.2},
+      actualCounts:{tuning:tuning.length,selection:selection.length,reservedEvaluation:reservedEvaluation.length},
+      reservedEvaluationPolicy:'Do not inspect challenger metrics or use these labels for tuning or model selection. Evaluate once only after candidate freeze.',
+      limitation:'The fixed production/reference Poisson was benchmarked across the full 2500 sample in the preceding audit. This reserved slice is unexposed to challenger candidate scoring, but is not a pristine never-seen historical holdout; prior audit overlap must be checked before claiming fully independent validation.'
+    }
+  };
+}
+
 async function main() {
   await mkdir('artifacts',{recursive:true});
   const pool: any[] = [], leagueRuns: any[] = [];
@@ -196,6 +248,7 @@ async function main() {
   const sampled = stratifiedSelection(uniquePool,TARGET);
   const rows = sampled.selected;
   if (rows.length!==TARGET || new Set(rows.map(x=>x.fixtureId)).size!==TARGET) abort('final sample count or uniqueness check failed');
+  const split = chronologicalThreeWaySplit(rows);
   const baseline = marketMetrics(rows,'baselinePoisson');
   const adjusted = marketMetrics(rows,'adjustedPoisson');
   const paired = baseline.pairs.map((p:any,i:number)=>{
@@ -209,9 +262,14 @@ async function main() {
     datasetSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
     models:{originalProductionPoisson:withoutPairs(baseline),productionPoissonWithHistoricalRedCardContext:withoutPairs(adjusted)},
     pairedBootstrap2000:pairedBootstrap(paired),
-    guardrails:{productionChanged:false,merged:false,holdoutUsed:false,allModelsScoredOnSame2500:true,outerSampleOpenedOnce:true,originalPoissonLambdasUnmodified:true}
+    developmentSplit:split.manifest,
+    guardrails:{productionChanged:false,merged:false,challengerHoldoutUsed:false,allModelsScoredOnSame2500:true,outerSampleOpenedOnce:true,originalPoissonLambdasUnmodified:true,referencePoissonBenchmarkedAcrossAll2500:true,challengerMetricsOnReservedEvaluation:false}
   };
   await writeFile(OUTPUT_DATA,JSON.stringify({metadata:{target:TARGET,sha256:report.datasetSha256},matches:rows},null,2)+'\n');
+  await writeFile('artifacts/historical-2500-tuning.json',JSON.stringify({metadata:split.manifest.tuning,role:'TUNING_ONLY',matches:split.tuning},null,2)+'\n');
+  await writeFile('artifacts/historical-2500-selection.json',JSON.stringify({metadata:split.manifest.selection,role:'SELECTION_ONLY',matches:split.selection},null,2)+'\n');
+  await writeFile('artifacts/historical-2500-reserved-evaluation.json',JSON.stringify({metadata:split.manifest.reservedEvaluation,role:'RESERVED_FOR_ONE_TIME_CHALLENGER_EVALUATION',matches:split.reservedEvaluation},null,2)+'\n');
+  await writeFile('artifacts/historical-2500-split-manifest.json',JSON.stringify(split.manifest,null,2)+'\n');
   await writeFile(OUTPUT_REPORT,JSON.stringify(report,null,2)+'\n');
   console.log('[HISTORICAL_2500_REPORT]',JSON.stringify({...report,models:undefined},null,2));
 }
