@@ -1,0 +1,46 @@
+name: Historical 2500 Walk-Forward Audit
+
+on:
+  push:
+    branches:
+      - audit/historical-2500-walk-forward-20261208
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: historical-2500-walk-forward
+  cancel-in-progress: false
+
+jobs:
+  historical-2500:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Run regression tests
+        run: npm test
+      - name: Build application
+        run: npm run build
+      - name: Collect and score 2500 strict walk-forward fixtures
+        run: npx tsx scripts/historical2500WalkForwardAudit.ts
+      - name: Upload 2500-match dataset and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          path: |
+            artifacts/historical-2500-walk-forward-dataset.json
+            artifacts/historical-2500-walk-forward-report.json
+          if-no-files-found: warn
+          retention-days: 30
