@@ -32,6 +32,20 @@ const SCAN_INTERVAL_MS = 5 * 60 * 1000;
 const RESULT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 const MAX_LOOKAHEAD_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_CAPTURE_RETRIES = 2;
+const ESPN_SCOREBOARD_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+
+interface ProspectiveScoreboardEvent {
+  id?: string;
+  date?: string;
+  competitions?: Array<{
+    status?: { type?: { completed?: boolean; detail?: string; shortDetail?: string } };
+    competitors?: Array<{
+      id?: string;
+      homeAway?: 'home' | 'away';
+      team?: { displayName?: string; logos?: Array<{ href?: string }> };
+    }>;
+  }>;
+}
 
 let started = false;
 let scanInFlight = false;
@@ -62,6 +76,57 @@ export function isInsideProspectiveCaptureWindow(nowMs: number, kickoffMs: numbe
   const window = prospectiveCaptureWindow(kickoffMs);
   return nowMs >= window.triggerAtMs && nowMs <= window.cutoffAtMs;
 }
+function utcDateKey(timestamp: number): string {
+  const iso = new Date(timestamp).toISOString();
+  return iso.slice(0, 10).replace(/-/g, '');
+}
+
+/** Parse every event in a date-range scoreboard response. No 12-match UI slice. */
+export function parseProspectiveScoreboardFixtures(
+  events: ProspectiveScoreboardEvent[],
+  nowMs: number,
+): UpcomingFixture[] {
+  const fixtures: UpcomingFixture[] = [];
+  for (const event of events) {
+    const competition = event.competitions?.[0];
+    const status = competition?.status?.type;
+    const statusLabel = [status?.detail, status?.shortDetail].filter(Boolean).join(' ');
+    if (!event.id || !event.date || !competition || status?.completed === true ||
+        /postpon|cancel|suspend|abandon/i.test(statusLabel)) continue;
+    const kickoffMs = Date.parse(event.date);
+    if (!Number.isFinite(kickoffMs) || kickoffMs <= nowMs) continue;
+    const home = competition.competitors?.find(item => item.homeAway === 'home');
+    const away = competition.competitors?.find(item => item.homeAway === 'away');
+    if (!home?.id || !away?.id || !home.team?.displayName || !away.team?.displayName) continue;
+    fixtures.push({
+      id: String(event.id),
+      date: new Date(kickoffMs).toISOString(),
+      homeTeamId: String(home.id),
+      awayTeamId: String(away.id),
+      homeTeamName: home.team.displayName,
+      awayTeamName: away.team.displayName,
+      homeLogo: home.team.logos?.[0]?.href ?? null,
+      awayLogo: away.team.logos?.[0]?.href ?? null,
+    });
+  }
+  return fixtures.sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.id.localeCompare(b.id));
+}
+
+async function fetchProspectiveUpcomingFixtures(leagueSlug: string, nowMs: number): Promise<UpcomingFixture[]> {
+  const start = utcDateKey(nowMs);
+  const end = utcDateKey(nowMs + MAX_LOOKAHEAD_MS);
+  const url = ESPN_SCOREBOARD_BASE + encodeURIComponent(leagueSlug) +
+    '/scoreboard?dates=' + start + '-' + end + '&limit=1000';
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'SimouHybridResearch/1.0' },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error('ESPN date-range scoreboard HTTP ' + response.status + ' for ' + leagueSlug);
+  const data = await response.json() as { events?: ProspectiveScoreboardEvent[] };
+  return parseProspectiveScoreboardFixtures(data.events ?? [], nowMs)
+    .filter(fixture => Date.parse(fixture.date) <= nowMs + MAX_LOOKAHEAD_MS);
+}
+
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const output = new Array<R>(items.length);
   let next = 0;
@@ -175,8 +240,12 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model): Promise<void> {
     const now = Date.now();
     const leagues = await mapLimit(SUPPORTED_LEAGUES, 3, async league => {
       try {
-        const data = await getLeagueTeamsAndFixtures(league.slug);
-        return { slug: league.slug, teams: data.teams, fixtures: data.upcomingFixtures };
+        const [data, fixtures] = await Promise.all([
+          getLeagueTeamsAndFixtures(league.slug),
+          fetchProspectiveUpcomingFixtures(league.slug, now),
+        ]);
+        if (data.teams.length < 4) throw new Error('Incomplete league team catalog; refusing partial standings context.');
+        return { slug: league.slug, teams: data.teams, fixtures };
       } catch (error) {
         console.warn('[Simou Hybrid Prospective] League scan failed', {
           leagueSlug: league.slug,
