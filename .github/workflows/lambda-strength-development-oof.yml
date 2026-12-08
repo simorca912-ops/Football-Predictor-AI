@@ -1,0 +1,45 @@
+name: Lambda Strength Development OOF Audit
+# The experiment runner uses isolated domestic and continental archives.
+
+on:
+  push:
+    branches:
+      - audit/lambda-strength-development-20261208
+  pull_request:
+    branches:
+      - main
+      - audit/competition-context-v2-20261208
+
+permissions:
+  contents: read
+
+jobs:
+  lambda-strength-oof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Run the two-season archive and the frozen OOF audit in one isolated job.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch and validate separate UCL history
+        run: npx tsx scripts/espnContinentalHistoryCoverage.ts
+      - name: Collect full domestic league history
+        run: npx tsx scripts/espnDomesticHistoryArchive.ts
+      - name: Build previous and current season history archive
+        run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
+      - name: Confirm fixture-specific Lambda rating cache
+        run: grep -F "const key=m.fixtureId" scripts/lambdaStrengthDevelopmentOof.ts
+      - name: Run dynamic attack and defence Lambda OOF comparison
+        run: npx tsx scripts/lambdaStrengthDevelopmentOof.ts
+      - name: Upload Lambda strength audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-strength-development-oof-report
+          path: artifacts/lambda-strength-development-oof-report.json
+          if-no-files-found: error
+          retention-days: 14
