@@ -17,8 +17,8 @@ type Fixture = {
 };
 type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
-type ModelName = 'Poisson'|'Temperature'|'LeagueTemperature'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
-const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','LeagueTemperature','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
+type ModelName = 'Poisson'|'Temperature'|'LeagueTemperature'|'LeagueElo'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
+const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','LeagueTemperature','LeagueElo','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
 const EPS=1e-12, PREREGISTERED_AT_UTC='2026-12-07T22:55:41Z', clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const poisson=(k:number,l:number)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;};
@@ -141,6 +141,16 @@ function eloAdjustedForecast(prior:Fixture[],r:Fixture,kFactor=20,homeAdvantage=
  const diff=rating(r.homeTeamId)+55-rating(r.awayTeamId),factor=Math.max(.78,Math.min(1.28,Math.exp(diff/(scale*2))));
  return poissonForecast(r.lambdaHome*factor,r.lambdaAway/factor);
 }
+function estimateLeagueHomeAdvantage(prior:Fixture[],league:string,target:string,shrinkPrior=40,scale=80){
+ const xs=prior.filter(r=>r.matchDate.slice(0,10)<target.slice(0,10));
+ if(!xs.length)return 55;
+ const globalMean=xs.reduce((sum,r)=>sum+r.actualHomeGoals-r.actualAwayGoals,0)/xs.length;
+ const local=xs.filter(r=>r.league===league);
+ if(!local.length)return Math.max(25,Math.min(85,55+scale*(globalMean-.25)));
+ const localMean=local.reduce((sum,r)=>sum+r.actualHomeGoals-r.actualAwayGoals,0)/local.length;
+ const weight=local.length/(local.length+shrinkPrior),blended=globalMean*(1-weight)+localMean*weight;
+ return Math.max(25,Math.min(85,55+scale*(blended-.25)));
+}
 function xgAdjustedForecast(r:Fixture):Forecast|null{
  if(!Number.isFinite(r.xgHome)||!Number.isFinite(r.xgAway)||!r.xgCapturedAt||Date.parse(r.xgCapturedAt)>=Date.parse(r.kickoffUtc))return null;
  return poissonForecast(.6*r.lambdaHome+.4*Number(r.xgHome),.6*r.lambdaAway+.4*Number(r.xgAway));
@@ -238,11 +248,16 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   timeDecay:{halfLife:180,shrinkPrior:30},dixonColes:{halfLife:180,shrinkPrior:100},
   bivariate:{shrinkPrior:100,maxShared:.45},elo:{k:20,homeAdvantage:55,scale:400,goalFactorScale:.18}
  };
+ const leagueEloHyperparameters=cycle>=6?selectHistoricalParameter(
+  [20,40,80,120].flatMap(shrinkPrior=>[40,60,80,100].map(scale=>({shrinkPrior,scale}))),
+  (prior,r,p)=>eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,p.shrinkPrior,p.scale),tunedHyperparameters.eloScale)
+ ):{shrinkPrior:40,scale:80};
  const tunedHyperparameters={...distributionHyperparameters,...{leagueTemperatureShrinkPrior:100,
   timeDecayHalfLifeDays:historicalHyperparameters.timeDecay.halfLife,timeDecayShrinkPrior:historicalHyperparameters.timeDecay.shrinkPrior,
   dixonColesHalfLifeDays:historicalHyperparameters.dixonColes.halfLife,dixonColesShrinkPrior:historicalHyperparameters.dixonColes.shrinkPrior,
   bivariateShrinkPrior:historicalHyperparameters.bivariate.shrinkPrior,bivariateMaxShared:historicalHyperparameters.bivariate.maxShared,
-  eloK:historicalHyperparameters.elo.k,eloHomeAdvantage:historicalHyperparameters.elo.homeAdvantage,eloScale:historicalHyperparameters.elo.scale
+  eloK:historicalHyperparameters.elo.k,eloHomeAdvantage:historicalHyperparameters.elo.homeAdvantage,eloScale:historicalHyperparameters.elo.scale,
+  leagueEloShrinkPrior:leagueEloHyperparameters.shrinkPrior,leagueEloScale:leagueEloHyperparameters.scale
  }};
  const forecasts=new Map<ModelName,Map<string,Forecast>>(MODEL_NAMES.map(n=>[n,new Map()]));
  const history:Fixture[]=[];
@@ -255,8 +270,9 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   const time=poissonForecast(r.lambdaHome*homeAttack*awayDefense,r.lambdaAway*awayAttack*homeDefense);
   const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate,tunedHyperparameters.dixonColesHalfLifeDays,tunedHyperparameters.dixonColesShrinkPrior));
   const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate,tunedHyperparameters.bivariateShrinkPrior,40,tunedHyperparameters.bivariateMaxShared));
+  const leagueAdv=estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,tunedHyperparameters.leagueEloShrinkPrior,tunedHyperparameters.leagueEloScale),leagueElo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,leagueAdv,tunedHyperparameters.eloScale);
   const elo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,tunedHyperparameters.eloHomeAdvantage,tunedHyperparameters.eloScale),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialShape),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.poissonLognormalSigma);
-  for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['NegativeBinomial',nb],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
+  for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['LeagueElo',leagueElo],['NegativeBinomial',nb],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
   history.push(r);
  }
  const calibration=part.calibration;
@@ -281,7 +297,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
  const tune=part.tuning;
- const experts:('LeagueTemperature'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson')[]=['LeagueTemperature','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
+ const experts:('LeagueTemperature'|'LeagueElo'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson')[]=['LeagueTemperature','LeagueElo','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
  const poissonMap=forecasts.get('Poisson')!;
  const baselineVectors=tune.map(r=>marketLossVector(poissonMap.get(r.fixtureId)!,r));
  const baselineMeans=[0,1,2,3].map(i=>baselineVectors.reduce((sum,v)=>sum+v[i],0)/tune.length);
