@@ -79,9 +79,13 @@ export function validateProspectivePrediction(record: SimouHybridProspectivePred
     record.hybrid.markets.home, record.hybrid.markets.draw, record.hybrid.markets.away,
     record.hybrid.markets.over25, record.hybrid.markets.btts,
   ];
+  const markets = [record.hybrid.markets.home, record.hybrid.markets.draw, record.hybrid.markets.away, record.hybrid.markets.over25, record.hybrid.markets.btts];
   if (!values.every(Number.isFinite) || record.baselinePoisson.lambdaHome <= 0 || record.baselinePoisson.lambdaAway <= 0 ||
-      record.hybrid.lambdaHome <= 0 || record.hybrid.lambdaAway <= 0) {
-    throw new Error('Prospective prediction contains invalid probability or lambda values.');
+      record.hybrid.lambdaHome <= 0 || record.hybrid.lambdaAway <= 0 ||
+      markets.some(value => value < 0 || value > 1) ||
+      Math.abs(record.hybrid.markets.home + record.hybrid.markets.draw + record.hybrid.markets.away - 1) > 1e-8 ||
+      Math.abs(record.hybrid.probabilityMass - 1) > 1e-8) {
+    throw new Error('Prospective prediction contains invalid or unnormalized probabilities or lambdas.');
   }
   if (record.featureSnapshot.home.id === record.featureSnapshot.away.id ||
       record.featureSnapshot.home.id !== record.homeTeamId || record.featureSnapshot.away.id !== record.awayTeamId) {
