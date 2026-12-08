@@ -62,6 +62,8 @@ jobs:
         run: npx tsx scripts/lambdaTwoSeasonScoreMatrixMixtureOof.ts
       - name: Audit exact-score rank-position hit rates
         run: npx tsx scripts/lambdaTwoSeasonRankPositionAudit.ts
+      - name: Run empirical-Bayes exact-score residual calibration challenger
+        run: npx tsx scripts/exactScoreEmpiricalBayesCalibrationOof.ts
       - name: Run original plus Dixon-Coles nested OOF comparison
         run: npx tsx scripts/lambdaOriginalPlusDixonColesOof.ts
       - name: Run adaptive strength adjustment walk-forward OOF audit
@@ -76,6 +78,7 @@ jobs:
             artifacts/lambda-two-season-top1-tuning-oof-report.json
             artifacts/lambda-two-season-score-matrix-mixture-oof-report.json
             artifacts/lambda-two-season-rank-position-audit-report.json
+            artifacts/exact-score-empirical-bayes-oof-report.json
             artifacts/lambda-original-plus-dixon-coles-oof-report.json
             artifacts/lambda-adaptive-strength-adjustment-oof-report.json
             artifacts/competition-context-v2-oof-report.json
