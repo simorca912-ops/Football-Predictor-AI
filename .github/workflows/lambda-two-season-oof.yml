@@ -16,7 +16,7 @@ jobs:
   lambda-two-season-oof:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Isolated two-season experiment only; no production deploy. Includes probability, Top-1, and score-matrix mixture tuning.
+    # Isolated two-season experiment only; no production deploy. Includes probability, Top-1, and score-matrix mixture tuning; mixture runner entrypoint fixed.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
