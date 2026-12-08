@@ -27,7 +27,8 @@ jobs:
       - name: Run competition-context OOF using complete UCL history
         run: npx tsx scripts/competitionContextEngineWithEspnHistoryOof.ts
       - name: Run enhanced competition-context V2 OOF experiment
-        run: npx tsx scripts/competitionContextEngineV2Oof.ts\n      - name: Upload coverage, V1 and V2 reports
+        run: npx tsx scripts/competitionContextEngineV2Oof.ts
+      - name: Upload coverage, V1 and V2 reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
