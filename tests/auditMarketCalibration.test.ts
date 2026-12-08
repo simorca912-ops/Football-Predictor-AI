@@ -4,7 +4,7 @@ import { applyBinaryTemperature, applyThreeWayTemperature, fitBinaryTemperature,
 
 test('binary temperature preserves probability ordering and bounds',()=>{
  const low=applyBinaryTemperature(.2,1.25),high=applyBinaryTemperature(.8,1.25);
- assert.ok(low>0&&low<.2);
+ assert.ok(low>.2&&low<.5);
  assert.ok(high<.8&&high>low);
 });
 test('binary temperature is fitted on supplied tuning outcomes',()=>{
