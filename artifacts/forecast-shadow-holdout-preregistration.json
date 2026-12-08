@@ -50,7 +50,7 @@
       "btts",
       "exactScoreGrid"
     ],
-    "candidateCalibration": "Use only the preregistered frozen parameters/mappings fitted on the 933 exploratory fixtures. Do not fit or tune on prospective holdout outcomes.",
+    "candidateCalibration": "Use only the frozen Tuning partition of the 933 exploratory fixtures (594 fixtures) and the exact cycle-10 fitted parameters. The 339-row Validation partition is reporting-only; no prospective holdout outcome may be used for fitting or tuning.",
     "probabilityValidation": "All probabilities finite and in [0,1]; 1X2 sums to 1 within 1e-6; exact-score grid sums to 1 within 1e-6."
   },
   "settlement": {
