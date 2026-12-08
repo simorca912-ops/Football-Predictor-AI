@@ -31,6 +31,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Run regression tests
+        run: npm test
+      - name: Build application
+        run: npm run build
       - name: Validate frozen snapshot and collect two-season history
         run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
       - name: Collect validated UEFA competition history for context challengers
