@@ -1,0 +1,29 @@
+name: Rank 3 five-fold stability audit
+on:
+  push:
+    branches: [audit/ranking-only-123-clean-20261208]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rank3-stability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run five-fold chronological Rank 3 stability audit
+        run: npx tsx scripts/exactScoreRank3Stability933Audit.ts
+      - name: Upload stability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rank3-five-fold-stability-report
+          path: artifacts/rank3-stability-5fold-report.json
+          if-no-files-found: error
+          retention-days: 14
