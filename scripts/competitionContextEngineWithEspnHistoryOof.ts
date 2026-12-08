@@ -70,14 +70,14 @@ function fit(rows:{m:Match;f:Feature}[]){
  return best;
 }
 function summarize(rows:{m:Match;f:Feature}[],kp:number,ks:number){
- let hits=0,ll=0,baseHits=0,baseLl=0,dom=0,con=0,domHits=0,conHits=0;
+ let hits=0,ll=0,baseHits=0,baseLl=0,dom=0,con=0,domHits=0,conHits=0,domBaseHits=0,conBaseHits=0,domLl=0,conLl=0,domBaseLl=0,conBaseLl=0;
  for(const x of rows){
   const z=score(x.m,x.f,kp,ks),b=score(x.m,x.f,0,0),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;
   if(z.top===actual)hits++; if(b.top===actual)baseHits++; ll+=z.logLoss; baseLl+=b.logLoss;
   if(x.f.competitionType==='domestic'){dom++;if(z.top===actual)domHits++;}
   else {con++;if(z.top===actual)conHits++;}
  }
- return {matches:rows.length,top1Hits:hits,top1Rate:+(hits/Math.max(1,rows.length)).toFixed(5),baselineTop1Hits:baseHits,baselineTop1Rate:+(baseHits/Math.max(1,rows.length)).toFixed(5),meanExactScoreLogLoss:+(ll/Math.max(1,rows.length)).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/Math.max(1,rows.length)).toFixed(6),domestic:{matches:dom,hits:domHits},continental:{matches:con,hits:conHits}};
+ return {matches:rows.length,top1Hits:hits,top1Rate:+(hits/Math.max(1,rows.length)).toFixed(5),baselineTop1Hits:baseHits,baselineTop1Rate:+(baseHits/Math.max(1,rows.length)).toFixed(5),meanExactScoreLogLoss:+(ll/Math.max(1,rows.length)).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/Math.max(1,rows.length)).toFixed(6),domestic:{matches:dom,adjustedHits:domHits,baselineHits:domBaseHits,adjustedMeanLogLoss:+(domLl/Math.max(1,dom)).toFixed(6),baselineMeanLogLoss:+(domBaseLl/Math.max(1,dom)).toFixed(6)},continental:{matches:con,adjustedHits:conHits,baselineHits:conBaseHits,adjustedMeanLogLoss:+(conLl/Math.max(1,con)).toFixed(6),baselineMeanLogLoss:+(conBaseLl/Math.max(1,con)).toFixed(6)}};
 }
 async function main(){
  const raw=await readFile(INPUT,'utf8');
