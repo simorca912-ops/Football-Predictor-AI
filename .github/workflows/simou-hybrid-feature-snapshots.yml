@@ -79,7 +79,7 @@ jobs:
         run: npx tsx scripts/historical2500FeatureSnapshotExport.ts
 
       - name: Validate research runner syntax
-        run: python -m py_compile scripts/simouHybridV1WalkForward.py scripts/simouHybridV2CalibrationResearch.py scripts/simouHybridV3DixonColesResearch.py scripts/simouHybridV3Freeze.py
+        run: python -m py_compile scripts/simouHybridV1WalkForward.py scripts/simouHybridV2CalibrationResearch.py scripts/simouHybridV3DixonColesResearch.py scripts/simouHybridV3Freeze.py scripts/simouNegativeBinomialResearch.py
 
       - name: Run tuning-only Hybrid V2 nested calibration experiment
         run: python scripts/simouHybridV2CalibrationResearch.py
@@ -87,18 +87,22 @@ jobs:
       - name: Run tuning-only Hybrid V3 Dixon-Coles research experiment
         run: python scripts/simouHybridV3DixonColesResearch.py
 
+      - name: Run tuning-only Negative Binomial challenger experiment
+        run: python scripts/simouNegativeBinomialResearch.py
+
       - name: Freeze Hybrid V3 from tuning partition only
         run: python scripts/simouHybridV3Freeze.py
 
-      - name: Upload feature snapshots, manifest, frozen V3 model, and tuning-only challenger reports
+      - name: Upload feature snapshots, manifest, and all tuning-only challenger reports
         uses: actions/upload-artifact@v4
         with:
-          name: simou-hybrid-2500-v2-v3-tuning-research
+          name: simou-hybrid-2500-v2-v3-negative-binomial-tuning-research
           path: |
             artifacts/historical-2500-feature-snapshots.json
             artifacts/historical-2500-feature-snapshot-manifest.json
             artifacts/simou-hybrid-v2-tuning-report.json
             artifacts/simou-hybrid-v3-tuning-report.json
+            artifacts/simou-negative-binomial-tuning-report.json
             artifacts/simou-hybrid-v3-frozen-model.json
           if-no-files-found: error
           retention-days: 30
