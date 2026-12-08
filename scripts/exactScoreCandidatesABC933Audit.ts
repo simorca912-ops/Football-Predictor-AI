@@ -166,3 +166,5 @@ async function main(){
   console.log('[ABC_CANDIDATES_933_REPORT]',JSON.stringify(report,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Trigger the isolated candidate-audit workflow after workflow installation.
