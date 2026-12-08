@@ -130,6 +130,7 @@ export async function listSupabaseValuesByKeyPattern<T>(
       bucket: `eq.${bucket}`,
       key: `like.${keyPattern}`,
       select: 'key,value',
+      order: 'key.asc',
     });
     const response = await request(`?${query.toString()}`, {
       method: 'GET',
