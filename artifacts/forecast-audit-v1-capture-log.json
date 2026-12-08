@@ -1,11 +1,12 @@
 {
-  "capturedAt": "2026-12-07T23:05:48.578Z",
-  "windowEnd": "2027-01-11T23:05:48.578Z",
-  "discovered": 333,
-  "attempted": 40,
-  "captured": 40,
-  "existing": 0,
-  "totalPending": 40,
-  "withTipsAuditRecord": 15,
+  "capturedAt": "2026-12-08T10:07:43.295Z",
+  "windowEnd": "2027-06-06T10:07:43.295Z",
+  "discovered": 1873,
+  "attempted": 60,
+  "captured": 60,
+  "existing": 40,
+  "totalPending": 60,
+  "withShadowForecasts": 60,
+  "withTipsAuditRecord": 28,
   "failures": []
 }

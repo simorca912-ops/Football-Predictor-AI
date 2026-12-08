@@ -1,173 +1,259 @@
 {
-  "settledAt": "2026-12-07T23:06:48.123Z",
-  "pendingRows": 40,
+  "settledAt": "2026-12-08T10:11:25.772Z",
+  "pendingRows": 60,
+  "previouslySettledRows": 0,
+  "newlySettledRows": 0,
   "settledRows": 0,
-  "unsettledRows": 40,
-  "rejectedRows": 0,
+  "eligibleShadowSettledRows": 0,
+  "targetSettledFixtures": 200,
+  "remainingToFreeze": 200,
+  "frozenManifestCreated": false,
+  "unsettledRows": 0,
+  "rejectedRows": 60,
   "oddsJoined": 0,
   "oddsSourceRows": 9663,
   "oddsCsvSha256": "fcc9865bbe1bb7ec08b9f0ae01ff9801271709a771b83464ff99b2d48fe9822d",
-  "unsettled": [
+  "unsettled": [],
+  "rejected": [
     {
       "fixtureId": "uefa.champions:401915290",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915372",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915289",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915288",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915286",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915285",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915284",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915371",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915287",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915283",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915282",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "esp.1:401882849",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915367",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915368",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915281",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915370",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915369",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915366",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "uefa.champions:401915365",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900862",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900439",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900856",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900857",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900859",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "tur.1:401888364",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900860",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ger.1:401884704",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ita.1:401874775",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "fra.1:401876375",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "esp.1:401882773",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "por.1:401885375",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "tur.1:401888221",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900855",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "esp.1:401882771",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "tur.1:401888226",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ita.1:401874820",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ksa.1:401900861",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ger.1:401884709",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ger.1:401884703",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     },
     {
       "fixtureId": "ger.1:401884701",
-      "reason": "not_completed"
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ger.1:401884708",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "eng.1:401879206",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "eng.1:401878744",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "eng.1:401878743",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "esp.1:401882767",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ned.1:401875516",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "por.1:401885373",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "tur.1:401888227",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "fra.1:401876370",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ita.1:401874982",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "eng.1:401878742",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "esp.1:401882770",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ger.1:401884705",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ksa.1:401900858",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ned.1:401875513",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "por.1:401885371",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "ita.1:401874821",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "fra.1:401876376",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "fra.1:401876374",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
+    },
+    {
+      "fixtureId": "fra.1:401876373",
+      "reason": "preregistered_full_app_shadow_forecasts_missing"
     }
-  ],
-  "rejected": []
+  ]
 }
