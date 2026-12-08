@@ -1,6 +1,6 @@
 {
   "schema": "forecast-shadow-holdout-preregistration/v1",
-  "status": "PREREGISTERED_NOT_ACTIVE",
+  "status": "ACTIVE_CAPTURE_NO_SCORING",
   "createdAt": "2026-12-08T09:59:44Z",
   "branch": "audit/exact-score-dixon-coles-20261207",
   "parentCommit": "139cfca72e04b6a55cbd0c64c09931385c97b4dd",
@@ -152,7 +152,7 @@
     "mergeOrDeploy": "Requires explicit user approval"
   },
   "notes": [
-    "This file preregisters the protocol only; it does not claim shadow capture is active.",
+    "The audit-only shadow capture and settlement workflow is configured and active. It records forecasts/results only; no holdout scoring or tuning is run.",
     "Do not count the existing 40 provisional V1 rows until full shadow forecasts are present and verified.",
     "No holdout outcomes have been read or scored by this registration."
   ]
