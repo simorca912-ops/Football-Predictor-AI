@@ -1,0 +1,4305 @@
+{
+  "schema": "forecast-audit-historical-odds-join/v1",
+  "generatedAt": "2026-12-08T10:08:36.591Z",
+  "cohort": {
+    "frozenRows": 933,
+    "inputHash": "139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44",
+    "tuningRows": 594,
+    "validationRows": 339,
+    "holdoutOpened": false
+  },
+  "source": {
+    "name": "football-data.co.uk",
+    "season": "2026/2027",
+    "sourcePageUpdatedAt": "2026-12-07",
+    "lineType": "closing market average only",
+    "fields": {
+      "oneXtwo": [
+        "AvgCH",
+        "AvgCD",
+        "AvgCA"
+      ],
+      "over25": [
+        "AvgC>2.5",
+        "AvgC<2.5"
+      ]
+    },
+    "deVig": "Normalize reciprocal decimal odds",
+    "blend": "50% Poisson + 50% no-vig market",
+    "timeZoneJoin": "Competition local date from kickoffUtc; exact normalized home/away orientation; verify full-time score"
+  },
+  "sourceFiles": {
+    "eng.1": {
+      "division": "E0",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/E0.csv",
+      "status": "downloaded",
+      "sha256": "1ad528cbcaa65b766057ba169a064f686cc97fa321144f5faf3b7874dd7e3ba9",
+      "retrievedAt": "2026-12-08T10:08:33.888Z",
+      "dataRows": 140,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "esp.1": {
+      "division": "SP1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/SP1.csv",
+      "status": "downloaded",
+      "sha256": "a1a1efd6c42486520ceabcd1d796c72261b348c03db2700e4a85582e5f76ce40",
+      "retrievedAt": "2026-12-08T10:08:34.282Z",
+      "dataRows": 151,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "ita.1": {
+      "division": "I1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/I1.csv",
+      "status": "downloaded",
+      "sha256": "12f01a46e1572c7d04ca13a2a79fb05b73027ab3dac858efafa1b6d3d0fa0559",
+      "retrievedAt": "2026-12-08T10:08:34.646Z",
+      "dataRows": 140,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "ger.1": {
+      "division": "D1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/D1.csv",
+      "status": "downloaded",
+      "sha256": "7cbfd037c1e7f6ba633deb239f64d391110ea595e92dcc9bd2fa0405057cdf64",
+      "retrievedAt": "2026-12-08T10:08:34.992Z",
+      "dataRows": 108,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "fra.1": {
+      "division": "F1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/F1.csv",
+      "status": "downloaded",
+      "sha256": "a309a330ce2eb65b90442fc02b5c305ca308af67a386ddefaa8cae48cc980d25",
+      "retrievedAt": "2026-12-08T10:08:35.340Z",
+      "dataRows": 117,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "ned.1": {
+      "division": "N1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/N1.csv",
+      "status": "downloaded",
+      "sha256": "3ea6b5ea97c545cf641d63ac71951c4f4806d2ca9c0f6f7466529a1dbc015a02",
+      "retrievedAt": "2026-12-08T10:08:35.691Z",
+      "dataRows": 134,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "por.1": {
+      "division": "P1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/P1.csv",
+      "status": "downloaded",
+      "sha256": "d0c06ecf9caaec8fbc7cb1da4f5771ab1199d36ffa83b0bf46b34f8a1fd66a23",
+      "retrievedAt": "2026-12-08T10:08:36.035Z",
+      "dataRows": 116,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    },
+    "tur.1": {
+      "division": "T1",
+      "url": "https://www.football-data.co.uk/mmz4281/2627/T1.csv",
+      "status": "downloaded",
+      "sha256": "062ced8c765ff1ee9edade07a8fc5a4fcda22a94090689f24304a1bccc7f289b",
+      "retrievedAt": "2026-12-08T10:08:36.388Z",
+      "dataRows": 126,
+      "hasClosingAverage1X2": true,
+      "hasClosingAverageOver25": true,
+      "missingRequiredColumns": [],
+      "closingOddsFields": [
+        "B365CH",
+        "B365CD",
+        "B365CA",
+        "AvgCH",
+        "AvgCD",
+        "AvgCA",
+        "B365C>2.5",
+        "B365C<2.5",
+        "AvgC>2.5",
+        "AvgC<2.5",
+        "B365CAHH",
+        "B365CAHA",
+        "AvgCAHH",
+        "AvgCAHA"
+      ]
+    }
+  },
+  "matchedFixtures": 253,
+  "matched1X2": 253,
+  "matchedOver25": 253,
+  "rejectedFixtures": 548,
+  "rejectionReasons": {
+    "no_exact_team_date_match": 529,
+    "kickoff_time_mismatch": 19
+  },
+  "partitions": {
+    "tuning": {
+      "n": 169,
+      "oneXtwo": {
+        "matchedRows": 169,
+        "poisson": {
+          "n": 169,
+          "logLoss": 0.9739868358413819,
+          "brier": 0.5802503932843128,
+          "rps": 0.21848277867968052,
+          "accuracy": 0.5325443786982249
+        },
+        "poissonPlusOdds": {
+          "n": 169,
+          "logLoss": 0.924722796558131,
+          "brier": 0.5425493352481231,
+          "rps": 0.2002794310058097,
+          "accuracy": 0.6035502958579881
+        },
+        "relativeLogLossImprovementPct": 5.05797793875663,
+        "pairedBootstrap": {
+          "n": 169,
+          "observedMeanImprovement": 0.04926403928325122,
+          "confidence95": [
+            0.027349778086591146,
+            0.07154948078627897
+          ],
+          "pValue": 0.00039996000399960006,
+          "replicates": 10000,
+          "holmAdjustedPValue": 0.0007999200079992001
+        },
+        "byActualOutcome": {
+          "homeWin": {
+            "n": 82,
+            "poissonLogLoss": 0.8432919663356762,
+            "poissonPlusOddsLogLoss": 0.7688150373978165
+          },
+          "draw": {
+            "n": 28,
+            "poissonLogLoss": 1.4728810230924654,
+            "poissonPlusOddsLogLoss": 1.42262156310248
+          },
+          "awayWin": {
+            "n": 59,
+            "poissonLogLoss": 0.9188672096793057,
+            "poissonPlusOddsLogLoss": 0.9051172166920961
+          }
+        }
+      },
+      "over25": {
+        "matchedRows": 169,
+        "poisson": {
+          "n": 169,
+          "logLoss": 0.6788573357172117,
+          "brier": 0.24278681653880327,
+          "accuracy": 0.5680473372781065
+        },
+        "poissonPlusOdds": {
+          "n": 169,
+          "logLoss": 0.6651903726167233,
+          "brier": 0.23620461153666839,
+          "accuracy": 0.6094674556213018
+        },
+        "relativeLogLossImprovementPct": 2.0132305245032525,
+        "pairedBootstrap": {
+          "n": 169,
+          "observedMeanImprovement": 0.013666963100488753,
+          "confidence95": [
+            -0.00026274214865929646,
+            0.027618509264051797
+          ],
+          "pValue": 0.054594540545945404,
+          "replicates": 10000,
+          "holmAdjustedPValue": 0.054594540545945404
+        }
+      },
+      "perLeague": {
+        "eng.1": {
+          "n": 9,
+          "oneXtwo": {
+            "matchedRows": 9,
+            "poisson": {
+              "n": 9,
+              "logLoss": 1.1434917546361072,
+              "brier": 0.7042680249964194,
+              "rps": 0.23508661224237246,
+              "accuracy": 0.4444444444444444
+            },
+            "poissonPlusOdds": {
+              "n": 9,
+              "logLoss": 1.0594723057332154,
+              "brier": 0.6429673798601354,
+              "rps": 0.20466870015020205,
+              "accuracy": 0.4444444444444444
+            },
+            "relativeLogLossImprovementPct": 7.347621752605403,
+            "pairedBootstrap": {
+              "n": 9,
+              "observedMeanImprovement": 0.084019448902892,
+              "confidence95": [
+                0.01040488946401129,
+                0.1614099429223531
+              ],
+              "pValue": 0.022397760223977603,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 2,
+                "poissonLogLoss": 0.7564168415652253,
+                "poissonPlusOddsLogLoss": 0.7077606105470383
+              },
+              "draw": {
+                "n": 3,
+                "poissonLogLoss": 1.4193591504932173,
+                "poissonPlusOddsLogLoss": 1.4202854092577593
+              },
+              "awayWin": {
+                "n": 4,
+                "poissonLogLoss": 1.130128664278716,
+                "poissonPlusOddsLogLoss": 0.9647183256828962
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 9,
+            "poisson": {
+              "n": 9,
+              "logLoss": 0.6586798967589251,
+              "brier": 0.2328076233091818,
+              "accuracy": 0.7777777777777778
+            },
+            "poissonPlusOdds": {
+              "n": 9,
+              "logLoss": 0.6854196412370785,
+              "brier": 0.2460912537021328,
+              "accuracy": 0.6666666666666666
+            },
+            "relativeLogLossImprovementPct": -4.059596263637006,
+            "pairedBootstrap": {
+              "n": 9,
+              "observedMeanImprovement": -0.026739744478153502,
+              "confidence95": [
+                -0.07821183752329991,
+                0.02236760280158397
+              ],
+              "pValue": 0.2997700229977002,
+              "replicates": 10000
+            }
+          }
+        },
+        "esp.1": {
+          "n": 23,
+          "oneXtwo": {
+            "matchedRows": 23,
+            "poisson": {
+              "n": 23,
+              "logLoss": 0.9593588080651976,
+              "brier": 0.5640278336957698,
+              "rps": 0.2104397527967227,
+              "accuracy": 0.6086956521739131
+            },
+            "poissonPlusOdds": {
+              "n": 23,
+              "logLoss": 0.8636165121064564,
+              "brier": 0.49781723568103664,
+              "rps": 0.1791839420145607,
+              "accuracy": 0.6521739130434783
+            },
+            "relativeLogLossImprovementPct": 9.979821434258888,
+            "pairedBootstrap": {
+              "n": 23,
+              "observedMeanImprovement": 0.09574229595874093,
+              "confidence95": [
+                0.05024549368629381,
+                0.142603197901575
+              ],
+              "pValue": 0.00019998000199980003,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 10,
+                "poissonLogLoss": 0.6905256666916809,
+                "poissonPlusOddsLogLoss": 0.6176755294903383
+              },
+              "draw": {
+                "n": 4,
+                "poissonLogLoss": 1.4482750580981476,
+                "poissonPlusOddsLogLoss": 1.414543791809163
+              },
+              "awayWin": {
+                "n": 9,
+                "poissonLogLoss": 1.04076618735446,
+                "poissonPlusOddsLogLoss": 0.8920277018120514
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 23,
+            "poisson": {
+              "n": 23,
+              "logLoss": 0.6664486710600983,
+              "brier": 0.23688404283924827,
+              "accuracy": 0.5652173913043478
+            },
+            "poissonPlusOdds": {
+              "n": 23,
+              "logLoss": 0.616218386486076,
+              "brier": 0.21372376644930427,
+              "accuracy": 0.6086956521739131
+            },
+            "relativeLogLossImprovementPct": 7.537007237800123,
+            "pairedBootstrap": {
+              "n": 23,
+              "observedMeanImprovement": 0.05023028457402222,
+              "confidence95": [
+                0.003137831789683231,
+                0.0973376479839888
+              ],
+              "pValue": 0.03799620037996201,
+              "replicates": 10000
+            }
+          }
+        },
+        "ita.1": {
+          "n": 51,
+          "oneXtwo": {
+            "matchedRows": 51,
+            "poisson": {
+              "n": 51,
+              "logLoss": 0.9737886607704715,
+              "brier": 0.5809304863428211,
+              "rps": 0.22664019718558476,
+              "accuracy": 0.5294117647058824
+            },
+            "poissonPlusOdds": {
+              "n": 51,
+              "logLoss": 0.9642186058294743,
+              "brier": 0.5696007953891334,
+              "rps": 0.22046915737718545,
+              "accuracy": 0.5686274509803921
+            },
+            "relativeLogLossImprovementPct": 0.9827650830751459,
+            "pairedBootstrap": {
+              "n": 51,
+              "observedMeanImprovement": 0.009570054940997318,
+              "confidence95": [
+                -0.03386148641993706,
+                0.05414557572934305
+              ],
+              "pValue": 0.6781321867813219,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 27,
+                "poissonLogLoss": 0.895022609262504,
+                "poissonPlusOddsLogLoss": 0.8683277258056715
+              },
+              "draw": {
+                "n": 7,
+                "poissonLogLoss": 1.4627689089341256,
+                "poissonPlusOddsLogLoss": 1.3833310179957767
+              },
+              "awayWin": {
+                "n": 17,
+                "poissonLogLoss": 0.8975428756863281,
+                "poissonPlusOddsLogLoss": 0.9439401867399785
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 51,
+            "poisson": {
+              "n": 51,
+              "logLoss": 0.6557717189467285,
+              "brier": 0.23180809287509535,
+              "accuracy": 0.6274509803921569
+            },
+            "poissonPlusOdds": {
+              "n": 51,
+              "logLoss": 0.6640996115156702,
+              "brier": 0.23558073430577173,
+              "accuracy": 0.6078431372549019
+            },
+            "relativeLogLossImprovementPct": -1.2699377433228782,
+            "pairedBootstrap": {
+              "n": 51,
+              "observedMeanImprovement": -0.0083278925689418,
+              "confidence95": [
+                -0.034525214803493263,
+                0.018044025975063053
+              ],
+              "pValue": 0.5257474252574742,
+              "replicates": 10000
+            }
+          }
+        },
+        "ger.1": {
+          "n": 4,
+          "oneXtwo": {
+            "matchedRows": 4,
+            "poisson": {
+              "n": 4,
+              "logLoss": 0.9082750088547891,
+              "brier": 0.5470222590912844,
+              "rps": 0.25135528450805483,
+              "accuracy": 0.25
+            },
+            "poissonPlusOdds": {
+              "n": 4,
+              "logLoss": 0.8651910811506778,
+              "brier": 0.5097426726870095,
+              "rps": 0.2312232176374613,
+              "accuracy": 0.75
+            },
+            "relativeLogLossImprovementPct": 4.743489282880771,
+            "pairedBootstrap": {
+              "n": 4,
+              "observedMeanImprovement": 0.04308392770411136,
+              "confidence95": [
+                -0.07049238747516502,
+                0.1419269151903733
+              ],
+              "pValue": 0.40855914408559146,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 1,
+                "poissonLogLoss": 0.4789060973970047,
+                "poissonPlusOddsLogLoss": 0.3672774146189015
+              },
+              "draw": {
+                "n": 0,
+                "poissonLogLoss": null,
+                "poissonPlusOddsLogLoss": null
+              },
+              "awayWin": {
+                "n": 3,
+                "poissonLogLoss": 1.0513979793407173,
+                "poissonPlusOddsLogLoss": 1.0311623033279365
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 4,
+            "poisson": {
+              "n": 4,
+              "logLoss": 0.6761999665607156,
+              "brier": 0.24560513155268657,
+              "accuracy": 0.5
+            },
+            "poissonPlusOdds": {
+              "n": 4,
+              "logLoss": 0.6331528972585583,
+              "brier": 0.2266396386747715,
+              "accuracy": 0.5
+            },
+            "relativeLogLossImprovementPct": 6.366026535183528,
+            "pairedBootstrap": {
+              "n": 4,
+              "observedMeanImprovement": 0.04304706930215729,
+              "confidence95": [
+                -0.047382620414104265,
+                0.1367760696860448
+              ],
+              "pValue": 0.2823717628237176,
+              "replicates": 10000
+            }
+          }
+        },
+        "fra.1": {
+          "n": 27,
+          "oneXtwo": {
+            "matchedRows": 27,
+            "poisson": {
+              "n": 27,
+              "logLoss": 1.102696518543441,
+              "brier": 0.6733287043570124,
+              "rps": 0.24897679679879256,
+              "accuracy": 0.3333333333333333
+            },
+            "poissonPlusOdds": {
+              "n": 27,
+              "logLoss": 1.0274357640882492,
+              "brier": 0.6174132255636384,
+              "rps": 0.22096365511336297,
+              "accuracy": 0.5555555555555556
+            },
+            "relativeLogLossImprovementPct": 6.825155715065119,
+            "pairedBootstrap": {
+              "n": 27,
+              "observedMeanImprovement": 0.07526075445519156,
+              "confidence95": [
+                0.04553626198476772,
+                0.1047188800462574
+              ],
+              "pValue": 0.00019998000199980003,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 15,
+                "poissonLogLoss": 0.9794602154410245,
+                "poissonPlusOddsLogLoss": 0.9041311071522442
+              },
+              "draw": {
+                "n": 6,
+                "poissonLogLoss": 1.4435281716047161,
+                "poissonPlusOddsLogLoss": 1.4018516943942123
+              },
+              "awayWin": {
+                "n": 6,
+                "poissonLogLoss": 1.0699556232382068,
+                "poissonPlusOddsLogLoss": 0.9612814761222991
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 27,
+            "poisson": {
+              "n": 27,
+              "logLoss": 0.7126988100841065,
+              "brier": 0.25940048831365253,
+              "accuracy": 0.48148148148148145
+            },
+            "poissonPlusOdds": {
+              "n": 27,
+              "logLoss": 0.6851927565642707,
+              "brier": 0.24591929000405294,
+              "accuracy": 0.5555555555555556
+            },
+            "relativeLogLossImprovementPct": 3.859421838601048,
+            "pairedBootstrap": {
+              "n": 27,
+              "observedMeanImprovement": 0.027506053519835722,
+              "confidence95": [
+                0.008965462927936168,
+                0.045561569037251094
+              ],
+              "pValue": 0.0031996800319968005,
+              "replicates": 10000
+            }
+          }
+        },
+        "ned.1": {
+          "n": 14,
+          "oneXtwo": {
+            "matchedRows": 14,
+            "poisson": {
+              "n": 14,
+              "logLoss": 0.8801845069833928,
+              "brier": 0.508388084344033,
+              "rps": 0.16866843312259946,
+              "accuracy": 0.6428571428571429
+            },
+            "poissonPlusOdds": {
+              "n": 14,
+              "logLoss": 0.8034073174753823,
+              "brier": 0.453515383857429,
+              "rps": 0.14095781796208492,
+              "accuracy": 0.7857142857142857
+            },
+            "relativeLogLossImprovementPct": 8.722851731524413,
+            "pairedBootstrap": {
+              "n": 14,
+              "observedMeanImprovement": 0.07677718950801042,
+              "confidence95": [
+                -0.011386905065845684,
+                0.1605683805515184
+              ],
+              "pValue": 0.09059094090590941,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 8,
+                "poissonLogLoss": 0.713849538363135,
+                "poissonPlusOddsLogLoss": 0.5151165636061907
+              },
+              "draw": {
+                "n": 3,
+                "poissonLogLoss": 1.6800279960713385,
+                "poissonPlusOddsLogLoss": 1.7104263332318894
+              },
+              "awayWin": {
+                "n": 3,
+                "poissonLogLoss": 0.5239009342161337,
+                "poissonPlusOddsLogLoss": 0.6651636453700522
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 14,
+            "poisson": {
+              "n": 14,
+              "logLoss": 0.6124645149269318,
+              "brier": 0.20733961324608047,
+              "accuracy": 0.7142857142857143
+            },
+            "poissonPlusOdds": {
+              "n": 14,
+              "logLoss": 0.6309113712339283,
+              "brier": 0.21654760330473363,
+              "accuracy": 0.7142857142857143
+            },
+            "relativeLogLossImprovementPct": -3.0119061361779043,
+            "pairedBootstrap": {
+              "n": 14,
+              "observedMeanImprovement": -0.018446856306996363,
+              "confidence95": [
+                -0.0565450925018745,
+                0.03175979222697224
+              ],
+              "pValue": 0.40235976402359763,
+              "replicates": 10000
+            }
+          }
+        },
+        "por.1": {
+          "n": 23,
+          "oneXtwo": {
+            "matchedRows": 23,
+            "poisson": {
+              "n": 23,
+              "logLoss": 0.9335025034034723,
+              "brier": 0.552491741870166,
+              "rps": 0.20112658713963139,
+              "accuracy": 0.6521739130434783
+            },
+            "poissonPlusOdds": {
+              "n": 23,
+              "logLoss": 0.9051436942667699,
+              "brier": 0.5282527356654277,
+              "rps": 0.19195997843949622,
+              "accuracy": 0.5652173913043478
+            },
+            "relativeLogLossImprovementPct": 3.0378932068536035,
+            "pairedBootstrap": {
+              "n": 23,
+              "observedMeanImprovement": 0.028358809136702304,
+              "confidence95": [
+                -0.03726005954653457,
+                0.09404559668042511
+              ],
+              "pValue": 0.39776022397760225,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 8,
+                "poissonLogLoss": 0.8475514197616689,
+                "poissonPlusOddsLogLoss": 0.7588978468869674
+              },
+              "draw": {
+                "n": 4,
+                "poissonLogLoss": 1.4436026715333115,
+                "poissonPlusOddsLogLoss": 1.3368115804909637
+              },
+              "awayWin": {
+                "n": 11,
+                "poissonLogLoss": 0.8105214121866605,
+                "poissonPlusOddsLogLoss": 0.8545341700978287
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 23,
+            "poisson": {
+              "n": 23,
+              "logLoss": 0.7110348132349348,
+              "brier": 0.258818714506205,
+              "accuracy": 0.4782608695652174
+            },
+            "poissonPlusOdds": {
+              "n": 23,
+              "logLoss": 0.6903972554042186,
+              "brier": 0.24815551124909002,
+              "accuracy": 0.6521739130434783
+            },
+            "relativeLogLossImprovementPct": 2.9024679870206698,
+            "pairedBootstrap": {
+              "n": 23,
+              "observedMeanImprovement": 0.020637557830716437,
+              "confidence95": [
+                -0.02273991458761352,
+                0.061620815931572835
+              ],
+              "pValue": 0.34356564343565643,
+              "replicates": 10000
+            }
+          }
+        },
+        "tur.1": {
+          "n": 18,
+          "oneXtwo": {
+            "matchedRows": 18,
+            "poisson": {
+              "n": 18,
+              "logLoss": 0.8547126926964196,
+              "brier": 0.49617233131998756,
+              "rps": 0.2052211942426495,
+              "accuracy": 0.6111111111111112
+            },
+            "poissonPlusOdds": {
+              "n": 18,
+              "logLoss": 0.8020575457331635,
+              "brier": 0.455363232078154,
+              "rps": 0.18670262954835712,
+              "accuracy": 0.6666666666666666
+            },
+            "relativeLogLossImprovementPct": 6.160566868047951,
+            "pairedBootstrap": {
+              "n": 18,
+              "observedMeanImprovement": 0.05265514696325598,
+              "confidence95": [
+                -0.021627390249831263,
+                0.12838500272148984
+              ],
+              "pValue": 0.16998300169983002,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 11,
+                "poissonLogLoss": 0.8094748586708896,
+                "poissonPlusOddsLogLoss": 0.7167589680020494
+              },
+              "draw": {
+                "n": 1,
+                "poissonLogLoss": 1.4744448962023593,
+                "poissonPlusOddsLogLoss": 1.341419757864282
+              },
+              "awayWin": {
+                "n": 6,
+                "poissonLogLoss": 0.8343600211589007,
+                "poissonPlusOddsLogLoss": 0.8685445695516862
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 18,
+            "poisson": {
+              "n": 18,
+              "logLoss": 0.7305623284899336,
+              "brier": 0.2679632740875176,
+              "accuracy": 0.4444444444444444
+            },
+            "poissonPlusOdds": {
+              "n": 18,
+              "logLoss": 0.6923100575984458,
+              "brier": 0.24932618881364213,
+              "accuracy": 0.5555555555555556
+            },
+            "relativeLogLossImprovementPct": 5.236003746669362,
+            "pairedBootstrap": {
+              "n": 18,
+              "observedMeanImprovement": 0.038252270891487784,
+              "confidence95": [
+                0.007205856858078865,
+                0.07188767439196225
+              ],
+              "pValue": 0.014598540145985401,
+              "replicates": 10000
+            }
+          }
+        }
+      }
+    },
+    "validation": {
+      "n": 84,
+      "oneXtwo": {
+        "matchedRows": 84,
+        "poisson": {
+          "n": 84,
+          "logLoss": 1.044058135026573,
+          "brier": 0.6263159575862093,
+          "rps": 0.22007502912688415,
+          "accuracy": 0.5476190476190477
+        },
+        "poissonPlusOdds": {
+          "n": 84,
+          "logLoss": 1.005503906256255,
+          "brier": 0.598889343537302,
+          "rps": 0.20804608650301645,
+          "accuracy": 0.5238095238095238
+        },
+        "relativeLogLossImprovementPct": 3.6927281610938967,
+        "pairedBootstrap": {
+          "n": 84,
+          "observedMeanImprovement": 0.03855422877031778,
+          "confidence95": [
+            0.010720303669192311,
+            0.06637971066557355
+          ],
+          "pValue": 0.008799120087991202,
+          "replicates": 10000,
+          "holmAdjustedPValue": 0.008799120087991202
+        },
+        "byActualOutcome": {
+          "homeWin": {
+            "n": 37,
+            "poissonLogLoss": 0.8902273910198688,
+            "poissonPlusOddsLogLoss": 0.8208900589478649
+          },
+          "draw": {
+            "n": 21,
+            "poissonLogLoss": 1.4795547243985245,
+            "poissonPlusOddsLogLoss": 1.4071076686106332
+          },
+          "awayWin": {
+            "n": 26,
+            "poissonLogLoss": 0.9112238716203068,
+            "poissonPlusOddsLogLoss": 0.943851342447352
+          }
+        }
+      },
+      "over25": {
+        "matchedRows": 84,
+        "poisson": {
+          "n": 84,
+          "logLoss": 0.7148199483792679,
+          "brier": 0.2599862453274514,
+          "accuracy": 0.5
+        },
+        "poissonPlusOdds": {
+          "n": 84,
+          "logLoss": 0.6812684065131406,
+          "brier": 0.24495302500429134,
+          "accuracy": 0.47619047619047616
+        },
+        "relativeLogLossImprovementPct": 4.6937053088962735,
+        "pairedBootstrap": {
+          "n": 84,
+          "observedMeanImprovement": 0.03355154186612678,
+          "confidence95": [
+            0.010561128621621282,
+            0.057985239383875425
+          ],
+          "pValue": 0.0037996200379962005,
+          "replicates": 10000,
+          "holmAdjustedPValue": 0.007599240075992401
+        }
+      },
+      "perLeague": {
+        "eng.1": {
+          "n": 12,
+          "oneXtwo": {
+            "matchedRows": 12,
+            "poisson": {
+              "n": 12,
+              "logLoss": 1.1544882614180956,
+              "brier": 0.7084496521081801,
+              "rps": 0.21673970450545665,
+              "accuracy": 0.4166666666666667
+            },
+            "poissonPlusOdds": {
+              "n": 12,
+              "logLoss": 1.0813670400968702,
+              "brier": 0.6587172600680732,
+              "rps": 0.19376548191025433,
+              "accuracy": 0.4166666666666667
+            },
+            "relativeLogLossImprovementPct": 6.333647882344699,
+            "pairedBootstrap": {
+              "n": 12,
+              "observedMeanImprovement": 0.0731212213212252,
+              "confidence95": [
+                0.034816334598181176,
+                0.13086589220939443
+              ],
+              "pValue": 0.00019998000199980003,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 6,
+                "poissonLogLoss": 1.0125401042309263,
+                "poissonPlusOddsLogLoss": 0.8956531498195561
+              },
+              "draw": {
+                "n": 5,
+                "poissonLogLoss": 1.4551732132930537,
+                "poissonPlusOddsLogLoss": 1.4222263579854568
+              },
+              "awayWin": {
+                "n": 1,
+                "poissonLogLoss": 0.5027524451663193,
+                "poissonPlusOddsLogLoss": 0.4913537923178223
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 12,
+            "poisson": {
+              "n": 12,
+              "logLoss": 0.6929411056174993,
+              "brier": 0.2506853524600476,
+              "accuracy": 0.4166666666666667
+            },
+            "poissonPlusOdds": {
+              "n": 12,
+              "logLoss": 0.6701059728405965,
+              "brier": 0.23909212717577147,
+              "accuracy": 0.5
+            },
+            "relativeLogLossImprovementPct": 3.2953930127371827,
+            "pairedBootstrap": {
+              "n": 12,
+              "observedMeanImprovement": 0.022835132776902703,
+              "confidence95": [
+                -0.010738134308553063,
+                0.05735342261018218
+              ],
+              "pValue": 0.19558044195580443,
+              "replicates": 10000
+            }
+          }
+        },
+        "esp.1": {
+          "n": 11,
+          "oneXtwo": {
+            "matchedRows": 11,
+            "poisson": {
+              "n": 11,
+              "logLoss": 0.9874878606820318,
+              "brier": 0.5709694725970101,
+              "rps": 0.1900505663094738,
+              "accuracy": 0.6363636363636364
+            },
+            "poissonPlusOdds": {
+              "n": 11,
+              "logLoss": 0.957943488383433,
+              "brier": 0.5487257384728151,
+              "rps": 0.18307123584107254,
+              "accuracy": 0.6363636363636364
+            },
+            "relativeLogLossImprovementPct": 2.9918719485010405,
+            "pairedBootstrap": {
+              "n": 11,
+              "observedMeanImprovement": 0.029544372298599055,
+              "confidence95": [
+                -0.043089911350191426,
+                0.09011343680102703
+              ],
+              "pValue": 0.384961503849615,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 5,
+                "poissonLogLoss": 0.6422296179504714,
+                "poissonPlusOddsLogLoss": 0.5580660349173607
+              },
+              "draw": {
+                "n": 3,
+                "poissonLogLoss": 1.3797888122787858,
+                "poissonPlusOddsLogLoss": 1.3206289341818656
+              },
+              "awayWin": {
+                "n": 3,
+                "poissonLogLoss": 1.1706173136378786,
+                "poissonPlusOddsLogLoss": 1.2617204650284533
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 11,
+            "poisson": {
+              "n": 11,
+              "logLoss": 0.6466098535050527,
+              "brier": 0.22699363160731104,
+              "accuracy": 0.7272727272727273
+            },
+            "poissonPlusOdds": {
+              "n": 11,
+              "logLoss": 0.6115812524584764,
+              "brier": 0.21119850832924394,
+              "accuracy": 0.5454545454545454
+            },
+            "relativeLogLossImprovementPct": 5.417269912714472,
+            "pairedBootstrap": {
+              "n": 11,
+              "observedMeanImprovement": 0.03502860104657632,
+              "confidence95": [
+                -0.01926407134024589,
+                0.09544176521943028
+              ],
+              "pValue": 0.23617638236176383,
+              "replicates": 10000
+            }
+          }
+        },
+        "ita.1": {
+          "n": 28,
+          "oneXtwo": {
+            "matchedRows": 28,
+            "poisson": {
+              "n": 28,
+              "logLoss": 1.0842780292131264,
+              "brier": 0.6596641480691324,
+              "rps": 0.22234469945087937,
+              "accuracy": 0.5357142857142857
+            },
+            "poissonPlusOdds": {
+              "n": 28,
+              "logLoss": 1.0294355633759698,
+              "brier": 0.6156368063305654,
+              "rps": 0.205811774638202,
+              "accuracy": 0.5357142857142857
+            },
+            "relativeLogLossImprovementPct": 5.057970774982549,
+            "pairedBootstrap": {
+              "n": 28,
+              "observedMeanImprovement": 0.05484246583715708,
+              "confidence95": [
+                0.006429659153299945,
+                0.10143465644099765
+              ],
+              "pValue": 0.027597240275972403,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 14,
+                "poissonLogLoss": 0.9200270112332588,
+                "poissonPlusOddsLogLoss": 0.8578185951212642
+              },
+              "draw": {
+                "n": 8,
+                "poissonLogLoss": 1.5776416180127384,
+                "poissonPlusOddsLogLoss": 1.4384958145670739
+              },
+              "awayWin": {
+                "n": 6,
+                "poissonLogLoss": 0.8097122861000029,
+                "poissonPlusOddsLogLoss": 0.8844614877154761
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 28,
+            "poisson": {
+              "n": 28,
+              "logLoss": 0.7838985780686241,
+              "brier": 0.29201619952689956,
+              "accuracy": 0.42857142857142855
+            },
+            "poissonPlusOdds": {
+              "n": 28,
+              "logLoss": 0.7439512642672722,
+              "brier": 0.2746319805398571,
+              "accuracy": 0.39285714285714285
+            },
+            "relativeLogLossImprovementPct": 5.095979877878384,
+            "pairedBootstrap": {
+              "n": 28,
+              "observedMeanImprovement": 0.039947313801352094,
+              "confidence95": [
+                -0.006438379123438343,
+                0.0874681418323264
+              ],
+              "pValue": 0.0923907609239076,
+              "replicates": 10000
+            }
+          }
+        },
+        "ger.1": {
+          "n": 2,
+          "oneXtwo": {
+            "matchedRows": 2,
+            "poisson": {
+              "n": 2,
+              "logLoss": 1.3239531976909027,
+              "brier": 0.7839208919679452,
+              "rps": 0.38202893340846084,
+              "accuracy": 0.5
+            },
+            "poissonPlusOdds": {
+              "n": 2,
+              "logLoss": 1.0743959725913623,
+              "brier": 0.6448972869564669,
+              "rps": 0.3091082290425724,
+              "accuracy": 0.5
+            },
+            "relativeLogLossImprovementPct": 18.849399324295703,
+            "pairedBootstrap": {
+              "n": 2,
+              "observedMeanImprovement": 0.24955722509954043,
+              "confidence95": [
+                0.05506727920241439,
+                0.44404717099666646
+              ],
+              "pValue": 0.00019998000199980003,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 0,
+                "poissonLogLoss": null,
+                "poissonPlusOddsLogLoss": null
+              },
+              "draw": {
+                "n": 0,
+                "poissonLogLoss": null,
+                "poissonPlusOddsLogLoss": null
+              },
+              "awayWin": {
+                "n": 2,
+                "poissonLogLoss": 1.3239531976909027,
+                "poissonPlusOddsLogLoss": 1.0743959725913623
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 2,
+            "poisson": {
+              "n": 2,
+              "logLoss": 0.18089133135637336,
+              "brier": 0.02742105004525145,
+              "accuracy": 1
+            },
+            "poissonPlusOdds": {
+              "n": 2,
+              "logLoss": 0.2620058949256613,
+              "brier": 0.0541234932149188,
+              "accuracy": 1
+            },
+            "relativeLogLossImprovementPct": -44.84159796993501,
+            "pairedBootstrap": {
+              "n": 2,
+              "observedMeanImprovement": -0.08111456356928791,
+              "confidence95": [
+                -0.12167452058805595,
+                -0.04055460655051987
+              ],
+              "pValue": 0.00019998000199980003,
+              "replicates": 10000
+            }
+          }
+        },
+        "fra.1": {
+          "n": 17,
+          "oneXtwo": {
+            "matchedRows": 17,
+            "poisson": {
+              "n": 17,
+              "logLoss": 1.0168282826748796,
+              "brier": 0.6066839949963061,
+              "rps": 0.2443490565751573,
+              "accuracy": 0.5882352941176471
+            },
+            "poissonPlusOdds": {
+              "n": 17,
+              "logLoss": 1.0284496884544108,
+              "brier": 0.6171376902582687,
+              "rps": 0.24717393389945136,
+              "accuracy": 0.47058823529411764
+            },
+            "relativeLogLossImprovementPct": -1.142907409003199,
+            "pairedBootstrap": {
+              "n": 17,
+              "observedMeanImprovement": -0.011621405779531321,
+              "confidence95": [
+                -0.05811871343799326,
+                0.031032108820311252
+              ],
+              "pValue": 0.6217378262173783,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 7,
+                "poissonLogLoss": 0.8700335072608458,
+                "poissonPlusOddsLogLoss": 0.8713149154091422
+              },
+              "draw": {
+                "n": 2,
+                "poissonLogLoss": 1.4908154265486426,
+                "poissonPlusOddsLogLoss": 1.4775018623240457
+              },
+              "awayWin": {
+                "n": 8,
+                "poissonLogLoss": 1.0267769251937184,
+                "poissonPlusOddsLogLoss": 1.0536795714016123
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 17,
+            "poisson": {
+              "n": 17,
+              "logLoss": 0.7032713334634119,
+              "brier": 0.2546027535436648,
+              "accuracy": 0.47058823529411764
+            },
+            "poissonPlusOdds": {
+              "n": 17,
+              "logLoss": 0.6839657866730842,
+              "brier": 0.24552232478255162,
+              "accuracy": 0.47058823529411764
+            },
+            "relativeLogLossImprovementPct": 2.7451064577384887,
+            "pairedBootstrap": {
+              "n": 17,
+              "observedMeanImprovement": 0.01930554679032777,
+              "confidence95": [
+                -0.009479328407198022,
+                0.05444678097487235
+              ],
+              "pValue": 0.21457854214578542,
+              "replicates": 10000
+            }
+          }
+        },
+        "ned.1": {
+          "n": 5,
+          "oneXtwo": {
+            "matchedRows": 5,
+            "poisson": {
+              "n": 5,
+              "logLoss": 0.6327259907588348,
+              "brier": 0.3416919569555106,
+              "rps": 0.15514262420377722,
+              "accuracy": 0.8
+            },
+            "poissonPlusOdds": {
+              "n": 5,
+              "logLoss": 0.6503095484361114,
+              "brier": 0.3518464032893394,
+              "rps": 0.1552571550620287,
+              "accuracy": 0.8
+            },
+            "relativeLogLossImprovementPct": -2.7790161830065574,
+            "pairedBootstrap": {
+              "n": 5,
+              "observedMeanImprovement": -0.017583557677276613,
+              "confidence95": [
+                -0.17304693830364806,
+                0.1356390214655814
+              ],
+              "pValue": 0.815918408159184,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 2,
+                "poissonLogLoss": 0.7733606960057131,
+                "poissonPlusOddsLogLoss": 0.6364866323921741
+              },
+              "draw": {
+                "n": 0,
+                "poissonLogLoss": null,
+                "poissonPlusOddsLogLoss": null
+              },
+              "awayWin": {
+                "n": 3,
+                "poissonLogLoss": 0.5389695205942493,
+                "poissonPlusOddsLogLoss": 0.6595248257987364
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 5,
+            "poisson": {
+              "n": 5,
+              "logLoss": 0.7543433550851624,
+              "brier": 0.27224896390179526,
+              "accuracy": 0.6
+            },
+            "poissonPlusOdds": {
+              "n": 5,
+              "logLoss": 0.6290024126109645,
+              "brier": 0.22285356531074876,
+              "accuracy": 0.6
+            },
+            "relativeLogLossImprovementPct": 16.615900654423797,
+            "pairedBootstrap": {
+              "n": 5,
+              "observedMeanImprovement": 0.12534094247419786,
+              "confidence95": [
+                -0.04776956599335967,
+                0.31434928236872073
+              ],
+              "pValue": 0.1611838816118388,
+              "replicates": 10000
+            }
+          }
+        },
+        "por.1": {
+          "n": 9,
+          "oneXtwo": {
+            "matchedRows": 9,
+            "poisson": {
+              "n": 9,
+              "logLoss": 1.0585839738995748,
+              "brier": 0.6408838648655492,
+              "rps": 0.20839035877227494,
+              "accuracy": 0.4444444444444444
+            },
+            "poissonPlusOdds": {
+              "n": 9,
+              "logLoss": 1.026707234058871,
+              "brier": 0.6208796345677228,
+              "rps": 0.19752367661365808,
+              "accuracy": 0.4444444444444444
+            },
+            "relativeLogLossImprovementPct": 3.0112622736274197,
+            "pairedBootstrap": {
+              "n": 9,
+              "observedMeanImprovement": 0.03187673984070413,
+              "confidence95": [
+                -0.037229258859574094,
+                0.12027855696176025
+              ],
+              "pValue": 0.44455554444555545,
+              "replicates": 10000
+            },
+            "byActualOutcome": {
+              "homeWin": {
+                "n": 3,
+                "poissonLogLoss": 1.0448968841647577,
+                "poissonPlusOddsLogLoss": 0.9423483677402728
+              },
+              "draw": {
+                "n": 3,
+                "poissonLogLoss": 1.3508843039560656,
+                "poissonPlusOddsLogLoss": 1.3377574023885792
+              },
+              "awayWin": {
+                "n": 3,
+                "poissonLogLoss": 0.7799707335779016,
+                "poissonPlusOddsLogLoss": 0.8000159320477603
+              }
+            }
+          },
+          "over25": {
+            "matchedRows": 9,
+            "poisson": {
+              "n": 9,
+              "logLoss": 0.7309557461060967,
+              "brier": 0.26810034596777316,
+              "accuracy": 0.4444444444444444
+            },
+            "poissonPlusOdds": {
+              "n": 9,
+              "logLoss": 0.7034225633490263,
+              "brier": 0.25529724369184215,
+              "accuracy": 0.4444444444444444
+            },
+            "relativeLogLossImprovementPct": 3.7667373030095876,
+            "pairedBootstrap": {
+              "n": 9,
+              "observedMeanImprovement": 0.027533182757070465,
+              "confidence95": [
+                -0.016285002321181834,
+                0.07065112274272273
+              ],
+              "pValue": 0.21297870212978703,
+              "replicates": 10000
+            }
+          }
+        }
+      }
+    }
+  },
+  "rejections": [
+    {
+      "fixtureId": "eng.1:401879281",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879283",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879284",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879285",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879277",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879282",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879278",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879280",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879269",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878778",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879271",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879274",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879270",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879272",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879273",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879276",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878777",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879268",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878772",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878775",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879265",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878773",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878774",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879266",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879264",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879267",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878770",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879259",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879258",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879260",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879261",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879263",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878769",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879257",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879253",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879256",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879255",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878767",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878765",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878766",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879252",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879254",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878764",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879248",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878763",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879245",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879247",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879249",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879251",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878761",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878762",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879242",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878758",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878760",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879241",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878757",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878759",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879244",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879240",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879233",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878754",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879235",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879236",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879238",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879232",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879234",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878755",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879225",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879226",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879227",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878752",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879224",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879228",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879230",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879231",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878753",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879221",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879218",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879220",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879217",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879223",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878749",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879211",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879216",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879210",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878747",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879214",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401878748",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "eng.1:401879209",
+      "league": "eng.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882894",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882895",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882889",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882887",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882892",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882891",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882893",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882881",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882882",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882886",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882880",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882885",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882884",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882879",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882877",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882868",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882873",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882875",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882871",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882874",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882862",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882860",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882866",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882864",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882865",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882863",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882858",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882851",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882856",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882854",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882847",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882855",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882850",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882844",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882843",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882846",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882838",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882840",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882845",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882841",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882842",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882870",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882830",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882831",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882834",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882835",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882833",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882829",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882817",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882820",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882818",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882825",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882819",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882826",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882824",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882812",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882813",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882811",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882814",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882810",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882815",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882816",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882805",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882806",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882799",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882797",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882798",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882800",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882803",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882791",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882796",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882790",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882793",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882794",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882795",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882788",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882792",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882698",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882700",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882786",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882780",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882779",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882777",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882783",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882785",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "esp.1:401882784",
+      "league": "esp.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874941",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874950",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874966",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874753",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874944",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875021",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874940",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874789",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874953",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874935",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874978",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874948",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875036",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874779",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874780",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874773",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874993",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874990",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874795",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874803",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875018",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874808",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874967",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874989",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875001",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874977",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874769",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875019",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874984",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401875023",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ita.1:401874995",
+      "league": "ita.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884790",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884784",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884785",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884786",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884787",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884789",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884788",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884783",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884782",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884781",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884773",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884775",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884776",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884777",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884779",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884780",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884774",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884778",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884770",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884764",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884766",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884767",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884769",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884771",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884768",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884761",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884755",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884756",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884758",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884762",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884763",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884760",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884759",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884746",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884748",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884749",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884751",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884753",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884754",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884750",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884752",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884739",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884737",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884744",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884745",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884743",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884738",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884741",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884742",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884736",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884728",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884731",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884732",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884734",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884735",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884729",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884733",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884730",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884720",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884719",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884721",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884722",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884723",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884726",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884724",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884725",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884727",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884718",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884712",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884713",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884715",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884716",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884714",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884711",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ger.1:401884710",
+      "league": "ger.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876459",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876458",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876464",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876466",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876465",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876453",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876450",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876454",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876456",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876449",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876446",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876442",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876444",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876441",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876432",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876433",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876435",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876438",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876425",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876424",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876426",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876429",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876422",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876416",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876421",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876414",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876415",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876411",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876407",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876406",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876408",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876409",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876395",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876398",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876399",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876401",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876387",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876391",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876393",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876386",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876389",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876378",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876384",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876382",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876385",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "fra.1:401876380",
+      "league": "fra.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875630",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875626",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875624",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875621",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875620",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875618",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875616",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875614",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875613",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875619",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875636",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875612",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875610",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875609",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875608",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875604",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875606",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875603",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875602",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875599",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875600",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875598",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875597",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875596",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875593",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875594",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875591",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875588",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875589",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875587",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875585",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875586",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875584",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875582",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875580",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875578",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875576",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875575",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875577",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875581",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875573",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875572",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875571",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875570",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875568",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875569",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875567",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875566",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875565",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875563",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875561",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875562",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875560",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875558",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875559",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875557",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875556",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875555",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875552",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875551",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875550",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875548",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875553",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875549",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875541",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875543",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875544",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875539",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875546",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875545",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875547",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875542",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875536",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875530",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875538",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875534",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875535",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875532",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875533",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875522",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875521",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875523",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875526",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875524",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875525",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "ned.1:401875528",
+      "league": "ned.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885458",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885465",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885451",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885455",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885449",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885448",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885453",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885474",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885441",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885444",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885447",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885443",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885445",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885434",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885431",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885430",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885437",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885432",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885433",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885427",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885424",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885429",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885422",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885421",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885425",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885480",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885412",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885417",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885415",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885416",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885413",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885408",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885404",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885410",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885411",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885409",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885407",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885399",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885395",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885398",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885394",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885397",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885389",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885393",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885385",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885387",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885386",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885391",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885376",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885379",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885377",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885382",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885381",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "por.1:401885380",
+      "league": "por.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888304",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888299",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888385",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888386",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888302",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888303",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888292",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888297",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888383",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888296",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888384",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888298",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888286",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888381",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888289",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888285",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888288",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888382",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888379",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888283",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888282",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888281",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888380",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888284",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888377",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888271",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888378",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888272",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888275",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888270",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888375",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888266",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888376",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888264",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888267",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888265",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "18:30",
+      "localKickoff": "21:30"
+    },
+    {
+      "fixtureId": "tur.1:401888259",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00"
+    },
+    {
+      "fixtureId": "tur.1:401888373",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888257",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888258",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888374",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888261",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888263",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888262",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00"
+    },
+    {
+      "fixtureId": "tur.1:401888260",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00"
+    },
+    {
+      "fixtureId": "tur.1:401888256",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888255",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "10:30",
+      "localKickoff": "13:30"
+    },
+    {
+      "fixtureId": "tur.1:401888250",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888252",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888371",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888253",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888372",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888254",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "15:30",
+      "localKickoff": "18:30"
+    },
+    {
+      "fixtureId": "tur.1:401888251",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "18:00",
+      "localKickoff": "21:00"
+    },
+    {
+      "fixtureId": "tur.1:401888247",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888245",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888369",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888244",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00"
+    },
+    {
+      "fixtureId": "tur.1:401888243",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888246",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888248",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888249",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "16:00",
+      "localKickoff": "19:00"
+    },
+    {
+      "fixtureId": "tur.1:401888370",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888240",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888241",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "17:00",
+      "localKickoff": "20:00"
+    },
+    {
+      "fixtureId": "tur.1:401888236",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888368",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888367",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888242",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888238",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888239",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888237",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "18:00",
+      "localKickoff": "21:00"
+    },
+    {
+      "fixtureId": "tur.1:401888231",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888232",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888365",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888234",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888229",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888230",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888233",
+      "league": "tur.1",
+      "reason": "kickoff_time_mismatch",
+      "sourceTime": "13:00",
+      "localKickoff": "16:00"
+    },
+    {
+      "fixtureId": "tur.1:401888366",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    },
+    {
+      "fixtureId": "tur.1:401888235",
+      "league": "tur.1",
+      "reason": "no_exact_team_date_match"
+    }
+  ]
+}
