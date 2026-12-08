@@ -1,6 +1,6 @@
 # Forecast audit v2: exploratory 933-fixture walk-forward and prospective hold-out
 
-Status: exploratory runner prepared; no cycle result is claimed until the workflow completes.
+Status: all 10 exploratory cycles completed and committed. See `docs/forecast-audit-v2-cycle-01-10-summary.md` for the consolidated results.
 Branch: `audit/exact-score-dixon-coles-20261207`
 
 ## Historical exploratory cohort
@@ -48,13 +48,13 @@ Odds and xG are optional extensions, not silent inputs to the 13-engine core. Th
 - Compare every challenger to the unchanged Poisson reference on identical validation fixtures.
 - Paired bootstrap: 10,000 replicates, 95% confidence intervals.
 - Holm correction is applied separately by market and metric.
-- Report pooled validation results and league-level results. Exact Score Brier/Accuracy are not claimed because the registered primary exact-score measure is categorical LogLoss.
+- Report pooled validation results and league-level results. Exact Score LogLoss is primary; 361-cell multiclass Brier and Top-1 Accuracy are secondary.
 
 ## New prospective hold-out cohort
 
 - Boundary: fixtures on or after 2026-12-08, strictly after the last fixture in the 933 cohort.
 - Minimum final size: 200 unique completed fixtures with a hashed pre-kickoff prediction snapshot and verified official result.
-- Current state at the first registration: 40 upcoming audit-only captures, 0 settled fixtures, 0 final hold-out rows.
+- Current manifest state after cycle 10: 40 pending audit-only captures, 0 settled fixtures, 0 final hold-out rows. These captures remain outside the exploratory 933 cohort.
 - Those 40 rows were captured with `skipBacktestSave=true`; they are not represented as production `pre_kickoff_saved` records. They remain separate from the app's production prediction store.
 - Results are joined only after ESPN marks the exact fixture complete; exact fixture ID, UTC match date, team orientation and score must agree.
 - The manifest is `artifacts/forecast-audit-v2-holdout-manifest.json`. It is currently `COLLECTING_NOT_FROZEN`, not the final frozen list.
