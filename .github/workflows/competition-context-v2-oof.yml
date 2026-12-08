@@ -26,13 +26,15 @@ jobs:
         run: npx tsx scripts/espnContinentalHistoryCoverage.ts
       - name: Run competition-context OOF using complete UCL history
         run: npx tsx scripts/competitionContextEngineWithEspnHistoryOof.ts
-      - name: Run enhanced competition-context V2 OOF experiment\n        run: npx tsx scripts/competitionContextEngineV2Oof.ts\n      - name: Upload coverage, V1 and V2 reports
+      - name: Run enhanced competition-context V2 OOF experiment
+        run: npx tsx scripts/competitionContextEngineV2Oof.ts\n      - name: Upload coverage, V1 and V2 reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: competition-context-v2-experiment-reports
           path: |
             artifacts/espn-continental-history-coverage.json
-            artifacts/competition-context-espn-history-report.json\n            artifacts/competition-context-v2-oof-report.json
+            artifacts/competition-context-espn-history-report.json
+            artifacts/competition-context-v2-oof-report.json
           if-no-files-found: error
           retention-days: 14
