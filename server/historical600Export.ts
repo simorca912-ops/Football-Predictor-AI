@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { SUPPORTED_LEAGUES } from '../src/shared/arabicNames.ts';
 import { runHistoricalWalkForwardBacktest } from './footballData.ts';
 
@@ -43,7 +43,6 @@ type ExportJob = {
   error?: string;
 };
 let activeJob: ExportJob | null = null;
-let activePromise: Promise<void> | null = null;
 
 function bumpReason(job: ExportJob, reason: string): void {
   job.excludedReasons[reason] = (job.excludedReasons[reason] ?? 0) + 1;
@@ -56,6 +55,17 @@ function finitePoisson(value: any): boolean {
     value.lambdaHome >= 0 && value.lambdaAway >= 0 &&
     [value.homeWinProb, value.drawProb, value.awayWinProb, value.over25Prob, value.bttsYesProb]
       .every((n: number) => n >= 0 && n <= 100);
+}
+function rejectedRecordReason(record: any): string | null {
+  if (record.status !== 'completed' || !record.actualResult) return 'unfinished_or_missing_result';
+  if (!record.baselinePoisson || !record.adjustedPoisson) return 'missing_model_output';
+  const kickoff = Date.parse(record.matchDate);
+  const prediction = Date.parse(record.predictedAt);
+  if (!Number.isFinite(kickoff) || !Number.isFinite(prediction) || prediction > kickoff - SIX_HOURS_MS) return 'asof_timestamp_guard_failed';
+  if (!finitePoisson(record.baselinePoisson) || !finitePoisson(record.adjustedPoisson)) return 'invalid_or_nonfinite_probability';
+  const actual = record.actualResult;
+  if (![actual.homeGoals, actual.awayGoals].every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0)) return 'invalid_actual_score';
+  return null;
 }
 function toRow(record: any, leagueSlug: string): ExportRow | null {
   if (record.status !== 'completed' || !record.actualResult) return null;
@@ -187,9 +197,14 @@ function runJob(job: ExportJob): Promise<void> {
       try {
         const result = await runHistoricalWalkForwardBacktest(slug, PER_LEAGUE_LIMIT, { persist: false });
         for (const record of result.previewRecords ?? []) {
+          const rejectedReason = rejectedRecordReason(record);
+          if (rejectedReason) {
+            bumpReason(job, rejectedReason);
+            continue;
+          }
           const row = toRow(record, slug);
           if (!row) {
-            bumpReason(job, record.status !== 'completed' ? 'unfinished_or_missing_result' : 'invalid_dates_or_probabilities');
+            bumpReason(job, 'record_serialization_failed');
             continue;
           }
           if (seen.has(row.eventId)) {
@@ -199,8 +214,11 @@ function runJob(job: ExportJob): Promise<void> {
           seen.add(row.eventId);
           pool.push(row);
         }
-        if (result.skippedDuplicateCount > 0) job.excludedReasons['already_saved_pre_kickoff'] =
-          (job.excludedReasons['already_saved_pre_kickoff'] ?? 0) + result.skippedDuplicateCount;
+        if (result.skippedDuplicateCount > 0) {
+          job.excludedReasons['already_saved_pre_kickoff'] =
+            (job.excludedReasons['already_saved_pre_kickoff'] ?? 0) + result.skippedDuplicateCount;
+          job.excludedMatches += result.skippedDuplicateCount;
+        }
       } catch (error) {
         job.leagueErrors.push({ league: slug, error: error instanceof Error ? error.message : String(error) });
       }
@@ -219,6 +237,7 @@ function runJob(job: ExportJob): Promise<void> {
           confirmedMatches: pool.length,
           excludedMatches: job.excludedMatches,
           excludedReasons: job.excludedReasons,
+          excludedCountScope: 'المباريات التي رجعها Runner بعد التقييم، إضافة إلى السجلات السابقة المتجاوزة. Fixtures التي يستبعدها Runner داخلياً قبل إنشاء سجل لا تتوفر حالياً كقائمة عددية مستقلة.',
           source: 'ESPN',
           overlapWithPrior933: { checked: false, skipped: true, reason: 'ملف 933 غير متوفر ولم يتم إيقاف الجمع بسببه.' },
           poissonLearningProfile: {
@@ -242,14 +261,16 @@ function runJob(job: ExportJob): Promise<void> {
           confirmedMatches: selected.length,
           excludedMatches: job.excludedMatches,
           excludedReasons: job.excludedReasons,
+          excludedCountScope: 'المباريات التي رجعها Runner بعد التقييم، إضافة إلى السجلات السابقة المتجاوزة. Fixtures التي يستبعدها Runner داخلياً قبل إنشاء سجل لا تتوفر حالياً كقائمة عددية مستقلة.',
           source: 'ESPN',
           sourceDetail: 'ESPN public soccer schedules and completed fixture results; historical as-of calculation path in the application.',
           generatedAt: new Date().toISOString(),
           predictionCutoffHours: 6,
           timestamps: { predictionDate: 'ISO-8601 per match', matchDate: 'ISO-8601 per match' },
+          datasetSha256: createHash('sha256').update(JSON.stringify(selected)).digest('hex'),
           modelDefinitions: {
             baselinePoisson: 'Reference model for calibration. Historical Poisson recalculated using only eligible pre-match information.',
-            adjustedPoisson: 'Historical red-card-context adjustment from the walk-forward runner. It is not the production adjustedPoisson and does not include the production Poisson Learning Profile.',
+            adjustedPoisson: 'Historical red-card-context adjustment (Historical Red-Card Adjusted Poisson). It is not the production adjustedPoisson and does not include the production Poisson Learning Profile.',
           },
           poissonLearningProfile: {
             appliedToBaselinePoisson: false,
@@ -297,7 +318,7 @@ export function startHistorical600Export(): ExportJob {
     leagueErrors: [],
   };
   activeJob = job;
-  activePromise = runJob(job).catch((error) => {
+  void runJob(job).catch((error) => {
     job.status = 'error';
     job.error = error instanceof Error ? error.message : String(error);
     job.updatedAt = new Date().toISOString();
@@ -308,7 +329,6 @@ export function getHistorical600Export(jobId: string): ExportJob | null {
   if (!activeJob || activeJob.id !== jobId) return null;
   if (Date.now() - Date.parse(activeJob.updatedAt) > JOB_TTL_MS && activeJob.status !== 'running') {
     activeJob = null;
-    activePromise = null;
     return null;
   }
   return activeJob;
