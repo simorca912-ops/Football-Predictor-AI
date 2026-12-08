@@ -57,7 +57,7 @@ const prediction: SimouHybridProspectivePrediction = {
 
 test('prospective prediction accepts the exact six-hour frozen feature cutoff', () => {
   assert.doesNotThrow(() => validateProspectivePrediction(prediction));
-  assert.equal(prospectivePredictionKey(prediction.modelId, prediction.eventId), 'prediction:simou-hybrid-v3-frozen-2026-12-08:event-101');
+  assert.equal(prospectivePredictionKey(prediction.modelId, prediction.leagueSlug, prediction.eventId), 'prediction:simou-hybrid-v3-frozen-2026-12-08:eng.1:event-101');
 });
 
 test('prospective prediction accepts an early capture while retaining the exact six-hour information cutoff', () => {
@@ -95,6 +95,6 @@ test('prospective outcomes are separate immutable result records after full time
     homeGoals: 2, awayGoals: 1, source: 'ESPN official event result',
   };
   assert.doesNotThrow(() => validateProspectiveOutcome(outcome));
-  assert.equal(prospectiveOutcomeKey(outcome.modelId, outcome.eventId), 'outcome:simou-hybrid-v3-frozen-2026-12-08:event-101');
+  assert.equal(prospectiveOutcomeKey(outcome.modelId, outcome.leagueSlug, outcome.eventId), 'outcome:simou-hybrid-v3-frozen-2026-12-08:eng.1:event-101');
   assert.throws(() => validateProspectiveOutcome({ ...outcome, homeGoals: -1 }), /score is invalid/);
 });
