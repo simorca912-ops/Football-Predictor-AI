@@ -38,6 +38,19 @@ The worker design must:
 
 Do not replace the lease with a permanent insert-only lock row. The RPC migration is `supabase/migrations/20261208010000_simou_hybrid_worker_leases.sql`; the one-shot setup SQL `supabase/app_data.sql` also includes both lease functions. Apply one of these SQL paths before enabling the worker. The RPCs require service-role credentials and must not be granted to browser roles.
 
+
+### Deployment template
+
+An example Cloud Run Job manifest is provided at `deploy/cloud-run/simou-hybrid-worker.job.yaml.example`. It deliberately contains placeholders and is not deployable until the image URI, worker service account, and Secret Manager secret names are configured.
+
+After building an image from this exact research branch and creating the Job, create an authenticated Cloud Scheduler HTTP job targeting:
+
+`https://run.googleapis.com/v2/projects/PROJECT_ID/locations/REGION/jobs/simou-hybrid-v3-worker:run`
+
+Use schedule `* * * * *`, timezone `Etc/UTC`, and an OAuth service account authorized to execute Cloud Run Jobs. Set Cloud Run Job task count 1, parallelism 1, max retries 0, and timeout 1200 seconds. The worker's 30-minute database lease outlives the configured 20-minute job timeout.
+
+Do not point Scheduler at the AI Studio web-service URL. Do not create the Scheduler job until the SQL RPCs have been applied and their acquire/contend/release/expiry behavior has been tested against the target Supabase project.
+
 ## Current single-instance mode requirements
 
 If the collector is ever operated outside the AI Studio Cloud Run deployment, all of the following are still mandatory:
