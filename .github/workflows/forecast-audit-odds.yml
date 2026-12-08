@@ -1,0 +1,51 @@
+name: Historical Odds Audit - Frozen 933 Only
+
+on:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - '.github/workflows/forecast-audit-odds.yml'
+      - 'scripts/forecastAuditOdds.ts'
+      - 'src/shared/shadowForecast.ts'
+      - 'src/shared/auditMarketCalibration.ts'
+      - 'artifacts/forecast-audit-v2-exploratory-933.json'
+      - 'artifacts/forecast-audit-v2-cycle-10-report.json'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: historical-odds-audit-933
+  cancel-in-progress: false
+
+jobs:
+  odds-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/exact-score-dixon-coles-20261207
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Run historical odds join and comparison on frozen 933 only
+        run: npm run audit:odds
+      - name: Commit odds audit artifacts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/forecast-audit-v2-odds-joined-933.json artifacts/forecast-audit-v2-odds-report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Record verified historical odds audit on frozen 933"
+            git push origin audit/exact-score-dixon-coles-20261207
+          else
+            echo "No odds audit artifacts changed."
+          fi
