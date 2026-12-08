@@ -1,4 +1,5 @@
 name: Exploratory Engine Cycle 07 - Market Calibration and Negative Binomial
+# Re-run after correcting the binary temperature assertion.
 
 on:
   push:
