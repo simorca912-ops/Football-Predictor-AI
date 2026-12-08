@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: historical-2500-walk-forward-v3
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   historical-2500:
