@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { SUPPORTED_LEAGUES } from '../src/shared/arabicNames.ts';
 import { runHistoricalWalkForwardBacktest } from './footballData.ts';
 
 const TARGET_MATCHES = 600;
@@ -7,6 +6,13 @@ const PER_LEAGUE_LIMIT = 20;
 const CALIBRATION_GROUPS = 5;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const JOB_TTL_MS = 30 * 60 * 1000;
+const HISTORICAL_LEAGUES = [
+  'eng.1', 'eng.2', 'eng.3', 'eng.4', 'esp.1', 'esp.2', 'ita.1', 'ita.2',
+  'ger.1', 'ger.2', 'fra.1', 'fra.2', 'ned.1', 'por.1', 'tur.1', 'sco.1',
+  'bel.1', 'aut.1', 'sui.1', 'gre.1', 'usa.1', 'mex.1', 'bra.1', 'arg.1',
+  'aus.1', 'jpn.1', 'kor.1', 'den.1', 'nor.1', 'swe.1', 'uefa.champions',
+  'uefa.europa', 'uefa.europa.conf', 'ksa.1',
+] as const;
 
 type ModelKey = 'baselinePoisson' | 'adjustedPoisson';
 type ExportRow = {
@@ -187,7 +193,7 @@ function buildCalibration(rows: ExportRow[]) {
   return result;
 }
 function runJob(job: ExportJob): Promise<void> {
-  const leagues = SUPPORTED_LEAGUES.map((league) => league.slug);
+  const leagues = HISTORICAL_LEAGUES;
   job.totalLeagues = leagues.length;
   const pool: ExportRow[] = [];
   const seen = new Set<string>();
@@ -322,7 +328,7 @@ export function startHistorical600Export(): ExportJob {
     updatedAt: now,
     currentLeague: null,
     completedLeagues: 0,
-    totalLeagues: SUPPORTED_LEAGUES.length,
+    totalLeagues: HISTORICAL_LEAGUES.length,
     candidateMatches: 0,
     confirmedMatches: 0,
     excludedMatches: 0,
