@@ -28,8 +28,8 @@ function maxGoals(l: number): number {
   return k;
 }
 function baseDistribution(r: Fixture): Cell[] {
-  const mh=Math.max(maxGoals(r.lambdaHome),r.actualHomeGoals);
-  const ma=Math.max(maxGoals(r.lambdaAway),r.actualAwayGoals);
+  const mh=maxGoals(r.lambdaHome);
+  const ma=maxGoals(r.lambdaAway);
   const cells: Cell[]=[];
   let mass=0;
   for(let h=0;h<=mh;h++) for(let a=0;a<=ma;a++){
