@@ -38,10 +38,10 @@ const TEAM_ALIASES:Record<string,string>={
  'vitoria de guimaraes':'guimaraes','guimaraes':'guimaraes','sp braga':'braga','braga':'braga',
  'istanbul basaksehir':'basaksehir','buyuksehyr':'basaksehir','erzurum bb':'erzurum','erzurumspor':'erzurum',
  'corum fk':'corum','corum':'corum','amed sfk':'amedspor','amedspor':'amedspor',
- 'goztepe':'goztepe','goztep':'goztepe','caykur rizespor':'rizespor','rizespor':'rizespor'
+ 'goztepe':'goztepe','goztep':'goztepe','caykur rizespor':'rizespor','rizespor':'rizespor',\n 'gaziantep fk':'gaziantep','gaziantep':'gaziantep','sc paderborn 07':'paderborn','paderborn':'paderborn'
 };
 const canonicalTeam=(s:string)=>TEAM_ALIASES[norm(s)]??norm(s);
-function timeDifferenceMinutes(a:string,b:string){const p=(x:string)=>{const m=x.match(/^(\\d{1,2}):(\\d{2})$/);return m?Number(m[1])*60+Number(m[2]):NaN;};const x=p(a),y=p(b);if(!Number.isFinite(x)||!Number.isFinite(y))return null;const d=Math.abs(x-y);return Math.min(d,1440-d);}
+function timeDifferenceMinutes(a:string,b:string){const p=(x:string)=>{const m=x.match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):NaN;};const x=p(a),y=p(b);if(!Number.isFinite(x)||!Number.isFinite(y))return null;const d=Math.abs(x-y);return Math.min(d,1440-d);}
 function parseCsvLine(line:string){const out:string[]=[];let field='',quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(quoted){if(c==='"'&&line[i+1]==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}else if(c==='"')quoted=true;else if(c===','){out.push(field);field='';}else field+=c;}out.push(field);return out;}
 function parseDate(value:string){const m=String(value??'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);if(!m)return null;const y=Number(m[3].length===2?'20'+m[3]:m[3]),mo=Number(m[2]),d=Number(m[1]);const date=new Date(Date.UTC(y,mo-1,d));return date.toISOString().slice(0,10);}
 function localKickoff(utc:string,zone:string){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(utc));const get=(k:string)=>parts.find(p=>p.type===k)?.value??'';return {date:get('year')+'-'+get('month')+'-'+get('day'),time:get('hour')+':'+get('minute')};}
