@@ -5,10 +5,12 @@ on:
     branches:
       - audit/lambda-strength-development-20261208
       - audit/original-plus-dixon-coles-20261208
+      - audit/adaptive-strength-adjustment-20261208
   pull_request:
     branches:
       - main
       - audit/competition-context-v2-20261208
+      - audit/scoreline-probability-consensus-20261208
 
 permissions:
   contents: read
@@ -37,6 +39,8 @@ jobs:
         run: npx tsx scripts/lambdaTwoSeasonRankPositionAudit.ts
       - name: Run original plus Dixon-Coles nested OOF comparison
         run: npx tsx scripts/lambdaOriginalPlusDixonColesOof.ts
+      - name: Run adaptive strength adjustment walk-forward OOF audit
+        run: npx tsx scripts/lambdaAdaptiveStrengthAdjustmentOof.ts
       - name: Upload two-season Lambda audit report
         if: always()
         uses: actions/upload-artifact@v4
@@ -48,5 +52,6 @@ jobs:
             artifacts/lambda-two-season-score-matrix-mixture-oof-report.json
             artifacts/lambda-two-season-rank-position-audit-report.json
             artifacts/lambda-original-plus-dixon-coles-oof-report.json
+            artifacts/lambda-adaptive-strength-adjustment-oof-report.json
           if-no-files-found: error
           retention-days: 14
