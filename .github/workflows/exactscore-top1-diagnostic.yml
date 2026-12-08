@@ -1,0 +1,36 @@
+name: Exact Score Top-1 Diagnostic OOF
+
+on:
+  push:
+    branches:
+      - audit/exactscore-top1-diagnostic-20261208
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  top1-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run frozen 933-row OOF Top-1 diagnostic
+        run: npx tsx scripts/exactScoreTop1DiagnosticOof.ts
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exactscore-top1-diagnostic-oof-report
+          path: artifacts/exactscore-top1-diagnostic-report.json
+          if-no-files-found: error
+          retention-days: 14
