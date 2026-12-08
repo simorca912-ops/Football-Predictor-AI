@@ -155,9 +155,9 @@ async function main(){
   const testRated=test.map(m=>byFixture.get(m.fixtureId)!);
   const selected:any={};
   for(const model of models){
-   const val=innerValidation.map(m=>byFixture.get(m.fixtureId)!);
-   const fit=chooseAlpha(val,model);
-   selected[model]={...fit,innerValidationMatches:val.length};
+   const tuning=innerTrain.map(m=>byFixture.get(m.fixtureId)!);
+   const fit=chooseAlpha(tuning,model);
+   selected[model]={...fit,innerTrainingMatches:tuning.length,innerValidationMatches:innerValidation.length,selectionSource:'innerTrainingOnly'};
    oof[model].push(...testRated);
   }
   const foldModel:any={};
