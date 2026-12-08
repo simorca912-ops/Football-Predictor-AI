@@ -8,6 +8,7 @@ spec:
   template:
     spec:
       taskCount: 1
+      parallelism: 1
       template:
         spec:
           serviceAccountName: REPLACE_WITH_WORKER_SERVICE_ACCOUNT
