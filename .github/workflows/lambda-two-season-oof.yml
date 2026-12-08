@@ -12,6 +12,10 @@ on:
       - audit/competition-context-v2-20261208
       - audit/scoreline-probability-consensus-20261208
 
+concurrency:
+  group: lambda-two-season-oof-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
