@@ -68,7 +68,7 @@ function rejectedRecordReason(record: any): string | null {
   if (!record.baselinePoisson || !record.adjustedPoisson) return 'missing_model_output';
   const kickoff = Date.parse(record.matchDate);
   const prediction = Date.parse(record.predictedAt);
-  if (!Number.isFinite(kickoff) || !Number.isFinite(prediction) || prediction > kickoff - SIX_HOURS_MS) return 'asof_timestamp_guard_failed';
+  if (!Number.isFinite(kickoff) || !Number.isFinite(prediction) || Math.abs(prediction - (kickoff - SIX_HOURS_MS)) > 1000) return 'asof_timestamp_guard_failed';
   if (!finitePoisson(record.baselinePoisson) || !finitePoisson(record.adjustedPoisson)) return 'invalid_or_nonfinite_probability';
   const actual = record.actualResult;
   if (![actual.homeGoals, actual.awayGoals].every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0)) return 'invalid_actual_score';
@@ -79,7 +79,7 @@ function toRow(record: any, leagueSlug: string): ExportRow | null {
   if (!record.baselinePoisson || !record.adjustedPoisson) return null;
   const kickoff = Date.parse(record.matchDate);
   const prediction = Date.parse(record.predictedAt);
-  if (!Number.isFinite(kickoff) || !Number.isFinite(prediction) || prediction > kickoff - SIX_HOURS_MS) return null;
+  if (!Number.isFinite(kickoff) || !Number.isFinite(prediction) || Math.abs(prediction - (kickoff - SIX_HOURS_MS)) > 1000) return null;
   if (!finitePoisson(record.baselinePoisson) || !finitePoisson(record.adjustedPoisson)) return null;
   const actual = record.actualResult;
   if (![actual.homeGoals, actual.awayGoals].every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0)) return null;
@@ -284,7 +284,7 @@ function runJob(job: ExportJob): Promise<void> {
           sourceDetail: 'ESPN public soccer schedules and completed fixture results; historical as-of calculation path in the application.',
           generatedAt: new Date().toISOString(),
           predictionCutoffHours: 6,
-          timestamps: { predictionDate: 'ISO-8601 per match', matchDate: 'ISO-8601 per match' },
+          timestamps: { predictionDate: 'ISO-8601 per match; simulated as-of cutoff exactly six hours before kickoff (not the real wall-clock time the export was generated)', matchDate: 'ISO-8601 kickoff time per match' },
           datasetSha256: createHash('sha256').update(JSON.stringify(selected)).digest('hex'),
           modelDefinitions: {
             baselinePoisson: 'Reference model for calibration. Historical Poisson recalculated using only eligible pre-match information.',
