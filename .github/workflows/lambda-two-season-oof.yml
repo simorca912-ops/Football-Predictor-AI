@@ -29,6 +29,12 @@ jobs:
           node-version: 22
       - name: Validate frozen snapshot and collect two-season history
         run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
+      - name: Collect validated UEFA competition history for context challengers
+        run: npx tsx scripts/espnContinentalHistoryCoverage.ts
+      - name: Run competition-context V2 chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV2Oof.ts
+      - name: Score competition-context V2 on all three markets
+        run: npx tsx scripts/competitionContextV2MarketAudit.ts
       - name: Run 5-model two-season Lambda walk-forward audit
         run: npx tsx scripts/lambdaTwoSeasonStrengthOof.ts
       - name: Run nested Top-1 tuned Lambda comparison
@@ -53,5 +59,7 @@ jobs:
             artifacts/lambda-two-season-rank-position-audit-report.json
             artifacts/lambda-original-plus-dixon-coles-oof-report.json
             artifacts/lambda-adaptive-strength-adjustment-oof-report.json
+            artifacts/competition-context-v2-oof-report.json
+            artifacts/competition-context-v2-market-oof-report.json
           if-no-files-found: error
           retention-days: 14
