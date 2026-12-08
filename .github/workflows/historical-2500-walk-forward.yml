@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: historical-2500-walk-forward-v2
+  group: historical-2500-walk-forward-v3
   cancel-in-progress: false
 
 jobs:
@@ -42,5 +42,9 @@ jobs:
           path: |
             artifacts/historical-2500-walk-forward-dataset.json
             artifacts/historical-2500-walk-forward-report.json
+            artifacts/historical-2500-tuning.json
+            artifacts/historical-2500-selection.json
+            artifacts/historical-2500-reserved-evaluation.json
+            artifacts/historical-2500-split-manifest.json
           if-no-files-found: warn
           retention-days: 30
