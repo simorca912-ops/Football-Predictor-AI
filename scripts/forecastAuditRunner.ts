@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { binaryForecastMetrics, threeWayForecastMetrics, chronologicalPartitions, pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
 import { dixonColesTau } from '../src/shared/dixonColes.ts';
 import { assertExploratory933Isolation } from '../src/shared/holdoutCohortGuard.ts';
+import { applyBinaryTemperature, applyThreeWayTemperature, fitBinaryTemperature, fitThreeWayTemperature } from '../src/shared/auditMarketCalibration.ts';
 
 type Fixture = {
   fixtureId: string; matchDate: string; kickoffUtc: string; league: string;
@@ -17,8 +18,8 @@ type Fixture = {
 };
 type Cell = { h:number; a:number; p:number };
 type Forecast = { grid:number[][]; p1x2:[number,number,number]; over25:number; btts:number };
-type ModelName = 'Poisson'|'Temperature'|'LeagueTemperature'|'LeagueElo'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
-const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','LeagueTemperature','LeagueElo','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
+type ModelName = 'Poisson'|'Temperature'|'TemperatureMarkets'|'LeagueTemperature'|'LeagueElo'|'Isotonic'|'Ensemble50'|'EnsembleTuned'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'NBOver25Tuned'|'NBBttsTuned'|'NBMarketIsotonic'|'NBMarketTemperature'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson';
+const MODEL_NAMES: ModelName[] = ['Poisson','Temperature','TemperatureMarkets','LeagueTemperature','LeagueElo','Isotonic','Ensemble50','EnsembleTuned','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','NBOver25Tuned','NBBttsTuned','NBMarketIsotonic','NBMarketTemperature','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
 const EPS=1e-12, PREREGISTERED_AT_UTC='2026-12-07T22:55:41Z', clamp=(x:number)=>Math.max(EPS,Math.min(1-EPS,x));
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const poisson=(k:number,l:number)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;};
@@ -94,6 +95,12 @@ function sharedEstimate(prior:Fixture[],target:string,shrinkPrior=100,minHistory
 function logLossScore(f:Forecast,r:Fixture){return -Math.log(clamp(f.grid[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}
 function temperatureFit(rows:Fixture[],base:Map<string,Forecast>){
  let best=1,bestLoss=Infinity;for(let t=.7;t<=1.501;t+=.05){let loss=0;for(const r of rows){const f=base.get(r.fixtureId)!;const g=normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/t))));loss-=Math.log(clamp(g[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}if(loss<bestLoss){bestLoss=loss;best=Number(t.toFixed(2));}}return best;
+}
+function fitMarketBinaryTemperature(rows:Fixture[],base:Map<string,Forecast>,market:'over25'|'btts'){
+ return fitBinaryTemperature(rows.map(r=>{const f=base.get(r.fixtureId)!;return {probability:f[market],outcome:(market==='over25'?(r.actualHomeGoals+r.actualAwayGoals>=3):(r.actualHomeGoals>0&&r.actualAwayGoals>0))?1:0};}));
+}
+function fitMarketThreeWayTemperature(rows:Fixture[],base:Map<string,Forecast>){
+ return fitThreeWayTemperature(rows.map(r=>({probabilities:base.get(r.fixtureId)!.p1x2,outcome:outcome(base.get(r.fixtureId)!,r) as 0|1|2})));
 }
 function isotonicFit(points:{p:number;y:number}[]){
  const sorted=[...points].sort((a,b)=>a.p-b.p);const blocks:{lo:number;hi:number;sum:number;n:number}[]=[];
@@ -220,6 +227,21 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   zeroInflationPi:selectDistributionParameter([.02,.05,.08,.12,.16,.20],(r,p)=>zeroInflatedForecast(r.lambdaHome,r.lambdaAway,p)),
   generalizedPoissonDelta:selectDistributionParameter([0,.04,.08,.12,.16],(r,p)=>generalizedPoissonForecast(r.lambdaHome,r.lambdaAway,p))
  }:{negativeBinomialShape:8,poissonLognormalSigma:.35,zeroInflationPi:.08,generalizedPoissonDelta:.08};
+ const selectNBMarketShape=(market:'over25'|'btts')=>{
+  let selected=3,bestLoss=Infinity;
+  for(const shape of [3,4,6,8,12,16,24]){
+   let loss=0;
+   for(const r of part.tuning){
+    const f=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,shape),p=clamp(f[market]);
+    const y=market==='over25'?(r.actualHomeGoals+r.actualAwayGoals>=3):(r.actualHomeGoals>0&&r.actualAwayGoals>0);
+    loss-=y?Math.log(p):Math.log(1-p);
+   }
+   loss/=part.tuning.length;
+   if(loss<bestLoss){bestLoss=loss;selected=shape;}
+  }
+  return selected;
+ };
+ const nbMarketShapes=cycle>=7?{over25:selectNBMarketShape('over25'),btts:selectNBMarketShape('btts')}:{over25:distributionHyperparameters.negativeBinomialShape,btts:distributionHyperparameters.negativeBinomialShape};
  const selectHistoricalParameter=<T,>(grid:T[],build:(prior:Fixture[],r:Fixture,p:T)=>Forecast):T=>{
   let selected=grid[0],bestLoss=Infinity;
   for(const parameter of grid){
@@ -252,7 +274,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   [20,40,80,120].flatMap(shrinkPrior=>[40,60,80,100].map(scale=>({shrinkPrior,scale}))),
   (prior,r,p)=>eloAdjustedForecast(prior,r,historicalHyperparameters.elo.k,estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,p.shrinkPrior,p.scale),historicalHyperparameters.elo.scale)
  ):{shrinkPrior:40,scale:80};
- const tunedHyperparameters={...distributionHyperparameters,...{leagueTemperatureShrinkPrior:100,
+ const tunedHyperparameters={...distributionHyperparameters,negativeBinomialOver25Shape:nbMarketShapes.over25,negativeBinomialBttsShape:nbMarketShapes.btts,...{leagueTemperatureShrinkPrior:100,
   timeDecayHalfLifeDays:historicalHyperparameters.timeDecay.halfLife,timeDecayShrinkPrior:historicalHyperparameters.timeDecay.shrinkPrior,
   dixonColesHalfLifeDays:historicalHyperparameters.dixonColes.halfLife,dixonColesShrinkPrior:historicalHyperparameters.dixonColes.shrinkPrior,
   bivariateShrinkPrior:historicalHyperparameters.bivariate.shrinkPrior,bivariateMaxShared:historicalHyperparameters.bivariate.maxShared,
@@ -271,8 +293,8 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
   const dc=poissonForecast(r.lambdaHome,r.lambdaAway,rhoEstimate(prior,r.matchDate,tunedHyperparameters.dixonColesHalfLifeDays,tunedHyperparameters.dixonColesShrinkPrior));
   const biv=poissonForecast(r.lambdaHome,r.lambdaAway,0,sharedEstimate(prior,r.matchDate,tunedHyperparameters.bivariateShrinkPrior,40,tunedHyperparameters.bivariateMaxShared));
   const leagueAdv=estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,tunedHyperparameters.leagueEloShrinkPrior,tunedHyperparameters.leagueEloScale),leagueElo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,leagueAdv,tunedHyperparameters.eloScale);
-  const elo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,tunedHyperparameters.eloHomeAdvantage,tunedHyperparameters.eloScale),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialShape),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.poissonLognormalSigma);
-  for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['LeagueElo',leagueElo],['NegativeBinomial',nb],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
+  const elo=eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,tunedHyperparameters.eloHomeAdvantage,tunedHyperparameters.eloScale),nb=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialShape),nbOver=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialOver25Shape),nbBtts=negativeBinomialForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.negativeBinomialBttsShape),pln=poissonLognormalForecast(r.lambdaHome,r.lambdaAway,tunedHyperparameters.poissonLognormalSigma);
+  for(const [name,f] of [['Poisson',base],['TimeDecayShrinkage',time],['DixonColesTime',dc],['BivariatePoisson',biv],['Elo',elo],['LeagueElo',leagueElo],['NegativeBinomial',nb],['NBOver25Tuned',nbOver],['NBBttsTuned',nbBtts],['PoissonLognormal',pln],['ZeroInflatedPoisson',zip],['GeneralizedPoisson',gp]] as [ModelName,Forecast][])forecasts.get(name)!.set(r.fixtureId,f);
   history.push(r);
  }
  const calibration=part.calibration;
@@ -296,6 +318,25 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  const isoOver=isotonicFit(calRows.map(({r,f})=>({p:f.over25,y:r.actualHomeGoals+r.actualAwayGoals>=3?1:0})));
  const isoBtts=isotonicFit(calRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
  for(const r of sorted){const f=forecasts.get('Poisson')!.get(r.fixtureId)!;const ps=iso1.map(fn=>fn(f.p1x2[iso1.indexOf(fn)]));const z=ps.reduce((a,b)=>a+b,0);forecasts.get('Isotonic')!.set(r.fixtureId,{...f,p1x2:ps.map(x=>x/Math.max(EPS,z)) as [number,number,number],over25:isoOver(f.over25),btts:isoBtts(f.btts)});}
+ const nbMarketCalibration={
+  poisson:{oneXtwo:fitMarketThreeWayTemperature(calibration,forecasts.get('Poisson')!),over25:fitMarketBinaryTemperature(calibration,forecasts.get('Poisson')!,'over25'),btts:fitMarketBinaryTemperature(calibration,forecasts.get('Poisson')!,'btts')},
+  negativeBinomial:{oneXtwo:fitMarketThreeWayTemperature(calibration,forecasts.get('NegativeBinomial')!),over25:fitMarketBinaryTemperature(calibration,forecasts.get('NegativeBinomial')!,'over25'),btts:fitMarketBinaryTemperature(calibration,forecasts.get('NegativeBinomial')!,'btts')}
+ };
+ const poissonMapForCalibration=forecasts.get('Poisson')!,nbMapForCalibration=forecasts.get('NegativeBinomial')!;
+ const nbCalibrationRows=calibration.map(r=>({r,f:nbMapForCalibration.get(r.fixtureId)!}));
+ const nbIso1=[0,1,2].map(k=>isotonicFit(nbCalibrationRows.map(({r,f})=>({p:f.p1x2[k],y:outcome(f,r)===k?1:0}))));
+ const nbIsoOver=isotonicFit(nbCalibrationRows.map(({r,f})=>({p:f.over25,y:r.actualHomeGoals+r.actualAwayGoals>=3?1:0})));
+ const nbIsoBtts=isotonicFit(nbCalibrationRows.map(({r,f})=>({p:f.btts,y:r.actualHomeGoals>0&&r.actualAwayGoals>0?1:0})));
+ const poissonTempOver=nbMarketCalibration.poisson.over25,poissonTempBtts=nbMarketCalibration.poisson.btts,poissonTemp1x2=nbMarketCalibration.poisson.oneXtwo;
+ const nbTempOver=nbMarketCalibration.negativeBinomial.over25,nbTempBtts=nbMarketCalibration.negativeBinomial.btts,nbTemp1x2=nbMarketCalibration.negativeBinomial.oneXtwo;
+ for(const r of sorted){
+  const p=poissonMapForCalibration.get(r.fixtureId)!;
+  forecasts.get('TemperatureMarkets')!.set(r.fixtureId,{...p,p1x2:applyThreeWayTemperature(p.p1x2,poissonTemp1x2),over25:applyBinaryTemperature(p.over25,poissonTempOver),btts:applyBinaryTemperature(p.btts,poissonTempBtts)});
+  const n=nbMapForCalibration.get(r.fixtureId)!;
+  const isoProb=nbIso1.map((fn,k)=>fn(n.p1x2[k])),isoTotal=isoProb.reduce((a,b)=>a+b,0);
+  forecasts.get('NBMarketIsotonic')!.set(r.fixtureId,{...n,p1x2:isoProb.map(x=>x/Math.max(EPS,isoTotal)) as [number,number,number],over25:nbIsoOver(n.over25),btts:nbIsoBtts(n.btts)});
+  forecasts.get('NBMarketTemperature')!.set(r.fixtureId,{...n,p1x2:applyThreeWayTemperature(n.p1x2,nbTemp1x2),over25:applyBinaryTemperature(n.over25,nbTempOver),btts:applyBinaryTemperature(n.btts,nbTempBtts)});
+ }
  const tune=part.tuning;
  const experts:('LeagueTemperature'|'LeagueElo'|'TimeDecayShrinkage'|'DixonColesTime'|'BivariatePoisson'|'Elo'|'NegativeBinomial'|'PoissonLognormal'|'ZeroInflatedPoisson'|'GeneralizedPoisson')[]=['LeagueTemperature','LeagueElo','TimeDecayShrinkage','DixonColesTime','BivariatePoisson','Elo','NegativeBinomial','PoissonLognormal','ZeroInflatedPoisson','GeneralizedPoisson'];
  const poissonMap=forecasts.get('Poisson')!;
@@ -328,7 +369,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  }
  const validationByLeague:any={};for(const league of [...new Set(validation.map(r=>r.league))]){const subset=validation.filter(r=>r.league===league);validationByLeague[league]={n:subset.length};for(const name of selected)validationByLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
  const perLeague:any={};if(openHoldout)for(const league of [...new Set(hold.map(r=>r.league))]){const subset=hold.filter(r=>r.league===league);perLeague[league]={n:subset.length};for(const name of selected)perLeague[league][name]=metrics(subset,subset.map(r=>forecasts.get(name)!.get(r.fixtureId)!));}
- return {protocol:'Exploratory/Prospective Forecast Engine Runner v2 (13-engine core plus cycle-specific challenger models)',cycleNumber:cycle,tunedHyperparameters,ensembleObjective:cycle>=2?'Equal-weight normalized mean LogLoss across 1X2, Over 2.5, BTTS and Exact Score':'Exact Score LogLoss on Tuning',holdoutOpened:openHoldout,eligibleModels:selected,optionalExperimentsSkipped:{odds:'Not registered in the 13-engine core; no verified timestamped odds admitted.',xg:'Not registered in the 13-engine core; no verified rolling pre-kickoff xG features admitted.'},validationRows:validation.length,validationOverall:validationResults,validationPairedComparisonsVsPoisson:validationComparisons,validationPerLeague:validationByLeague,holdoutRows:hold.length,xgAvailableRows:rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length,xgCoveragePct:100*rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length/rows.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
+ return {protocol:'Exploratory/Prospective Forecast Engine Runner v2 (13-engine core plus cycle-specific challenger models)',cycleNumber:cycle,tunedHyperparameters,ensembleObjective:cycle>=2?'Equal-weight normalized mean LogLoss across 1X2, Over 2.5, BTTS and Exact Score':'Exact Score LogLoss on Tuning',holdoutOpened:openHoldout,eligibleModels:selected,optionalExperimentsSkipped:{odds:'Not registered in the 13-engine core; no verified timestamped odds admitted.',xg:'Not registered in the 13-engine core; no verified rolling pre-kickoff xG features admitted.'},validationRows:validation.length,validationOverall:validationResults,validationPairedComparisonsVsPoisson:validationComparisons,validationPerLeague:validationByLeague,holdoutRows:hold.length,xgAvailableRows:rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length,xgCoveragePct:100*rows.filter(r=>Number.isFinite(r.xgHome)&&Number.isFinite(r.xgAway)&&Boolean(r.xgCapturedAt&&Date.parse(r.xgCapturedAt)<Date.parse(r.kickoffUtc))).length/rows.length,oddsAvailableRows:rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length,oddsCoveragePct:100*rows.filter(r=>Boolean(r.oddsCapturedAt&&Date.parse(r.oddsCapturedAt)<Date.parse(r.kickoffUtc)&&((r.fairProbHome&&r.fairProbDraw&&r.fairProbAway)||(r.oddsHome&&r.oddsDraw&&r.oddsAway)))).length/rows.length,holdoutStart:hold[0]?.matchDate,holdoutEnd:hold[hold.length-1]?.matchDate,temperature:temp,marketCalibration:{fitPartition:'Tuning only',fitRows:calibration.length,poisson:{oneXtwo:poissonTemp1x2,over25:poissonTempOver,btts:poissonTempBtts},negativeBinomial:{oneXtwo:nbTemp1x2,over25:nbTempOver,btts:nbTempBtts},negativeBinomialMarketShapes:nbMarketShapes},ensembleExpertSelectedOnTuning:best,ensembleTunedWeightSelectedOnTuning:bestW,overall:results,pairedComparisonsVsPoisson:comparisons,perLeague};
 }
 async function run(){
  const args=process.argv.slice(2);const input=args[args.indexOf('--input')+1];const output=args.includes('--output')?args[args.indexOf('--output')+1]:'artifacts/forecast-audit-v1-report.json';const openHoldout=args.includes('--open-holdout');const exploratory933=args.includes('--exploratory-933');const cycleIndex=args.indexOf('--cycle');const cycle=cycleIndex>=0?Number(args[cycleIndex+1]):1;if(!Number.isInteger(cycle)||cycle<1||cycle>10)throw Error('Cycle must be an integer from 1 to 10');
