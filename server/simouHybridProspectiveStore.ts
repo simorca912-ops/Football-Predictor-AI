@@ -36,7 +36,7 @@ export interface SimouHybridProspectiveOutcome {
   eventId: string;
   leagueSlug: string;
   kickoff: string;
-  completedAt: string;
+  confirmedAt: string;
   recordedAt: string;
   homeGoals: number;
   awayGoals: number;
@@ -105,9 +105,9 @@ export function validateProspectiveOutcome(record: SimouHybridProspectiveOutcome
     throw new Error('Prospective outcome has invalid fixture identity.');
   }
   const kickoffMs = Date.parse(record.kickoff);
-  const completedMs = Date.parse(record.completedAt);
+  const confirmedMs = Date.parse(record.confirmedAt);
   const recordedMs = Date.parse(record.recordedAt);
-  if (![kickoffMs, completedMs, recordedMs].every(Number.isFinite) || completedMs < kickoffMs || recordedMs < completedMs) {
+  if (![kickoffMs, confirmedMs, recordedMs].every(Number.isFinite) || confirmedMs < kickoffMs || recordedMs < confirmedMs) {
     throw new Error('Prospective outcome timestamps are invalid or precede the final result.');
   }
   if (!Number.isInteger(record.homeGoals) || !Number.isInteger(record.awayGoals) ||

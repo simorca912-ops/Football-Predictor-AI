@@ -83,7 +83,7 @@ test('prospective outcomes are separate immutable result records after full time
   const outcome: SimouHybridProspectiveOutcome = {
     schemaVersion: 1, recordType: 'outcome', modelId: prediction.modelId,
     eventId: prediction.eventId, leagueSlug: prediction.leagueSlug, kickoff: prediction.kickoff,
-    completedAt: '2026-12-10T19:55:00.000Z', recordedAt: '2026-12-10T20:00:00.000Z',
+    confirmedAt: '2026-12-10T19:55:00.000Z', recordedAt: '2026-12-10T20:00:00.000Z',
     homeGoals: 2, awayGoals: 1, source: 'ESPN official event result',
   };
   assert.doesNotThrow(() => validateProspectiveOutcome(outcome));

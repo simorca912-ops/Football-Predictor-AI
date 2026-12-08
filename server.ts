@@ -37,6 +37,7 @@ import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/type
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
+import { startSimouHybridProspectiveCollector } from './server/simouHybridProspectiveCollector.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -1468,6 +1469,7 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`FOOTBALL PREDICTOR AI listening on http://0.0.0.0:${PORT}`);
     startDailyHomeBackgroundScheduler();
+    startSimouHybridProspectiveCollector();
     // Provider connectivity checks are on-demand via the status endpoint.
     // Do not ping all AI providers concurrently at server startup; match analysis
     // uses the sequential Gemini -> Groq -> Cloudflare -> OpenRouter fallback chain.
