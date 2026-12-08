@@ -213,7 +213,7 @@ async function main(){
     split:{trainingRows:train.length,validationRows:valid.length,trainingFirstDate:sorted[0].matchDate,trainingLastDate:sorted[TRAIN_N-1].matchDate,validationFirstDate:sorted[TRAIN_N].matchDate,validationLastDate:sorted.at(-1)!.matchDate},
     internalWalkForwardTuning:{folds:folds.map(f=>({trainingRows:f.trainingRows,validationRows:f.validationRows,trainingEnd:f.trainingEnd,validationStart:f.validationStart,validationEnd:f.validationEnd,earliestValidationKickoffUtc:f.earliestValidationKickoffUtc,sourceOutcomeCutoffUtc:f.sourceOutcomeCutoffUtc})),candidateA:cvA,candidateB:cvB,candidateC:cvC},
     results,
-    pairedVsOriginal: { note:'Positive meanImprovement favors the candidate; for rank metrics values are probability fractions, not percentage points. Confidence intervals crossing zero are inconclusive.', ...pairedVsOriginal },
+    pairedVsOriginal: { note:'For LogLoss and Brier, positive meanImprovement favors the candidate. For rank metrics, positive meanImprovement favors original Poisson because differences are baseline minus candidate. Rank metric values are fractions, not percentage points. Confidence intervals crossing zero are inconclusive.', ...pairedVsOriginal },
     safeguards:{productionChanged:false,merged:false,holdoutOpened:false,validationUsedForTuning:false}
   };
   await mkdir('artifacts',{recursive:true});
