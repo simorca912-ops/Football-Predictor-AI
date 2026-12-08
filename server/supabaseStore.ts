@@ -60,6 +60,28 @@ export async function readSupabaseValue<T>(bucket: string, key: string): Promise
   return rows[0]?.value ?? null;
 }
 
+/**
+ * Insert a cloud value exactly once. The app_data (bucket,key) unique constraint
+ * is the concurrency guard: unlike writeSupabaseValue, this never upserts.
+ * Returns false only when that key already exists.
+ */
+export async function insertSupabaseValueIfAbsent(bucket: string, key: string, value: unknown): Promise<boolean> {
+  try {
+    await request('', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ bucket, key, value, updated_at: new Date().toISOString() }),
+    });
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes('(409)')) throw error;
+    const existing = await readSupabaseValue<unknown>(bucket, key);
+    if (existing !== null) return false;
+    throw error;
+  }
+}
+
 export async function writeSupabaseValue(bucket: string, key: string, value: unknown): Promise<void> {
   await request('?on_conflict=bucket,key', {
     method: 'POST',
