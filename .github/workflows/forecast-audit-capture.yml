@@ -9,6 +9,11 @@ on:
       - audit/exact-score-dixon-coles-20261207
     paths:
       - '.github/workflows/forecast-audit-capture.yml'
+      - 'scripts/captureForecastAuditSnapshots.ts'
+      - 'scripts/settleForecastAuditSnapshots.ts'
+      - 'src/shared/shadowForecast.ts'
+      - 'src/shared/auditMarketCalibration.ts'
+      - 'artifacts/forecast-shadow-holdout-preregistration.json'
 
 permissions:
   contents: write
