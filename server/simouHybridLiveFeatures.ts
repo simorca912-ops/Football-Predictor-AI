@@ -33,6 +33,12 @@ type TeamGame = {
 type TeamTableRow = { played: number; points: number; gf: number; ga: number };
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+const SCHEDULE_CACHE_TTL_MS = 30_000;
+const scheduleCache = new Map<string, {
+  fetchedAt: number;
+  events: LiveScheduleEvent[];
+  pending?: Promise<LiveScheduleEvent[]>;
+}>();
 
 function abort(message: string): never {
   throw new Error('[SIMOU_HYBRID_LIVE_FEATURES_ABORT] ' + message);
@@ -288,16 +294,34 @@ export async function fetchLiveFeatureSnapshot(
   teamIds: string[],
   capturedAt: string,
 ): Promise<LiveFeatureSnapshotResult> {
-  const ids = [...new Set([...teamIds, target.homeTeamId, target.awayTeamId])].filter(Boolean);
-  const schedules = await mapLimit(ids, 6, async id => {
-    const url = BASE + leagueSlug + '/teams/' + encodeURIComponent(id) + '/schedule';
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'SimouHybridResearch/1.0' },
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) throw new Error('ESPN team schedule HTTP ' + response.status + ' for ' + leagueSlug + ':' + id);
-    const data = await response.json() as { events?: LiveScheduleEvent[] };
-    return data.events ?? [];
-  });
-  return buildLiveFeatureSnapshotFromSchedules(leagueSlug, target, schedules.flat(), capturedAt);
+  const ids = [...new Set([...teamIds, target.homeTeamId, target.awayTeamId])].filter(Boolean).sort();
+  const cacheKey = leagueSlug + ':' + ids.join(',');
+  const now = Date.now();
+  const cached = scheduleCache.get(cacheKey);
+  let events: LiveScheduleEvent[];
+  if (cached?.pending) {
+    events = await cached.pending;
+  } else if (cached && cached.fetchedAt > 0 && now - cached.fetchedAt < SCHEDULE_CACHE_TTL_MS) {
+    events = cached.events;
+  } else {
+    const pending = mapLimit(ids, 6, async id => {
+      const url = BASE + leagueSlug + '/teams/' + encodeURIComponent(id) + '/schedule';
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'SimouHybridResearch/1.0' },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) throw new Error('ESPN team schedule HTTP ' + response.status + ' for ' + leagueSlug + ':' + id);
+      const data = await response.json() as { events?: LiveScheduleEvent[] };
+      return data.events ?? [];
+    }).then(schedules => schedules.flat());
+    scheduleCache.set(cacheKey, { fetchedAt: 0, events: [], pending });
+    try {
+      events = await pending;
+      scheduleCache.set(cacheKey, { fetchedAt: Date.now(), events });
+    } catch (error) {
+      scheduleCache.delete(cacheKey);
+      throw error;
+    }
+  }
+  return buildLiveFeatureSnapshotFromSchedules(leagueSlug, target, events, capturedAt);
 }
