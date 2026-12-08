@@ -14,7 +14,7 @@ permissions:
 jobs:
   espn-history-coverage:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,11 +24,15 @@ jobs:
           node-version: 22
       - name: Fetch and validate historical continental fixtures
         run: npx tsx scripts/espnContinentalHistoryCoverage.ts
-      - name: Run competition-context OOF using complete UCL history\n        run: npx tsx scripts/competitionContextEngineWithEspnHistoryOof.ts\n      - name: Upload coverage report
+      - name: Run competition-context OOF using complete UCL history
+        run: npx tsx scripts/competitionContextEngineWithEspnHistoryOof.ts
+      - name: Upload coverage and OOF reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: espn-continental-history-coverage
-          path: |\n            artifacts/espn-continental-history-coverage.json\n            artifacts/competition-context-espn-history-report.json
+          name: espn-continental-history-and-oof-reports
+          path: |
+            artifacts/espn-continental-history-coverage.json
+            artifacts/competition-context-espn-history-report.json
           if-no-files-found: error
           retention-days: 14
