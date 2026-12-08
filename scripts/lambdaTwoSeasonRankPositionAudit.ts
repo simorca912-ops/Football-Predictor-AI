@@ -32,7 +32,7 @@ function dist(lambda:number){
  p.push(Math.max(0,1-p.reduce((a,b)=>a+b,0)));
  return p;
 }
-const RHOS=[-0.08,-0.04,0,0.02,0.04];
+const RHOS=[-0.03,-0.015,0,0.01,0.02];
 function dcTau(lh:number,la:number,h:number,a:number,rho:number){
  if(h===0&&a===0)return 1-lh*la*rho;
  if(h===0&&a===1)return 1+lh*rho;
