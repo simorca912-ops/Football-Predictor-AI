@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 
 const TARGET = 2500;
@@ -248,7 +248,19 @@ async function main() {
   const sampled = stratifiedSelection(uniquePool,TARGET);
   const rows = sampled.selected;
   if (rows.length!==TARGET || new Set(rows.map(x=>x.fixtureId)).size!==TARGET) abort('final sample count or uniqueness check failed');
-  const split = chronologicalThreeWaySplit(rows);
+  const split: any = chronologicalThreeWaySplit(rows);
+  const prior933Raw = JSON.parse(await readFile('artifacts/forecast-audit-v2-exploratory-933.json','utf8'));
+  const prior933Rows = Array.isArray(prior933Raw) ? prior933Raw : (prior933Raw.matches ?? []);
+  if (!Array.isArray(prior933Rows)) abort('prior 933 audit cohort could not be parsed for overlap audit');
+  const prior933Ids = new Set(prior933Rows.map((x:any)=>x.fixtureId).filter((x:any)=>typeof x==='string'));
+  const overlapCount = (xs:any[]) => xs.filter(x=>prior933Ids.has(x.fixtureId)).length;
+  split.manifest.priorExploratory933Overlap = {
+    cohortRows:prior933Rows.length,
+    tuning:overlapCount(split.tuning),
+    selection:overlapCount(split.selection),
+    reservedEvaluation:overlapCount(split.reservedEvaluation),
+    note:'Overlap is counted against the known exploratory 933 cohort. A zero count does not prove independence from every earlier audit.'
+  };
   const baseline = marketMetrics(rows,'baselinePoisson');
   const adjusted = marketMetrics(rows,'adjustedPoisson');
   const paired = baseline.pairs.map((p:any,i:number)=>{
