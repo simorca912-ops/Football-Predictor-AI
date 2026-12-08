@@ -30,7 +30,7 @@ test('live feature reconstruction exact-joins target and excludes target result'
   const history = [
     event('prior-1','2026-12-08T12:00:00.000Z','home-1','rival-1',2,0),
     event('prior-2','2026-12-08T14:00:00.000Z','rival-2','away-1',1,1),
-    event('too-recent','2026-12-10T06:00:00.000Z','home-1','rival-3',4,0),
+    event('too-recent','2026-12-10T12:00:00.000Z','home-1','rival-3',4,0),
     event('target-900',target.date,'home-1','away-1',99,99,true),
   ];
   const result = buildLiveFeatureSnapshotFromSchedules(

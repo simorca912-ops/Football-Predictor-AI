@@ -23,6 +23,7 @@ export interface SimouHybridProspectivePrediction {
   featureSource: 'ESPN team schedules';
   informationCutoff: string;
   hoursBeforeKickoff: number;
+  priorFixtureIds: string[];
   baselinePoisson: { lambdaHome: number; lambdaAway: number };
   hybrid: HybridV3Result;
   featureSnapshot: HybridFeatureSnapshot;
@@ -74,6 +75,7 @@ export function validateProspectivePrediction(record: SimouHybridProspectivePred
   if (record.featureSource !== 'ESPN team schedules') throw new Error('Unexpected prospective feature source.');
   if (record.hybrid.modelId !== record.modelId) throw new Error('Hybrid output model ID does not match the frozen model ID.');
   const values = [
+    record.hoursBeforeKickoff, record.hybrid.probabilityMass,
     record.baselinePoisson.lambdaHome, record.baselinePoisson.lambdaAway,
     record.hybrid.lambdaHome, record.hybrid.lambdaAway,
     record.hybrid.markets.home, record.hybrid.markets.draw, record.hybrid.markets.away,
@@ -86,6 +88,10 @@ export function validateProspectivePrediction(record: SimouHybridProspectivePred
       Math.abs(record.hybrid.markets.home + record.hybrid.markets.draw + record.hybrid.markets.away - 1) > 1e-8 ||
       Math.abs(record.hybrid.probabilityMass - 1) > 1e-8) {
     throw new Error('Prospective prediction contains invalid or unnormalized probabilities or lambdas.');
+  }
+  if (!Array.isArray(record.priorFixtureIds) || record.priorFixtureIds.some(id => !validIdentity(id)) ||
+      new Set(record.priorFixtureIds).size !== record.priorFixtureIds.length || record.priorFixtureIds.includes(record.eventId)) {
+    throw new Error('Prior fixture audit list is invalid or contains the target event.');
   }
   if (record.featureSnapshot.home.id === record.featureSnapshot.away.id ||
       record.featureSnapshot.home.id !== record.homeTeamId || record.featureSnapshot.away.id !== record.awayTeamId) {

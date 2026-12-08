@@ -22,6 +22,7 @@ const prediction: SimouHybridProspectivePrediction = {
   featureSource: 'ESPN team schedules',
   informationCutoff: '2026-12-10T12:00:00.000Z',
   hoursBeforeKickoff: 6,
+  priorFixtureIds: ['prior-1','prior-2'],
   baselinePoisson: { lambdaHome: 1.55, lambdaAway: 1.1 },
   hybrid: {
     modelId: 'simou-hybrid-v3-frozen-2026-12-08',
@@ -72,6 +73,10 @@ test('prospective prediction rejects invalid 1X2 probability mass', () => {
     ...prediction,
     hybrid: { ...prediction.hybrid, markets: { ...prediction.hybrid.markets, home: 0.6 } },
   }), /unnormalized probabilities/);
+});
+
+test('prospective prediction rejects a target fixture in its prior-history audit list', () => {
+  assert.throws(() => validateProspectivePrediction({ ...prediction, priorFixtureIds: ['prior-1', prediction.eventId] }), /target event/);
 });
 
 test('prospective outcomes are separate immutable result records after full time', () => {
