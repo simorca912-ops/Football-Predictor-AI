@@ -27,8 +27,8 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MODEL_PATH = resolve(__dirname, '..', 'artifacts', 'simou-hybrid-v3-frozen-model.json');
 const MIN_LEAD_MS = 6 * 60 * 60 * 1000;
-const CAPTURE_MARGIN_MS = 45_000;
-const CAPTURE_ALIGNMENT_MS = 60_000;
+const CAPTURE_MARGIN_MS = 5 * 60 * 1000;
+const CAPTURE_ALIGNMENT_MS = 5 * 60 * 1000;
 const SCAN_INTERVAL_MS = 5 * 60 * 1000;
 const RESULT_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 const MAX_LOOKAHEAD_MS = 14 * 24 * 60 * 60 * 1000;
