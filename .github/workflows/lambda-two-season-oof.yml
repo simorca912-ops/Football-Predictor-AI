@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - audit/competition-context-v2-20261208
+      - audit/scoreline-probability-consensus-20261208
 
 permissions:
   contents: read
