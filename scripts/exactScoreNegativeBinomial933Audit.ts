@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { poissonTailSafeMaxGoals } from '../src/shared/poisson.ts';
+import { poissonPmf, poissonTailSafeMaxGoals } from '../src/shared/poisson.ts';
 import { holmAdjust, pairedBootstrapDifference } from '../src/shared/forecastEvaluation.ts';
 
 type Fixture = {
