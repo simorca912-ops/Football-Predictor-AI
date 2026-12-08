@@ -53,9 +53,9 @@ function baseDistribution(r: Fixture): Cell[] {
   return cells;
 }
 function prepare(rows: Fixture[]): Prepared[] {
-  return rows.map(f=>({fixture:f,cells:baseDistribution(f),actualIndex:0}));
+  return rows.map(f=>{const cells=baseDistribution(f);const actualIndex=cells.findIndex(c=>c.home===f.actualHomeGoals&&c.away===f.actualAwayGoals);if(actualIndex<0)abort('Actual score missing from prepared grid '+f.fixtureId);return {fixture:f,cells,actualIndex};});
 }
-function softmax(cells: Cell[], weights: Weights, mode: 'B'|'C', factor=1): number[] {
+function softmax(cells: Cell[], weights: Weights, mode: 'A'|'B'|'C', factor=1): number[] {
   const key=mode==='B'?'featuresB':'featuresC';
   const logs=cells.map(c=>Math.log(Math.max(EPS,c.base))+
     (mode==='A'?(c.home===1&&c.away===1?Math.log(factor):0):
@@ -73,8 +73,6 @@ function fitWeights(rows: Prepared[], mode: 'B'|'C', ridge: number): Weights {
     const grad=Array(dim).fill(0) as number[];
     for(const row of rows){
       const ps=softmax(row.cells,w,mode);
-      const actual=row.cells[row.actualIndex];
-      const actualF=mode==='B'?actual.featuresB:actual.featuresC;
       for(let j=0;j<row.cells.length;j++){
         const f=mode==='B'?row.cells[j].featuresB:row.cells[j].featuresC;
         const d=ps[j]-(j===row.actualIndex?1:0);
@@ -91,7 +89,7 @@ function fitWeights(rows: Prepared[], mode: 'B'|'C', ridge: number): Weights {
 function evaluate(rows: Prepared[], mode: 'A'|'B'|'C', params: {factor?:number;weights?:Weights}={}): Metrics {
   let rank1=0,rank3=0,top3=0,top5=0,ll=0,brier=0;
   for(const row of rows){
-    const ps=mode==='A'?softmax(row.cells,[], 'B',params.factor??1):
+    const ps=mode==='A'?softmax(row.cells,[], 'A',params.factor??1):
       softmax(row.cells,params.weights??[],mode);
     const order=ps.map((p,i)=>({p,i})).sort((a,b)=>b.p-a.p||row.cells[a.i].home-row.cells[b.i].home||row.cells[a.i].away-row.cells[b.i].away);
     const r1=order[0].i, r3=order[2]?.i;
