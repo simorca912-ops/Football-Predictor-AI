@@ -1,5 +1,5 @@
 {
-  "schema": "forecast-audit-v2-cycle10-detailed-breakdown/v1",
+  "schema": "forecast-audit-v2-cycle10-detailed-breakdown/v2",
   "generatedFrom": "artifacts/forecast-audit-v2-cycle-10-report.json",
   "frozenInput": "artifacts/forecast-audit-v2-exploratory-933.json",
   "inputHash": "139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44",
@@ -14,21 +14,245 @@
     "dateMax": "2026-12-07",
     "holdoutOpened": false
   },
-  "metricNotes": "Lower LogLoss is better. Relative improvement = 100*(Poisson LogLoss - candidate LogLoss)/Poisson LogLoss. Per-league results are descriptive only; small league sample sizes are not evidence of statistical significance.",
+  "modelUniverse": [
+    "Poisson",
+    "Temperature",
+    "TemperatureMarkets",
+    "PlattMarkets",
+    "NBMarketPlatt",
+    "BetaMarkets",
+    "NBBetaMarkets",
+    "MarketBlendTuned",
+    "LeagueTemperature",
+    "LeagueElo",
+    "Isotonic",
+    "Ensemble50",
+    "EnsembleTuned",
+    "TimeDecayShrinkage",
+    "DixonColesTime",
+    "BivariatePoisson",
+    "Elo",
+    "NegativeBinomial",
+    "NBOver25Tuned",
+    "NBBttsTuned",
+    "NBMarketIsotonic",
+    "NBMarketTemperature",
+    "PoissonLognormal",
+    "ZeroInflatedPoisson",
+    "GeneralizedPoisson"
+  ],
+  "metricNotes": "Lower LogLoss is better. Relative improvement = 100*(Poisson LogLoss - candidate LogLoss)/Poisson LogLoss. 1X2 outcome-specific values are mean LogLoss conditioned on the actual result class. Per-league values are descriptive; sample sizes do not support claims of significance.",
+  "globalBestByMarket": {
+    "oneXtwo": {
+      "best": "NBBetaMarkets",
+      "bestLogLoss": 0.997555273002908,
+      "poissonLogLoss": 1.0002500022301737,
+      "relativeLogLossImprovementPct": 0.26940557073306126,
+      "top5": [
+        {
+          "model": "NBBetaMarkets",
+          "logLoss": 0.997555273002908,
+          "relativeImprovementPct": 0.26940557073306126
+        },
+        {
+          "model": "NBMarketPlatt",
+          "logLoss": 0.9977302625728196,
+          "relativeImprovementPct": 0.25191098742674617
+        },
+        {
+          "model": "BetaMarkets",
+          "logLoss": 0.9987580433434472,
+          "relativeImprovementPct": 0.14915859869032638
+        },
+        {
+          "model": "PlattMarkets",
+          "logLoss": 0.9990359684959503,
+          "relativeImprovementPct": 0.12137302989417872
+        },
+        {
+          "model": "Poisson",
+          "logLoss": 1.0002500022301737,
+          "relativeImprovementPct": 0
+        }
+      ]
+    },
+    "over25": {
+      "best": "NBMarketTemperature",
+      "bestLogLoss": 0.6803178944743152,
+      "poissonLogLoss": 0.6895520188995348,
+      "relativeLogLossImprovementPct": 1.3391483415502718,
+      "top5": [
+        {
+          "model": "NBMarketTemperature",
+          "logLoss": 0.6803178944743152,
+          "relativeImprovementPct": 1.3391483415502718
+        },
+        {
+          "model": "TemperatureMarkets",
+          "logLoss": 0.6803677268811018,
+          "relativeImprovementPct": 1.3319215616379885
+        },
+        {
+          "model": "NBMarketPlatt",
+          "logLoss": 0.6822971717760417,
+          "relativeImprovementPct": 1.0521101997600153
+        },
+        {
+          "model": "NBBttsTuned",
+          "logLoss": 0.6823421532727993,
+          "relativeImprovementPct": 1.0455869070243233
+        },
+        {
+          "model": "PlattMarkets",
+          "logLoss": 0.6834603841409744,
+          "relativeImprovementPct": 0.883419175290366
+        }
+      ]
+    },
+    "btts": {
+      "best": "MarketBlendTuned",
+      "bestLogLoss": 0.6786991136179539,
+      "poissonLogLoss": 0.6879614958000264,
+      "relativeLogLossImprovementPct": 1.3463518290804004,
+      "top5": [
+        {
+          "model": "MarketBlendTuned",
+          "logLoss": 0.6786991136179539,
+          "relativeImprovementPct": 1.3463518290804004
+        },
+        {
+          "model": "Isotonic",
+          "logLoss": 0.6786991136179539,
+          "relativeImprovementPct": 1.3463518290804004
+        },
+        {
+          "model": "TemperatureMarkets",
+          "logLoss": 0.682076270379835,
+          "relativeImprovementPct": 0.8554585476251889
+        },
+        {
+          "model": "PlattMarkets",
+          "logLoss": 0.6845504918124556,
+          "relativeImprovementPct": 0.4958132116978632
+        },
+        {
+          "model": "NBMarketTemperature",
+          "logLoss": 0.6847342687381021,
+          "relativeImprovementPct": 0.4690999542309312
+        }
+      ]
+    },
+    "exactScore": {
+      "best": "NBOver25Tuned",
+      "bestLogLoss": 3.076386503438741,
+      "poissonLogLoss": 3.07651347776209,
+      "relativeLogLossImprovementPct": 0.004127214922566307,
+      "top5": [
+        {
+          "model": "NBOver25Tuned",
+          "logLoss": 3.076386503438741,
+          "relativeImprovementPct": 0.004127214922566307
+        },
+        {
+          "model": "Poisson",
+          "logLoss": 3.07651347776209,
+          "relativeImprovementPct": 0
+        },
+        {
+          "model": "TemperatureMarkets",
+          "logLoss": 3.07651347776209,
+          "relativeImprovementPct": 0
+        },
+        {
+          "model": "PlattMarkets",
+          "logLoss": 3.07651347776209,
+          "relativeImprovementPct": 0
+        },
+        {
+          "model": "BetaMarkets",
+          "logLoss": 3.07651347776209,
+          "relativeImprovementPct": 0
+        }
+      ]
+    }
+  },
   "oneXtwoByActualOutcome": {
     "homeWin": {
       "n": 146,
       "Poisson": {
         "meanLogLoss": 0.8169255549448967
       },
-      "NBMarketTemperature": {
-        "meanLogLoss": 0.7890377953665121
+      "Temperature": {
+        "meanLogLoss": 0.8099413759785296
+      },
+      "TemperatureMarkets": {
+        "meanLogLoss": 0.797274204851074
+      },
+      "PlattMarkets": {
+        "meanLogLoss": 0.7423706078438476
+      },
+      "NBMarketPlatt": {
+        "meanLogLoss": 0.7430658258344994
+      },
+      "BetaMarkets": {
+        "meanLogLoss": 0.7338131356565655
+      },
+      "NBBetaMarkets": {
+        "meanLogLoss": 0.7345657821656616
+      },
+      "MarketBlendTuned": {
+        "meanLogLoss": 0.8159142789141561
+      },
+      "LeagueTemperature": {
+        "meanLogLoss": 0.8113826934445934
+      },
+      "LeagueElo": {
+        "meanLogLoss": 0.7156979981208084
       },
       "Isotonic": {
         "meanLogLoss": 0.8456813130585525
       },
-      "MarketBlendTuned": {
+      "Ensemble50": {
+        "meanLogLoss": 0.8143986765807703
+      },
+      "EnsembleTuned": {
+        "meanLogLoss": 0.8120837762603865
+      },
+      "TimeDecayShrinkage": {
+        "meanLogLoss": 0.8225513967695749
+      },
+      "DixonColesTime": {
+        "meanLogLoss": 0.8149287742204626
+      },
+      "BivariatePoisson": {
+        "meanLogLoss": 0.8169255549448967
+      },
+      "Elo": {
+        "meanLogLoss": 0.7172292352981107
+      },
+      "NegativeBinomial": {
+        "meanLogLoss": 0.8158027637543397
+      },
+      "NBOver25Tuned": {
+        "meanLogLoss": 0.8155836940968129
+      },
+      "NBBttsTuned": {
+        "meanLogLoss": 0.8164925504443301
+      },
+      "NBMarketIsotonic": {
         "meanLogLoss": 0.8159142789141561
+      },
+      "NBMarketTemperature": {
+        "meanLogLoss": 0.7890377953665121
+      },
+      "PoissonLognormal": {
+        "meanLogLoss": 0.8159677221137802
+      },
+      "ZeroInflatedPoisson": {
+        "meanLogLoss": 0.8120837762603865
+      },
+      "GeneralizedPoisson": {
+        "meanLogLoss": 0.8127951039362519
       }
     },
     "draw": {
@@ -36,14 +260,77 @@
       "Poisson": {
         "meanLogLoss": 1.503188314853758
       },
-      "NBMarketTemperature": {
-        "meanLogLoss": 1.608757871373858
+      "Temperature": {
+        "meanLogLoss": 1.5332692758124358
+      },
+      "TemperatureMarkets": {
+        "meanLogLoss": 1.5769660104513772
+      },
+      "PlattMarkets": {
+        "meanLogLoss": 1.5217337801718755
+      },
+      "NBMarketPlatt": {
+        "meanLogLoss": 1.5134599850171861
+      },
+      "BetaMarkets": {
+        "meanLogLoss": 1.5239928483198644
+      },
+      "NBBetaMarkets": {
+        "meanLogLoss": 1.5157090258847457
+      },
+      "MarketBlendTuned": {
+        "meanLogLoss": 1.5332721469871187
+      },
+      "LeagueTemperature": {
+        "meanLogLoss": 1.5299459469284276
+      },
+      "LeagueElo": {
+        "meanLogLoss": 1.5805591291064827
       },
       "Isotonic": {
         "meanLogLoss": 1.5562948721678358
       },
-      "MarketBlendTuned": {
+      "Ensemble50": {
+        "meanLogLoss": 1.5154107261266416
+      },
+      "EnsembleTuned": {
+        "meanLogLoss": 1.5278401087345903
+      },
+      "TimeDecayShrinkage": {
+        "meanLogLoss": 1.5145729984955685
+      },
+      "DixonColesTime": {
+        "meanLogLoss": 1.512074502130146
+      },
+      "BivariatePoisson": {
+        "meanLogLoss": 1.503188314853758
+      },
+      "Elo": {
+        "meanLogLoss": 1.580138761033934
+      },
+      "NegativeBinomial": {
+        "meanLogLoss": 1.516806490584762
+      },
+      "NBOver25Tuned": {
+        "meanLogLoss": 1.5137872228836737
+      },
+      "NBBttsTuned": {
+        "meanLogLoss": 1.5184679955195262
+      },
+      "NBMarketIsotonic": {
         "meanLogLoss": 1.5332721469871187
+      },
+      "NBMarketTemperature": {
+        "meanLogLoss": 1.608757871373858
+      },
+      "PoissonLognormal": {
+        "meanLogLoss": 1.5150395105210426
+      },
+      "ZeroInflatedPoisson": {
+        "meanLogLoss": 1.5278401087345903
+      },
+      "GeneralizedPoisson": {
+        "meanLogLoss": 1.5232068075692715
       }
     },
     "awayWin": {
@@ -51,14 +338,77 @@
       "Poisson": {
         "meanLogLoss": 0.8754943413474962
       },
-      "NBMarketTemperature": {
-        "meanLogLoss": 0.8488763378049663
+      "Temperature": {
+        "meanLogLoss": 0.8655428555776049
+      },
+      "TemperatureMarkets": {
+        "meanLogLoss": 0.8619016772088998
+      },
+      "PlattMarkets": {
+        "meanLogLoss": 0.9555950748303907
+      },
+      "NBMarketPlatt": {
+        "meanLogLoss": 0.9567204433389019
+      },
+      "BetaMarkets": {
+        "meanLogLoss": 0.9642753408362601
+      },
+      "NBBetaMarkets": {
+        "meanLogLoss": 0.9656446629922719
+      },
+      "MarketBlendTuned": {
+        "meanLogLoss": 0.9270886225408282
+      },
+      "LeagueTemperature": {
+        "meanLogLoss": 0.8665407675489699
+      },
+      "LeagueElo": {
+        "meanLogLoss": 0.9768937416604926
       },
       "Isotonic": {
         "meanLogLoss": 0.8797131791642631
       },
-      "MarketBlendTuned": {
+      "Ensemble50": {
+        "meanLogLoss": 0.8705053101826516
+      },
+      "EnsembleTuned": {
+        "meanLogLoss": 0.8658591622925702
+      },
+      "TimeDecayShrinkage": {
+        "meanLogLoss": 0.8686540234706509
+      },
+      "DixonColesTime": {
+        "meanLogLoss": 0.8730375333578447
+      },
+      "BivariatePoisson": {
+        "meanLogLoss": 0.8754943413474962
+      },
+      "Elo": {
+        "meanLogLoss": 0.9751935302978199
+      },
+      "NegativeBinomial": {
+        "meanLogLoss": 0.8687056739677083
+      },
+      "NBOver25Tuned": {
+        "meanLogLoss": 0.8701746960219651
+      },
+      "NBBttsTuned": {
+        "meanLogLoss": 0.8678613321392191
+      },
+      "NBMarketIsotonic": {
         "meanLogLoss": 0.9270886225408282
+      },
+      "NBMarketTemperature": {
+        "meanLogLoss": 0.8488763378049663
+      },
+      "PoissonLognormal": {
+        "meanLogLoss": 0.8693722952430809
+      },
+      "ZeroInflatedPoisson": {
+        "meanLogLoss": 0.8658591622925703
+      },
+      "GeneralizedPoisson": {
+        "meanLogLoss": 0.8676594872288826
       }
     }
   },
@@ -67,136 +417,96 @@
       "n": 36,
       "markets": {
         "oneXtwo": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 0.8625027699182943,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 0.8500669075385885,
           "poissonLogLoss": 0.8654270318768258,
-          "relativeLogLossImprovementPct": 0.3378981532607897,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.8625027699182943,
-              "brier": 0.5001036127934555,
-              "rps": 0.17212860389236614,
-              "accuracy": 0.6388888888888888
+          "relativeLogLossImprovementPct": 1.7748607071963374,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 0.8500669075385885,
+              "relativeImprovementPct": 1.7748607071963374
             },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.8654270318768258,
-              "brier": 0.5030946629128777,
-              "rps": 0.17362283346112667,
-              "accuracy": 0.6111111111111112
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.855364970041222,
+              "relativeImprovementPct": 1.162670157619467
             },
-            "Isotonic": {
-              "n": 36,
-              "logLoss": 0.8957092923849154,
-              "brier": 0.5185306090468778,
-              "rps": 0.18072937058437266,
-              "accuracy": 0.6388888888888888
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 0.9061993378566916,
-              "brier": 0.5225761858280632,
-              "rps": 0.1818621212765146,
-              "accuracy": 0.6388888888888888
+            {
+              "model": "PlattMarkets",
+              "logLoss": 0.8576878579761812,
+              "relativeImprovementPct": 0.8942607077873321
             }
-          }
+          ]
         },
         "over25": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 0.6841510905964392,
+          "best": "NBMarketIsotonic",
+          "bestLogLoss": 0.6728908322309541,
           "poissonLogLoss": 0.6913854152254403,
-          "relativeLogLossImprovementPct": 1.0463519289949426,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 36,
+          "relativeLogLossImprovementPct": 2.675003346498943,
+          "top3": [
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.6728908322309541,
+              "relativeImprovementPct": 2.675003346498943
+            },
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.6841510905964392,
-              "brier": 0.24562236405443466,
-              "accuracy": 0.5277777777777778
+              "relativeImprovementPct": 1.0463519289949426
             },
-            "Isotonic": {
-              "n": 36,
-              "logLoss": 0.6858259915173119,
-              "brier": 0.2467300600516598,
-              "accuracy": 0.5833333333333334
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 0.6858259915173119,
-              "brier": 0.2467300600516598,
-              "accuracy": 0.5833333333333334
-            },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.6913854152254403,
-              "brier": 0.2487754247365474,
-              "accuracy": 0.5277777777777778
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.6845723243473371,
+              "relativeImprovementPct": 0.9854258895353869
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Poisson",
-          "bestLogLoss": 0.6684285751706325,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 0.6629984625126142,
           "poissonLogLoss": 0.6684285751706325,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.6684285751706325,
-              "brier": 0.23833225427689408,
-              "accuracy": 0.5555555555555556
+          "relativeLogLossImprovementPct": 0.8123699165063561,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 0.6629984625126142,
+              "relativeImprovementPct": 0.8123699165063561
             },
-            "Isotonic": {
-              "n": 36,
-              "logLoss": 0.6748403133494352,
-              "brier": 0.2411393573492187,
-              "accuracy": 0.5555555555555556
+            {
+              "model": "LeagueElo",
+              "logLoss": 0.667429764356918,
+              "relativeImprovementPct": 0.1494267077764405
             },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 0.6748403133494352,
-              "brier": 0.2411393573492187,
-              "accuracy": 0.5555555555555556
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.676248008142371,
-              "brier": 0.24165179712145035,
-              "accuracy": 0.4722222222222222
+            {
+              "model": "Elo",
+              "logLoss": 0.6674300785084137,
+              "relativeImprovementPct": 0.1493797092627061
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "Poisson",
-          "bestLogLoss": 3.0081240739651744,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 3.0043043427367673,
           "poissonLogLoss": 3.0081240739651744,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 36,
+          "relativeLogLossImprovementPct": 0.12698050793404198,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 3.0043043427367673,
+              "relativeImprovementPct": 0.12698050793404198
+            },
+            {
+              "model": "Poisson",
               "logLoss": 3.0081240739651744,
-              "brier": 0.9347522904392197,
-              "accuracy": 0.13888888888888884
+              "relativeImprovementPct": 0
             },
-            "Isotonic": {
-              "n": 36,
+            {
+              "model": "TemperatureMarkets",
               "logLoss": 3.0081240739651744,
-              "brier": 0.9347522904392197,
-              "accuracy": 0.13888888888888884
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 3.024969770919073,
-              "brier": 0.9351197418438952,
-              "accuracy": 0.11111111111111116
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 3.030922143061276,
-              "brier": 0.9353953282247031,
-              "accuracy": 0.11111111111111116
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -205,14 +515,77 @@
           "Poisson": {
             "meanLogLoss": 0.6682092815965409
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6392397467740838
+          "Temperature": {
+            "meanLogLoss": 0.668199386898446
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.6349437514308418
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.5972533736111367
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.6072376402120356
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.5929826463061589
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.6041716312376278
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.641564804674974
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.6682473033560361
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.5630616076490462
           },
           "Isotonic": {
             "meanLogLoss": 0.6903786331570719
           },
-          "MarketBlendTuned": {
-            "meanLogLoss": 0.641564804674974
+          "Ensemble50": {
+            "meanLogLoss": 0.6709640862688759
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.6738232093179519
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.6463034895145219
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.6668724677831583
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.6682092815965409
+          },
+          "Elo": {
+            "meanLogLoss": 0.5640962468313582
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.6815905644601551
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.6770372146188497
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.6862209282213907
+          },
+          "NBMarketIsotonic": {
+            "meanLogLoss": 0.6415648046749742
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6392397467740838
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.6805692071658662
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.673823209317952
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.6727969970703952
           }
         },
         "draw": {
@@ -220,14 +593,77 @@
           "Poisson": {
             "meanLogLoss": 1.5413721493813368
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.6527487463167287
+          "Temperature": {
+            "meanLogLoss": 1.5691137697976785
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.6233731880615119
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.5611442780071518
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.5494315113875121
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.563504571126194
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.5516186641404133
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.6702188535058382
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.5897506388262344
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.6299846646316056
           },
           "Isotonic": {
             "meanLogLoss": 1.6942719365186234
           },
-          "MarketBlendTuned": {
-            "meanLogLoss": 1.6702188535058382
+          "Ensemble50": {
+            "meanLogLoss": 1.5524734338827497
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.5637910581199983
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.5630277115238254
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.5547878119866658
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.5413721493813368
+          },
+          "Elo": {
+            "meanLogLoss": 1.6297088501758061
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.551522173781681
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.5495647426196657
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.5521964604294227
+          },
+          "NBMarketIsotonic": {
+            "meanLogLoss": 1.6702188535058384
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.6527487463167287
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.550036707475206
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.563791058119998
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.5602632355375672
           }
         },
         "awayWin": {
@@ -235,14 +671,77 @@
           "Poisson": {
             "meanLogLoss": 0.7441861227962862
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.7117709649581652
+          "Temperature": {
+            "meanLogLoss": 0.7417702326043739
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7131097370892263
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7994383817934053
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.8085806534971973
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.811060507715798
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8226180464638441
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8205082548847262
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7401178716631597
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.81546402126372
           },
           "Isotonic": {
             "meanLogLoss": 0.718428679978033
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7440078149194492
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.743978305607876
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7169506814223113
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.743333929971565
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7441861227962862
+          },
+          "Elo": {
+            "meanLogLoss": 0.8128331255281324
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.751158409478297
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7485118219463873
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7540606333362773
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8205082548847262
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.7117709649581652
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7507539521494044
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7439783056078758
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7457341296709212
           }
         }
       }
@@ -251,136 +750,96 @@
       "n": 35,
       "markets": {
         "oneXtwo": {
-          "best": "MarketBlendTuned",
-          "bestLogLoss": 1.017067185102439,
+          "best": "NBMarketIsotonic",
+          "bestLogLoss": 1.0170671851024389,
           "poissonLogLoss": 1.0454392566318569,
-          "relativeLogLossImprovementPct": 2.7138900083803517,
-          "candidates": {
-            "MarketBlendTuned": {
-              "n": 35,
+          "relativeLogLossImprovementPct": 2.713890008380373,
+          "top3": [
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 1.0170671851024389,
+              "relativeImprovementPct": 2.713890008380373
+            },
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 1.017067185102439,
-              "brier": 0.6128147203904554,
-              "rps": 0.2124841212302412,
-              "accuracy": 0.45714285714285713
+              "relativeImprovementPct": 2.7138900083803517
             },
-            "Poisson": {
-              "n": 35,
-              "logLoss": 1.0454392566318569,
-              "brier": 0.6215596533428049,
-              "rps": 0.21511670624432097,
-              "accuracy": 0.5142857142857142
-            },
-            "NBMarketTemperature": {
-              "n": 35,
-              "logLoss": 1.0637332803417536,
-              "brier": 0.6303016549783008,
-              "rps": 0.21704544514574003,
-              "accuracy": 0.5142857142857142
-            },
-            "Isotonic": {
-              "n": 35,
-              "logLoss": 1.076873815386623,
-              "brier": 0.6511065706213764,
-              "rps": 0.23006691102140847,
-              "accuracy": 0.4
+            {
+              "model": "NBOver25Tuned",
+              "logLoss": 1.045265333987394,
+              "relativeImprovementPct": 0.016636322326669138
             }
-          }
+          ]
         },
         "over25": {
           "best": "NBMarketTemperature",
           "bestLogLoss": 0.629360777544134,
           "poissonLogLoss": 0.6472486031525786,
           "relativeLogLossImprovementPct": 2.7636715662757214,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 35,
+          "top3": [
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.629360777544134,
-              "brier": 0.21819274101224034,
-              "accuracy": 0.6857142857142857
+              "relativeImprovementPct": 2.7636715662757214
             },
-            "Poisson": {
-              "n": 35,
-              "logLoss": 0.6472486031525786,
-              "brier": 0.22368183628343286,
-              "accuracy": 0.6857142857142857
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.6302799528991715,
+              "relativeImprovementPct": 2.62165884495652
             },
-            "Isotonic": {
-              "n": 35,
-              "logLoss": 1.3788055319415236,
-              "brier": 0.23346904644154506,
-              "accuracy": 0.6857142857142857
-            },
-            "MarketBlendTuned": {
-              "n": 35,
-              "logLoss": 1.3788055319415236,
-              "brier": 0.23346904644154506,
-              "accuracy": 0.6857142857142857
+            {
+              "model": "NBMarketPlatt",
+              "logLoss": 0.6309044676602408,
+              "relativeImprovementPct": 2.525171226748086
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Poisson",
-          "bestLogLoss": 0.5748029478339595,
+          "best": "NBMarketIsotonic",
+          "bestLogLoss": 0.5723671306791581,
           "poissonLogLoss": 0.5748029478339595,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 35,
-              "logLoss": 0.5748029478339595,
-              "brier": 0.19477922544701293,
-              "accuracy": 0.7142857142857143
+          "relativeLogLossImprovementPct": 0.4237655989727053,
+          "top3": [
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.5723671306791581,
+              "relativeImprovementPct": 0.4237655989727053
             },
-            "Isotonic": {
-              "n": 35,
-              "logLoss": 0.5858584179198764,
-              "brier": 0.20088634687111023,
-              "accuracy": 0.7142857142857143
+            {
+              "model": "LeagueElo",
+              "logLoss": 0.5740128267687409,
+              "relativeImprovementPct": 0.13745946644776494
             },
-            "MarketBlendTuned": {
-              "n": 35,
-              "logLoss": 0.5858584179198764,
-              "brier": 0.20088634687111023,
-              "accuracy": 0.7142857142857143
-            },
-            "NBMarketTemperature": {
-              "n": 35,
-              "logLoss": 0.6115186157399062,
-              "brier": 0.2100817029380225,
-              "accuracy": 0.7142857142857143
+            {
+              "model": "Elo",
+              "logLoss": 0.574029667502349,
+              "relativeImprovementPct": 0.13452963916146754
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "Poisson",
-          "bestLogLoss": 3.2427253805215677,
+          "best": "DixonColesTime",
+          "bestLogLoss": 3.2425648756247054,
           "poissonLogLoss": 3.2427253805215677,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 35,
+          "relativeLogLossImprovementPct": 0.004949691325277779,
+          "top3": [
+            {
+              "model": "DixonColesTime",
+              "logLoss": 3.2425648756247054,
+              "relativeImprovementPct": 0.004949691325277779
+            },
+            {
+              "model": "Poisson",
               "logLoss": 3.2427253805215677,
-              "brier": 0.9504325824741392,
-              "accuracy": 0.08571428571428574
+              "relativeImprovementPct": 0
             },
-            "Isotonic": {
-              "n": 35,
+            {
+              "model": "TemperatureMarkets",
               "logLoss": 3.2427253805215677,
-              "brier": 0.9504325824741392,
-              "accuracy": 0.08571428571428574
-            },
-            "MarketBlendTuned": {
-              "n": 35,
-              "logLoss": 3.2570291741697432,
-              "brier": 0.9495204466039803,
-              "accuracy": 0.08571428571428574
-            },
-            "NBMarketTemperature": {
-              "n": 35,
-              "logLoss": 3.262803868976596,
-              "brier": 0.9494533498727902,
-              "accuracy": 0.08571428571428574
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -389,14 +848,77 @@
           "Poisson": {
             "meanLogLoss": 0.9857741831284852
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.9638876841625666
+          "Temperature": {
+            "meanLogLoss": 0.9658237339533013
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.0028714251301685
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.9276754226682216
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.9069729423469646
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.9071418384690482
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8839510972254466
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.9000747549551977
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9696315846151525
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.9139269505746469
           },
           "Isotonic": {
             "meanLogLoss": 1.0765309235044571
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.9716112890673956
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.9584308523129178
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.011336146496206
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.9838950638964694
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.9857741831284852
+          },
+          "Elo": {
+            "meanLogLoss": 0.9160958185044553
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9528847189372626
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9618648391541011
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.945414596986419
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.9000747549551977
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.9638876841625666
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9554395016137346
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.9584308523129177
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.9611262527604274
           }
         },
         "draw": {
@@ -404,14 +926,77 @@
           "Poisson": {
             "meanLogLoss": 1.6313871134735725
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.7882959874751299
+          "Temperature": {
+            "meanLogLoss": 1.6636844684448109
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.724887799318938
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.6524288769785542
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.6654385650675356
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.6532768796637134
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.666210548405696
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.683453037272713
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.6572391058251041
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.7068340193681948
           },
           "Isotonic": {
             "meanLogLoss": 1.7052546730114035
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.6540301843903928
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.677234777155135
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.6562300723369474
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.6374046157074724
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.6313871134735725
+          },
+          "Elo": {
+            "meanLogLoss": 1.707288394059732
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.6675313177167874
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.6578618190483259
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.6750908381127356
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.683453037272713
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.7882959874751299
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.6634752833221311
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.6772347771551352
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.6654274992860745
           }
         },
         "awayWin": {
@@ -419,14 +1004,77 @@
           "Poisson": {
             "meanLogLoss": 0.7376249297626335
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.7022157599264648
+          "Temperature": {
+            "meanLogLoss": 0.7345713455809244
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7080991193940757
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7946883531258858
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.799755356169225
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.8062212886061227
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8133447047921829
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.7030301225749178
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7351432471927652
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.8491718346224414
           },
           "Isotonic": {
             "meanLogLoss": 0.7000967548586767
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7345244885009597
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.731828644292326
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7353261827526982
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7367027865100723
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7376249297626335
+          },
+          "Elo": {
+            "meanLogLoss": 0.8479155782421345
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7402051206613348
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7388678058285837
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7419021079259028
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.7030301225749178
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.7022157599264648
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7402967293834063
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.731828644292326
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7356017582782483
           }
         }
       }
@@ -439,132 +1087,92 @@
           "bestLogLoss": 0.9513791767557096,
           "poissonLogLoss": 0.9885329419433051,
           "relativeLogLossImprovementPct": 3.758475171758754,
-          "candidates": {
-            "MarketBlendTuned": {
-              "n": 36,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.9513791767557096,
-              "brier": 0.5365114468803822,
-              "rps": 0.17689156250293692,
-              "accuracy": 0.5833333333333334
+              "relativeImprovementPct": 3.758475171758754
             },
-            "Isotonic": {
-              "n": 36,
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.9513791767557096,
+              "relativeImprovementPct": 3.758475171758754
+            },
+            {
+              "model": "Isotonic",
               "logLoss": 0.9682811177614832,
-              "brier": 0.5422639879675161,
-              "rps": 0.17821274300751916,
-              "accuracy": 0.5833333333333334
-            },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.9885329419433051,
-              "brier": 0.5908327803919451,
-              "rps": 0.20687450353978112,
-              "accuracy": 0.5555555555555556
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.9888640591989929,
-              "brier": 0.5899208324877305,
-              "rps": 0.2061365446280505,
-              "accuracy": 0.5555555555555556
+              "relativeImprovementPct": 2.048674689789287
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6264681065619051,
           "poissonLogLoss": 0.6450923836120919,
           "relativeLogLossImprovementPct": 2.887071297587347,
-          "candidates": {
-            "Isotonic": {
-              "n": 36,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6264681065619051,
-              "brier": 0.21959986396292164,
-              "accuracy": 0.6666666666666666
+              "relativeImprovementPct": 2.887071297587347
             },
-            "MarketBlendTuned": {
-              "n": 36,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6264681065619051,
-              "brier": 0.21959986396292164,
-              "accuracy": 0.6666666666666666
+              "relativeImprovementPct": 2.887071297587347
             },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.6450923836120919,
-              "brier": 0.2281544301232975,
-              "accuracy": 0.6388888888888888
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.6455591659622981,
-              "brier": 0.22763092185801068,
-              "accuracy": 0.6388888888888888
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.6275383997254402,
+              "relativeImprovementPct": 2.721158136817692
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Isotonic",
-          "bestLogLoss": 0.6747566433688882,
+          "best": "TemperatureMarkets",
+          "bestLogLoss": 0.6741744481816342,
           "poissonLogLoss": 0.6800999085753279,
-          "relativeLogLossImprovementPct": 0.785658862626926,
-          "candidates": {
-            "Isotonic": {
-              "n": 36,
+          "relativeLogLossImprovementPct": 0.8712632245615687,
+          "top3": [
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.6741744481816342,
+              "relativeImprovementPct": 0.8712632245615687
+            },
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.6743607769506568,
+              "relativeImprovementPct": 0.8438659603253622
+            },
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6747566433688882,
-              "brier": 0.24084187104573537,
-              "accuracy": 0.6111111111111112
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 0.6747566433688882,
-              "brier": 0.24084187104573537,
-              "accuracy": 0.6111111111111112
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.6772649115314888,
-              "brier": 0.2421447239423162,
-              "accuracy": 0.5833333333333334
-            },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.6800999085753279,
-              "brier": 0.24324387096719072,
-              "accuracy": 0.5833333333333334
+              "relativeImprovementPct": 0.785658862626926
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 3.3034613845653276,
+          "best": "GeneralizedPoisson",
+          "bestLogLoss": 3.2991825221271864,
           "poissonLogLoss": 3.347799581046229,
-          "relativeLogLossImprovementPct": 1.3243981728155094,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 3.3034613845653276,
-              "brier": 0.9452241177406387,
-              "accuracy": 0.08333333333333337
+          "relativeLogLossImprovementPct": 1.452209361465098,
+          "top3": [
+            {
+              "model": "GeneralizedPoisson",
+              "logLoss": 3.2991825221271864,
+              "relativeImprovementPct": 1.452209361465098
             },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 3.304372380271178,
-              "brier": 0.9450343881982843,
-              "accuracy": 0.08333333333333337
+            {
+              "model": "NBBttsTuned",
+              "logLoss": 3.2994837217678854,
+              "relativeImprovementPct": 1.4432124178486332
             },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 3.347799581046229,
-              "brier": 0.9452792574033507,
-              "accuracy": 0.02777777777777779
-            },
-            "Isotonic": {
-              "n": 36,
-              "logLoss": 3.347799581046229,
-              "brier": 0.9452792574033507,
-              "accuracy": 0.02777777777777779
+            {
+              "model": "PoissonLognormal",
+              "logLoss": 3.3030617195705223,
+              "relativeImprovementPct": 1.3363363126333165
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -573,14 +1181,77 @@
           "Poisson": {
             "meanLogLoss": 0.7144659710103193
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6771800312217121
+          "Temperature": {
+            "meanLogLoss": 0.7144339981370914
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.6755115247075926
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.6330687401829803
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.638968249991366
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.630282603969069
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.6379143498696682
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.6032927259793182
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7144483597947334
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.6097541788564228
           },
           "Isotonic": {
             "meanLogLoss": 0.5956507820868476
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7152288992159679
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7160425685722959
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7285107742788524
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7131765275770299
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7144659710103193
+          },
+          "Elo": {
+            "meanLogLoss": 0.6116045928866676
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7247218785842665
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7211525816747065
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7284142543904997
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.6032927259793182
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6771800312217121
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7241277082498393
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7160425685722959
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7181283511770731
           }
         },
         "draw": {
@@ -588,14 +1259,77 @@
           "Poisson": {
             "meanLogLoss": 1.6253292282231495
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.748298304654903
+          "Temperature": {
+            "meanLogLoss": 1.648218291247622
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.7260125549137262
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.6506138519019837
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.6298340576170143
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.6528789228518939
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.6317317229779298
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.8808898178345428
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.6411579386751785
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.760716293086665
           },
           "Isotonic": {
             "meanLogLoss": 1.9684553775129674
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.6354980940481203
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.6458657917258854
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.6215764348501593
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.6351195270617835
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.6253292282231495
+          },
+          "Elo": {
+            "meanLogLoss": 1.7599272275024576
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.6267621100586764
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.6273170108753279
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.6252041588922517
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.8808898178345428
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.748298304654903
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.6257599183779463
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.6458657917258854
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.6414853293467808
           }
         },
         "awayWin": {
@@ -603,14 +1337,77 @@
           "Poisson": {
             "meanLogLoss": 0.9724164605988047
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.94234791319337
+          "Temperature": {
+            "meanLogLoss": 0.9562821742852577
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.9743365248105086
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.071490165213973
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.0564381383121835
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.0781523533411221
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.0616713506266777
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8343262752901476
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9609929758821419
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.0908146112382977
           },
           "Isotonic": {
             "meanLogLoss": 0.8388763141746406
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.9599293206400716
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.9483811737689518
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.9893815728433468
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.96969249399001
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.9724164605988047
+          },
+          "Elo": {
+            "meanLogLoss": 1.0880857891213989
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9464983671966294
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9534326754326006
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.9408501262989558
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8343262752901476
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.94234791319337
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9486630579429203
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.9483811737689518
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.9537663894744419
           }
         }
       }
@@ -619,136 +1416,96 @@
       "n": 36,
       "markets": {
         "oneXtwo": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 0.9896862183262373,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 0.9856167602848738,
           "poissonLogLoss": 0.9939229360714579,
-          "relativeLogLossImprovementPct": 0.42626219714442837,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 36,
+          "relativeLogLossImprovementPct": 0.8356961576331842,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 0.9856167602848738,
+              "relativeImprovementPct": 0.8356961576331842
+            },
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.9896862183262373,
-              "brier": 0.5873880690868809,
-              "rps": 0.22341180575657876,
-              "accuracy": 0.5833333333333334
+              "relativeImprovementPct": 0.42626219714442837
             },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.9939229360714579,
-              "brier": 0.589780808630823,
-              "rps": 0.2236810807484414,
-              "accuracy": 0.5833333333333334
-            },
-            "Isotonic": {
-              "n": 36,
-              "logLoss": 0.9998845968090122,
-              "brier": 0.6147701127403387,
-              "rps": 0.23974262532037194,
-              "accuracy": 0.5
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 1.065339630640382,
-              "brier": 0.6418716726515421,
-              "rps": 0.2532774635156778,
-              "accuracy": 0.5555555555555556
+            {
+              "model": "NBBttsTuned",
+              "logLoss": 0.9898390612059281,
+              "relativeImprovementPct": 0.4108844576694764
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.7065513958583445,
           "poissonLogLoss": 0.7323350351909448,
           "relativeLogLossImprovementPct": 3.5207436615233942,
-          "candidates": {
-            "Isotonic": {
-              "n": 36,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.7065513958583445,
-              "brier": 0.25881772946359594,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 3.5207436615233942
             },
-            "MarketBlendTuned": {
-              "n": 36,
+            {
+              "model": "Isotonic",
               "logLoss": 0.7065513958583445,
-              "brier": 0.25881772946359594,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 3.5207436615233942
             },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.7134861542068526,
-              "brier": 0.2597762350428614,
-              "accuracy": 0.4722222222222222
-            },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.7323350351909448,
-              "brier": 0.26835039123868326,
-              "accuracy": 0.4444444444444444
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.7066895556282952,
+              "relativeImprovementPct": 3.501878010788186
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6769237025359881,
           "poissonLogLoss": 0.6844530634247774,
           "relativeLogLossImprovementPct": 1.1000551083977719,
-          "candidates": {
-            "Isotonic": {
-              "n": 36,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6769237025359881,
-              "brier": 0.2419208424411933,
-              "accuracy": 0.5833333333333334
+              "relativeImprovementPct": 1.1000551083977719
             },
-            "MarketBlendTuned": {
-              "n": 36,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6769237025359881,
-              "brier": 0.2419208424411933,
-              "accuracy": 0.5833333333333334
+              "relativeImprovementPct": 1.1000551083977719
             },
-            "Poisson": {
-              "n": 36,
-              "logLoss": 0.6844530634247774,
-              "brier": 0.24539105049551407,
-              "accuracy": 0.6111111111111112
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 0.6854693058109425,
-              "brier": 0.2461523768152369,
-              "accuracy": 0.5833333333333334
+            {
+              "model": "Elo",
+              "logLoss": 0.6820183691847942,
+              "relativeImprovementPct": 0.3557138348977223
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "Poisson",
-          "bestLogLoss": 2.9021594171911618,
+          "best": "DixonColesTime",
+          "bestLogLoss": 2.9017115414101213,
           "poissonLogLoss": 2.9021594171911618,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 36,
+          "relativeLogLossImprovementPct": 0.015432500998649998,
+          "top3": [
+            {
+              "model": "DixonColesTime",
+              "logLoss": 2.9017115414101213,
+              "relativeImprovementPct": 0.015432500998649998
+            },
+            {
+              "model": "Poisson",
               "logLoss": 2.9021594171911618,
-              "brier": 0.92769014506761,
-              "accuracy": 0.08333333333333337
+              "relativeImprovementPct": 0
             },
-            "Isotonic": {
-              "n": 36,
+            {
+              "model": "TemperatureMarkets",
               "logLoss": 2.9021594171911618,
-              "brier": 0.92769014506761,
-              "accuracy": 0.08333333333333337
-            },
-            "MarketBlendTuned": {
-              "n": 36,
-              "logLoss": 2.9204233443136376,
-              "brier": 0.9283254861110461,
-              "accuracy": 0.11111111111111116
-            },
-            "NBMarketTemperature": {
-              "n": 36,
-              "logLoss": 2.926635616034673,
-              "brier": 0.928668221567984,
-              "accuracy": 0.13888888888888884
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -757,14 +1514,77 @@
           "Poisson": {
             "meanLogLoss": 0.7931336190544945
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.7636396264487207
+          "Temperature": {
+            "meanLogLoss": 0.7883815896241896
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7667712153119148
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7147021288018495
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.718883472112375
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.7084731758197012
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.7131648554278176
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8697451998548419
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7883815896241896
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.6720926603462632
           },
           "Isotonic": {
             "meanLogLoss": 0.8888647838001916
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7925789224171648
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7921124863434846
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7823495774679093
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7902315833437658
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7931336190544945
+          },
+          "Elo": {
+            "meanLogLoss": 0.6746883991750773
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7972442508658474
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7955028354011701
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7992899066219121
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8697451998548419
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.7636396264487207
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7970099804332522
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7921124863434846
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7925972000752353
           }
         },
         "draw": {
@@ -772,14 +1592,77 @@
           "Poisson": {
             "meanLogLoss": 1.4912089567019706
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.5944113498310626
+          "Temperature": {
+            "meanLogLoss": 1.5216307660531367
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.5623188629755507
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.5128328410049219
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.505559124642791
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.516050198780557
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.5086329308725628
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.4294234609213377
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.5216307660531367
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.554544491471372
           },
           "Isotonic": {
             "meanLogLoss": 1.471291402151401
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.5029431485767024
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.514838784391946
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.4878912838795404
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.4974226072420358
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.4912089567019706
+          },
+          "Elo": {
+            "meanLogLoss": 1.5543111883249117
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.5054405254468441
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.5023087170608351
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.5071580583732527
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.4294234609213377
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.5944113498310626
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.5037369826660203
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.514838784391946
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.512286019070592
           }
         },
         "awayWin": {
@@ -787,14 +1670,77 @@
           "Poisson": {
             "meanLogLoss": 0.9719549947442487
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.9491129774661649
+          "Temperature": {
+            "meanLogLoss": 0.9568532106076162
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.9696563942854991
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.0680742295357637
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.0641399192906984
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.0753795367004928
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.0702614801622505
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.0864116670242818
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9568532106076162
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.0875547218425377
           },
           "Isotonic": {
             "meanLogLoss": 0.9184032284007967
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.9636708714292483
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.9558656699906793
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.9637830094056108
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.9695134912561691
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.9719549947442487
+          },
+          "Elo": {
+            "meanLogLoss": 1.0856465825432997
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9562367419796687
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9603738207955386
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.9529699451228844
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.0864116670242818
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.9491129774661649
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9576165555068814
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.9558656699906793
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.9579654431580631
           }
         }
       }
@@ -803,136 +1749,96 @@
       "n": 40,
       "markets": {
         "oneXtwo": {
-          "best": "Poisson",
-          "bestLogLoss": 1.000051234252538,
+          "best": "BetaMarkets",
+          "bestLogLoss": 0.9758372484688845,
           "poissonLogLoss": 1.000051234252538,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 40,
-              "logLoss": 1.000051234252538,
-              "brier": 0.5987308281300883,
-              "rps": 0.20375064999884582,
-              "accuracy": 0.6
+          "relativeLogLossImprovementPct": 2.4212745261748143,
+          "top3": [
+            {
+              "model": "BetaMarkets",
+              "logLoss": 0.9758372484688845,
+              "relativeImprovementPct": 2.4212745261748143
             },
-            "NBMarketTemperature": {
-              "n": 40,
-              "logLoss": 1.0100866077297823,
-              "brier": 0.603865005508368,
-              "rps": 0.204845884422669,
-              "accuracy": 0.6
+            {
+              "model": "NBBetaMarkets",
+              "logLoss": 0.9759187788759179,
+              "relativeImprovementPct": 2.4131219031650204
             },
-            "Isotonic": {
-              "n": 40,
-              "logLoss": 1.0468506846471488,
-              "brier": 0.6344232004051759,
-              "rps": 0.22333985223655267,
-              "accuracy": 0.55
-            },
-            "MarketBlendTuned": {
-              "n": 40,
-              "logLoss": 1.0765821273539484,
-              "brier": 0.6384090103499357,
-              "rps": 0.22319036947032628,
-              "accuracy": 0.55
+            {
+              "model": "NBMarketPlatt",
+              "logLoss": 0.9780180390157793,
+              "relativeImprovementPct": 2.203206644030279
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6924035512178393,
           "poissonLogLoss": 0.7239733562174908,
           "relativeLogLossImprovementPct": 4.360630778540362,
-          "candidates": {
-            "Isotonic": {
-              "n": 40,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6924035512178393,
-              "brier": 0.25209170756424426,
-              "accuracy": 0.575
+              "relativeImprovementPct": 4.360630778540362
             },
-            "MarketBlendTuned": {
-              "n": 40,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6924035512178393,
-              "brier": 0.25209170756424426,
-              "accuracy": 0.575
+              "relativeImprovementPct": 4.360630778540362
             },
-            "NBMarketTemperature": {
-              "n": 40,
-              "logLoss": 0.7066102817875533,
-              "brier": 0.25684349188977684,
-              "accuracy": 0.45
-            },
-            "Poisson": {
-              "n": 40,
-              "logLoss": 0.7239733562174908,
-              "brier": 0.26478836211568463,
-              "accuracy": 0.5
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.7061708152513416,
+              "relativeImprovementPct": 2.4590049914490337
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6962482276980595,
           "poissonLogLoss": 0.7486717998151209,
           "relativeLogLossImprovementPct": 7.002210064544573,
-          "candidates": {
-            "Isotonic": {
-              "n": 40,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6962482276980595,
-              "brier": 0.25356675722451993,
-              "accuracy": 0.45
+              "relativeImprovementPct": 7.002210064544573
             },
-            "MarketBlendTuned": {
-              "n": 40,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6962482276980595,
-              "brier": 0.25356675722451993,
-              "accuracy": 0.45
+              "relativeImprovementPct": 7.002210064544573
             },
-            "NBMarketTemperature": {
-              "n": 40,
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.7072321315533736,
-              "brier": 0.2569211892795777,
-              "accuracy": 0.55
-            },
-            "Poisson": {
-              "n": 40,
-              "logLoss": 0.7486717998151209,
-              "brier": 0.27619322518763745,
-              "accuracy": 0.475
+              "relativeImprovementPct": 5.535091380759968
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 3.077597710829484,
+          "best": "LeagueElo",
+          "bestLogLoss": 3.0554776276736524,
           "poissonLogLoss": 3.094811069462442,
-          "relativeLogLossImprovementPct": 0.5562006289433307,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 40,
-              "logLoss": 3.077597710829484,
-              "brier": 0.9433388167843215,
-              "accuracy": 0.050000000000000044
+          "relativeLogLossImprovementPct": 1.2709480774741346,
+          "top3": [
+            {
+              "model": "LeagueElo",
+              "logLoss": 3.0554776276736524,
+              "relativeImprovementPct": 1.2709480774741346
             },
-            "MarketBlendTuned": {
-              "n": 40,
-              "logLoss": 3.0801348972076488,
-              "brier": 0.9437110379709404,
-              "accuracy": 0.050000000000000044
+            {
+              "model": "Elo",
+              "logLoss": 3.0560702381887377,
+              "relativeImprovementPct": 1.2517995575230207
             },
-            "Poisson": {
-              "n": 40,
-              "logLoss": 3.094811069462442,
-              "brier": 0.9457823274730301,
-              "accuracy": 0.050000000000000044
-            },
-            "Isotonic": {
-              "n": 40,
-              "logLoss": 3.094811069462442,
-              "brier": 0.9457823274730301,
-              "accuracy": 0.050000000000000044
+            {
+              "model": "ZeroInflatedPoisson",
+              "logLoss": 3.0672807335253998,
+              "relativeImprovementPct": 0.8895643488125484
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -941,14 +1847,77 @@
           "Poisson": {
             "meanLogLoss": 0.8447462044934387
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.8176078453611202
+          "Temperature": {
+            "meanLogLoss": 0.8360458519861721
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.8295589605549712
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7708601836522071
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.7689869325322026
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.7611454545545594
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.758980651093721
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.9301821109664831
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.8344269903004392
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.740966182274146
           },
           "Isotonic": {
             "meanLogLoss": 0.9381876543737213
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.841030758857921
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.8375471042304568
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.8570201654148548
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.8426498840357277
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.8447462044934387
+          },
+          "Elo": {
+            "meanLogLoss": 0.7424920836501308
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.8397141960450482
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.8406566272388002
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.839355540342312
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.9301821109664831
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.8176078453611202
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.8401551033971331
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.8375471042304566
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.8379299788155217
           }
         },
         "draw": {
@@ -956,14 +1925,77 @@
           "Poisson": {
             "meanLogLoss": 1.5771001181548052
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.7012995864589073
+          "Temperature": {
+            "meanLogLoss": 1.6048665698648457
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.6658437331121054
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.597236653299352
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.5893574841482419
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.597424033780771
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.5893624835348308
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.5869281355437101
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.6104164687565017
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.6827531949254033
           },
           "Isotonic": {
             "meanLogLoss": 1.5302916035564422
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.5910408728751977
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.6052118731785376
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.6274916684103573
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.5839789156423767
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.5771001181548052
+          },
+          "Elo": {
+            "meanLogLoss": 1.6816643277939751
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.5913229368378146
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.5881798787148864
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.5930325899598352
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.5869281355437101
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.7012995864589073
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.5893294153362478
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.6052118731785376
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.5992996881262398
           }
         },
         "awayWin": {
@@ -971,14 +2003,77 @@
           "Poisson": {
             "meanLogLoss": 0.7212642104656963
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6911892991131876
+          "Temperature": {
+            "meanLogLoss": 0.719421074058011
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.6899064532564344
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7743690367761644
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.7864912373302766
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.786132783922436
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8005036274133632
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8511310453805196
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7190846021784095
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.7865009055168932
           },
           "Isotonic": {
             "meanLogLoss": 0.7632411787192657
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7217663537171561
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7224124145373163
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.709096107524895
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7195630371524561
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7212642104656963
+          },
+          "Elo": {
+            "meanLogLoss": 0.7843862171661927
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.730789377642323
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7274215421096204
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7343147376819386
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8511310453805196
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6911892991131876
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7302127838319277
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7224124145373163
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7234381685697767
           }
         }
       }
@@ -987,136 +2082,96 @@
       "n": 50,
       "markets": {
         "oneXtwo": {
-          "best": "Poisson",
-          "bestLogLoss": 1.0843966148887978,
+          "best": "NBBetaMarkets",
+          "bestLogLoss": 1.0687661351364703,
           "poissonLogLoss": 1.0843966148887978,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 50,
-              "logLoss": 1.0843966148887978,
-              "brier": 0.6556640407205705,
-              "rps": 0.21363178427914914,
-              "accuracy": 0.42
+          "relativeLogLossImprovementPct": 1.441398796134228,
+          "top3": [
+            {
+              "model": "NBBetaMarkets",
+              "logLoss": 1.0687661351364703,
+              "relativeImprovementPct": 1.441398796134228
             },
-            "NBMarketTemperature": {
-              "n": 50,
-              "logLoss": 1.0972284084623245,
-              "brier": 0.6643862584769191,
-              "rps": 0.2161137877788897,
-              "accuracy": 0.42
+            {
+              "model": "NBMarketPlatt",
+              "logLoss": 1.072070444941038,
+              "relativeImprovementPct": 1.1366846574879543
             },
-            "MarketBlendTuned": {
-              "n": 50,
-              "logLoss": 1.1116276468060142,
-              "brier": 0.672582253291359,
-              "rps": 0.22447649749049353,
-              "accuracy": 0.42
-            },
-            "Isotonic": {
-              "n": 50,
-              "logLoss": 1.1291823300185249,
-              "brier": 0.6860682344095912,
-              "rps": 0.23016756594382312,
-              "accuracy": 0.4
+            {
+              "model": "BetaMarkets",
+              "logLoss": 1.0721489224914804,
+              "relativeImprovementPct": 1.1294476789355663
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Poisson",
-          "bestLogLoss": 0.6554272924099116,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 0.6540356175422598,
           "poissonLogLoss": 0.6554272924099116,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 50,
+          "relativeLogLossImprovementPct": 0.21233093033627048,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 0.6540356175422598,
+              "relativeImprovementPct": 0.21233093033627048
+            },
+            {
+              "model": "Poisson",
               "logLoss": 0.6554272924099116,
-              "brier": 0.2317768474193504,
-              "accuracy": 0.56
+              "relativeImprovementPct": 0
             },
-            "NBMarketTemperature": {
-              "n": 50,
-              "logLoss": 0.6617607876177516,
-              "brier": 0.23462677667821294,
-              "accuracy": 0.56
-            },
-            "Isotonic": {
-              "n": 50,
-              "logLoss": 0.6767593985319448,
-              "brier": 0.2420498879698653,
-              "accuracy": 0.52
-            },
-            "MarketBlendTuned": {
-              "n": 50,
-              "logLoss": 0.6767593985319448,
-              "brier": 0.2420498879698653,
-              "accuracy": 0.52
+            {
+              "model": "DixonColesTime",
+              "logLoss": 0.6554272924099116,
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6798524657546985,
           "poissonLogLoss": 0.6854689389577675,
           "relativeLogLossImprovementPct": 0.8193621743982559,
-          "candidates": {
-            "Isotonic": {
-              "n": 50,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6798524657546985,
-              "brier": 0.2433786109216465,
-              "accuracy": 0.64
+              "relativeImprovementPct": 0.8193621743982559
             },
-            "MarketBlendTuned": {
-              "n": 50,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6798524657546985,
-              "brier": 0.2433786109216465,
-              "accuracy": 0.64
+              "relativeImprovementPct": 0.8193621743982559
             },
-            "Poisson": {
-              "n": 50,
-              "logLoss": 0.6854689389577675,
-              "brier": 0.24620536212693322,
-              "accuracy": 0.56
-            },
-            "NBMarketTemperature": {
-              "n": 50,
-              "logLoss": 0.6936733199905063,
-              "brier": 0.2502672672173216,
-              "accuracy": 0.5
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.6823672691909531,
+              "relativeImprovementPct": 0.45248874026740704
             }
-          }
+          ]
         },
         "exactScore": {
           "best": "Poisson",
           "bestLogLoss": 2.9535869176192064,
           "poissonLogLoss": 2.9535869176192064,
           "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 50,
+          "top3": [
+            {
+              "model": "Poisson",
               "logLoss": 2.9535869176192064,
-              "brier": 0.9325997896899636,
-              "accuracy": 0.18000000000000005
+              "relativeImprovementPct": 0
             },
-            "Isotonic": {
-              "n": 50,
+            {
+              "model": "TemperatureMarkets",
               "logLoss": 2.9535869176192064,
-              "brier": 0.9325997896899636,
-              "accuracy": 0.18000000000000005
+              "relativeImprovementPct": 0
             },
-            "MarketBlendTuned": {
-              "n": 50,
-              "logLoss": 2.973467722453512,
-              "brier": 0.9351802324063884,
-              "accuracy": 0.12
-            },
-            "NBMarketTemperature": {
-              "n": 50,
-              "logLoss": 2.9814061216840613,
-              "brier": 0.936172390736754,
-              "accuracy": 0.040000000000000036
+            {
+              "model": "PlattMarkets",
+              "logLoss": 2.9535869176192064,
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -1125,14 +2180,77 @@
           "Poisson": {
             "meanLogLoss": 0.8963228121833139
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.8733028375187794
+          "Temperature": {
+            "meanLogLoss": 0.8857217616384007
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.8839908240306293
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.82040837545595
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.8202629200215905
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.80947455216186
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8086132571064993
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8904998849179139
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.8895071048788464
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.8192912679745357
           },
           "Isotonic": {
             "meanLogLoss": 0.933673658657893
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.8926762685680849
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.889212190917825
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.9202699360756832
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.8948251176154473
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.8963228121833139
+          },
+          "Elo": {
+            "meanLogLoss": 0.8207596751242316
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.8912403628379381
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.892250135686197
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.8907861412173864
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8904998849179139
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.8733028375187794
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.8917049100204693
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.889212190917825
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.8895803543915217
           }
         },
         "draw": {
@@ -1140,14 +2258,77 @@
           "Poisson": {
             "meanLogLoss": 1.3917853881223508
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.468637846180295
+          "Temperature": {
+            "meanLogLoss": 1.4247165625519762
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.4440731099315707
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.407147847282571
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.3971008535383322
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.41034764600617
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.4005213453165977
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.36287645111664
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.4125917282798877
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.4464787545364632
           },
           "Isotonic": {
             "meanLogLoss": 1.387727769282718
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.400896296357935
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.4101004837979276
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.3921945581779704
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.4028375283996473
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.3917853881223508
+          },
+          "Elo": {
+            "meanLogLoss": 1.4463229969689997
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.4030150733740094
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.4007062882738517
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.404077927764126
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.36287645111664
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.468637846180295
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.4017434764717034
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.4101004837979279
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.4083168840159015
           }
         },
         "awayWin": {
@@ -1155,14 +2336,77 @@
           "Poisson": {
             "meanLogLoss": 0.9944054466143717
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.9808611775119301
+          "Temperature": {
+            "meanLogLoss": 0.9782635238753841
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.994976835302762
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.095302153873349
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.0986760576403691
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.1013621442746366
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.1031338972991869
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.19309853182058
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9840210731336814
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.135115880284066
           },
           "Isotonic": {
             "meanLogLoss": 1.13932502739885
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.9890613697544837
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.9839116698389422
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.997822465231855
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.9898550002737636
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.9944054466143717
+          },
+          "Elo": {
+            "meanLogLoss": 1.1332679042363405
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9838191807024559
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9865598114925082
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.9817301858505892
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.19309853182058
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.9808611775119301
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9846984332834083
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.9839116698389423
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.9828468406652272
           }
         }
       }
@@ -1171,136 +2415,96 @@
       "n": 42,
       "markets": {
         "oneXtwo": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 1.0039078130685806,
+          "best": "DixonColesTime",
+          "bestLogLoss": 1.0027115807633167,
           "poissonLogLoss": 1.0041989743747546,
-          "relativeLogLossImprovementPct": 0.028994383942216317,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 42,
-              "logLoss": 1.0039078130685806,
-              "brier": 0.5989017617187561,
-              "rps": 0.2126827874410823,
-              "accuracy": 0.5
+          "relativeLogLossImprovementPct": 0.14811741989320407,
+          "top3": [
+            {
+              "model": "DixonColesTime",
+              "logLoss": 1.0027115807633167,
+              "relativeImprovementPct": 0.14811741989320407
             },
-            "Poisson": {
-              "n": 42,
-              "logLoss": 1.0041989743747546,
-              "brier": 0.5981682949596195,
-              "rps": 0.21233731004129527,
-              "accuracy": 0.5
+            {
+              "model": "ZeroInflatedPoisson",
+              "logLoss": 1.0030985824933194,
+              "relativeImprovementPct": 0.10957906844311598
             },
-            "MarketBlendTuned": {
-              "n": 42,
-              "logLoss": 1.017816835186304,
-              "brier": 0.6133413610630811,
-              "rps": 0.21973203964832833,
-              "accuracy": 0.47619047619047616
-            },
-            "Isotonic": {
-              "n": 42,
-              "logLoss": 1.0326043418548376,
-              "brier": 0.6163288730753146,
-              "rps": 0.21951163823621964,
-              "accuracy": 0.47619047619047616
+            {
+              "model": "EnsembleTuned",
+              "logLoss": 1.0030985824933198,
+              "relativeImprovementPct": 0.10957906844307175
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Poisson",
-          "bestLogLoss": 0.6344276698164052,
+          "best": "LeagueElo",
+          "bestLogLoss": 0.6239446634407295,
           "poissonLogLoss": 0.6344276698164052,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 42,
-              "logLoss": 0.6344276698164052,
-              "brier": 0.22151836491800536,
-              "accuracy": 0.6904761904761905
+          "relativeLogLossImprovementPct": 1.6523564268105322,
+          "top3": [
+            {
+              "model": "LeagueElo",
+              "logLoss": 0.6239446634407295,
+              "relativeImprovementPct": 1.6523564268105322
             },
-            "Isotonic": {
-              "n": 42,
-              "logLoss": 0.6419396698356362,
-              "brier": 0.22493281575208235,
-              "accuracy": 0.5952380952380952
+            {
+              "model": "Elo",
+              "logLoss": 0.6239818880310948,
+              "relativeImprovementPct": 1.6464889982388826
             },
-            "MarketBlendTuned": {
-              "n": 42,
-              "logLoss": 0.6419396698356362,
-              "brier": 0.22493281575208235,
-              "accuracy": 0.5952380952380952
-            },
-            "NBMarketTemperature": {
-              "n": 42,
-              "logLoss": 0.6474772089746159,
-              "brier": 0.22751178444861464,
-              "accuracy": 0.6666666666666666
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 0.6323889537893871,
+              "relativeImprovementPct": 0.32134727471897356
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Poisson",
-          "bestLogLoss": 0.6545210503768664,
+          "best": "Temperature",
+          "bestLogLoss": 0.6530881076973107,
           "poissonLogLoss": 0.6545210503768664,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 42,
+          "relativeLogLossImprovementPct": 0.21892996088216768,
+          "top3": [
+            {
+              "model": "Temperature",
+              "logLoss": 0.6530881076973107,
+              "relativeImprovementPct": 0.21892996088216768
+            },
+            {
+              "model": "LeagueTemperature",
+              "logLoss": 0.6533866136625919,
+              "relativeImprovementPct": 0.17332318244329845
+            },
+            {
+              "model": "Poisson",
               "logLoss": 0.6545210503768664,
-              "brier": 0.23113062515997124,
-              "accuracy": 0.6666666666666666
-            },
-            "Isotonic": {
-              "n": 42,
-              "logLoss": 0.6749576595023681,
-              "brier": 0.24092106238312022,
-              "accuracy": 0.6190476190476191
-            },
-            "MarketBlendTuned": {
-              "n": 42,
-              "logLoss": 0.6749576595023681,
-              "brier": 0.24092106238312022,
-              "accuracy": 0.6190476190476191
-            },
-            "NBMarketTemperature": {
-              "n": 42,
-              "logLoss": 0.6763912839127451,
-              "brier": 0.24166897734671153,
-              "accuracy": 0.6190476190476191
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "MarketBlendTuned",
-          "bestLogLoss": 3.1343383944599945,
+          "best": "Temperature",
+          "bestLogLoss": 3.1329655685130744,
           "poissonLogLoss": 3.1438814552402685,
-          "relativeLogLossImprovementPct": 0.3035439127123412,
-          "candidates": {
-            "MarketBlendTuned": {
-              "n": 42,
+          "relativeLogLossImprovementPct": 0.3472105065857162,
+          "top3": [
+            {
+              "model": "Temperature",
+              "logLoss": 3.1329655685130744,
+              "relativeImprovementPct": 0.3472105065857162
+            },
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 3.1343383944599945,
-              "brier": 0.9391492372056528,
-              "accuracy": 0.11904761904761907
+              "relativeImprovementPct": 0.3035439127123412
             },
-            "NBMarketTemperature": {
-              "n": 42,
-              "logLoss": 3.1380155984738916,
-              "brier": 0.9394755891211642,
-              "accuracy": 0.09523809523809523
-            },
-            "Poisson": {
-              "n": 42,
-              "logLoss": 3.1438814552402685,
-              "brier": 0.9388420198258984,
-              "accuracy": 0.11904761904761907
-            },
-            "Isotonic": {
-              "n": 42,
-              "logLoss": 3.1438814552402685,
-              "brier": 0.9388420198258984,
-              "accuracy": 0.11904761904761907
+            {
+              "model": "LeagueTemperature",
+              "logLoss": 3.134535961653051,
+              "relativeImprovementPct": 0.2972597319673193
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -1309,14 +2513,77 @@
           "Poisson": {
             "meanLogLoss": 0.7049977389859786
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6715042429237715
+          "Temperature": {
+            "meanLogLoss": 0.7047624306809713
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.6686964647089925
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.6278064216374554
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.6353156096666823
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.6241611973241021
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.6333419879194877
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.684623443914514
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7048194696323254
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.5924846206486744
           },
           "Isotonic": {
             "meanLogLoss": 0.6945834704246969
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7067341759482904
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7085596855616474
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.6984896001178252
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7032213571569682
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7049977389859786
+          },
+          "Elo": {
+            "meanLogLoss": 0.5938547826835296
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7165295810015154
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7125055915692058
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7206939290228316
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.684623443914514
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6715042429237715
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7157320799746506
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7085596855616474
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7102430916169957
           }
         },
         "draw": {
@@ -1324,14 +2591,77 @@
           "Poisson": {
             "meanLogLoss": 1.3810438019506128
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.4584289071409622
+          "Temperature": {
+            "meanLogLoss": 1.4155614334957094
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.4294848175642163
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.3937151042035363
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.3875873692204752
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.3968608646086638
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.3910984674523408
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.4257372796550876
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.4081905414634253
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.4185641152176696
           },
           "Isotonic": {
             "meanLogLoss": 1.5047262569511806
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.3911978688976443
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.4014740726483872
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.3735681019974524
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.3840601665251604
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.3810438019506128
+          },
+          "Elo": {
+            "meanLogLoss": 1.4181251024115777
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.3963860078356194
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.3928474825025354
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.3985596905314606
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.4257372796550876
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.4584289071409622
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.3948228572040493
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.4014740726483872
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.4001282713705208
           }
         },
         "awayWin": {
@@ -1339,14 +2669,77 @@
           "Poisson": {
             "meanLogLoss": 1.0105762261797804
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.9921202062874599
+          "Temperature": {
+            "meanLogLoss": 0.9934192107377329
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.0136695897568797
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.1148590814704662
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.1109568869269462
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.1204872595652542
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.1148417889325504
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.0310962900202751
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9969466934313701
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.152867490248708
           },
           "Isotonic": {
             "meanLogLoss": 1.0153965617300165
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.002583341928648
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.994953885575481
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.030267181751748
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.0069161623035323
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.0105762261797804
+          },
+          "Elo": {
+            "meanLogLoss": 1.1520466184494262
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9930290619344567
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9977610294305795
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.9891952894061773
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.0310962900202751
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.9921202062874599
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9944530246075759
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.994953885575481
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.9952009684694884
           }
         }
       }
@@ -1355,136 +2748,96 @@
       "n": 26,
       "markets": {
         "oneXtwo": {
-          "best": "MarketBlendTuned",
-          "bestLogLoss": 1.0316040919042184,
+          "best": "NBBetaMarkets",
+          "bestLogLoss": 1.0146178499040985,
           "poissonLogLoss": 1.0318358931033553,
-          "relativeLogLossImprovementPct": 0.02246492884054833,
-          "candidates": {
-            "MarketBlendTuned": {
-              "n": 26,
-              "logLoss": 1.0316040919042184,
-              "brier": 0.6164386065683796,
-              "rps": 0.21766011414903177,
-              "accuracy": 0.5
+          "relativeLogLossImprovementPct": 1.668680389424302,
+          "top3": [
+            {
+              "model": "NBBetaMarkets",
+              "logLoss": 1.0146178499040985,
+              "relativeImprovementPct": 1.668680389424302
             },
-            "Poisson": {
-              "n": 26,
-              "logLoss": 1.0318358931033553,
-              "brier": 0.6206299399040383,
-              "rps": 0.21396127667350887,
-              "accuracy": 0.46153846153846156
+            {
+              "model": "BetaMarkets",
+              "logLoss": 1.0168148499673935,
+              "relativeImprovementPct": 1.4557589279807366
             },
-            "NBMarketTemperature": {
-              "n": 26,
-              "logLoss": 1.0354386720047388,
-              "brier": 0.6241952655813182,
-              "rps": 0.2153183149219364,
-              "accuracy": 0.46153846153846156
-            },
-            "Isotonic": {
-              "n": 26,
-              "logLoss": 1.0535177655631414,
-              "brier": 0.6307691082849607,
-              "rps": 0.2249854050451803,
-              "accuracy": 0.46153846153846156
+            {
+              "model": "NBMarketPlatt",
+              "logLoss": 1.0175634236661586,
+              "relativeImprovementPct": 1.383211180439825
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6951240803778966,
           "poissonLogLoss": 0.7265278682541099,
           "relativeLogLossImprovementPct": 4.322447802543132,
-          "candidates": {
-            "Isotonic": {
-              "n": 26,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6951240803778966,
-              "brier": 0.25096332491742895,
-              "accuracy": 0.5384615384615384
+              "relativeImprovementPct": 4.322447802543132
             },
-            "MarketBlendTuned": {
-              "n": 26,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6951240803778966,
-              "brier": 0.25096332491742895,
-              "accuracy": 0.5384615384615384
+              "relativeImprovementPct": 4.322447802543132
             },
-            "NBMarketTemperature": {
-              "n": 26,
-              "logLoss": 0.7206381867772489,
-              "brier": 0.2632557152800381,
-              "accuracy": 0.38461538461538464
-            },
-            "Poisson": {
-              "n": 26,
-              "logLoss": 0.7265278682541099,
-              "brier": 0.26599702310410744,
-              "accuracy": 0.38461538461538464
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.6952948308962283,
+              "relativeImprovementPct": 4.298945535693818
             }
-          }
+          ]
         },
         "btts": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 0.7306508159810652,
+          "best": "NBMarketIsotonic",
+          "bestLogLoss": 0.7049072422239779,
           "poissonLogLoss": 0.7438534366137713,
-          "relativeLogLossImprovementPct": 1.774895427358403,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 26,
+          "relativeLogLossImprovementPct": 5.235734954332854,
+          "top3": [
+            {
+              "model": "NBMarketIsotonic",
+              "logLoss": 0.7049072422239779,
+              "relativeImprovementPct": 5.235734954332854
+            },
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.7234735724371061,
+              "relativeImprovementPct": 2.7397687734616243
+            },
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.7306508159810652,
-              "brier": 0.26862944460278526,
-              "accuracy": 0.2692307692307692
-            },
-            "Isotonic": {
-              "n": 26,
-              "logLoss": 0.7424474609453144,
-              "brier": 0.2744652645228791,
-              "accuracy": 0.38461538461538464
-            },
-            "MarketBlendTuned": {
-              "n": 26,
-              "logLoss": 0.7424474609453144,
-              "brier": 0.2744652645228791,
-              "accuracy": 0.38461538461538464
-            },
-            "Poisson": {
-              "n": 26,
-              "logLoss": 0.7438534366137713,
-              "brier": 0.2750527701228158,
-              "accuracy": 0.3076923076923077
+              "relativeImprovementPct": 1.774895427358403
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "Poisson",
-          "bestLogLoss": 2.9679554674591446,
+          "best": "LeagueElo",
+          "bestLogLoss": 2.9532130055558223,
           "poissonLogLoss": 2.9679554674591446,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 26,
-              "logLoss": 2.9679554674591446,
-              "brier": 0.9466959363233384,
-              "accuracy": 0.07692307692307687
+          "relativeLogLossImprovementPct": 0.49672112890370473,
+          "top3": [
+            {
+              "model": "LeagueElo",
+              "logLoss": 2.9532130055558223,
+              "relativeImprovementPct": 0.49672112890370473
             },
-            "Isotonic": {
-              "n": 26,
-              "logLoss": 2.9679554674591446,
-              "brier": 0.9466959363233384,
-              "accuracy": 0.07692307692307687
+            {
+              "model": "Elo",
+              "logLoss": 2.9536640569952968,
+              "relativeImprovementPct": 0.4815237499531176
             },
-            "MarketBlendTuned": {
-              "n": 26,
-              "logLoss": 2.983600183745148,
-              "brier": 0.9462131363270128,
-              "accuracy": 0.07692307692307687
-            },
-            "NBMarketTemperature": {
-              "n": 26,
-              "logLoss": 2.9894164413133164,
-              "brier": 0.9462832943095723,
-              "accuracy": 0.038461538461538436
+            {
+              "model": "EnsembleTuned",
+              "logLoss": 2.960854915439374,
+              "relativeImprovementPct": 0.23924051750848616
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -1493,14 +2846,77 @@
           "Poisson": {
             "meanLogLoss": 1.0363132740425802
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.0242788775095788
+          "Temperature": {
+            "meanLogLoss": 1.0173445973924993
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.0443696171738754
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.9638253805303898
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.9589888204247348
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.9467484808321914
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.9392390626011321
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.1043371372232615
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.0312762081850493
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.9480342677786116
           },
           "Isotonic": {
             "meanLogLoss": 1.107718069241651
           },
-          "MarketBlendTuned": {
-            "meanLogLoss": 1.1043371372232615
+          "Ensemble50": {
+            "meanLogLoss": 1.0287928207996546
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.0215790520396082
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.051059296807022
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.0336323108119492
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.0363132740425802
+          },
+          "Elo": {
+            "meanLogLoss": 0.9495783028737883
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.019330774298066
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.0239428511762443
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.0155733689247466
+          },
+          "NBMarketIsotonic": {
+            "meanLogLoss": 1.1043371372232618
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.0242788775095788
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.02068263196953
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.0215790520396084
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.0206884225667698
           }
         },
         "draw": {
@@ -1508,14 +2924,77 @@
           "Poisson": {
             "meanLogLoss": 1.373169432142459
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.4390513162502176
+          "Temperature": {
+            "meanLogLoss": 1.4040390777186171
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.4251693753520065
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.3853631249294054
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.367173203310971
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.3877857925721173
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.369714575023041
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.2567220052672963
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.3810098878072163
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.4214645155204588
           },
           "Isotonic": {
             "meanLogLoss": 1.2721264527524667
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.378867968196691
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.3846168832825292
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.3721096825957313
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.386248987686105
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.373169432142459
+          },
+          "Elo": {
+            "meanLogLoss": 1.4212544979041937
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.3757777956343649
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.376042791683609
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.3745329939486368
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.2567220052672963
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.4390513162502176
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.3752537654813721
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.3846168832825296
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.3828011797403106
           }
         },
         "awayWin": {
@@ -1523,14 +3002,77 @@
           "Poisson": {
             "meanLogLoss": 0.727012647652705
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6976223257207897
+          "Temperature": {
+            "meanLogLoss": 0.7261601787700956
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.6909840357974733
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7764105339921902
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.7921949459339055
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.7885565327491628
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8075540479666027
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.734617980397841
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7268086733730104
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.7687943547264611
           },
           "Isotonic": {
             "meanLogLoss": 0.7877097467145318
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.729832797113428
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7327013845873352
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.704610014809327
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7248210789801384
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.727012647652705
+          },
+          "Elo": {
+            "meanLogLoss": 0.7684238743978615
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7416911416820636
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7367659126989041
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.746645562872121
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.734617980397841
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6976223257207897
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7406547854514914
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7327013845873354
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7344013241984014
           }
         }
       }
@@ -1539,136 +3081,96 @@
       "n": 20,
       "markets": {
         "oneXtwo": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 0.8846121961786191,
+          "best": "Elo",
+          "bestLogLoss": 0.8565719594235045,
           "poissonLogLoss": 0.8942519947864407,
-          "relativeLogLossImprovementPct": 1.0779733972104493,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 20,
-              "logLoss": 0.8846121961786191,
-              "brier": 0.520525734997811,
-              "rps": 0.1984469677005457,
-              "accuracy": 0.6
+          "relativeLogLossImprovementPct": 4.2135813599090355,
+          "top3": [
+            {
+              "model": "Elo",
+              "logLoss": 0.8565719594235045,
+              "relativeImprovementPct": 4.2135813599090355
             },
-            "Poisson": {
-              "n": 20,
-              "logLoss": 0.8942519947864407,
-              "brier": 0.5244529569185129,
-              "rps": 0.19929429444568494,
-              "accuracy": 0.6
+            {
+              "model": "LeagueElo",
+              "logLoss": 0.856681696420796,
+              "relativeImprovementPct": 4.201309986970398
             },
-            "Isotonic": {
-              "n": 20,
-              "logLoss": 0.9329694323802851,
-              "brier": 0.550448423020708,
-              "rps": 0.21144563577943148,
-              "accuracy": 0.55
-            },
-            "MarketBlendTuned": {
-              "n": 20,
-              "logLoss": 0.9529302853858962,
-              "brier": 0.5657721574191015,
-              "rps": 0.21557726516760872,
-              "accuracy": 0.55
+            {
+              "model": "BetaMarkets",
+              "logLoss": 0.8636515416699838,
+              "relativeImprovementPct": 3.4219049322629322
             }
-          }
+          ]
         },
         "over25": {
-          "best": "Isotonic",
+          "best": "MarketBlendTuned",
           "bestLogLoss": 0.6427034039580335,
           "poissonLogLoss": 0.6729443384591894,
           "relativeLogLossImprovementPct": 4.493824046487599,
-          "candidates": {
-            "Isotonic": {
-              "n": 20,
+          "top3": [
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.6427034039580335,
-              "brier": 0.23060381435204458,
-              "accuracy": 0.6
+              "relativeImprovementPct": 4.493824046487599
             },
-            "MarketBlendTuned": {
-              "n": 20,
+            {
+              "model": "Isotonic",
               "logLoss": 0.6427034039580335,
-              "brier": 0.23060381435204458,
-              "accuracy": 0.6
+              "relativeImprovementPct": 4.493824046487599
             },
-            "NBMarketTemperature": {
-              "n": 20,
-              "logLoss": 0.66875607841641,
-              "brier": 0.23856907409684452,
-              "accuracy": 0.6
-            },
-            "Poisson": {
-              "n": 20,
-              "logLoss": 0.6729443384591894,
-              "brier": 0.24103744270190966,
-              "accuracy": 0.6
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.6676459833793487,
+              "relativeImprovementPct": 0.7873392756334326
             }
-          }
+          ]
         },
         "btts": {
-          "best": "Poisson",
-          "bestLogLoss": 0.6618145336083157,
+          "best": "Elo",
+          "bestLogLoss": 0.6606849368472332,
           "poissonLogLoss": 0.6618145336083157,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 20,
-              "logLoss": 0.6618145336083157,
-              "brier": 0.23504399488213895,
-              "accuracy": 0.55
+          "relativeLogLossImprovementPct": 0.17068177015148764,
+          "top3": [
+            {
+              "model": "Elo",
+              "logLoss": 0.6606849368472332,
+              "relativeImprovementPct": 0.17068177015148764
             },
-            "Isotonic": {
-              "n": 20,
-              "logLoss": 0.6655502433617367,
-              "brier": 0.23668611623465977,
-              "accuracy": 0.55
+            {
+              "model": "LeagueElo",
+              "logLoss": 0.6607463833935496,
+              "relativeImprovementPct": 0.16139721334651075
             },
-            "MarketBlendTuned": {
-              "n": 20,
-              "logLoss": 0.6655502433617367,
-              "brier": 0.23668611623465977,
-              "accuracy": 0.55
-            },
-            "NBMarketTemperature": {
-              "n": 20,
-              "logLoss": 0.6710705952858658,
-              "brier": 0.23910823793740157,
-              "accuracy": 0.65
+            {
+              "model": "DixonColesTime",
+              "logLoss": 0.6616261262440575,
+              "relativeImprovementPct": 0.028468302627165726
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "Poisson",
-          "bestLogLoss": 2.9312617206795615,
+          "best": "DixonColesTime",
+          "bestLogLoss": 2.9247929950527825,
           "poissonLogLoss": 2.9312617206795615,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 20,
+          "relativeLogLossImprovementPct": 0.22068058887895434,
+          "top3": [
+            {
+              "model": "DixonColesTime",
+              "logLoss": 2.9247929950527825,
+              "relativeImprovementPct": 0.22068058887895434
+            },
+            {
+              "model": "Poisson",
               "logLoss": 2.9312617206795615,
-              "brier": 0.9246401111254379,
-              "accuracy": 0.09999999999999998
+              "relativeImprovementPct": 0
             },
-            "Isotonic": {
-              "n": 20,
+            {
+              "model": "TemperatureMarkets",
               "logLoss": 2.9312617206795615,
-              "brier": 0.9246401111254379,
-              "accuracy": 0.09999999999999998
-            },
-            "MarketBlendTuned": {
-              "n": 20,
-              "logLoss": 2.946439088250993,
-              "brier": 0.9257773528878406,
-              "accuracy": 0.15000000000000002
-            },
-            "NBMarketTemperature": {
-              "n": 20,
-              "logLoss": 2.9537153473870426,
-              "brier": 0.9263195476197253,
-              "accuracy": 0.19999999999999996
+              "relativeImprovementPct": 0
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -1677,14 +3179,77 @@
           "Poisson": {
             "meanLogLoss": 0.8142922357601798
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.7842639458734597
+          "Temperature": {
+            "meanLogLoss": 0.8076009566918748
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7939729004013428
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.7386855820636979
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.7378937670063892
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.7307312602420057
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.7300461393174654
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8452482056510364
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.8050315154507665
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.7103274106333942
           },
           "Isotonic": {
             "meanLogLoss": 0.8436698342397729
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.8116057830116951
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.8090800715810474
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.821096123118168
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.8106640295839562
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.8142922357601798
+          },
+          "Elo": {
+            "meanLogLoss": 0.7114099731458744
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.8119782287742386
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.8121024494701747
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.8123638640080969
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8452482056510364
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.7842639458734597
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.8122145018134542
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.8090800715810472
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.8097510422170174
           }
         },
         "draw": {
@@ -1692,14 +3257,77 @@
           "Poisson": {
             "meanLogLoss": 1.4533494544413201
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.5565012882718559
+          "Temperature": {
+            "meanLogLoss": 1.4883022118875608
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.5129800779518081
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.4638394013550393
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.4672074003269777
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.465147543149217
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.4687982903479846
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.613701896201763
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.5026102191025206
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.4592385144777975
           },
           "Isotonic": {
             "meanLogLoss": 1.500634482207577
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 1.4680480291661144
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.482966842409873
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.4629573399562092
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.4689103526006921
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.4533494544413201
+          },
+          "Elo": {
+            "meanLogLoss": 1.459510549095117
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.478642602395472
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.4722084737400343
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.4833429467103343
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.613701896201763
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.5565012882718559
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.476132906358209
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.482966842409873
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.480833908038272
           }
         },
         "awayWin": {
@@ -1707,14 +3335,77 @@
           "Poisson": {
             "meanLogLoss": 0.7506969406565391
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.7223145416550599
+          "Temperature": {
+            "meanLogLoss": 0.7467551874865298
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7258051119959633
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.8113321526773802
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.82006048126884
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.8217626162095909
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.8320116191722811
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.8149043102600393
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.7452691181535195
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.8463978914763592
           },
           "Isotonic": {
             "meanLogLoss": 0.8066894380211391
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7498010492882604
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7490942728098962
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7391150545444529
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7468123361670778
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7506969406565391
+          },
+          "Elo": {
+            "meanLogLoss": 0.8431975726868487
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7553605070151297
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7534178066284236
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7576148959180579
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.8149043102600393
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.7223145416550599
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7551042599193707
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7490942728098965
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7496915415406595
           }
         }
       }
@@ -1723,136 +3414,96 @@
       "n": 18,
       "markets": {
         "oneXtwo": {
-          "best": "Poisson",
-          "bestLogLoss": 1.0477545479510806,
+          "best": "TimeDecayShrinkage",
+          "bestLogLoss": 1.0188502356992908,
           "poissonLogLoss": 1.0477545479510806,
-          "relativeLogLossImprovementPct": 0,
-          "candidates": {
-            "Poisson": {
-              "n": 18,
-              "logLoss": 1.0477545479510806,
-              "brier": 0.6397917157797628,
-              "rps": 0.22853897609653823,
-              "accuracy": 0.5
+          "relativeLogLossImprovementPct": 2.7586911751720056,
+          "top3": [
+            {
+              "model": "TimeDecayShrinkage",
+              "logLoss": 1.0188502356992908,
+              "relativeImprovementPct": 2.7586911751720056
             },
-            "NBMarketTemperature": {
-              "n": 18,
-              "logLoss": 1.0573232634520981,
-              "brier": 0.6435846270941106,
-              "rps": 0.22974450715013597,
-              "accuracy": 0.5
+            {
+              "model": "Elo",
+              "logLoss": 1.0286324206077744,
+              "relativeImprovementPct": 1.8250579184504778
             },
-            "MarketBlendTuned": {
-              "n": 18,
-              "logLoss": 1.0587090574888096,
-              "brier": 0.6712237732266553,
-              "rps": 0.24783375824915932,
-              "accuracy": 0.5
-            },
-            "Isotonic": {
-              "n": 18,
-              "logLoss": 1.0840984351472465,
-              "brier": 0.6805758591053921,
-              "rps": 0.2504716690821207,
-              "accuracy": 0.5
+            {
+              "model": "LeagueElo",
+              "logLoss": 1.0293546883932951,
+              "relativeImprovementPct": 1.7561230914021795
             }
-          }
+          ]
         },
         "over25": {
           "best": "NBMarketTemperature",
           "bestLogLoss": 0.7992700206292706,
           "poissonLogLoss": 0.8834610514612131,
           "relativeLogLossImprovementPct": 9.529682230211915,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 18,
+          "top3": [
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.7992700206292706,
-              "brier": 0.29898406913399056,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 9.529682230211915
             },
-            "Poisson": {
-              "n": 18,
-              "logLoss": 0.8834610514612131,
-              "brier": 0.33120423750645966,
-              "accuracy": 0.4444444444444444
+            {
+              "model": "TemperatureMarkets",
+              "logLoss": 0.8067497483363423,
+              "relativeImprovementPct": 8.683043015647728
             },
-            "Isotonic": {
-              "n": 18,
-              "logLoss": 2.2544391538746,
-              "brier": 0.3264674992097957,
-              "accuracy": 0.4444444444444444
-            },
-            "MarketBlendTuned": {
-              "n": 18,
-              "logLoss": 2.2544391538746,
-              "brier": 0.3264674992097957,
-              "accuracy": 0.4444444444444444
+            {
+              "model": "NBBttsTuned",
+              "logLoss": 0.8172814914425245,
+              "relativeImprovementPct": 7.490942572876303
             }
-          }
+          ]
         },
         "btts": {
           "best": "NBMarketTemperature",
           "bestLogLoss": 0.7510381737025725,
           "poissonLogLoss": 0.8681569513015469,
           "relativeLogLossImprovementPct": 13.490507381573007,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 18,
+          "top3": [
+            {
+              "model": "NBMarketTemperature",
               "logLoss": 0.7510381737025725,
-              "brier": 0.2781012625763273,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 13.490507381573007
             },
-            "Isotonic": {
-              "n": 18,
+            {
+              "model": "MarketBlendTuned",
               "logLoss": 0.7674332338647238,
-              "brier": 0.2844131767691233,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 11.602017041482808
             },
-            "MarketBlendTuned": {
-              "n": 18,
+            {
+              "model": "Isotonic",
               "logLoss": 0.7674332338647238,
-              "brier": 0.2844131767691233,
-              "accuracy": 0.4444444444444444
-            },
-            "Poisson": {
-              "n": 18,
-              "logLoss": 0.8681569513015469,
-              "brier": 0.32778012899012515,
-              "accuracy": 0.4444444444444444
+              "relativeImprovementPct": 11.602017041482808
             }
-          }
+          ]
         },
         "exactScore": {
-          "best": "NBMarketTemperature",
-          "bestLogLoss": 3.1147501787375997,
+          "best": "NBBttsTuned",
+          "bestLogLoss": 3.1085264445492884,
           "poissonLogLoss": 3.1580446498179504,
-          "relativeLogLossImprovementPct": 1.3709265029817244,
-          "candidates": {
-            "NBMarketTemperature": {
-              "n": 18,
+          "relativeLogLossImprovementPct": 1.5680020632867417,
+          "top3": [
+            {
+              "model": "NBBttsTuned",
+              "logLoss": 3.1085264445492884,
+              "relativeImprovementPct": 1.5680020632867417
+            },
+            {
+              "model": "NBMarketPlatt",
               "logLoss": 3.1147501787375997,
-              "brier": 0.9457188266330172,
-              "accuracy": 0.05555555555555558
+              "relativeImprovementPct": 1.3709265029817244
             },
-            "MarketBlendTuned": {
-              "n": 18,
-              "logLoss": 3.1226584408493365,
-              "brier": 0.9470811242069149,
-              "accuracy": 0
-            },
-            "Poisson": {
-              "n": 18,
-              "logLoss": 3.1580446498179504,
-              "brier": 0.9523035087478237,
-              "accuracy": 0
-            },
-            "Isotonic": {
-              "n": 18,
-              "logLoss": 3.1580446498179504,
-              "brier": 0.9523035087478237,
-              "accuracy": 0
+            {
+              "model": "NBBetaMarkets",
+              "logLoss": 3.1147501787375997,
+              "relativeImprovementPct": 1.3709265029817244
             }
-          }
+          ]
         }
       },
       "oneXtwoByOutcome": {
@@ -1861,14 +3512,77 @@
           "Poisson": {
             "meanLogLoss": 0.7342654438895069
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.6986052208627063
+          "Temperature": {
+            "meanLogLoss": 0.7318674921945437
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.7028491507294268
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 0.6567517470358325
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 0.6588393034042273
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 0.6520154827576357
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 0.6550583523620006
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 0.6981944306067684
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.730779753479998
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.5822938512806896
           },
           "Isotonic": {
             "meanLogLoss": 0.7237075464355659
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.7330845272614838
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.7320145161326572
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.7105511866606942
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.7325226352569151
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.7342654438895069
+          },
+          "Elo": {
+            "meanLogLoss": 0.5826053838349028
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.7383831518600585
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.7366389504250359
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.7404186853263524
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 0.6981944306067684
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.6986052208627063
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.7382308733962851
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.7320145161326572
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.7332809333807226
           }
         },
         "draw": {
@@ -1876,14 +3590,77 @@
           "Poisson": {
             "meanLogLoss": 1.7805629206926183
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 1.9464091334832103
+          "Temperature": {
+            "meanLogLoss": 1.8011705083095726
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 1.911744120544515
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.8146418591039764
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.7978165610705648
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.817840520025495
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.800421216628079
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.6987654353274362
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 1.812034454089342
+          },
+          "LeagueElo": {
+            "meanLogLoss": 1.9774035641853456
           },
           "Isotonic": {
             "meanLogLoss": 1.7322395752692787
           },
-          "MarketBlendTuned": {
-            "meanLogLoss": 1.6987654353274362
+          "Ensemble50": {
+            "meanLogLoss": 1.7997987887578804
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 1.8194132432663692
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 1.815411018305221
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 1.788320952811811
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 1.7805629206926183
+          },
+          "Elo": {
+            "meanLogLoss": 1.9749247032170059
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 1.7878576393932384
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 1.7863654046505815
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 1.7882814687522404
+          },
+          "NBMarketIsotonic": {
+            "meanLogLoss": 1.6987654353274364
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 1.9464091334832103
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 1.7854569260232367
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 1.819413243266369
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 1.8014214790101473
           }
         },
         "awayWin": {
@@ -1891,14 +3668,77 @@
           "Poisson": {
             "meanLogLoss": 0.9772011048721537
           },
-          "NBMarketTemperature": {
-            "meanLogLoss": 0.9428900735505451
+          "Temperature": {
+            "meanLogLoss": 0.9624071695087824
+          },
+          "TemperatureMarkets": {
+            "meanLogLoss": 0.9730006732152122
+          },
+          "PlattMarkets": {
+            "meanLogLoss": 1.0781416855952108
+          },
+          "NBMarketPlatt": {
+            "meanLogLoss": 1.063137711181292
+          },
+          "BetaMarkets": {
+            "meanLogLoss": 1.0839028023524886
+          },
+          "NBBetaMarkets": {
+            "meanLogLoss": 1.0680803868619841
+          },
+          "MarketBlendTuned": {
+            "meanLogLoss": 1.1126909747724465
+          },
+          "LeagueTemperature": {
+            "meanLogLoss": 0.9554460471551632
+          },
+          "LeagueElo": {
+            "meanLogLoss": 0.9934032206820694
           },
           "Isotonic": {
             "meanLogLoss": 1.132525526681466
           },
-          "MarketBlendTuned": {
+          "Ensemble50": {
+            "meanLogLoss": 0.9669442995499292
+          },
+          "EnsembleTuned": {
+            "meanLogLoss": 0.9569192860069925
+          },
+          "TimeDecayShrinkage": {
+            "meanLogLoss": 0.898875112680133
+          },
+          "DixonColesTime": {
+            "meanLogLoss": 0.9748353039981418
+          },
+          "BivariatePoisson": {
+            "meanLogLoss": 0.9772011048721537
+          },
+          "Elo": {
+            "meanLogLoss": 0.992473614565449
+          },
+          "NegativeBinomial": {
+            "meanLogLoss": 0.9521185024220825
+          },
+          "NBOver25Tuned": {
+            "meanLogLoss": 0.9590242643420245
+          },
+          "NBBttsTuned": {
+            "meanLogLoss": 0.9463458397209665
+          },
+          "NBMarketIsotonic": {
             "meanLogLoss": 1.1126909747724465
+          },
+          "NBMarketTemperature": {
+            "meanLogLoss": 0.9428900735505451
+          },
+          "PoissonLognormal": {
+            "meanLogLoss": 0.9541777145685687
+          },
+          "ZeroInflatedPoisson": {
+            "meanLogLoss": 0.9569192860069927
+          },
+          "GeneralizedPoisson": {
+            "meanLogLoss": 0.959052909219432
           }
         }
       }
