@@ -195,7 +195,7 @@ function marketMetricsMatrix(rows:RatedMatch[],market:MarketName,builder:MarketM
   pairs.push({logLossDiff:ll-bll,brierDiff:bs-bbs,accuracyDiff:hit-baseHit});
  }
  const n=Math.max(1,rows.length);
- return {matches:rows.length,correct,baselineCorrect,accuracy:correct/n,baselineAccuracy:baseCorrect/n,meanLogLoss:logLoss/n,baselineMeanLogLoss:baseLogLoss/n,meanBrier:brier/n,baselineMeanBrier:baseBrier/n,deltaLogLoss:(logLoss-baseLogLoss)/n,deltaBrier:(brier-baseBrier)/n,deltaAccuracy:(correct-baseCorrect)/n,pairs};
+ return {matches:rows.length,correct,baselineCorrect:baseCorrect,accuracy:correct/n,baselineAccuracy:baseCorrect/n,meanLogLoss:logLoss/n,baselineMeanLogLoss:baseLogLoss/n,meanBrier:brier/n,baselineMeanBrier:baseBrier/n,deltaLogLoss:(logLoss-baseLogLoss)/n,deltaBrier:(brier-baseBrier)/n,deltaAccuracy:(correct-baseCorrect)/n,pairs};
 }
 function chooseMarketTemperature(rows:RatedMatch[],market:MarketName){
  let best={temperature:1,loss:Infinity,brier:Infinity};
