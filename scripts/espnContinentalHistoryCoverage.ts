@@ -64,7 +64,7 @@ async function main() {
       if (previous && JSON.stringify(previous) !== JSON.stringify(record)) abort(`Conflicting duplicate event ${record.id}`);
       all.set(record.id, record);
     }
-    windows.push({ from, to, events: data.events.length, completed });
+    windows.push({ from, to, events: data.events?.length ?? 0, completed });
   }
   const matches = [...all.values()].sort((a,b)=>a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const teamHistory = new Map<string, number>();

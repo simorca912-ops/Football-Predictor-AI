@@ -5,10 +5,17 @@ on:
     branches:
       - audit/lambda-strength-development-20261208
       - audit/original-plus-dixon-coles-20261208
+      - audit/adaptive-strength-adjustment-20261208
+      - audit/all-markets-engine-tournament-20261208
   pull_request:
     branches:
       - main
       - audit/competition-context-v2-20261208
+      - audit/scoreline-probability-consensus-20261208
+
+concurrency:
+  group: lambda-two-season-oof-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -25,8 +32,28 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Run regression tests
+        run: npm test
+      - name: Build application
+        run: npm run build
       - name: Validate frozen snapshot and collect two-season history
         run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
+      - name: Collect validated UEFA competition history for context challengers
+        run: npx tsx scripts/espnContinentalHistoryCoverage.ts
+      - name: Run competition-context V2 chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV2Oof.ts
+      - name: Score competition-context V2 on all three markets
+        run: npx tsx scripts/competitionContextV2MarketAudit.ts
+      - name: Run competition-context V3 Elo chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV3EloOof.ts
+      - name: Run competition-context V3 tuned Elo chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV3EloTunedOof.ts
+      - name: Score competition-context and Elo challengers on all three markets
+        run: npx tsx scripts/competitionContextVariantsMarketAudit.ts
       - name: Run 5-model two-season Lambda walk-forward audit
         run: npx tsx scripts/lambdaTwoSeasonStrengthOof.ts
       - name: Run nested Top-1 tuned Lambda comparison
@@ -35,8 +62,12 @@ jobs:
         run: npx tsx scripts/lambdaTwoSeasonScoreMatrixMixtureOof.ts
       - name: Audit exact-score rank-position hit rates
         run: npx tsx scripts/lambdaTwoSeasonRankPositionAudit.ts
+      - name: Run empirical-Bayes exact-score residual calibration challenger
+        run: npx tsx scripts/exactScoreEmpiricalBayesCalibrationOof.ts
       - name: Run original plus Dixon-Coles nested OOF comparison
         run: npx tsx scripts/lambdaOriginalPlusDixonColesOof.ts
+      - name: Run adaptive strength adjustment walk-forward OOF audit
+        run: npx tsx scripts/lambdaAdaptiveStrengthAdjustmentOof.ts
       - name: Upload two-season Lambda audit report
         if: always()
         uses: actions/upload-artifact@v4
@@ -47,6 +78,13 @@ jobs:
             artifacts/lambda-two-season-top1-tuning-oof-report.json
             artifacts/lambda-two-season-score-matrix-mixture-oof-report.json
             artifacts/lambda-two-season-rank-position-audit-report.json
+            artifacts/exact-score-empirical-bayes-oof-report.json
             artifacts/lambda-original-plus-dixon-coles-oof-report.json
+            artifacts/lambda-adaptive-strength-adjustment-oof-report.json
+            artifacts/competition-context-v2-oof-report.json
+            artifacts/competition-context-v2-market-oof-report.json
+            artifacts/competition-context-v3-elo-oof-report.json
+            artifacts/competition-context-v3-elo-tuned-oof-report.json
+            artifacts/competition-context-variants-market-oof-report.json
           if-no-files-found: error
           retention-days: 14

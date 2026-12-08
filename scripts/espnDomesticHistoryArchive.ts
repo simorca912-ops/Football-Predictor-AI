@@ -58,7 +58,7 @@ async function main() {
         all.set(match.id, match);
         completed++;
       }
-      windows.push({ league, from, to, events: body.events.length, completed });
+      windows.push({ league, from, to, events: body.events?.length ?? 0, completed });
     }
     console.log(`[DOMESTIC_ARCHIVE_PROGRESS] ${league} windows=${windows.filter(w => w.league === league).length} uniqueMatches=${[...all.values()].filter(m => m.league === league).length}`);
   }
