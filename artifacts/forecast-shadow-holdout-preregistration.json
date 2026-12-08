@@ -1,0 +1,101 @@
+{
+  "schema": "forecast-shadow-holdout-preregistration/v1",
+  "status": "PREREGISTERED_NOT_ACTIVE",
+  "createdAt": "2026-12-08T00:00:00Z",
+  "branch": "audit/exact-score-dixon-coles-20261207",
+  "parentCommit": "139cfca72e04b6a55cbd0c64c09931385c97b4dd",
+  "purpose": "Prospective shadow evaluation only. No tuning, model search, app-engine changes, or holdout scoring before the cohort is frozen.",
+  "explorationBoundary": {
+    "snapshot": "exact-score-dixon-coles-frozen-snapshot.json",
+    "fixtureCount": 933,
+    "inclusiveMaxMatchDate": "2026-12-07",
+    "holdoutStartDateInclusive": "2026-12-08",
+    "exploratoryAccessAfterBoundary": "FORBIDDEN"
+  },
+  "cohort": {
+    "targetSettledFixtures": 200,
+    "minimumSettledFixtures": 200,
+    "countingRule": "Count only unique fixtures with a verified pre-kickoff prediction snapshot hash and an independently verified completed result, exact fixture identity, UTC match date, and unchanged home/away orientation.",
+    "existingV1PendingRows": {
+      "observedCountAtRegistration": 40,
+      "status": "PROVISIONAL_NOT_COUNTED",
+      "reason": "Existing rows contain Poisson lambdas and source metadata but do not yet contain the full preregistered shadow forecast set. They may be upgraded only by a verifiable pre-kickoff capture; never reconstruct candidate predictions after kickoff."
+    }
+  },
+  "forecastCapture": {
+    "timing": "Strictly before scheduled kickoff UTC; reject if capture timestamp is equal to or later than kickoff.",
+    "immutable": true,
+    "requiredFields": [
+      "fixtureId",
+      "league",
+      "matchDate",
+      "kickoffUtc",
+      "homeTeamId",
+      "awayTeamId",
+      "homeTeam",
+      "awayTeam",
+      "predictionCapturedAt",
+      "sourceRecords",
+      "preKickoffSnapshotHash",
+      "forecasts.Poisson",
+      "forecasts.NBMarketTemperature",
+      "forecasts.Isotonic",
+      "forecasts.MarketBlendTuned"
+    ],
+    "eachForecastMustInclude": [
+      "p1x2.home",
+      "p1x2.draw",
+      "p1x2.away",
+      "over25",
+      "btts",
+      "exactScoreGrid"
+    ],
+    "candidateCalibration": "Use only the preregistered frozen parameters/mappings fitted on the 933 exploratory fixtures. Do not fit or tune on prospective holdout outcomes.",
+    "probabilityValidation": "All probabilities finite and in [0,1]; 1X2 sums to 1 within 1e-6; exact-score grid sums to 1 within 1e-6."
+  },
+  "settlement": {
+    "source": "ESPN official match summary",
+    "requirements": [
+      "completed status",
+      "exact provider fixture ID",
+      "exact UTC match date",
+      "preserved home/away orientation",
+      "nonnegative integer full-time scores"
+    ],
+    "resultCaptureMustNotModifyForecasts": true
+  },
+  "analysisLock": {
+    "status": "SEALED",
+    "openOnlyAfter": "At least 200 eligible unique fixtures have immutable pre-kickoff shadow forecasts and verified settled results.",
+    "freezeManifestAndCommitBeforeScoring": true,
+    "oneTimeEvaluation": true,
+    "noExplorationOrTuningOnHoldout": true
+  },
+  "historicalOddsExperiment": {
+    "priority": 1,
+    "cohort": "933 exploratory fixtures only",
+    "sourceCandidate": "football-data.co.uk",
+    "allowedUse": "Only verified pre-kickoff odds matched to the exact fixture, league, date, and home/away order.",
+    "deVigMethod": "For decimal 1X2 odds, normalize reciprocal prices: q_i=(1/odds_i)/sum_j(1/odds_j). Record bookmaker, odds timestamp/line type, raw odds, overround, and source row.",
+    "missingData": "Never impute or infer odds. Unmatched or unsupported fixtures are excluded from the odds comparison and reported.",
+    "holdoutUse": "Forbidden"
+  },
+  "reporting": {
+    "markets": ["1X2", "Over 2.5", "BTTS", "Exact Score"],
+    "oneXtwoBreakdown": ["homeWin", "draw", "awayWin"],
+    "perLeague": true,
+    "metrics": ["LogLoss", "Brier", "RPS for 1X2", "accuracy"],
+    "pairedUncertainty": "Paired bootstrap with Holm correction where applicable",
+    "requiredComparisons": ["Poisson", "NBMarketTemperature", "Isotonic", "MarketBlendTuned", "PoissonPlusNoVigOdds"]
+  },
+  "productionEngine": {
+    "poissonMustRemainUnchanged": true,
+    "appFilesMustNotBeModified": true,
+    "mergeOrDeploy": "Requires explicit user approval"
+  },
+  "notes": [
+    "This file preregisters the protocol only; it does not claim shadow capture is active.",
+    "Do not count the existing 40 provisional V1 rows until full shadow forecasts are present and verified.",
+    "No holdout outcomes have been read or scored by this registration."
+  ]
+}
