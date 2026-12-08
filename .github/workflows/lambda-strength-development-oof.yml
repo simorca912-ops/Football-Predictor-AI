@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - audit/competition-context-v2-20261208
 
 permissions:
   contents: read
