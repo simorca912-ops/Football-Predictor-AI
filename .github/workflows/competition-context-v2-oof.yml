@@ -24,6 +24,8 @@ jobs:
           node-version: 22
       - name: Fetch and validate historical continental fixtures
         run: npx tsx scripts/espnContinentalHistoryCoverage.ts
+      - name: Probe ESPN coverage for all domestic and continental competitions
+        run: npx tsx scripts/espnDomesticHistoryProbe.ts
       - name: Run competition-context OOF using complete UCL history
         run: npx tsx scripts/competitionContextEngineWithEspnHistoryOof.ts
       - name: Run enhanced competition-context V2 OOF experiment
@@ -41,6 +43,7 @@ jobs:
           name: competition-context-v2-experiment-reports
           path: |
             artifacts/espn-continental-history-coverage.json
+            artifacts/espn-domestic-history-probe.json
             artifacts/competition-context-espn-history-report.json
             artifacts/competition-context-v2-oof-report.json
             artifacts/competition-context-v2-blend-oof-report.json
