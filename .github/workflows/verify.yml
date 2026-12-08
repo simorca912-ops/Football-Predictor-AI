@@ -6,6 +6,7 @@ on:
       - main
       - "fix/**"
       - audit/exact-score-dixon-coles-20261207
+      - audit/exact-score-candidates-abc-20261208
     paths:
       - ".github/workflows/verify.yml"
       - "src/**"
@@ -36,3 +37,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Run A/B/C candidates on frozen 933 snapshot
+        run: npx tsx scripts/exactScoreCandidatesABC933Audit.ts
+      - name: Upload A/B/C validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-candidates-abc-933-report
+          path: artifacts/exact-score-candidates-abc-933-report.json
+          if-no-files-found: error
+          retention-days: 30
