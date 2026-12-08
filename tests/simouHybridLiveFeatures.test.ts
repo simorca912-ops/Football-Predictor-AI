@@ -37,6 +37,7 @@ test('live feature reconstruction exact-joins target and excludes target result'
     'eng.1', target, history, '2026-12-10T11:59:30.000Z',
   );
   assert.equal(result.eventId, target.id);
+  assert.equal(result.informationCutoff, '2026-12-10T12:00:00.000Z');
   assert.equal(result.snapshot.home.id, target.homeTeamId);
   assert.equal(result.snapshot.away.id, target.awayTeamId);
   assert.deepEqual(result.priorFixtureIds, ['prior-1','prior-2']);
