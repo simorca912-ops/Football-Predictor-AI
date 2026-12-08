@@ -15,7 +15,8 @@
     "audit:settle": "tsx scripts/settleForecastAuditSnapshots.ts",
     "audit:prepare": "tsx scripts/forecastAuditRunner.ts",
     "audit:build-exploratory": "tsx scripts/buildExploratory933Input.ts",
-    "audit:exploratory": "tsx scripts/forecastAuditRunner.ts --exploratory-933"
+    "audit:exploratory": "tsx scripts/forecastAuditRunner.ts --exploratory-933",
+    "audit:odds": "tsx scripts/forecastAuditOdds.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
