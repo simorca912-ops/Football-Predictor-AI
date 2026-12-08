@@ -15,10 +15,10 @@ type EspnEvent = {
 type Scoreboard = { events?: EspnEvent[]; leagues?: Array<{ name?: string; abbreviation?: string }> };
 
 const SLUG = 'uefa.champions';
-const START = '20260701';
+const START = '20260801';
 const END = '20261208';
 const OUT = 'artifacts/espn-continental-history-coverage.json';
-const DAY = 14;
+const DAY = 1;
 
 function abort(message: string): never { throw new Error('[ESPN_HISTORY_ABORT] ' + message); }
 function addDays(date: string, days: number): string {
@@ -32,7 +32,7 @@ function num(v: string | number | undefined): number | null {
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
 async function getWindow(from: string, to: string): Promise<Scoreboard> {
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${SLUG}/scoreboard?dates=${from}-${to}&limit=500`;
+  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${SLUG}/scoreboard?dates=${from}&limit=500`;
   const response = await fetch(url, { headers: { accept: 'application/json' } });
   if (!response.ok) abort(`HTTP ${response.status} for ${from}-${to}`);
   const body = await response.json() as Scoreboard;
