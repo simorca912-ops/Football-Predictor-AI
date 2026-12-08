@@ -355,7 +355,7 @@ async function syncOfficialOutcomes(model: FrozenHybridV3Model): Promise<void> {
 /**
  * One-shot entry point for an externally scheduled Cloud Run Job.
  * It does not use process-local timers: every invocation scans and captures
- * only fixtures currently inside the strict six-hour capture window.
+ * only fixtures inside the five-minute early window, never after the six-hour cutoff.
  */
 export async function runSimouHybridProspectiveWorkerOnce(): Promise<{ acquired: boolean }> {
   if (!getSupabaseStorageStatus().configured) {
