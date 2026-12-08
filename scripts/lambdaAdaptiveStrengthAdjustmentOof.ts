@@ -523,7 +523,7 @@ async function main(){
    const validation=fr.innerValidationFixtureIds.map((id:string)=>byFixture.get(id)!);
    const selected=chooseMarketChampion(validation,market);
    const metrics=marketMetricsLambda(block,selected.model,selected.alpha,market);
-   foldsForMarket.push({fold:fr.fold,innerValidationMatches:validation.length,testMatches:metrics.matches,selected,metrics});
+   foldsForMarket.push({fold:fr.fold,innerValidationMatches:validation.length,testMatches:metrics.matches,model:selected.model,alpha:selected.alpha,selected,metrics});
   }
   marketChampionAudit[market]=aggregateLambdaMarket(foldsForMarket,market,'nestedMarketChampion');
   marketChampionAudit[market].foldSelections=foldsForMarket.map(({fold,selected})=>({fold,...selected}));
