@@ -4,7 +4,7 @@ import { loadShadowForecastFactory } from '../src/shared/shadowForecast.ts';
 import { pairedBootstrapDifference, holmAdjust } from '../src/shared/forecastEvaluation.ts';
 
 type Fixture={fixtureId:string;league:string;matchDate:string;kickoffUtc:string;homeTeam:string;awayTeam:string;actualHomeGoals:number;actualAwayGoals:number;lambdaHome:number;lambdaAway:number};
-type Prediction={p1x2:{home:number;draw:number;away:number};over25:number;btts:number;exactScoreGrid:number[][]};
+type Prediction={p1x2:{home:number;draw:number;away:number};over25:number};
 type Joined={fixture:Fixture;partition:'tuning'|'validation';sourceFile:string;sourceRow:number;sourceDate:string;sourceHomeTeam:string;sourceAwayTeam:string;sourceTime:string|null;rawOdds:any;fairProbabilities:any;forecast:Prediction};
 const DIVISION:Record<string,string>={'eng.1':'E0','esp.1':'SP1','ita.1':'I1','ger.1':'D1','fra.1':'F1','ned.1':'N1','por.1':'P1','tur.1':'T1'};
 const TIMEZONE:Record<string,string>={'eng.1':'Europe/London','esp.1':'Europe/Madrid','ita.1':'Europe/Rome','ger.1':'Europe/Berlin','fra.1':'Europe/Paris','ned.1':'Europe/Amsterdam','por.1':'Europe/Lisbon','tur.1':'Europe/Istanbul'};
