@@ -47,8 +47,16 @@ Football Charts' free API provides results and probabilities but explicitly says
 7. Report matched and rejected rows, coverage by league, raw odds, no-vig probabilities, 1X2 home/draw/away LogLoss, 1X2 Brier/RPS, Over 2.5 LogLoss/Brier, and per-league results. Compare Poisson and Poisson+Odds on exactly the same matched fixtures.
 8. BTTS and Exact Score remain Poisson-only unless a separate, documented and verified odds source is found.
 
-## Current status
+## Verified 933-only run (2026-12-08)
 
-- Source documentation and league-code mapping verified.
-- Exact 2026/27 CSV contents, actual odds columns, row coverage and fixture joins have not yet been verified in this runtime.
-- No Poisson+Odds result is claimed. Run the committed odds joiner in GitHub Actions before reporting any measured effect.
+The GitHub Actions odds audit downloaded all eight 2026/27 CSVs. Each file contained the required closing-average 1X2 and Over/Under 2.5 columns. All source file SHA256 values and the joined raw odds are stored in `artifacts/forecast-audit-v2-odds-report.json` and `artifacts/forecast-audit-v2-odds-joined-933.json`.
+
+- Exact matches: 253 fixtures (169 Tuning, 84 Validation).
+- Rejected within the eight covered leagues: 548 fixtures; 529 had no exact team/date/orientation match and 19 failed the local kickoff-time check. No fuzzy-only joins were accepted.
+- The other 132 of the 933 fixtures belong to Champions League and Saudi league, which are not covered by this source.
+- Validation 1X2: Poisson LogLoss 1.04406; 50/50 Poisson+no-vig closing odds 1.00550; relative LogLoss improvement 3.69%; paired-bootstrap 95% CI for absolute LogLoss reduction [0.01072, 0.06638]; Holm-adjusted p=0.00880.
+- Validation Over 2.5: Poisson LogLoss 0.71482; blend 0.68127; relative LogLoss improvement 4.69%; paired-bootstrap 95% CI for absolute LogLoss reduction [0.01056, 0.05799]; Holm-adjusted p=0.00760.
+- These are statistically significant results on the 84 matched Validation fixtures, not proof across all 933 fixtures or all leagues. Per-league samples are small and are descriptive only. Accuracy did not improve in both markets, so the gain is specifically probabilistic scoring quality.
+- No BTTS or Exact Score odds were used.
+
+This result remains an audit-only candidate. It has not been merged into the app. The source's private-individual/non-commercial terms still prohibit using the raw odds in a commercial app without permission/licensing.
