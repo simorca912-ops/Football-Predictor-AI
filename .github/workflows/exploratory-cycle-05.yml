@@ -2,13 +2,6 @@ name: Exploratory Engine Cycle 05
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - audit/exact-score-dixon-coles-20261207
-    paths:
-      - 'scripts/forecastAuditRunner.ts'
-      - '.github/workflows/exploratory-cycle-05.yml'
-
 permissions:
   contents: write
 
