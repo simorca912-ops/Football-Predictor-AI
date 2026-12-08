@@ -9,9 +9,9 @@ type Match = { id: string; date: string; league: string; homeId: string; awayId:
 const INPUT = 'artifacts/forecast-audit-v2-exploratory-933.json';
 const OUTPUT = 'artifacts/espn-domestic-history-coverage.json';
 const LEAGUES = ['ksa.1', 'ned.1', 'por.1', 'tur.1', 'esp.1', 'fra.1', 'ita.1', 'eng.1', 'ger.1'];
-const START = '20260701';
+const START = '20260801';
 const END = '20261208';
-const WINDOW_DAYS = 7;
+const WINDOW_DAYS = 1;
 
 function abort(s: string): never { throw new Error('[ESPN_DOMESTIC_ARCHIVE_ABORT] ' + s); }
 function shift(day: string, n: number) {
@@ -25,7 +25,7 @@ function goals(v: string | number | undefined): number | null {
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
 async function fetchWindow(league: string, from: string, to: string): Promise<Body> {
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard?dates=${from}-${to}&limit=500`;
+  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard?dates=${from}&limit=500`;
   const res = await fetch(url, { headers: { accept: 'application/json' } });
   if (!res.ok) abort(`HTTP ${res.status} for ${league} ${from}-${to}`);
   const body = await res.json() as Body;
