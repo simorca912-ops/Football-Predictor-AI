@@ -127,6 +127,59 @@ function adaptiveMetrics(rows:RatedMatch[],cfg:AdaptiveConfig){
  const n=Math.max(1,rows.length);
  return {matches:rows.length,config:cfg,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
 }
+
+type MarketName='result1x2'|'over25'|'btts';
+type MarketPair={logLossDiff:number;brierDiff:number;accuracyDiff:number};
+function marketVector(matrix:number[][],market:MarketName){
+ if(market==='result1x2'){
+  let home=0,draw=0,away=0;
+  for(let h=0;h<=10;h++)for(let a=0;a<=10;a++){if(h>a)home+=matrix[h][a];else if(h===a)draw+=matrix[h][a];else away+=matrix[h][a];}
+  return [home,draw,away];
+ }
+ let yes=0;
+ for(let h=0;h<=10;h++)for(let a=0;a<=10;a++){
+  if(market==='over25'&&h+a>2)yes+=matrix[h][a];
+  if(market==='btts'&&h>0&&a>0)yes+=matrix[h][a];
+ }
+ return [1-yes,yes];
+}
+function marketMetrics(rows:RatedMatch[],cfg:AdaptiveConfig,market:MarketName){
+ let logLoss=0,baseLogLoss=0,brier=0,baseBrier=0,correct=0,baseCorrect=0;
+ const pairs:MarketPair[]=[];
+ for(const row of rows){
+  const adj=adaptiveLambdas(row,cfg),candidate=marketVector(scoreMatrix(adj.home,adj.away,cfg.rho??0),market);
+  const baseline=marketVector(scoreMatrix(row.m.lambdaHome,row.m.lambdaAway,0),market);
+  let target:number;
+  if(market==='result1x2')target=row.m.actualHomeGoals>row.m.actualAwayGoals?0:row.m.actualHomeGoals===row.m.actualAwayGoals?1:2;
+  else target=(market==='over25'?row.m.actualHomeGoals+row.m.actualAwayGoals>2:row.m.actualHomeGoals>0&&row.m.actualAwayGoals>0)?1:0;
+  const ll=-Math.log(Math.max(1e-15,candidate[target])),bll=-Math.log(Math.max(1e-15,baseline[target]));
+  let bs=0,bbs=0;
+  for(let i=0;i<candidate.length;i++){const y=Number(i===target);bs+=(candidate[i]-y)**2;bbs+=(baseline[i]-y)**2;}
+  const hit=Number(candidate.indexOf(Math.max(...candidate))===target);
+  const baseHit=Number(baseline.indexOf(Math.max(...baseline))===target);
+  logLoss+=ll;baseLogLoss+=bll;brier+=bs;baseBrier+=bbs;correct+=hit;baseCorrect+=baseHit;
+  pairs.push({logLossDiff:ll-bll,brierDiff:bs-bbs,accuracyDiff:hit-baseHit});
+ }
+ const n=Math.max(1,rows.length);
+ return {matches:rows.length,correct,baselineCorrect,accuracy:correct/n,baselineAccuracy:baseCorrect/n,meanLogLoss:logLoss/n,baselineMeanLogLoss:baseLogLoss/n,meanBrier:brier/n,baselineMeanBrier:baseBrier/n,deltaLogLoss:(logLoss-baseLogLoss)/n,deltaBrier:(brier-baseBrier)/n,deltaAccuracy:(correct-baseCorrect)/n,pairs};
+}
+function chooseMarketConfig(rows:RatedMatch[],market:MarketName):AdaptiveConfig{
+ const configs:AdaptiveConfig[]=[];
+ for(const maxAdjustment of [0.1,0.2,0.3])for(const priorStrength of [8,20,40])for(const agreementThreshold of [0.5,0.7,0.9])for(const rho of RHOS)configs.push({maxAdjustment,priorStrength,agreementThreshold,rho});
+ let best:AdaptiveConfig|undefined,bestLoss=Infinity,bestBrier=Infinity;
+ for(const cfg of configs){const m=marketMetrics(rows,cfg,market);if(m.meanLogLoss<bestLoss-1e-12||(Math.abs(m.meanLogLoss-bestLoss)<=1e-12&&m.meanBrier<bestBrier)){best=cfg;bestLoss=m.meanLogLoss;bestBrier=m.meanBrier;}}
+ if(!best)throw new Error('Market parameter selection produced no candidate for '+market);
+ return best;
+}
+function marketBootstrap(pairs:MarketPair[]){
+ const n=pairs.length;if(!n)return null;
+ let seed=20261208;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const ll:number[]=[],br:number[]=[],acc:number[]=[];
+ for(let b=0;b<1200;b++){let l=0,r=0,a=0;for(let i=0;i<n;i++){const p=pairs[Math.floor(rand()*n)];l+=p.logLossDiff;r+=p.brierDiff;a+=p.accuracyDiff;}ll.push(l/n);br.push(r/n);acc.push(a/n);}
+ const ci=(x:number[])=>{x.sort((a,b)=>a-b);return [+x[Math.floor(.025*x.length)].toFixed(6),+x[Math.floor(.975*x.length)].toFixed(6)];};
+ return {logLossDelta95CI:ci(ll),brierDelta95CI:ci(br),accuracyDelta95CI:ci(acc)};
+}
+
 function chooseAdaptive(rows:RatedMatch[]):AdaptiveConfig{
  const configs:AdaptiveConfig[]=[];
  for(const maxAdjustment of [0.1,0.2,0.3])for(const priorStrength of [8,20,40])for(const agreementThreshold of [0.5,0.7,0.9])for(const rho of RHOS)configs.push({maxAdjustment,priorStrength,agreementThreshold,rho});
@@ -280,7 +333,28 @@ async function main(){
  }
  pooled.adaptiveStrengthAdjustment={matches:an,top1Hits:ahits,baselineTop1Hits:abaseHits,top1Rate:+(ahits/an).toFixed(6),baselineTop1Rate:+(abaseHits/an).toFixed(6),rankCounts:aranks,baselineRankCounts:abaseRanks,top5Hits:aranks.reduce((a,b)=>a+b,0),baselineTop5Hits:abaseRanks.reduce((a,b)=>a+b,0),meanExactScoreLogLoss:+(adaptiveLl/an).toFixed(6),baselineMeanExactScoreLogLoss:+(abaseLl/an).toFixed(6),meanExactScoreBrier:+(abrier/an).toFixed(6),baselineMeanExactScoreBrier:+(abaseBrier/an).toFixed(6),deltaLogLoss:+((adaptiveLl-abaseLl)/an).toFixed(6),deltaBrier:+((abrier-abaseBrier)/an).toFixed(6),bootstrap:bootstrapCI(apairs),foldConfigs:foldReports.map(r=>r.selected.adaptiveStrengthAdjustment)};
 
- const report={status:'LAMBDA_ADAPTIVE_STRENGTH_OOF_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'adaptive strength adjustment plus nested Dixon-Coles low-score dependence around original Poisson using five two-season Lambda variants',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,dixonColesRhoGrid:RHOS,alphaAndRhoSelectedByTop1HitsOnEarlierInnerChronologicalValidation:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,dixonColesOnlyChangesJointScorelineDependence:true,adaptiveRule:'per-team median of five capped log-rate deltas; adjustment gate = maxAdjustment * historyMatches/(historyMatches+priorStrength) * agreementFraction; gate only opens when agreementFraction meets threshold',adaptiveGrid:{maxAdjustment:[0.1,0.2,0.3],priorStrength:[8,20,40],agreementThreshold:[0.5,0.7,0.9],dixonColesRho:RHOS},selection:'choose Top-1 hits on earlier inner chronological validation; Log Loss tie-breaker; no outer fold or validation/holdout access',trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true}};
+
+ const marketNames:MarketName[]=['result1x2','over25','btts'];
+ const marketAudit:any={};
+ for(const market of marketNames){
+  const foldResults:any[]=[];
+  let total=0,correct=0,baseCorrect=0,ll=0,baseLl=0,br=0,baseBr=0;
+  const pairs:MarketPair[]=[];
+  for(const fr of foldReports){
+   const block=oof.overall120.slice(foldReports.slice(0,foldReports.indexOf(fr)).reduce((s,x)=>s+x.testMatches,0),
+     foldReports.slice(0,foldReports.indexOf(fr)+1).reduce((s,x)=>s+x.testMatches,0));
+   const validation=train.filter(m=>m.kickoffUtc.localeCompare(fr.foldsStart??'')<0);
+   const cfg=chooseMarketConfig(validation.map(m=>byFixture.get(m.fixtureId)!),market);
+   const scored=marketMetrics(block,cfg,market);
+   foldResults.push({fold:fr.fold,testMatches:scored.matches,selected:cfg,metrics:scored});
+   total+=scored.matches;correct+=scored.correct;baseCorrect+=scored.baselineCorrect;
+   ll+=scored.meanLogLoss*scored.matches;baseLl+=scored.baselineMeanLogLoss*scored.matches;
+   br+=scored.meanBrier*scored.matches;baseBr+=scored.baselineMeanBrier*scored.matches;pairs.push(...scored.pairs);
+  }
+  marketAudit[market]={matches:total,correct,baselineCorrect,accuracy:correct/total,baselineAccuracy:baseCorrect/total,meanLogLoss:ll/total,baselineMeanLogLoss:baseLl/total,meanBrier:br/total,baselineMeanBrier:baseBr/total,deltaLogLoss:(ll-baseLl)/total,deltaBrier:(br-baseBr)/total,deltaAccuracy:(correct-baseCorrect)/total,bootstrap:marketBootstrap(pairs),folds:foldResults};
+ }
+
+ const report={status:'LAMBDA_ADAPTIVE_STRENGTH_AND_MARKET_OOF_COMPLETE',marketAudit, snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'adaptive strength adjustment plus nested Dixon-Coles low-score dependence around original Poisson using five two-season Lambda variants',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,dixonColesRhoGrid:RHOS,alphaAndRhoSelectedByTop1HitsOnEarlierInnerChronologicalValidation:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,dixonColesOnlyChangesJointScorelineDependence:true,adaptiveRule:'per-team median of five capped log-rate deltas; adjustment gate = maxAdjustment * historyMatches/(historyMatches+priorStrength) * agreementFraction; gate only opens when agreementFraction meets threshold',adaptiveGrid:{maxAdjustment:[0.1,0.2,0.3],priorStrength:[8,20,40],agreementThreshold:[0.5,0.7,0.9],dixonColesRho:RHOS},selection:'choose Top-1 hits on earlier inner chronological validation; Log Loss tie-breaker; no outer fold or validation/holdout access',trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,marketAuditUsesSame479Fixtures:true,marketConfigSelectedOnlyOnEarlierInnerChronologicalValidation:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_STRENGTH_REPORT]',JSON.stringify(report,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
