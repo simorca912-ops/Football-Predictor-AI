@@ -32,38 +32,59 @@ function dist(lambda:number){
  p.push(Math.max(0,1-p.reduce((a,b)=>a+b,0)));
  return p;
 }
-function topScore(lh:number,la:number){
+const RHOS=[-0.08,-0.04,0,0.02,0.04];
+function dcTau(lh:number,la:number,h:number,a:number,rho:number){
+ if(h===0&&a===0)return 1-lh*la*rho;
+ if(h===0&&a===1)return 1+lh*rho;
+ if(h===1&&a===0)return 1+la*rho;
+ if(h===1&&a===1)return 1-rho;
+ return 1;
+}
+function jointProb(lh:number,la:number,h:number,a:number,rho:number){
+ const tau=dcTau(lh,la,h,a,rho);
+ if(!(tau>0)||!Number.isFinite(tau))abort('invalid Dixon-Coles tau factor');
+ return pmf(lh,h)*pmf(la,a)*tau;
+}
+function topScore(lh:number,la:number,rho=0){
  let best=-1,score='0-0';
- for(let h=0;h<10;h++)for(let a=0;a<10;a++){const p=pmf(lh,h)*pmf(la,a);if(p>best){best=p;score=h+'-'+a;}}
+ for(let h=0;h<10;h++)for(let a=0;a<10;a++){const p=jointProb(lh,la,h,a,rho);if(p>best){best=p;score=h+'-'+a;}}
  return score;
 }
-function metrics(rows:RatedMatch[],model:ModelName,alpha:number){
+function metrics(rows:RatedMatch[],model:ModelName,alpha:number,rho=0){
  let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0,reciprocalRank=0,baselineReciprocalRank=0;
  const rankCounts=[0,0,0,0,0],baselineRankCounts=[0,0,0,0,0];
  const pairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
  for(const row of rows){
   const r=row.ratings[model],lh=Math.exp((1-alpha)*Math.log(row.m.lambdaHome)+alpha*Math.log(r.home)),la=Math.exp((1-alpha)*Math.log(row.m.lambdaAway)+alpha*Math.log(r.away));
-  const actual=row.m.actualHomeGoals+'-'+row.m.actualAwayGoals,baseTop=topScore(row.m.lambdaHome,row.m.lambdaAway),newTop=topScore(lh,la);
-  const l=-Math.log(Math.max(1e-15,pmf(lh,row.m.actualHomeGoals)*pmf(la,row.m.actualAwayGoals)));
-  const bl=-Math.log(Math.max(1e-15,pmf(row.m.lambdaHome,row.m.actualHomeGoals)*pmf(row.m.lambdaAway,row.m.actualAwayGoals)));
+  const actual=row.m.actualHomeGoals+'-'+row.m.actualAwayGoals,baseTop=topScore(row.m.lambdaHome,row.m.lambdaAway,0),newTop=topScore(lh,la,rho);
+  const l=-Math.log(Math.max(1e-15,jointProb(lh,la,row.m.actualHomeGoals,row.m.actualAwayGoals,rho)));
+  const bl=-Math.log(Math.max(1e-15,jointProb(row.m.lambdaHome,row.m.lambdaAway,row.m.actualHomeGoals,row.m.actualAwayGoals,0)));
   const dh=dist(lh),da=dist(la),dbh=dist(row.m.lambdaHome),dba=dist(row.m.lambdaAway);
   let bs=0,bbs=0;
   for(let h=0;h<=10;h++)for(let a=0;a<=10;a++){
    const idx=(Math.min(row.m.actualHomeGoals,10)===h&&Math.min(row.m.actualAwayGoals,10)===a)?1:0;
-   const p=dh[h]*da[a],bp=dbh[h]*dba[a];bs+=(p-idx)**2;bbs+=(bp-idx)**2;
+   const p=dh[h]*da[a]*(h<2&&a<2?dcTau(lh,la,h,a,rho):1),bp=dbh[h]*dba[a];bs+=(p-idx)**2;bbs+=(bp-idx)**2;
   }
-  const ranked=(lh:number,la:number)=>Array.from({length:100},(_,i)=>{const h=Math.floor(i/10),a=i%10;return {score:h+'-'+a,p:pmf(lh,h)*pmf(la,a)}}).sort((x,y)=>y.p-x.p);
-  const rank=ranked(lh,la).findIndex(x=>x.score===actual)+1,baseRank=ranked(row.m.lambdaHome,row.m.lambdaAway).findIndex(x=>x.score===actual)+1;
+  const ranked=(x:number,y:number,z:number)=>Array.from({length:100},(_,i)=>{const h=Math.floor(i/10),a=i%10;return {score:h+'-'+a,p:jointProb(x,y,h,a,z)}}).sort((x,y)=>y.p-x.p);
+  const rank=ranked(lh,la,rho).findIndex(x=>x.score===actual)+1,baseRank=ranked(row.m.lambdaHome,row.m.lambdaAway,0).findIndex(x=>x.score===actual)+1;
   if(rank>=1&&rank<=5)rankCounts[rank-1]++;if(baseRank>=1&&baseRank<=5)baselineRankCounts[baseRank-1]++;
-  const hit=Number(newTop===actual),bhit=Number(baseTop===actual),top5Hit=Number(rank<=5),baseTop5Hit=Number(baseRank<=5),mrrDiff=(rank>0?1/rank:0)-(baseRank>0?1/baseRank:0);
+  const hit=Number(newTop===actual),bhit=Number(baseTop===actual),top5Hit=Number(rank>=1&&rank<=5),baseTop5Hit=Number(baseRank>=1&&baseRank<=5),mrrDiff=(rank>0?1/rank:0)-(baseRank>0?1/baseRank:0);
   hits+=hit;baseHits+=bhit;ll+=l;baseLl+=bl;brier+=bs;baseBrier+=bbs;reciprocalRank+=rank>0?1/rank:0;baselineReciprocalRank+=baseRank>0?1/baseRank:0;pairs.push({llDiff:l-bl,hitDiff:hit-bhit,top5Diff:top5Hit-baseTop5Hit,mrrDiff});
  }
  const n=Math.max(1,rows.length);
- return {matches:rows.length,alpha,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(reciprocalRank/n).toFixed(6),baselineMeanReciprocalRank:+(baselineReciprocalRank/n).toFixed(6),deltaMeanReciprocalRank:+((reciprocalRank-baselineReciprocalRank)/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
+ return {matches:rows.length,alpha,rho,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(reciprocalRank/n).toFixed(6),baselineMeanReciprocalRank:+(baselineReciprocalRank/n).toFixed(6),deltaMeanReciprocalRank:+((reciprocalRank-baselineReciprocalRank)/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
 }
 function chooseAlphaByLogLoss(rows:RatedMatch[],model:ModelName){
  let best={alpha:0,loss:Infinity};
  for(const alpha of ALPHAS){const loss=metrics(rows,model,alpha).meanExactScoreLogLoss;if(loss<best.loss)best={alpha,loss};}
+ return best;
+}
+function chooseAlphaRho(rows:RatedMatch[],model:ModelName){
+ let best={alpha:0,rho:0,top1Hits:-1,loss:Infinity};
+ for(const alpha of ALPHAS)for(const rho of RHOS){
+  const scored=metrics(rows,model,alpha,rho);
+  if(scored.top1Hits>best.top1Hits||(scored.top1Hits===best.top1Hits&&scored.meanExactScoreLogLoss<best.loss-1e-12))best={alpha,rho,top1Hits:scored.top1Hits,loss:scored.meanExactScoreLogLoss};
+ }
  return best;
 }
 function predictRating(domestic:History[],continental:History[],m:Match,venue:boolean,halfLifeDays:number):Rating{
@@ -165,13 +186,16 @@ async function main(){
   const testRated=test.map(m=>byFixture.get(m.fixtureId)!);
   const tuning=innerTrain.map(m=>byFixture.get(m.fixtureId)!);
   const selection=innerValidation.map(m=>byFixture.get(m.fixtureId)!);
-  const selected:any={},selectedLogLoss:any={},validationScores:any={};
+  const selected:any={},selectedLogLoss:any={},selectedDixonColes:any={},validationScores:any={},candidateConfigs:Record<string,{model:ModelName;objective:string;alpha:number;rho:number}>={};
   for(const model of models){
-   const fit=chooseAlpha(tuning,model),fitLL=chooseAlphaByLogLoss(tuning,model);
+   const fit=chooseAlpha(tuning,model),fitLL=chooseAlphaByLogLoss(tuning,model),fitDC=chooseAlphaRho(tuning,model);
    selected[model]={...fit,innerTrainingMatches:tuning.length,innerValidationMatches:selection.length,selectionSource:'innerTrainingTop1Only'};
    selectedLogLoss[model]={...fitLL,innerTrainingMatches:tuning.length,innerValidationMatches:selection.length,selectionSource:'innerTrainingLogLossOnly'};
-   validationScores[model+'|top1']=metrics(selection,model,fit.alpha);
-   validationScores[model+'|logLoss']=metrics(selection,model,fitLL.alpha);
+   selectedDixonColes[model]={...fitDC,innerTrainingMatches:tuning.length,innerValidationMatches:selection.length,selectionSource:'innerTrainingTop1AlphaRhoOnly'};
+   const k1=model+'|top1',k2=model+'|logLoss',k3=model+'|dixonColes';
+   validationScores[k1]=metrics(selection,model,fit.alpha,0);candidateConfigs[k1]={model,objective:'top1',alpha:fit.alpha,rho:0};
+   validationScores[k2]=metrics(selection,model,fitLL.alpha,0);candidateConfigs[k2]={model,objective:'logLoss',alpha:fitLL.alpha,rho:0};
+   validationScores[k3]=metrics(selection,model,fitDC.alpha,fitDC.rho);candidateConfigs[k3]={model,objective:'dixonColes',alpha:fitDC.alpha,rho:fitDC.rho};
    oof[model].push(...testRated);
   }
   const candidateKeys=Object.keys(validationScores);
@@ -182,20 +206,19 @@ async function main(){
    if(a.top1Hits===b.top1Hits&&Math.abs(a.meanExactScoreLogLoss-b.meanExactScoreLogLoss)<=1e-12&&a.meanExactScoreBrier<b.meanExactScoreBrier)return current;
    return best;
   },candidateKeys[0]);
-  const [championModelRaw,championObjective]=championKey.split('|') as [ModelName,'top1'|'logLoss'];
-  const championAlphaRaw=championObjective==='top1'?selected[championModelRaw].alpha:selectedLogLoss[championModelRaw].alpha;
+  const championConfig=candidateConfigs[championKey],championModelRaw=championConfig.model,championObjective=championConfig.objective,championAlphaRaw=championConfig.alpha,championRhoRaw=championConfig.rho;
   const championValidation=validationScores[championKey];
   const championHit=meanSe(championValidation.pairs.map((p:any)=>p.hitDiff)),championLoss=meanSe(championValidation.pairs.map((p:any)=>p.llDiff));
   const passedOneSEGuard=championHit.mean>championHit.se&&championLoss.mean<=championLoss.se;
   const championModelGuarded=passedOneSEGuard?championModelRaw:'overall120' as ModelName;
-  const championAlphaGuarded=passedOneSEGuard?championAlphaRaw:0;
-  const championSelection={model:championModelRaw,tuningObjective:championObjective,alpha:championAlphaRaw,validationTop1Hits:championValidation.top1Hits,validationTop5Hits:championValidation.top5Hits,validationLogLoss:championValidation.meanExactScoreLogLoss,candidateCount:candidateKeys.length};
-  const championGuard={passedOneSEGuard,fallbackToPoisson:!passedOneSEGuard,pairedTop1Improvement:championHit.mean,pairedTop1SE:championHit.se,pairedLogLossDelta:championLoss.mean,pairedLogLossSE:championLoss.se,guardedModel:championModelGuarded,guardedAlpha:championAlphaGuarded};
+  const championAlphaGuarded=passedOneSEGuard?championAlphaRaw:0,championRhoGuarded=passedOneSEGuard?championRhoRaw:0;
+  const championSelection={model:championModelRaw,tuningObjective:championObjective,alpha:championAlphaRaw,rho:championRhoRaw,validationTop1Hits:championValidation.top1Hits,validationTop5Hits:championValidation.top5Hits,validationLogLoss:championValidation.meanExactScoreLogLoss,candidateCount:candidateKeys.length};
+  const championGuard={passedOneSEGuard,fallbackToPoisson:!passedOneSEGuard,pairedTop1Improvement:championHit.mean,pairedTop1SE:championHit.se,pairedLogLossDelta:championLoss.mean,pairedLogLossSE:championLoss.se,guardedModel:championModelGuarded,guardedAlpha:championAlphaGuarded,guardedRho:championRhoGuarded};
   const foldModel:any={};
-  for(const model of models)foldModel[model]=metrics(testRated,model,selected[model].alpha);
-  const championHeldOut=metrics(testRated,championModelRaw,championAlphaRaw);
-  const championHeldOutGuarded=metrics(testRated,championModelGuarded,championAlphaGuarded);
-  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,selectedLogLoss,validationScores,championSelection,championGuard,heldOut:foldModel,championHeldOut,championHeldOutGuarded});
+  for(const model of models)foldModel[model]=metrics(testRated,model,selected[model].alpha,0);
+  const championHeldOut=metrics(testRated,championModelRaw,championAlphaRaw,championRhoRaw);
+  const championHeldOutGuarded=metrics(testRated,championModelGuarded,championAlphaGuarded,championRhoGuarded);
+  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,selectedLogLoss,selectedDixonColes,validationScores,championSelection,championGuard,heldOut:foldModel,championHeldOut,championHeldOutGuarded});
  }
  if(Object.values(oof).some(x=>x.length!==479))abort('expected exactly 479 OOF test predictions per model');
  const baselineRows=oof.overall120;
@@ -229,7 +252,7 @@ async function main(){
  }
  const exactScoreChampion=aggregateChampion('championHeldOut');
  const exactScoreChampionGuarded=aggregateChampion('championHeldOutGuarded');
- const report={status:'LAMBDA_TWO_SEASON_RANK_POSITION_AUDIT_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'two-season opponent-adjusted dynamic attack/defence Poisson ratings',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,alphaSelectedByTop1HitsAndLogLossOnEarlierInnerTrainingOnly:true,exactScoreFamilySelectedOnSeparateInnerValidationAcross10CandidatesByTop1WithLogLossTieBreak:true,exactScoreChampionHasPairedOneSEGuard:true,rankPositionCountsForActualExactScore:true,pairedBootstrapForTop1Top5AndMeanReciprocalRank:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,trainingFeaturesDoNotReadValidationOrHoldout:true,validationUsedOnlyForExactScoreFamilySelection:true},scoredMatches:479,baseline:overallBase,pooled,exactScoreChampion,exactScoreChampionGuarded,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsedOnlyForFamilySelection:true,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,allExactScoreChampionAlphaTuningUsesEarlierInnerTrainingOnly:true,exactScoreChampionFamilySelectionUsesSeparateInnerValidationOnly:true,exactScoreChampionOneSEGuardFallsBackToPoisson:true,outerOofScoredOnce:true}};
+ const report={status:'LAMBDA_TWO_SEASON_RANK_POSITION_AUDIT_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'two-season opponent-adjusted dynamic attack/defence Poisson ratings',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,alphaSelectedByTop1HitsAndLogLossOnEarlierInnerTrainingOnly:true,exactScoreFamilySelectedOnSeparateInnerValidationAcross15CandidatesByTop1WithLogLossTieBreak:true,exactScoreDixonColesAlphaRhoTunedOnEarlierInnerTrainingOnly:true,exactScoreChampionHasPairedOneSEGuard:true,rankPositionCountsForActualExactScore:true,pairedBootstrapForTop1Top5AndMeanReciprocalRank:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,trainingFeaturesDoNotReadValidationOrHoldout:true,validationUsedOnlyForExactScoreFamilySelection:true},scoredMatches:479,baseline:overallBase,pooled,exactScoreChampion,exactScoreChampionGuarded,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsedOnlyForFamilySelection:true,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,allExactScoreChampionAlphaTuningUsesEarlierInnerTrainingOnly:true,allExactScoreDixonColesRhoTuningUsesEarlierInnerTrainingOnly:true,exactScoreChampionFamilySelectionUsesSeparateInnerValidationOnly:true,exactScoreChampionOneSEGuardFallsBackToPoisson:true,outerOofScoredOnce:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_STRENGTH_REPORT]',JSON.stringify(report,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
