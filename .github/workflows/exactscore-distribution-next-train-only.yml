@@ -1,0 +1,27 @@
+name: Exact Score Distribution Next Experiment (Training Only)
+
+on:
+  push:
+    branches: ["audit/exactscore-distribution-next-train-only-20261208"]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run training-only distribution experiment
+        run: npx tsx scripts/exactScoreDistributionNextTrainOnlyAudit.ts
+      - name: Upload training-only report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-distribution-next-train-only-report
+          path: artifacts/exactscore-distribution-next-train-only-report.json
+          if-no-files-found: error
+          retention-days: 30
