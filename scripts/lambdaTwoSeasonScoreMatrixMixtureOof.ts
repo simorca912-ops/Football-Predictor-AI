@@ -185,13 +185,13 @@ async function main(){
   const test=train.filter(x=>ds.has(x.matchDate)),first=Math.min(...test.map(x=>Date.parse(x.kickoffUtc)));
   const past=train.filter(x=>!ds.has(x.matchDate)&&Date.parse(x.kickoffUtc)+BUFFER_MS<=first).sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc));
   if(past.length<100)abort('walk-forward fold has fewer than 100 prior training matches');
-  const cut=Math.max(80,Math.floor(past.length*.8)),innerValidation=past.slice(cut);
-  const val=innerValidation.map(m=>byFixture.get(m.fixtureId)!);
-  const selected=chooseAlphaBeta(val);
+  const cut=Math.max(80,Math.floor(past.length*.8)),innerTrain=past.slice(0,cut),innerValidation=past.slice(cut);
+  const tuning=innerTrain.map(m=>byFixture.get(m.fixtureId)!);
+  const selected=chooseAlphaBeta(tuning);
   const testRated=test.map(m=>byFixture.get(m.fixtureId)!);
   const held=metricsMixture(testRated,selected.alpha,selected.beta);
   oof.push(...testRated);
-  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,heldOut:held});
+  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,heldOut:held});
  }
  if(oof.length!==479)abort('expected exactly 479 OOF test predictions');
  const baseline=metricsMixture(oof,0,0);
@@ -203,7 +203,7 @@ async function main(){
   hits+=mm.top1Hits;baseHits+=mm.baselineTop1Hits;ll+=mm.meanExactScoreLogLoss*mm.matches;baseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;brier+=mm.meanExactScoreBrier*mm.matches;baseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;pairs.push(...mm.pairs);
  }
  const n=479,pooled={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldParameters:foldReports.map(f=>f.selected)};
- const report={status:'LAMBDA_TWO_SEASON_SCORE_MATRIX_MIXTURE_OOF_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,archiveSha256:archive.sha256},method:{family:'mixture of original Poisson score matrix and two-season venue-aware attack/defence score matrix',candidate:'hybrid240',alphaGrid:ALPHAS,betaGrid:[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1],alphaAndBetaSelectedByTop1HitsOnEarlierInnerChronologicalValidation:true,logLossUsedAsTieBreaker:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,validationAndHoldoutNotUsed:true},scoredMatches:479,baseline,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true}};
+ const report={status:'LAMBDA_TWO_SEASON_SCORE_MATRIX_MIXTURE_OOF_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,archiveSha256:archive.sha256},method:{family:'mixture of original Poisson score matrix and two-season venue-aware attack/defence score matrix',candidate:'hybrid240',alphaGrid:ALPHAS,betaGrid:[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1],alphaAndBetaSelectedByTop1HitsOnEarlierInnerTrainingOnly:true,logLossUsedAsTieBreaker:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,innerValidationAndHoldoutNotUsedForParameterTuning:true},scoredMatches:479,baseline,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_SCORE_MATRIX_MIXTURE_REPORT]',JSON.stringify(report,null,2));
 }
 
