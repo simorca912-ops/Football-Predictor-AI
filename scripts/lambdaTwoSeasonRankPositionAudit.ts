@@ -197,7 +197,7 @@ async function main(){
   const n=479;pooled[model]={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(mrr/n).toFixed(6),baselineMeanReciprocalRank:+(baseMrr/n).toFixed(6),deltaMeanReciprocalRank:+((mrr-baseMrr)/n).toFixed(6),top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldAlphas:foldReports.map(r=>r.selected[model].alpha)};
  }
  let championHits=0,championBaseHits=0,championLl=0,championBaseLl=0,championBrier=0,championBaseBrier=0,championMrr=0,championBaseMrr=0;
- const championRanks=[0,0,0,0,0],championBaseRanks=[0,0,0,0,0],championPairs:Array<{llDiff:number;hitDiff:number}>=[];
+ const championRanks=[0,0,0,0,0],championBaseRanks=[0,0,0,0,0],championPairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
  for(const fr of foldReports){
   const mm=fr.championHeldOut as ReturnType<typeof metrics>;
   championHits+=mm.top1Hits;championBaseHits+=mm.baselineTop1Hits;
