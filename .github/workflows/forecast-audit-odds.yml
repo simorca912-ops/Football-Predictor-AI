@@ -1,4 +1,5 @@
 name: Historical Odds Audit - Frozen 933 Only
+# Diagnostic rerun: preserves the frozen 933 cohort and preregistered scoring rules.
 
 on:
   push:
