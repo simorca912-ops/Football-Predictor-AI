@@ -1,0 +1,21 @@
+name: Exact Score Temperature Calibration (Training Only)
+on:
+  push:
+    branches: ["audit/exactscore-temperature-train-only-20261208"]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run fixed-grid temperature audit
+        run: npx tsx scripts/exactScoreTemperatureTrainOnlyAudit.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-temperature-train-only-report
+          path: artifacts/exactscore-temperature-train-only-report.json
+          if-no-files-found: error
+          retention-days: 30
