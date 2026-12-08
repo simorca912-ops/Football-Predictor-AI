@@ -40,6 +40,8 @@ jobs:
         run: npx tsx scripts/competitionContextEngineV3EloTunedOof.ts
       - name: Run V4 OOF with full domestic and separate continental archives
         run: npx tsx scripts/competitionContextEngineV4FullHistoryOof.ts
+      - name: Run V5 tuned full-history OOF experiment
+        run: npx tsx scripts/competitionContextEngineV5TunedHistoryOof.ts
       - name: Upload coverage, V1, V2, blend, Elo and V4 reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,5 +57,6 @@ jobs:
             artifacts/competition-context-v3-elo-oof-report.json
             artifacts/competition-context-v3-elo-tuned-oof-report.json
             artifacts/competition-context-v4-full-history-oof-report.json
+            artifacts/competition-context-v5-tuned-history-oof-report.json
           if-no-files-found: error
           retention-days: 14
