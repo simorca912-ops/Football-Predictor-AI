@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isEligibleCompletedPriorFixture, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 
 type ScoreValue = string | number | { value?: number; displayValue?: string };
 type Target = {
@@ -28,7 +29,7 @@ type RawEvent = {
 type Match = {
   id: string; league: string; kickoffMs: number; kickoff: string;
   homeId: string; awayId: string; homeName: string; awayName: string;
-  homeGoals: number; awayGoals: number; seasonYear: number | null;
+  homeGoals: number; awayGoals: number; seasonYear: number | null; statusLabel: string;
 };
 type TeamGame = {
   id: string; date: string; kickoffMs: number; venue: 'home' | 'away';
@@ -47,7 +48,7 @@ type FeatureTeam = {
 };
 const INPUT = 'artifacts/historical-2500-walk-forward-dataset.json';
 const OUTPUT = 'artifacts/historical-2500-feature-snapshots.json';
-const BUFFER_MS = 6 * 60 * 60 * 1000;
+const BUFFER_MS = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS;
 const EXPECTED_COHORT_SHA256 = 'ad30beb1131ab31dfe205a73d8ddd641537f075eb7cf12c7bcba6ac88fcd9015';
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const cache = new Map<string, unknown>();
@@ -74,6 +75,7 @@ function parseEvent(raw: RawEvent, league: string): Match | null {
     homeId: String(home.id), awayId: String(away.id),
     homeName: home.team?.displayName ?? '', awayName: away.team?.displayName ?? '',
     homeGoals: hg, awayGoals: ag, seasonYear: Number.isInteger(year) ? year : null,
+    statusLabel: [comp.status?.type?.detail, comp.status?.type?.shortDetail].filter(Boolean).join(' '),
   };
 }
 async function getJson(url: string): Promise<any> {
@@ -196,8 +198,8 @@ async function main() {
       joined++;
       if (!Number.isFinite(kickoffMs)||Math.abs((kickoffMs-BUFFER_MS)-predictedMs)>60_000) abort('predictedAt is not kickoff minus six hours: '+target.fixtureId);
       const cutoffMs=kickoffMs-BUFFER_MS;
-      const prior=[...eventMap.values()].filter(x=>x.kickoffMs+BUFFER_MS<=kickoffMs && x.kickoffMs<kickoffMs).sort((a,b)=>a.kickoffMs-b.kickoffMs||a.id.localeCompare(b.id));
-      if (prior.some(x=>x.kickoffMs>cutoffMs || x.id===target.eventId)) cutoffViolations++;
+      const prior=[...eventMap.values()].filter(x=>x.id!==target.eventId && isEligibleCompletedPriorFixture(x.kickoffMs,kickoffMs,true,x.statusLabel,BUFFER_MS)).sort((a,b)=>a.kickoffMs-b.kickoffMs||a.id.localeCompare(b.id));
+      if (prior.some(x=>x.id===target.eventId || !isEligibleCompletedPriorFixture(x.kickoffMs,kickoffMs,true,x.statusLabel,BUFFER_MS))) cutoffViolations++;
       const seasonYear=match.seasonYear;
       const seasonPrior=seasonYear===null?[]:prior.filter(x=>x.seasonYear===seasonYear);
       const table=buildTable(seasonPrior),elo=buildElo(prior);
