@@ -1,0 +1,41 @@
+name: Exact Score Candidates A B C 933 Audit
+
+on:
+  push:
+    branches:
+      - audit/exact-score-candidates-abc-20261208
+    paths:
+      - 'scripts/exactScoreCandidatesABC933Audit.ts'
+      - 'artifacts/forecast-audit-v2-exploratory-933.json'
+      - 'artifacts/forecast-audit-v2-exploratory-933-manifest.json'
+      - '.github/workflows/exact-score-candidates-abc-933.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  candidates-abc-933:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run A/B/C candidates on frozen 933 snapshot
+        run: npx tsx scripts/exactScoreCandidatesABC933Audit.ts
+      - name: Upload A/B/C validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-candidates-abc-933-report
+          path: artifacts/exact-score-candidates-abc-933-report.json
+          if-no-files-found: error
+          retention-days: 30
