@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: historical-2500-walk-forward
+  group: historical-2500-walk-forward-v2
   cancel-in-progress: false
 
 jobs:
