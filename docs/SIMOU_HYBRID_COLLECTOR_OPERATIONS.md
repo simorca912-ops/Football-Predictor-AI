@@ -2,7 +2,7 @@
 
 ## Current execution model
 
-The collector is an opt-in background task started by `server.ts` after the Express listener starts. It is not a hosted scheduled job.
+The current collector is an opt-in background task started by `server.ts` after the Express listener starts. It is not a hosted scheduled job.
 
 - The default is OFF. Do not set `SIMOU_HYBRID_V3_PROSPECTIVE_ENABLED=true` until the deployment owner explicitly approves collection.
 - It requires `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or the supported service-role alias) in server-side secrets.
@@ -11,20 +11,41 @@ The collector is an opt-in background task started by `server.ts` after the Expr
 - A process that is stopped or asleep across the capture window cannot recreate a valid six-hour pre-kickoff prediction after the deadline. Such a fixture must remain uncollected, not be backfilled with a late prediction.
 - Supabase insert-only keys prevent duplicate prediction/outcome rows for the same model and event. They do not prevent multiple server replicas from doing the same expensive work before one insert wins.
 
-## Deployment requirements before enabling
+## Google AI Studio / Cloud Run deployment warning
 
-1. Use one continuously running server instance for the collector. Do not enable it on serverless/scale-to-zero hosting or a deployment with multiple active replicas.
-2. Keep the frozen model artifact and the exact code revision pinned for the whole cohort. Do not change model coefficients, feature generation, calibration, ranking, or the production Poisson reference while collection is active.
+Google AI Studio's published full-stack apps run on Cloud Run. Cloud Run services can scale to zero when idle and can scale horizontally. Therefore the current in-process timer collector is **not approved for reliable prospective collection on the default AI Studio deployment**.
+
+Do not assume that a public `.ai.studio` URL means one Node process remains alive between requests. Do not enable the collector merely by adding its environment flag in AI Studio Secrets.
+
+The current in-process implementation is suitable only for a deliberately operated, continuously running, single-instance Node service with the required storage and uptime guarantees. This condition has not been verified for the user's deployed service.
+
+## Required architecture before using the AI Studio deployment
+
+Use an externally invoked worker, not a long-lived timer hidden inside the web service. A Cloud Scheduler-triggered Cloud Run Job or authenticated scheduled worker endpoint is the preferred direction, subject to implementation and verification.
+
+The worker design must:
+
+1. Be invoked on a predictable schedule often enough to capture the six-hour cutoff within the declared tolerance. A one-minute schedule is the initial design target; actual scheduler delay and worker start latency must be measured.
+2. Perform a direct due-fixture scan and capture in the same invocation. It must not rely on `setTimeout` to survive between invocations.
+3. Use an atomic, expiring distributed lease/claim per fixture (or a rigorously tested single-worker job concurrency limit) so overlapping invocations cannot repeatedly perform the same expensive analysis.
+4. Keep insert-only prediction/outcome records as the final duplicate-row guard, not as a substitute for a work lease.
+5. Use the exact production `analyzeMatchPrediction(..., { skipAiAnalysis: true, skipBacktestSave: true, knownUpcomingMatchId, knownUpcomingMatchDate })` result as the Poisson baseline.
+6. Enforce the six-hour cutoff and immutable first-write prediction rule inside the worker, not only in scheduler configuration.
+7. Store scheduler invocation, capture, reconciliation, and failure logs so missed windows can be audited.
+8. Keep the service-role secret server-side and restrict worker invocation to the scheduler identity or a dedicated authenticated service identity.
+
+Do not add a permanent insert-only lock row: a crash could strand it forever and suppress future work. A safe lease needs atomic acquisition, owner identity, expiry, conditional renewal/release, and tests against the actual Supabase/PostgREST schema.
+
+## Current single-instance mode requirements
+
+If the collector is ever operated outside the AI Studio Cloud Run deployment, all of the following are still mandatory:
+
+1. Use one continuously running server instance. Do not use serverless/scale-to-zero hosting or multiple active replicas.
+2. Keep the frozen model artifact and exact code revision pinned for the whole cohort. Do not change model coefficients, feature generation, calibration, ranking, or the production Poisson reference while collection is active.
 3. Configure Supabase server-side only. Never expose the service-role secret to the browser or PWA.
-4. Verify the server logs show the expected model ID and ten supported competitions after opt-in. Verify that prediction rows appear in the `simou_hybrid_v3_prospective` bucket and that their `capturedAt` is within the six-hour cutoff tolerance.
+4. Verify logs show the expected model ID and ten supported competitions. Verify prediction rows appear in `simou_hybrid_v3_prospective` and that `capturedAt` is within the six-hour cutoff tolerance.
 5. Monitor process uptime, ESPN failures, capture failures, and Supabase write failures. Restart recovery is not a substitute for uptime monitoring because missed capture windows are unrecoverable.
 6. Before using results, reconcile prediction and outcome keys from Supabase, check missing outcomes and late/missing captures, and apply only predeclared data-integrity exclusions.
-
-## Multi-instance / scheduler limitation
-
-There is currently no distributed lease, leader election, or external scheduler. The in-memory `scanInFlight`, `captureInFlight`, and timer maps coordinate only within one Node.js process. The unique `(bucket,key)` insert constraint is the final duplicate-row guard, not a distributed work lock.
-
-Do not solve this by adding a permanent insert-only lock row: a crash could strand the lock forever and silently suppress future work. A safe distributed design needs an atomic, expiring lease with owner identity, expiry, and conditional release/renewal, tested against the actual Supabase/PostgREST schema. Until that exists, single-instance operation is mandatory.
 
 ## Collection integrity
 
