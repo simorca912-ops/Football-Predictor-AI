@@ -1,0 +1,21 @@
+name: Exact Score 2-0 Distribution Correction (Training OOF)
+on:
+  push:
+    branches: ["audit/exactscore-2-0-probability-adjustment-20261208"]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run 2-0 probability correction audit
+        run: npx tsx scripts/exactScore2ZeroProbabilityAdjustmentOofAudit.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-2-0-probability-adjustment-report
+          path: artifacts/exactscore-2-0-probability-adjustment-report.json
+          if-no-files-found: error
+          retention-days: 30
