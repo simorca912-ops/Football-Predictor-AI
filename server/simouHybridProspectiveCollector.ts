@@ -147,6 +147,7 @@ async function captureFixture(
   leagueSlug: string,
   fixture: UpcomingFixture,
   teamIds: string[],
+  allowInProcessRetry = true,
 ): Promise<void> {
   const key = fixtureKey(leagueSlug, fixture.id);
   if (knownPredictions.has(key) || captureInFlight.has(key)) return;
@@ -220,7 +221,7 @@ async function captureFixture(
     captureAttempts.set(key, attempts);
     const message = error instanceof Error ? error.message : String(error);
     console.error('[Simou Hybrid Prospective] Capture failed', { leagueSlug, eventId: fixture.id, attempts, message });
-    if (attempts <= MAX_CAPTURE_RETRIES && Date.now() < cutoffAtMs - 5_000) {
+    if (allowInProcessRetry && attempts <= MAX_CAPTURE_RETRIES && Date.now() < cutoffAtMs - 5_000) {
       const timer = setTimeout(() => {
         scheduledTimers.delete(key);
         void captureFixture(model, leagueSlug, fixture, teamIds);
@@ -284,7 +285,7 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model, workerMode = fal
       }
     }
     if (workerMode) {
-      await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds));
+      await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds, false));
       console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length, successfulLeagues: successfulLeagueCount, failedLeagues: leagues.length - successfulLeagueCount });
     }
   } finally {
