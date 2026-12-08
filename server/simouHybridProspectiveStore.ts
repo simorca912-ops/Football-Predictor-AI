@@ -67,7 +67,7 @@ export function validateProspectivePrediction(record: SimouHybridProspectivePred
   const capturedMs = Date.parse(record.capturedAt);
   const cutoffMs = Date.parse(record.informationCutoff);
   if (![kickoffMs, capturedMs, cutoffMs].every(Number.isFinite)) throw new Error('Prospective prediction has invalid timestamps.');
-  if (Math.abs(capturedMs - cutoffMs) > 60_000) throw new Error('Prediction capture must align with the six-hour information cutoff.');
+  if (capturedMs > cutoffMs || cutoffMs - capturedMs > 5 * 60 * 1000) throw new Error('Prediction capture must align with the six-hour information cutoff.');
   if (Math.abs(cutoffMs - (kickoffMs - MIN_LEAD_TIME_MS)) > 60_000) throw new Error('Feature information cutoff must equal kickoff minus six hours.');
   if (Math.abs(record.hoursBeforeKickoff - (kickoffMs - capturedMs) / 3_600_000) > 0.02) {
     throw new Error('Prospective prediction lead-time metadata is inconsistent.');
