@@ -78,7 +78,13 @@ function prediction(m:Match,f:Features,p:Params){
  for(let h=0;h<=9;h++)for(let a=0;a<=9;a++){const v=pmf(lh,h)*pmf(la,a);if(v>best){best=v;top=h+'-'+a}}
  return {top,loss:-Math.log(Math.max(1e-15,pmf(lh,m.actualHomeGoals)*pmf(la,m.actualAwayGoals)))};
 }
-function loss(rows:Row[],p:Params){return rows.reduce((s,x)=>s+prediction(x.m,x.f,p).loss,0)/Math.max(1,rows.length)+p.ridge*(p.home.reduce((s,x)=>s+x*x,0)+p.away.reduce((s,x)=>s+x*x,0))/Math.max(1,rows.length)}
+function rawLoss(m:Match,f:Features,p:Params){
+ const dot=(a:number[],b:number[])=>a.reduce((s,x,i)=>s+x*b[i],0);
+ const lh=m.lambdaHome*Math.exp(Math.max(-.65,Math.min(.65,dot(f.home,p.home))));
+ const la=m.lambdaAway*Math.exp(Math.max(-.65,Math.min(.65,dot(f.away,p.away))));
+ return -Math.log(Math.max(1e-15,pmf(lh,m.actualHomeGoals)*pmf(la,m.actualAwayGoals)));
+}
+function loss(rows:Row[],p:Params){return rows.reduce((s,x)=>s+rawLoss(x.m,x.f,p),0)/Math.max(1,rows.length)+p.ridge*(p.home.reduce((s,x)=>s+x*x,0)+p.away.reduce((s,x)=>s+x*x,0))/Math.max(1,rows.length)}
 function fit(rows:Row[],ridge:number):Params{
  const p:Params={home:Array(6).fill(0),away:Array(6).fill(0),ridge};
  const step=.05,grid=Array.from({length:17},(_,i)=>(i-8)*step);
@@ -135,7 +141,6 @@ async function main(){
   oof.push(...testRows);
   reports.push({fold:fi+1,priorMatches:past.length,testMatches:test.length,selectedRidge:chosen.ridge,innerValidationLoss:+chosen.score.toFixed(6),test:summarize(testRows,params),homeCoefficients:params.home,awayCoefficients:params.away});
  }
- const aggregate=summarize(oof,{home:Array(6).fill(0),away:Array(6).fill(0),ridge:0});
  // Aggregate V2 using fold-specific fitted parameters is calculated below from each fold report's held-out rows.
  let v2Hits=0,v2Loss=0,baseHits=0,baseLoss=0;
  for(const r of reports){const foldRows=oof.slice(reports.slice(0,reports.indexOf(r)).reduce((s,x)=>s+x.testMatches,0),reports.slice(0,reports.indexOf(r)+1).reduce((s,x)=>s+x.testMatches,0));const p={home:r.homeCoefficients,away:r.awayCoefficients,ridge:r.selectedRidge};for(const x of foldRows){const z=prediction(x.m,x.f,p),b=prediction(x.m,x.f,{home:Array(6).fill(0),away:Array(6).fill(0),ridge:0}),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;if(z.top===actual)v2Hits++;if(b.top===actual)baseHits++;v2Loss+=z.loss;baseLoss+=b.loss;}}
