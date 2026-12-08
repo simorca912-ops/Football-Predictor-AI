@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 
+
 const TARGET = 2500;
 const PER_LEAGUE_LIMIT = 120;
 const OUTPUT_DATA = 'artifacts/historical-2500-walk-forward-dataset.json';
 const OUTPUT_REPORT = 'artifacts/historical-2500-walk-forward-report.json';
+const FROZEN_COHORT_SOURCE = 'artifacts/frozen-cohort/historical-2500-walk-forward-dataset.json';
+const FROZEN_TARGET_IDS_SHA256 = '46580a2b639399b5fcf0eb72339e56a3cfbf199ece81c7e0afde6753118d1589';
 const LEAGUES = [
   'eng.1','eng.2','eng.3','eng.4','esp.1','esp.2','ita.1','ita.2',
   'ger.1','ger.2','fra.1','fra.2','ned.1','por.1','tur.1','sco.1',
@@ -105,35 +108,6 @@ function pairedBootstrap(pairs: any[]) {
     exactTop1:ci('top1'), exactTop5:ci('top5'), exactMeanReciprocalRank:ci('mrr')
   };
 }
-function stratifiedSelection(pool: any[], target: number) {
-  const groups = new Map<string,any[]>();
-  for (const row of pool) {
-    const xs = groups.get(row.leagueSlug) ?? [];
-    xs.push(row); groups.set(row.leagueSlug,xs);
-  }
-  const entries = [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
-  const total = pool.length;
-  const quotas = entries.map(([league,rows]) => {
-    const exact = target * rows.length / total;
-    return {league,rows:rows.sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId)),quota:Math.floor(exact),remainder:exact-Math.floor(exact)};
-  });
-  let left = target - quotas.reduce((s,x)=>s+x.quota,0);
-  for (const q of [...quotas].sort((a,b)=>b.remainder-a.remainder||a.league.localeCompare(b.league))) {
-    if (left <= 0) break;
-    if (q.quota < q.rows.length) { q.quota++; left--; }
-  }
-  if (left !== 0) abort('could not allocate exact stratified sample size');
-  const selected: any[] = [];
-  for (const q of quotas) {
-    for (let i=0;i<q.quota;i++) {
-      const index = Math.min(q.rows.length-1,Math.floor((i+0.5)*q.rows.length/q.quota));
-      selected.push(q.rows[index]);
-    }
-  }
-  return {selected:selected.sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId)),quotas:quotas.map(q=>({league:q.league,available:q.rows.length,selected:q.quota}))};
-}
-
-
 function chronologicalThreeWaySplit(rows: any[]) {
   const ordered = [...rows].sort((a,b)=>Date.parse(a.matchDate)-Date.parse(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId));
   const groups = new Map<number,any[]>();
@@ -237,7 +211,7 @@ async function main() {
       strictAsOf:true,priorResultCompletionBufferHours:6,targetFixtureExcludedFromHistoricalContext:true,
       targetScoreReadOnlyAfterForecast:true,forecastTimestampAtOrBeforeKickoffMinus6Hours:true,
       sameFixtureSetForBothModels:true,productionCodeDefaultsUnchanged:true,
-      sampling:'proportional stratified by league, systematic chronological sampling within each league',
+      sampling:'exact fixture IDs from the reviewed original 2500-match artifact; no dynamic re-sampling',
       noFabricatedRows:true
     }
   };
@@ -245,9 +219,28 @@ async function main() {
     await writeFile(OUTPUT_REPORT,JSON.stringify(baseReport,null,2)+'\n');
     abort('only ' + uniquePool.length + ' valid completed walk-forward fixtures collected; required ' + TARGET + '. No sample-size substitution.');
   }
-  const sampled = stratifiedSelection(uniquePool,TARGET);
-  const rows = sampled.selected;
-  if (rows.length!==TARGET || new Set(rows.map(x=>x.fixtureId)).size!==TARGET) abort('final sample count or uniqueness check failed');
+  const frozenSource = JSON.parse(await readFile(FROZEN_COHORT_SOURCE,'utf8'));
+  const frozenRows = frozenSource.matches;
+  if (!Array.isArray(frozenRows) || frozenRows.length !== TARGET) abort('reviewed frozen cohort manifest must contain exactly 2500 fixtures');
+  const frozenIds = frozenRows.map((row:any)=>row.fixtureId);
+  if (frozenIds.some((id:any)=>typeof id!=='string') || new Set(frozenIds).size !== TARGET) abort('frozen cohort manifest contains invalid or duplicate fixture IDs');
+  const frozenTargetFixtureIdsSha256 = createHash('sha256').update(JSON.stringify(frozenIds)).digest('hex');
+  if (frozenTargetFixtureIdsSha256 !== FROZEN_TARGET_IDS_SHA256) abort('reviewed frozen fixture ID hash mismatch: '+frozenTargetFixtureIdsSha256);
+  const currentById = new Map(uniquePool.map(row=>[row.fixtureId,row]));
+  const missingFrozenIds = frozenIds.filter((id:string)=>!currentById.has(id));
+  if (missingFrozenIds.length) abort('current ESPN pool is missing '+missingFrozenIds.length+' frozen fixtures; refusing to substitute: '+missingFrozenIds.slice(0,10).join(','));
+  const frozenById = new Map(frozenRows.map((row:any)=>[row.fixtureId,row]));
+  const rows = frozenIds.map((id:string)=>currentById.get(id)).sort((a:any,b:any)=>a.matchDate.localeCompare(b.matchDate)||a.fixtureId.localeCompare(b.fixtureId));
+  for (const row of rows) {
+    const expected:any = frozenById.get(row.fixtureId);
+    if (row.eventId!==expected.eventId || row.leagueSlug!==expected.leagueSlug || row.matchDate!==expected.matchDate || row.homeTeamId!==expected.homeTeamId || row.awayTeamId!==expected.awayTeamId) {
+      abort('frozen fixture identity changed: '+row.fixtureId);
+    }
+  }
+  if (rows.length!==TARGET || new Set(rows.map(x=>x.fixtureId)).size!==TARGET) abort('frozen cohort count or uniqueness check failed');
+  const selectedCounts = new Map<string,number>();
+  for (const row of rows) selectedCounts.set(row.leagueSlug,(selectedCounts.get(row.leagueSlug)??0)+1);
+  const sampled = { selected: rows, quotas: [...selectedCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([league,selected])=>({league,available:uniquePool.filter(row=>row.leagueSlug===league).length,selected})) };
   const split: any = chronologicalThreeWaySplit(rows);
   const prior933Raw = JSON.parse(await readFile('artifacts/forecast-audit-v2-exploratory-933.json','utf8'));
   const prior933Rows = Array.isArray(prior933Raw) ? prior933Raw : (prior933Raw.matches ?? []);
@@ -272,12 +265,13 @@ async function main() {
     selectedMatches:rows.length,selectedLeagueQuotas:sampled.quotas,
     dateRange:{from:rows[0].matchDate,to:rows[rows.length-1].matchDate},
     datasetSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
+    frozenTargetFixtureIdsSha256,
     models:{originalProductionPoisson:withoutPairs(baseline),productionPoissonWithHistoricalRedCardContext:withoutPairs(adjusted)},
     pairedBootstrap2000:pairedBootstrap(paired),
     developmentSplit:split.manifest,
     guardrails:{productionChanged:false,merged:false,challengerHoldoutUsed:false,allModelsScoredOnSame2500:true,outerSampleOpenedOnce:true,originalPoissonLambdasUnmodified:true,referencePoissonBenchmarkedAcrossAll2500:true,challengerMetricsOnReservedEvaluation:false}
   };
-  await writeFile(OUTPUT_DATA,JSON.stringify({metadata:{target:TARGET,sha256:report.datasetSha256},matches:rows},null,2)+'\n');
+  await writeFile(OUTPUT_DATA,JSON.stringify({metadata:{target:TARGET,sha256:report.datasetSha256,frozenTargetFixtureIdsSha256},matches:rows},null,2)+'\n');
   await writeFile('artifacts/historical-2500-tuning.json',JSON.stringify({metadata:split.manifest.tuning,role:'TUNING_ONLY',matches:split.tuning},null,2)+'\n');
   await writeFile('artifacts/historical-2500-selection.json',JSON.stringify({metadata:split.manifest.selection,role:'SELECTION_ONLY',matches:split.selection},null,2)+'\n');
   await writeFile('artifacts/historical-2500-reserved-evaluation.json',JSON.stringify({metadata:split.manifest.reservedEvaluation,role:'RESERVED_FOR_ONE_TIME_CHALLENGER_EVALUATION',matches:split.reservedEvaluation},null,2)+'\n');

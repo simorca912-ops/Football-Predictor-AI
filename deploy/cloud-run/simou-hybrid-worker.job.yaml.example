@@ -1,0 +1,31 @@
+# Example only. Replace the image, project number, and service account before deployment.
+# Keep this as a separate Cloud Run Job, not the public web service.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: simou-hybrid-v3-worker
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: REPLACE_WITH_WORKER_SERVICE_ACCOUNT
+          maxRetries: 0
+          timeoutSeconds: 1200
+          containers:
+            - image: REPLACE_WITH_IMAGE_URI_BUILT_FROM_THIS_RESEARCH_BRANCH
+              command: ["npm"]
+              args: ["run", "worker:simou-hybrid"]
+              env:
+                - name: SUPABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: SUPABASE_URL
+                      key: latest
+                - name: SUPABASE_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: SUPABASE_SECRET_KEY
+                      key: latest
