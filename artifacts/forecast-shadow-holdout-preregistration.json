@@ -1,7 +1,7 @@
 {
   "schema": "forecast-shadow-holdout-preregistration/v1",
   "status": "PREREGISTERED_NOT_ACTIVE",
-  "createdAt": "2026-12-08T00:00:00Z",
+  "createdAt": "2026-12-08T09:59:44Z",
   "branch": "audit/exact-score-dixon-coles-20261207",
   "parentCommit": "139cfca72e04b6a55cbd0c64c09931385c97b4dd",
   "purpose": "Prospective shadow evaluation only. No tuning, model search, app-engine changes, or holdout scoring before the cohort is frozen.",
@@ -81,12 +81,32 @@
     "holdoutUse": "Forbidden"
   },
   "reporting": {
-    "markets": ["1X2", "Over 2.5", "BTTS", "Exact Score"],
-    "oneXtwoBreakdown": ["homeWin", "draw", "awayWin"],
+    "markets": [
+      "1X2",
+      "Over 2.5",
+      "BTTS",
+      "Exact Score"
+    ],
+    "oneXtwoBreakdown": [
+      "homeWin",
+      "draw",
+      "awayWin"
+    ],
     "perLeague": true,
-    "metrics": ["LogLoss", "Brier", "RPS for 1X2", "accuracy"],
+    "metrics": [
+      "LogLoss",
+      "Brier",
+      "RPS for 1X2",
+      "accuracy"
+    ],
     "pairedUncertainty": "Paired bootstrap with Holm correction where applicable",
-    "requiredComparisons": ["Poisson", "NBMarketTemperature", "Isotonic", "MarketBlendTuned", "PoissonPlusNoVigOdds"]
+    "requiredComparisons": [
+      "Poisson",
+      "NBMarketTemperature",
+      "Isotonic",
+      "MarketBlendTuned",
+      "PoissonPlusNoVigOdds"
+    ]
   },
   "productionEngine": {
     "poissonMustRemainUnchanged": true,
