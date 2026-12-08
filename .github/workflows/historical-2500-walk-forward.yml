@@ -3,14 +3,14 @@ name: Historical 2500 Walk-Forward Audit
 on:
   push:
     branches:
-      - audit/historical-2500-walk-forward-20261208
+      - audit/nested-walk-forward-separation-20261208
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: historical-2500-walk-forward-v2
+  group: nested-walk-forward-separation
   cancel-in-progress: false
 
 jobs:
