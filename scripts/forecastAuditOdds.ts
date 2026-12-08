@@ -38,7 +38,8 @@ const TEAM_ALIASES:Record<string,string>={
  'vitoria de guimaraes':'guimaraes','guimaraes':'guimaraes','sp braga':'braga','braga':'braga',
  'istanbul basaksehir':'basaksehir','buyuksehyr':'basaksehir','erzurum bb':'erzurum','erzurumspor':'erzurum',
  'corum fk':'corum','corum':'corum','amed sfk':'amedspor','amedspor':'amedspor',
- 'goztepe':'goztepe','goztep':'goztepe','caykur rizespor':'rizespor','rizespor':'rizespor',\n 'gaziantep fk':'gaziantep','gaziantep':'gaziantep','sc paderborn 07':'paderborn','paderborn':'paderborn'
+ 'goztepe':'goztepe','goztep':'goztepe','caykur rizespor':'rizespor','rizespor':'rizespor',
+ 'gaziantep fk':'gaziantep','gaziantep':'gaziantep','sc paderborn 07':'paderborn','paderborn':'paderborn'
 };
 const canonicalTeam=(s:string)=>TEAM_ALIASES[norm(s)]??norm(s);
 function timeDifferenceMinutes(a:string,b:string){const p=(x:string)=>{const m=x.match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):NaN;};const x=p(a),y=p(b);if(!Number.isFinite(x)||!Number.isFinite(y))return null;const d=Math.abs(x-y);return Math.min(d,1440-d);}
