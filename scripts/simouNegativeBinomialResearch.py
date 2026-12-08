@@ -182,10 +182,8 @@ def main():
     ids = [row["fixtureId"] for row in rows]
     if len(rows) != EXPECTED_TUNING or len(set(ids)) != EXPECTED_TUNING:
         abort("tuning cohort count or uniqueness mismatch")
-    if data.get("role") not in ("tuning", "TUNING") and data.get("metadata", {}).get("role") not in ("tuning", "TUNING"):
-        # Older frozen artifact uses role at root; tolerate exact role metadata only.
-        if data.get("role") != "tuning":
-            abort("input is not explicitly marked as the tuning partition")
+    if data.get("role") != "TUNING_ONLY":
+        abort("input is not explicitly marked as the tuning-only partition")
     for row in rows:
         if row.get("predictedAt") and row["predictedAt"] >= row["matchDate"]:
             abort("prediction timestamp is not before kickoff: " + row["fixtureId"])
