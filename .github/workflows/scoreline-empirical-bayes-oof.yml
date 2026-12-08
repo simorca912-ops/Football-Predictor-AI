@@ -1,0 +1,31 @@
+name: Scoreline Empirical-Bayes Ranker OOF Audit
+
+on:
+  push:
+    branches:
+      - audit/scoreline-empirical-bayes-ranker-20261208
+
+permissions:
+  contents: read
+
+jobs:
+  scoreline-ranker-oof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run nested chronological scoreline ranker OOF audit
+        run: npx tsx scripts/scorelineEmpiricalBayesRankerOof.ts
+      - name: Upload scoreline ranker report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoreline-empirical-bayes-ranker-oof-report
+          path: artifacts/scoreline-empirical-bayes-ranker-oof-report.json
+          if-no-files-found: error
+          retention-days: 14
