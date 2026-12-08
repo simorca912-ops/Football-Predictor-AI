@@ -1,0 +1,41 @@
+name: Exact Score Top 5 Rank Hit Rates 933
+
+on:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/exactScoreTop5RankHitRates933Audit.ts'
+      - 'artifacts/forecast-audit-v2-exploratory-933.json'
+      - 'artifacts/forecast-audit-v2-exploratory-933-manifest.json'
+      - '.github/workflows/exact-score-top5-rank-hit-rates-933.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  top5-rank-hit-rates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Calculate exact-score rank hit rates
+        run: npx tsx scripts/exactScoreTop5RankHitRates933Audit.ts
+      - name: Upload rank audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-top5-rank-hit-rates-933-report
+          path: artifacts/exact-score-top5-rank-hit-rates-933-report.json
+          if-no-files-found: error
+          retention-days: 30
