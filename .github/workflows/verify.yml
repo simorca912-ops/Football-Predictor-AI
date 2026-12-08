@@ -2,7 +2,19 @@ name: Verify
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches:
+      - main
+      - "fix/**"
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - ".github/workflows/verify.yml"
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - "vite.config.*"
   pull_request:
     branches: [main]
 
