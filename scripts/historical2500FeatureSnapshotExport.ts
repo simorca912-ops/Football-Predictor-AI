@@ -43,7 +43,7 @@ type FeatureTeam = {
   awaySplit: { played: number; goalsFor: number; goalsAgainst: number; avgGoalsFor: number | null; avgGoalsAgainst: number | null };
   seasonToDate: null | { seasonYear: number; played: number; goalsFor: number; goalsAgainst: number; avgGoalsFor: number; avgGoalsAgainst: number; points: number; pointsPerMatch: number };
   opponentStrength: { matchesWithKnownOpponent: number; meanOpponentPointsPerMatch: number | null };
-  leagueRank: number | null; elo: number;
+  observedSeasonRank: number | null; seasonTableTeams: number; elo: number;
 };
 const INPUT = 'artifacts/historical-2500-walk-forward-dataset.json';
 const OUTPUT = 'artifacts/historical-2500-feature-snapshots.json';
@@ -157,7 +157,7 @@ function buildFeatureTeam(teamId:string, prior:Match[], table:ReturnType<typeof 
     awaySplit:{played:a.played,goalsFor:a.goalsFor,goalsAgainst:a.goalsAgainst,avgGoalsFor:a.avgGoalsFor,avgGoalsAgainst:a.avgGoalsAgainst},
     seasonToDate:seasonYear===null||season.played===0?null:{seasonYear,played:season.played,goalsFor:season.goalsFor,goalsAgainst:season.goalsAgainst,avgGoalsFor:season.avgGoalsFor!,avgGoalsAgainst:season.avgGoalsAgainst!,points:season.points,pointsPerMatch:season.pointsPerMatch!},
     opponentStrength:{matchesWithKnownOpponent:oppPpm.length,meanOpponentPointsPerMatch:mean(oppPpm)},
-    leagueRank:table.ranks.get(teamId)??null,elo:elo.get(teamId)??1500,
+    observedSeasonRank:table.ranks.get(teamId)??null,seasonTableTeams:table.table.size,elo:elo.get(teamId)??1500,
   };
 }
 async function main() {
@@ -197,13 +197,14 @@ async function main() {
       if (!Number.isFinite(kickoffMs)||Math.abs((kickoffMs-BUFFER_MS)-predictedMs)>60_000) abort('predictedAt is not kickoff minus six hours: '+target.fixtureId);
       const cutoffMs=kickoffMs-BUFFER_MS;
       const prior=[...eventMap.values()].filter(x=>x.kickoffMs+BUFFER_MS<=kickoffMs && x.kickoffMs<kickoffMs).sort((a,b)=>a.kickoffMs-b.kickoffMs||a.id.localeCompare(b.id));
-      if (prior.some(x=>x.kickoffMs+BUFFER_MS>cutoffMs || x.id===target.eventId)) cutoffViolations++;
-      const table=buildTable(prior),elo=buildElo(prior);
+      if (prior.some(x=>x.kickoffMs>cutoffMs || x.id===target.eventId)) cutoffViolations++;
       const seasonYear=match.seasonYear;
+      const seasonPrior=seasonYear===null?[]:prior.filter(x=>x.seasonYear===seasonYear);
+      const table=buildTable(seasonPrior),elo=buildElo(prior);
       if (seasonYear===null) seasonMetadataMissing++;
       const leagueGoalsHome=prior.reduce((s,x)=>s+x.homeGoals,0),leagueGoalsAway=prior.reduce((s,x)=>s+x.awayGoals,0);
       const leagueSummary={
-        priorMatches:prior.length,teamsInTable:table.table.size,
+        priorMatches:prior.length,seasonPriorMatches:seasonPrior.length,teamsInSeasonTable:table.table.size,
         avgHomeGoals:prior.length?leagueGoalsHome/prior.length:null,
         avgAwayGoals:prior.length?leagueGoalsAway/prior.length:null,
         homeWinRate:prior.length?prior.filter(x=>x.homeGoals>x.awayGoals).length/prior.length:null,
@@ -224,7 +225,7 @@ async function main() {
   }
   if (snapshots.length!==targets.length) abort('incomplete feature snapshots: '+snapshots.length+'/'+targets.length);
   if (leagueAudit.some(x=>x.missingOrMismatched!==0||x.cutoffViolations!==0)) abort('fixture join or cutoff audit failed');
-  const snapshotText=JSON.stringify({metadata:{status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:targets.length,inputSha256:inputHash,canonicalCohortSha256:cohortHash,priorCompletionBufferHours:6,featureSchemaVersion:1,productionChanged:false,source:'ESPN team schedules',seasonTotalsPolicy:'seasonToDate is emitted only when ESPN event season.year is present; otherwise null, never inferred'},leagueAudit,snapshots},null,2)+'\n';
+  const snapshotText=JSON.stringify({metadata:{status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:targets.length,inputSha256:inputHash,canonicalCohortSha256:cohortHash,priorCompletionBufferHours:6,featureSchemaVersion:1,productionChanged:false,source:'ESPN team schedules',seasonTotalsPolicy:'seasonToDate and observedSeasonRank use same-season prior fixtures only when ESPN event season.year is present; otherwise null/empty, never inferred'},leagueAudit,snapshots},null,2)+'\n';
   const outputHash=createHash('sha256').update(snapshotText).digest('hex');
   await mkdir('artifacts',{recursive:true});
   await writeFile(OUTPUT,snapshotText);
