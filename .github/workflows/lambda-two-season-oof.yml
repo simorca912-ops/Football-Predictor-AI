@@ -1,0 +1,37 @@
+name: Lambda Two-Season Carryover OOF Audit
+
+on:
+  push:
+    branches:
+      - audit/lambda-strength-development-20261208
+  pull_request:
+    branches:
+      - main
+      - audit/competition-context-v2-20261208
+
+permissions:
+  contents: read
+
+jobs:
+  lambda-two-season-oof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate frozen snapshot and collect two-season history
+        run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
+      - name: Run 5-model two-season Lambda walk-forward audit
+        run: npx tsx scripts/lambdaTwoSeasonStrengthOof.ts
+      - name: Upload two-season Lambda audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-two-season-strength-oof-report
+          path: artifacts/lambda-two-season-strength-oof-report.json
+          if-no-files-found: error
+          retention-days: 14
