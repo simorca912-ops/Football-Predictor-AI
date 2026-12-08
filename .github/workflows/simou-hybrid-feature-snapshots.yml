@@ -35,6 +35,15 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Download the originally reviewed frozen 2,500-match cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48129921101
+          path: artifacts/frozen-cohort
+
       - name: Regenerate and verify the frozen 2,500-match cohort
         run: npx tsx scripts/historical2500WalkForwardAudit.ts
 
