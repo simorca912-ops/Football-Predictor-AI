@@ -30,7 +30,9 @@ jobs:
         run: npx tsx scripts/competitionContextEngineV2Oof.ts
       - name: Run conservative Poisson blend V2 OOF experiment
         run: npx tsx scripts/competitionContextEngineV2BlendOof.ts
-      - name: Upload coverage, V1, V2 and blend reports
+      - name: Run competition-specific Elo V3 OOF experiment
+        run: npx tsx scripts/competitionContextEngineV3EloOof.ts
+      - name: Upload coverage, V1, V2, blend and Elo reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -40,5 +42,6 @@ jobs:
             artifacts/competition-context-espn-history-report.json
             artifacts/competition-context-v2-oof-report.json
             artifacts/competition-context-v2-blend-oof-report.json
+            artifacts/competition-context-v3-elo-oof-report.json
           if-no-files-found: error
           retention-days: 14
