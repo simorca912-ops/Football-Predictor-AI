@@ -78,3 +78,5 @@ Build and validate the historical pre-match feature-snapshot exporter for the 2,
 ## Snapshot exporter implementation
 
 The first implementation is in `scripts/historical2500FeatureSnapshotExport.ts`. It is pinned to the reviewed canonical 2,500-row cohort hash, verifies six-hour cutoffs and exact ESPN fixture joins, and keeps missing season metadata null. The workflow regenerates the cohort from the frozen audit protocol before export because cross-run artifact download is not available to the current Actions token.
+
+Workflow note: the repository has no npm lockfile, so the research workflow uses `npm install` rather than `npm ci` and does not enable setup-node's npm cache.
