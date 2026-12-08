@@ -54,7 +54,7 @@ async function main(){
    try{
     const data:any=await json(url);
     for(const ev of data.events??[]){
-     const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime()||String(ev.date).slice(0,10)<=now.toISOString().slice(0,10))continue;
+     const kickoff=Date.parse(ev.date??'');if(!Number.isFinite(kickoff)||kickoff<=now.getTime()||kickoff>end.getTime())continue;
      const comp=ev.competitions?.[0];if(comp?.status?.type?.completed)continue;
      const home=comp?.competitors?.find((x:any)=>x.homeAway==='home');
      const away=comp?.competitors?.find((x:any)=>x.homeAway==='away');
