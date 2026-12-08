@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 
 const PENDING='artifacts/forecast-audit-v1-pending.json';
 const READY='artifacts/forecast-audit-v1-ready.json';
+const FROZEN='artifacts/forecast-shadow-holdout-frozen-manifest.json';
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 function parseCsvLine(line:string){
  const out:string[]=[];let i=0;
@@ -29,6 +30,7 @@ async function main(){
  const ready:any[]=[...priorReady],unsettled:any[]=[],rejected:any[]=[];const settledIds=new Set(priorReady.map(x=>x.fixtureId));let oddsJoined=0;
  for(const row of pending){
   if(settledIds.has(row.fixtureId))continue;
+  if(!row.forecasts||!['Poisson','NBMarketTemperature','Isotonic','MarketBlendTuned'].every((name:string)=>row.forecasts[name])){rejected.push({fixtureId:row.fixtureId,reason:'preregistered_shadow_forecasts_missing'});continue;}
   const eventId=String(row.fixtureId).split(':').pop()??'',slug=row.league;if(!eventId){rejected.push({fixtureId:row.fixtureId,reason:'missing_event_id'});continue;}
   try{
    const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+slug+'/summary?event='+encodeURIComponent(eventId);
@@ -50,7 +52,15 @@ async function main(){
   }catch(e){unsettled.push({fixtureId:row.fixtureId,reason:e instanceof Error?e.message:String(e)});}
  }
  await mkdir('artifacts',{recursive:true});await writeFile(READY,JSON.stringify(ready,null,2));
- const report={settledAt:new Date().toISOString(),pendingRows:pending.length,previouslySettledRows:priorReady.length,newlySettledRows:ready.length-priorReady.length,settledRows:ready.length,unsettledRows:unsettled.length,rejectedRows:rejected.length,oddsJoined,oddsSourceRows:odds.rows,oddsCsvSha256:odds.hash,unsettled,rejected};
+ const eligible=[...new Map(ready.filter(x=>x.forecasts&&x.preKickoffSnapshotHash&&x.outcomeSnapshotHash).map(x=>[x.fixtureId,x])).values()].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
+ let frozenManifestCreated=false;
+ try{await readFile(FROZEN,'utf8');}catch{
+  if(eligible.length>=200){
+   const manifest={schema:'forecast-shadow-holdout-frozen/v1',status:'FROZEN_NOT_SCORED',frozenAt:new Date().toISOString(),preregistration:'artifacts/forecast-shadow-holdout-preregistration.json',explorationMaxDate:'2026-12-07',minimumSettledFixtures:200,eligibleSettledFixtures:eligible.length,fixtures:eligible.map(x=>({fixtureId:x.fixtureId,league:x.league,matchDate:x.matchDate,kickoffUtc:x.kickoffUtc,homeTeam:x.homeTeam,awayTeam:x.awayTeam,preKickoffSnapshotHash:x.preKickoffSnapshotHash,outcomeSnapshotHash:x.outcomeSnapshotHash})),scoring:'FORBIDDEN until this manifest is committed; no holdout evaluation is run by the capture/settlement workflow.'};
+   await writeFile(FROZEN,JSON.stringify(manifest,null,2));frozenManifestCreated=true;
+  }
+ }
+ const report={settledAt:new Date().toISOString(),pendingRows:pending.length,previouslySettledRows:priorReady.length,newlySettledRows:ready.length-priorReady.length,settledRows:ready.length,eligibleShadowSettledRows:eligible.length,targetSettledFixtures:200,remainingToFreeze:Math.max(0,200-eligible.length),frozenManifestCreated,unsettledRows:unsettled.length,rejectedRows:rejected.length,oddsJoined,oddsSourceRows:odds.rows,oddsCsvSha256:odds.hash,unsettled,rejected};
  await writeFile('artifacts/forecast-audit-v1-settlement-log.json',JSON.stringify(report,null,2));
  console.log('[FORECAST_AUDIT_SETTLEMENT]',JSON.stringify(report,null,2));
 }
