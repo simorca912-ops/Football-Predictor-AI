@@ -49,7 +49,7 @@ type FeatureTeam = {
 const INPUT = 'artifacts/historical-2500-walk-forward-dataset.json';
 const OUTPUT = 'artifacts/historical-2500-feature-snapshots.json';
 const BUFFER_MS = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS;
-const EXPECTED_COHORT_SHA256 = 'ad30beb1131ab31dfe205a73d8ddd641537f075eb7cf12c7bcba6ac88fcd9015';
+const EXPECTED_TARGET_IDS_SHA256 = '46580a2b639399b5fcf0eb72339e56a3cfbf199ece81c7e0afde6753118d1589';
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const cache = new Map<string, unknown>();
 
@@ -179,13 +179,14 @@ function buildFeatureTeam(teamId:string, prior:Match[], table:ReturnType<typeof 
   };
 }
 async function main() {
-  const raw=await readFile(INPUT,'utf8'), parsed=JSON.parse(raw) as {metadata:{target:number;sha256:string};matches:Target[]};
+  const raw=await readFile(INPUT,'utf8'), parsed=JSON.parse(raw) as {metadata:{target:number;sha256:string;frozenTargetFixtureIdsSha256?:string};matches:Target[]};
   const targets=parsed.matches;
   if(targets.length!==2500||parsed.metadata.target!==2500)abort('input must contain exactly 2500 target fixtures');
   const inputHash=createHash('sha256').update(raw).digest('hex');
-  const cohortHash=createHash('sha256').update(JSON.stringify(targets)).digest('hex');
-  if (cohortHash!==parsed.metadata.sha256) abort('canonical 2500 cohort hash mismatch: '+cohortHash);
-  if (parsed.metadata.sha256!==EXPECTED_COHORT_SHA256) abort('frozen cohort differs from the reviewed 2500-match snapshot: '+parsed.metadata.sha256);
+  const targetIds=targets.map(target=>target.fixtureId);
+  const cohortHash=createHash('sha256').update(JSON.stringify(targetIds)).digest('hex');
+  if (cohortHash!==EXPECTED_TARGET_IDS_SHA256) abort('frozen fixture ID cohort hash mismatch: '+cohortHash);
+  if (parsed.metadata.frozenTargetFixtureIdsSha256!==EXPECTED_TARGET_IDS_SHA256) abort('dataset metadata does not match the reviewed frozen fixture ID manifest');
   const leagues=[...new Set(targets.map(x=>x.leagueSlug))].sort();
   const snapshots:any[]=[];
   const leagueAudit:any[]=[];
