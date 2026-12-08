@@ -32,6 +32,8 @@ jobs:
         run: npx tsx scripts/lambdaTwoSeasonTop1TuneOof.ts
       - name: Run score-matrix mixture Top-1 optimization
         run: npx tsx scripts/lambdaTwoSeasonScoreMatrixMixtureOof.ts
+      - name: Audit exact-score rank-position hit rates
+        run: npx tsx scripts/lambdaTwoSeasonRankPositionAudit.ts
       - name: Upload two-season Lambda audit report
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,5 +43,6 @@ jobs:
             artifacts/lambda-two-season-strength-oof-report.json
             artifacts/lambda-two-season-top1-tuning-oof-report.json
             artifacts/lambda-two-season-score-matrix-mixture-oof-report.json
+            artifacts/lambda-two-season-rank-position-audit-report.json
           if-no-files-found: error
           retention-days: 14
