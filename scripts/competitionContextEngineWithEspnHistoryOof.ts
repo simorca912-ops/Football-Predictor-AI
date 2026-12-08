@@ -74,8 +74,8 @@ function summarize(rows:{m:Match;f:Feature}[],kp:number,ks:number){
  for(const x of rows){
   const z=score(x.m,x.f,kp,ks),b=score(x.m,x.f,0,0),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;
   if(z.top===actual)hits++; if(b.top===actual)baseHits++; ll+=z.logLoss; baseLl+=b.logLoss;
-  if(x.f.competitionType==='domestic'){dom++;if(z.top===actual)domHits++;}
-  else {con++;if(z.top===actual)conHits++;}
+  if(x.f.competitionType==='domestic'){dom++;if(z.top===actual)domHits++;if(b.top===actual)domBaseHits++;domLl+=z.logLoss;domBaseLl+=b.logLoss;}
+  else {con++;if(z.top===actual)conHits++;if(b.top===actual)conBaseHits++;conLl+=z.logLoss;conBaseLl+=b.logLoss;}
  }
  return {matches:rows.length,top1Hits:hits,top1Rate:+(hits/Math.max(1,rows.length)).toFixed(5),baselineTop1Hits:baseHits,baselineTop1Rate:+(baseHits/Math.max(1,rows.length)).toFixed(5),meanExactScoreLogLoss:+(ll/Math.max(1,rows.length)).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/Math.max(1,rows.length)).toFixed(6),domestic:{matches:dom,adjustedHits:domHits,baselineHits:domBaseHits,adjustedMeanLogLoss:+(domLl/Math.max(1,dom)).toFixed(6),baselineMeanLogLoss:+(domBaseLl/Math.max(1,dom)).toFixed(6)},continental:{matches:con,adjustedHits:conHits,baselineHits:conBaseHits,adjustedMeanLogLoss:+(conLl/Math.max(1,con)).toFixed(6),baselineMeanLogLoss:+(conBaseLl/Math.max(1,con)).toFixed(6)}};
 }
