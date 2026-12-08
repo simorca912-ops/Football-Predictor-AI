@@ -1,4 +1,5 @@
 name: Lambda Strength Development OOF Audit
+# The experiment runner uses isolated domestic and continental archives.
 
 on:
   push:
