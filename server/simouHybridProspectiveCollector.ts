@@ -256,6 +256,10 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model, workerMode = fal
       }
     });
 
+    const successfulLeagueCount = leagues.filter(league => league.teams.length >= 4).length;
+    if (workerMode && successfulLeagueCount === 0) {
+      throw new Error('Worker scan failed for every supported competition; refusing a false-success invocation.');
+    }
     const dueCaptures: Array<{ slug: string; fixture: UpcomingFixture; teamIds: string[] }> = [];
     for (const league of leagues) {
       const teamIds = league.teams.map(team => team.id);
@@ -281,7 +285,7 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model, workerMode = fal
     }
     if (workerMode) {
       await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds));
-      console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length });
+      console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length, successfulLeagues: successfulLeagueCount, failedLeagues: leagues.length - successfulLeagueCount });
     }
   } finally {
     scanInFlight = false;
