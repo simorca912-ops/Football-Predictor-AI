@@ -107,6 +107,35 @@ function evaluate(rows: Prepared[], mode: 'A'|'B'|'C', params: {factor?:number;w
 function foldScore(rows: Prepared[], mode: 'A'|'B'|'C', factor:number, weights?:Weights): number {
   return evaluate(rows,mode,{factor,weights}).logLoss;
 }
+type DetailedArrays = { logLoss:number[]; brier:number[]; rank1:number[]; rank3:number[]; top3:number[]; top5:number[] };
+function detailedArrays(rows: Prepared[], mode:'A'|'B'|'C', params:{factor?:number;weights?:Weights}={}): DetailedArrays {
+  const out:DetailedArrays={logLoss:[],brier:[],rank1:[],rank3:[],top3:[],top5:[]};
+  for(const row of rows){
+    const ps=mode==='A'?softmax(row.cells,[],'A',params.factor??1):softmax(row.cells,params.weights??[],mode);
+    const order=ps.map((p,i)=>({p,i})).sort((a,b)=>b.p-a.p||row.cells[a.i].home-row.cells[b.i].home||row.cells[a.i].away-row.cells[b.i].away);
+    let br=0;
+    for(let i=0;i<ps.length;i++)br+=(ps[i]-(i===row.actualIndex?1:0))**2;
+    out.logLoss.push(-Math.log(Math.max(EPS,ps[row.actualIndex])));
+    out.brier.push(br);
+    out.rank1.push(Number(order[0].i===row.actualIndex));
+    out.rank3.push(Number(order[2]?.i===row.actualIndex));
+    out.top3.push(Number(order.slice(0,3).some(x=>x.i===row.actualIndex)));
+    out.top5.push(Number(order.slice(0,5).some(x=>x.i===row.actualIndex)));
+  }
+  return out;
+}
+function pairedBootstrapImprovement(base:number[],candidate:number[],seed:number){
+  if(base.length!==candidate.length||!base.length)abort('Paired bootstrap arrays do not align.');
+  const diffs=base.map((x,i)=>x-candidate[i]),n=diffs.length,reps=10000;
+  const mean=diffs.reduce((a,b)=>a+b,0)/n;
+  let state=seed>>>0;
+  const random=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296;};
+  const samples:number[]=[];
+  for(let r=0;r<reps;r++){let sum=0;for(let i=0;i<n;i++)sum+=diffs[Math.floor(random()*n)];samples.push(sum/n);}
+  samples.sort((a,b)=>a-b);
+  const q=(p:number)=>samples[Math.min(reps-1,Math.max(0,Math.floor(p*(reps-1))))];
+  return {n,meanImprovement:+mean.toFixed(8),confidence95:[+q(.025).toFixed(8),+q(.975).toFixed(8)] as [number,number],replicates:reps};
+}
 function roundMetrics(m: Metrics): Metrics {
   return {n:m.n,rank1Hits:m.rank1Hits,rank1Pct:+m.rank1Pct.toFixed(4),rank3Hits:m.rank3Hits,
     rank3Pct:+m.rank3Pct.toFixed(4),top1Pct:+m.top1Pct.toFixed(4),top3Pct:+m.top3Pct.toFixed(4),
@@ -152,6 +181,12 @@ async function main(){
     C:{tuning:{ridge:bestC.ridge,cvLogLoss:+(bestC.loss/bestC.n).toFixed(8),grid:RIDGES,weights:weightsC,includesLearnedOneOneCorrection:true},validation:roundMetrics(evaluate(valid,'C',{weights:weightsC}))},
     OriginalPoisson:{tuning:{parametersChanged:false},validation:roundMetrics(evaluate(valid,'B',{weights:Array(5).fill(0)}))}
   };
+  const baseDetail=detailedArrays(valid,'B',{weights:Array(5).fill(0)});
+  const pairedVsOriginal={
+    A:Object.fromEntries((['logLoss','brier','rank1','rank3','top3','top5'] as const).map((k,i)=>[k,pairedBootstrapImprovement(baseDetail[k],detailedArrays(valid,'A',{factor:bestA.factor})[k],20261208+i)])),
+    B:Object.fromEntries((['logLoss','brier','rank1','rank3','top3','top5'] as const).map((k,i)=>[k,pairedBootstrapImprovement(baseDetail[k],detailedArrays(valid,'B',{weights:weightsB})[k],20261218+i)])),
+    C:Object.fromEntries((['logLoss','brier','rank1','rank3','top3','top5'] as const).map((k,i)=>[k,pairedBootstrapImprovement(baseDetail[k],detailedArrays(valid,'C',{weights:weightsC})[k],20261228+i)]))
+  };
   const report={
     status:'ABC_CANDIDATES_VALIDATION_COMPLETE',
     protocol:'Frozen exploratory-933 snapshot; chronological 594 training / 339 validation. A/B/C hyperparameters selected only by three expanding-window folds inside the 594 training partition (300 warmup, then 98/98/98). Final candidate parameters refit on all 594 training rows and evaluated once on 339 validation rows. No hold-out data read. Poisson baseline remains unchanged.',
@@ -159,6 +194,7 @@ async function main(){
     split:{trainingRows:train.length,validationRows:valid.length,trainingFirstDate:sorted[0].matchDate,trainingLastDate:sorted[TRAIN_N-1].matchDate,validationFirstDate:sorted[TRAIN_N].matchDate,validationLastDate:sorted.at(-1)!.matchDate},
     internalWalkForwardTuning:{folds:folds.map(f=>({trainingRows:f.start,validationRows:f.end-f.start,trainingEnd:sorted[f.start-1].matchDate,validationStart:sorted[f.start].matchDate,validationEnd:sorted[f.end-1].matchDate})),candidateA:cvA,candidateB:cvB,candidateC:cvC},
     results,
+    pairedVsOriginal: { note:'Positive meanImprovement favors the candidate; for rank metrics values are probability fractions, not percentage points. Confidence intervals crossing zero are inconclusive.', ...pairedVsOriginal },
     safeguards:{productionChanged:false,merged:false,holdoutOpened:false,validationUsedForTuning:false}
   };
   await mkdir('artifacts',{recursive:true});
