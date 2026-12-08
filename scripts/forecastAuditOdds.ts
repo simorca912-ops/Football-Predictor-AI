@@ -65,7 +65,7 @@ async function main(){
    const fairOver=rawOver&&rawOver.every((x):x is number=>x!==null)?noVig(rawOver):null;
    if(!fair1&&!fairOver){rejections.push({fixtureId:fixture.fixtureId,league,reason:'closing_average_odds_missing'});continue;}
    const forecast=predictions.get(fixture.fixtureId);
-   joined.push({fixture,partition:tuningDays.has(fixture.matchDate.slice(0,10))?'tuning':'validation',sourceFile:url,sourceRow:source.line,sourceDate:cell[ix('Date')],sourceHomeTeam:cell[ix('HomeTeam')],sourceAwayTeam:cell[ix('AwayTeam')],sourceTime,rawOdds:{oneXtwo:raw1,overUnder25:rawOver},fairProbabilities:{oneXtwo:fair1,over25:fairOver},forecast:forecast.Poisson});
+   joined.push({fixture,partition:tuningDays.has(fixture.matchDate.slice(0,10))?'tuning':'validation',sourceFile:url,sourceRow:source.line,sourceDate:cell[ix('Date')],sourceHomeTeam:cell[ix('HomeTeam')],sourceAwayTeam:cell[ix('AwayTeam')],sourceTime,rawOdds:{oneXtwo:raw1,overUnder25:rawOver},fairProbabilities:{oneXtwo:fair1,over25:fairOver?fairOver[0]:null,under25:fairOver?fairOver[1]:null},forecast:forecast.Poisson});
   }
  }
  const partitions:any={};for(const part of ['tuning','validation'] as const){const rows=joined.filter(x=>x.partition===part);const byLeague:any={};for(const league of Object.keys(DIVISION)){const subset=rows.filter(x=>x.fixture.league===league);if(subset.length)byLeague[league]={n:subset.length,...summarizeRows(subset)};}partitions[part]={n:rows.length,...summarizeRows(rows),perLeague:byLeague};}
