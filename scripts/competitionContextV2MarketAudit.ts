@@ -38,6 +38,6 @@ async function main(){
  const markets:Market[]=['result1x2','over25','btts'];const results:any={};
  for(let i=0;i<markets.length;i++){const m=markets[i],s=score(rows,m);results[m]={...s,bootstrap:bootstrap(s.pairs,20261208+i)};delete results[m].pairs;}
  const out={status:'COMPETITION_CONTEXT_V2_MARKET_OOF_COMPLETE',source:INPUT,scoredMatches:rows.length,method:'Unretuned V2 model lambdas from the original nested chronological OOF runner; markets scored on exactly the same 479 fixtures against their original Poisson lambdas. No market-specific parameter selection; score matrices are normalized truncated 0..10 Poisson.',markets:results,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,same479Fixtures:true,parametersNotRetunedOnMarketOutcomes:true}};
- await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(out,null,2)+'\\n');console.log('[CONTEXT_V2_MARKET_REPORT]',JSON.stringify(out,null,2));
+ await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(out,null,2));console.log('[CONTEXT_V2_MARKET_REPORT]',JSON.stringify(out,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
