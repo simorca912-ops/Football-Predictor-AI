@@ -1,0 +1,65 @@
+name: Simou Hybrid Historical Feature Snapshots
+
+on:
+  push:
+    branches:
+      - audit/simou-hybrid-engine-v1-20261208
+    paths:
+      - "scripts/historical2500FeatureSnapshotExport.ts"
+      - ".github/workflows/simou-hybrid-feature-snapshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: simou-hybrid-feature-snapshots
+  cancel-in-progress: true
+
+jobs:
+  export-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated research branch
+        uses: actions/checkout@v4
+
+      - name: Download frozen 2,500-match source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          path: artifacts
+          run-id: 48129921101
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run lint
+
+      - name: Regression tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Export pre-kickoff feature snapshots
+        run: npx tsx scripts/historical2500FeatureSnapshotExport.ts
+
+      - name: Upload feature snapshots and audit manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: simou-hybrid-2500-feature-snapshots
+          path: |
+            artifacts/historical-2500-feature-snapshots.json
+            artifacts/historical-2500-feature-snapshot-manifest.json
+          if-no-files-found: error
+          retention-days: 30
