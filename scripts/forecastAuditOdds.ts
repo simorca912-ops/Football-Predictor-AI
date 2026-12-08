@@ -28,7 +28,13 @@ function summarizeRows(rows:Joined[]){
  const overCombo=binaryMetrics(over.map(x=>({p:.5*x.forecast.over25+.5*x.fairProbabilities.over25,y:x.fixture.actualHomeGoals+x.fixture.actualAwayGoals>=3?1:0})));
  const badOver=overBase?.losses.findIndex((x,i)=>!Number.isFinite(x)||!Number.isFinite(overCombo?.losses[i]));
  if(badOver!==undefined&&badOver>=0){const x=over[badOver];throw Error('Non-finite Over 2.5 loss '+JSON.stringify({fixtureId:x.fixture.fixtureId,forecast:x.forecast.over25,fair:x.fairProbabilities.over25,y:x.fixture.actualHomeGoals+x.fixture.actualAwayGoals>=3?1:0,base:overBase?.losses[badOver],combo:overCombo?.losses[badOver]}));}
- const breakdown:any={};for(const [label,market,base,combo] of [['oneXtwo','1X2',oneBase,oneCombo],['over25','Over 2.5',overBase,overCombo]] as const){if(!base||!combo)continue;const paired=pairedBootstrapDifference(base.losses,combo.losses,{replicates:10000,seed:20261208});breakdown[label]={matchedRows:base.n,poisson:stripLosses(base),poissonPlusOdds:stripLosses(combo),relativeLogLossImprovementPct:100*(base.logLoss-combo.logLoss)/base.logLoss,pairedBootstrap:paired};}
+ const breakdown:any={};for(const [label,market,base,combo] of [['oneXtwo','1X2',oneBase,oneCombo],['over25','Over 2.5',overBase,overCombo]] as const){if(!base||!combo)continue;const invalidIndex=base.losses.findIndex((value,index)=>!Number.isFinite(value)||!Number.isFinite(combo.losses[index]));
+  if(base.losses.length!==combo.losses.length||invalidIndex>=0){
+   const sourceRows=market==='1X2'?one:over;
+   const sample=invalidIndex>=0?sourceRows[invalidIndex]:null;
+   throw Error('Odds audit paired-loss diagnostic '+JSON.stringify({market,baseLength:base.losses.length,candidateLength:combo.losses.length,invalidIndex,fixtureId:sample?.fixture.fixtureId,homeTeam:sample?.fixture.homeTeam,awayTeam:sample?.fixture.awayTeam,baseLoss:invalidIndex>=0?base.losses[invalidIndex]:null,candidateLoss:invalidIndex>=0?combo.losses[invalidIndex]:null,forecast:sample?.forecast,fairProbabilities:sample?.fairProbabilities}));
+  }
+  const paired=pairedBootstrapDifference(base.losses,combo.losses,{replicates:10000,seed:20261208});breakdown[label]={matchedRows:base.n,poisson:stripLosses(base),poissonPlusOdds:stripLosses(combo),relativeLogLossImprovementPct:100*(base.logLoss-combo.logLoss)/base.logLoss,pairedBootstrap:paired};}
  if(oneBase&&oneCombo){const classes:any={};for(const [k,name] of [[0,'homeWin'],[1,'draw'],[2,'awayWin']] as const){const idx=one.map((x,i)=>({x,i})).filter(({x})=>(x.fixture.actualHomeGoals>x.fixture.actualAwayGoals?0:x.fixture.actualHomeGoals===x.fixture.actualAwayGoals?1:2)===k).map(x=>x.i);const avg=(m:any)=>idx.length?idx.reduce((s,i)=>s+m.losses[i],0)/idx.length:null;classes[name]={n:idx.length,poissonLogLoss:avg(oneBase),poissonPlusOddsLogLoss:avg(oneCombo)};}breakdown.oneXtwo.byActualOutcome=classes;}
  return breakdown;
 }
