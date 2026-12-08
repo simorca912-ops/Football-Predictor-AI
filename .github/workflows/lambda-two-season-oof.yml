@@ -16,6 +16,7 @@ jobs:
   lambda-two-season-oof:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Isolated two-season experiment only; no production deploy.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
