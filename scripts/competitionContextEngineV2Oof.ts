@@ -27,9 +27,9 @@ function add(map:Map<string,Team>,c:string,h:string,a:string,hg:number,ag:number
  get(map,c,a).games.push({date,gf:ag,ga:hg,pts:ag>hg?3:ag===hg?1:0,venue:'away',opponent:h});
 }
 function avg(xs:number[],fallback:number){return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:fallback}
-function stats(t:Team|undefined,compAvg:{gf:number;ga:number;homeGf:number;awayGf:number}){
+function stats(t:Team|undefined,compAvg:{gf:number;ga:number;homeGf:number;awayGf:number;homeGa:number;awayGa:number}){
  const games=t?.games??[];
- if(!games.length)return {n:0,ppm:1,gf:compAvg.gf,ga:compAvg.ga,homeGf:compAvg.homeGf,awayGf:compAvg.awayGf,sos:1};
+ if(!games.length)return {n:0,ppm:1,gf:compAvg.gf,ga:compAvg.ga,homeGf:compAvg.homeGf,awayGf:compAvg.awayGf,homeGa:compAvg.homeGa,awayGa:compAvg.awayGa,sos:1};
  const weights=games.map((g,i)=>Math.pow(.5,(games.length-1-i)/HALF_LIFE));
  const wsum=weights.reduce((a,b)=>a+b,0);
  const weighted=(fn:(g:Game)=>number)=>games.reduce((s,g,i)=>s+weights[i]*fn(g),0)/wsum;
@@ -42,13 +42,13 @@ function stats(t:Team|undefined,compAvg:{gf:number;ga:number;homeGf:number;awayG
  const aW=away.reduce((s,g)=>s+Math.pow(.5,(games.length-1-games.indexOf(g))/HALF_LIFE),0);
  const hGf=hW?home.reduce((s,g)=>s+Math.pow(.5,(games.length-1-games.indexOf(g))/HALF_LIFE)*g.gf,0)/hW:compAvg.homeGf;
  const aGf=aW?away.reduce((s,g)=>s+Math.pow(.5,(games.length-1-games.indexOf(g))/HALF_LIFE)*g.gf,0)/aW:compAvg.awayGf;
- const homeGf=shrink(hGf,compAvg.homeGf,home.length),awayGf=shrink(aGf,compAvg.awayGf,away.length);
+ const homeGf=shrink(hGf,compAvg.homeGf,home.length),awayGf=shrink(aGf,compAvg.awayGf,away.length);\n const hGa=home.length?avg(home.map(g=>g.ga),compAvg.homeGa):compAvg.homeGa,aGa=away.length?avg(away.map(g=>g.ga),compAvg.awayGa):compAvg.awayGa;\n const homeGa=shrink(hGa,compAvg.homeGa,home.length),awayGa=shrink(aGa,compAvg.awayGa,away.length);
  const opponentPpms=games.map(g=>g.opponent);
- return {n:games.length,ppm,gf,ga,homeGf,awayGf,sos:opponentPpms.length?1:1};
+ return {n:games.length,ppm,gf,ga,homeGf,awayGf,homeGa,awayGa,sos:opponentPpms.length?1:1};
 }
 function compAverages(map:Map<string,Team>,comp:string){
  const all=[...map.entries()].filter(([k])=>k.startsWith(comp+'|')).flatMap(([,t])=>t.games);
- return {gf:avg(all.map(g=>g.gf),1.35),ga:avg(all.map(g=>g.ga),1.35),homeGf:avg(all.filter(g=>g.venue==='home').map(g=>g.gf),1.5),awayGf:avg(all.filter(g=>g.venue==='away').map(g=>g.gf),1.2)};
+ return {gf:avg(all.map(g=>g.gf),1.35),ga:avg(all.map(g=>g.ga),1.35),homeGf:avg(all.filter(g=>g.venue==='home').map(g=>g.gf),1.5),awayGf:avg(all.filter(g=>g.venue==='away').map(g=>g.gf),1.2),homeGa:avg(all.filter(g=>g.venue==='home').map(g=>g.ga),1.2),awayGa:avg(all.filter(g=>g.venue==='away').map(g=>g.ga),1.5)};
 }
 function makeFeature(m:Match,domestic:Map<string,Team>,archive:Hist[]):Features{
  let map=domestic;
@@ -63,7 +63,7 @@ function makeFeature(m:Match,domestic:Map<string,Team>,archive:Hist[]):Features{
  const hsos=avg(hOpp,1.35),asos=avg(aOpp,1.35);
  return {
   kind:kind(m.league),homeN:h.n,awayN:a.n,
-  home:[log(h.gf,av.gf),log(a.ga,av.ga),h.ppm-a.ppm,hsos-asos,log(h.homeGf,av.homeGf),log(a.awayGf,av.awayGf)],
+  home:[log(h.gf,av.gf),log(a.ga,av.ga),h.ppm-a.ppm,hsos-asos,log(h.homeGf,av.homeGf),log(a.awayGa,av.awayGa)],
   away:[log(a.gf,av.gf),log(h.ga,av.ga),a.ppm-h.ppm,asos-hsos,log(a.awayGf,av.awayGf),log(h.homeGf,av.homeGf)]
  };
 }
