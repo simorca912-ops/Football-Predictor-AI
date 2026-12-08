@@ -105,8 +105,9 @@ function fitRatings(history:History[],league:string,cutoff:string,venue:boolean)
  }
  return {home:0,away:0,historyMatches:rows.length,teams:n};
 }
-function predictRating(history:History[],m:Match,venue:boolean):Rating{
- const rows=history.filter(r=>(isContinental(m.league)?true:r.league===m.league)&&r.date.slice(0,10)<m.matchDate);
+function predictRating(domestic:History[],continental:History[],m:Match,venue:boolean):Rating{
+ const source=isContinental(m.league)?continental:domestic;
+ const rows=source.filter(r=>(isContinental(m.league)?true:r.league===m.league)&&r.date.slice(0,10)<m.matchDate);
  const ids=[...new Set(rows.flatMap(r=>[r.homeId,r.awayId]))].sort(),ix=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
  if(rows.length<8||!ix.has(m.homeTeamId)||!ix.has(m.awayTeamId))return {home:m.lambdaHome,away:m.lambdaAway,historyMatches:rows.length,teams:n};
  const weights=rows.map(r=>Math.pow(.5,Math.max(0,(Date.parse(m.matchDate+'T00:00:00Z')-Date.parse(r.date))/86400000)/HALF_LIFE_DAYS));
@@ -141,13 +142,13 @@ function predictRating(history:History[],m:Match,venue:boolean):Rating{
  const venueHome=expSafe(muHome+attH[h]-defA[a]),venueAway=expSafe(muAway+attA[a]-defH[h]);
  return {home:venue?venueHome:overallHome,away:venue?venueAway:overallAway,historyMatches:rows.length,teams:n};
 }
-function buildRatings(history:History[],matches:Match[]){
+function buildRatings(domestic:History[],continental:History[],matches:Match[]){
  const cache=new Map<string,Record<ModelName,Rating>>();
  return matches.map(m=>{
   const key=m.league+'|'+m.matchDate;
   let values=cache.get(key);
   if(!values){
-   const overall=predictRating(history,m,false),venue=predictRating(history,m,true);
+   const overall=predictRating(domestic,continental,m,false),venue=predictRating(domestic,continental,m,true);
    values={overall,venue,hybrid:{home:Math.sqrt(overall.home*venue.home),away:Math.sqrt(overall.away*venue.away),historyMatches:Math.min(overall.historyMatches,venue.historyMatches),teams:Math.max(overall.teams,venue.teams)}};
    cache.set(key,values);
   }
@@ -187,8 +188,7 @@ async function main(){
  const train=ordered.slice(0,594),dates=[...new Set(train.map(x=>x.matchDate))].sort();
  const warm=dates.findIndex(d=>train.filter(x=>x.matchDate<=d).length>=100)+1,remaining=dates.slice(warm);
  const folds=Array.from({length:5},(_,i)=>remaining.slice(Math.floor(i*remaining.length/5),Math.floor((i+1)*remaining.length/5)));
- const histories=[...domestic,...continental];
- const rated=buildRatings(histories,ordered);
+ const rated=buildRatings(domestic,continental,ordered);
  const byFixture=new Map(rated.map(x=>[x.m.fixtureId,x]));
  const foldReports:any[]=[],oof:Record<ModelName,RatedMatch[]>={overall:[],venue:[],hybrid:[]};
  for(let fi=0;fi<folds.length;fi++){
