@@ -3922,7 +3922,10 @@ export async function runHistoricalWalkForwardBacktest(
     );
     const homePrior5 = homePriorAll.slice(-5);
     const awayPrior5 = awayPriorAll.slice(-5);
-    if (homePrior5.length < 3 || awayPrior5.length < 3) continue;
+    if (homePrior5.length < 3 || awayPrior5.length < 3) {
+      options?.audit?.excludedByReason.insufficient_prior_history?.add(eventId);
+      continue;
+    }
 
     const homeSeasonOverall = computeSplitStats(homePriorAll);
     const awaySeasonOverall = computeSplitStats(awayPriorAll);

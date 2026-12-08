@@ -37,6 +37,7 @@ import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/type
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
+import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -537,6 +538,8 @@ async function startServer() {
   const matchesRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 30 });
   const backtestRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 4 });
   const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
+  const historical600StartRateLimit = createApiRateLimiter({ windowMs: 60 * 60_000, maxRequests: 1 });
+  const historical600PollRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 45 });
   app.use('/api', apiRateLimit);
   app.use(express.json({ limit: '100kb' }));
 
@@ -544,6 +547,73 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
+
+  // One-time, read-only historical 600-match export page. It redirects home after download.
+  app.get('/historical-backtest-export', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('html').send(`<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تصدير الاختبار التاريخي</title>
+<style>body{font-family:system-ui,sans-serif;background:#101820;color:#f4f6f8;margin:0;padding:24px;display:grid;min-height:90vh;place-items:center}.panel{max-width:560px;width:100%;background:#1c2933;border:1px solid #3b4a55;border-radius:18px;padding:24px;box-sizing:border-box}h1{font-size:22px}p{line-height:1.8;color:#d4dde3}progress{width:100%;height:16px}small{color:#aebbc4}#status{font-weight:700;margin:16px 0}</style></head>
+<body><main class="panel"><h1>تجهيز ملف 600 مباراة تاريخية</h1><p>جمع من ESPN، بتوقعات Walk-forward قبل المباراة بست ساعات. العملية للقراءة فقط، وما كتبدل حتى سجل أو محرك فالتطبيق.</p>
+<div id="status">كنبدأو العملية...</div><progress id="bar" max="1" value="0"></progress><p id="detail">خلي الصفحة مفتوحة حتى يجهز الملف.</p><small>يمكن أن تستغرق العملية وقتاً بسبب جلب جداول الفرق من ESPN.</small></main>
+<script>
+(async function(){
+ const status=document.getElementById('status'), detail=document.getElementById('detail'), bar=document.getElementById('bar');
+ function showError(message){status.textContent='تعذر إكمال التصدير';detail.textContent=message;}
+ try{
+  const started=await fetch('/api/backtest/historical-600/start',{method:'POST'});
+  const startBody=await started.json();
+  if(!started.ok) throw new Error(startBody.error||'تعذر بدء العملية');
+  const job=startBody.job;
+  async function poll(){
+   const response=await fetch('/api/backtest/historical-600/status?jobId='+encodeURIComponent(job.id),{cache:'no-store'});
+   const body=await response.json();
+   if(!response.ok) throw new Error(body.error||'تعذر قراءة حالة العملية');
+   const j=body.job;
+   bar.value=j.totalLeagues?j.completedLeagues/j.totalLeagues:0;
+   status.textContent='تقدم '+j.completedLeagues+' من '+j.totalLeagues+' دورياً';
+   detail.textContent='الدوري الحالي: '+(j.currentLeague||'اكتمل')+' | مباريات صالحة مجمعة: '+j.candidateMatches+' | مستبعدة: '+j.excludedMatches;
+   if(j.status==='running'){setTimeout(poll,2500);return;}
+   if(j.status==='ready'){
+    status.textContent='اكتمل الملف: '+j.confirmedMatches+' مباراة مؤكدة';
+    detail.textContent='غادي يبدأ تحميل JSON، ومن بعد نرجعوك للرئيسية.';
+    const a=document.createElement('a');a.href='/api/backtest/historical-600/download?jobId='+encodeURIComponent(j.id);a.download='espn-historical-600-walk-forward.json';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){location.replace('/');},7000);return;
+   }
+   if(j.status==='insufficient_data'){showError('توفرت '+j.confirmedMatches+' مباراة فقط من أصل 600. ما نقصناش العينة وما أنشأناش ملفاً على أنه مكتمل. يمكنك إعادة المحاولة بعد انتهاء مهلة الحماية.');return;}
+   showError(j.error||'وقع خطأ غير معروف.');
+  }
+  await poll();
+ }catch(error){showError(error instanceof Error?error.message:String(error));}
+})();
+</script></body></html>`);
+  });
+
+  app.post('/api/backtest/historical-600/start', historical600StartRateLimit, (req, res) => {
+    const job = startHistorical600Export();
+    res.status(job.status === 'running' ? 202 : 200).json({ job });
+  });
+  app.get('/api/backtest/historical-600/status', historical600PollRateLimit, (req, res) => {
+    const jobId = typeof req.query.jobId === 'string' ? req.query.jobId : '';
+    const job = getHistorical600Export(jobId);
+    if (!job) { res.status(404).json({ error: 'عملية التصدير غير موجودة أو انتهت صلاحيتها.' }); return; }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ job });
+  });
+  app.get('/api/backtest/historical-600/download', historical600PollRateLimit, (req, res) => {
+    const jobId = typeof req.query.jobId === 'string' ? req.query.jobId : '';
+    const job = getHistorical600Export(jobId);
+    const result = getHistorical600ExportResult(jobId);
+    if (!job || job.status !== 'ready' || !result) {
+      res.status(409).json({ error: 'ملف 600 مباراة غير جاهز أو أن عدد المباريات المؤكدة أقل من المطلوب.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="espn-historical-600-walk-forward.json"');
+    res.send(JSON.stringify(result, null, 2));
+  });
+
 
   // Storage connectivity check. Never returns keys or secret values.
   app.get('/api/storage-status', statusProbeRateLimit, async (_req, res) => {

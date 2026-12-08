@@ -1,0 +1,28 @@
+name: Verify historical 600 export
+
+on:
+  push:
+    branches: ["audit/historical-600-export-20261208"]
+  pull_request:
+    branches: ["audit/historical-2500-walk-forward-20261208"]
+
+jobs:
+  verify-export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Run regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+# Keep the export branch's type-check, regression, and build gates explicit.
