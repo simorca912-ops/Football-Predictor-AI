@@ -22,14 +22,6 @@ jobs:
       - name: Checkout isolated research branch
         uses: actions/checkout@v4
 
-      - name: Download frozen 2,500-match source artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: historical-2500-walk-forward-audit
-          path: artifacts
-          run-id: 48129921101
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
