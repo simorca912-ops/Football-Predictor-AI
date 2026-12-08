@@ -177,7 +177,7 @@ async function captureFixture(
     const capturedMs = Date.parse(capturedAt);
     if (!Number.isFinite(capturedMs) || capturedMs > cutoffAtMs ||
         capturedMs < cutoffAtMs - CAPTURE_ALIGNMENT_MS) {
-      throw new Error('Production prediction timestamp missed the strict six-hour capture window.');
+      throw new Error('Production prediction timestamp fell outside the five-minute pre-cutoff window.');
     }
 
     const live = await fetchLiveFeatureSnapshot(leagueSlug, fixture, teamIds, capturedAt);
