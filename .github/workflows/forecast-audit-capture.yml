@@ -46,6 +46,8 @@ jobs:
           git add artifacts/forecast-audit-v1-pending.json artifacts/forecast-audit-v1-ready.json artifacts/forecast-audit-v1-capture-log.json artifacts/forecast-audit-v1-settlement-log.json
           if ! git diff --cached --quiet; then
             git commit -m "Capture prospective forecast audit snapshots"
+            git fetch origin audit/exact-score-dixon-coles-20261207
+            git rebase origin/audit/exact-score-dixon-coles-20261207
             git push origin audit/exact-score-dixon-coles-20261207
           else
             echo "No new audit snapshots to commit."
