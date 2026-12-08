@@ -267,7 +267,7 @@ export function buildLiveFeatureSnapshotFromSchedules(
     eventId: target.id,
     leagueSlug,
     kickoff: new Date(targetKickoffMs).toISOString(),
-    informationCutoff: new Date(cutoffMs).toISOString(),
+    informationCutoff: new Date(targetKickoffMs - 6 * 60 * 60 * 1000).toISOString(),
     priorFixtureIds: prior.map(match => match.id),
     seasonMetadataAvailable: seasonYear !== null,
   };
