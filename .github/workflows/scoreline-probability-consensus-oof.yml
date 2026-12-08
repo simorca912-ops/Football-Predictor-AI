@@ -1,0 +1,33 @@
+name: Scoreline Probability Consensus OOF Audit
+
+on:
+  push:
+    branches:
+      - audit/scoreline-probability-consensus-20261208
+
+permissions:
+  contents: read
+
+jobs:
+  consensus-oof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate snapshot and collect two-season history
+        run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
+      - name: Run nested Lambda and probability consensus OOF audit
+        run: npx tsx scripts/lambdaProbabilityConsensusOof.ts
+      - name: Upload probability consensus report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoreline-probability-consensus-oof-report
+          path: artifacts/lambda-probability-consensus-oof-report.json
+          if-no-files-found: error
+          retention-days: 14
