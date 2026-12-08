@@ -80,8 +80,8 @@ function prediction(m:Match,f:Features,p:Params,alpha=1){
 }
 function rawLoss(m:Match,f:Features,p:Params,alpha=1){
  const dot=(a:number[],b:number[])=>a.reduce((s,x,i)=>s+x*b[i],0);
- const lh=m.lambdaHome*Math.exp(Math.max(-.65,Math.min(.65,dot(f.home,p.home))));
- const la=m.lambdaAway*Math.exp(Math.max(-.65,Math.min(.65,dot(f.away,p.away))));
+ const lh=m.lambdaHome*Math.exp(Math.max(-.65,Math.min(.65,dot(f.home,p.home)*alpha)));
+ const la=m.lambdaAway*Math.exp(Math.max(-.65,Math.min(.65,dot(f.away,p.away)*alpha)));
  return -Math.log(Math.max(1e-15,pmf(lh,m.actualHomeGoals)*pmf(la,m.actualAwayGoals)));
 }
 function loss(rows:Row[],p:Params,alpha=1){return rows.reduce((s,x)=>s+rawLoss(x.m,x.f,p,alpha),0)/Math.max(1,rows.length)+p.ridge*(p.home.reduce((s,x)=>s+x*x,0)+p.away.reduce((s,x)=>s+x*x,0))/Math.max(1,rows.length)}
@@ -133,7 +133,10 @@ async function main(){
   const cut=Math.max(80,Math.floor(fitRows.length*.8)),innerTrain=fitRows.slice(0,cut),innerVal=fitRows.slice(cut);
   let chosen={ridge:1,score:Infinity};
   for(const ridge of [.1,1,5,20]){const p=fit(innerTrain,ridge),v=loss(innerVal,p);if(v<chosen.score)chosen={ridge,score:v};}
-  const innerParams=fit(innerTrain,chosen.ridge);\n  let chosenAlpha={alpha:0,score:loss(innerVal,innerParams,0)};\n  for(const alpha of [.1,.2,.3,.4,.5,.6,.7,.8,.9,1]){const v=loss(innerVal,innerParams,alpha);if(v<chosenAlpha.score)chosenAlpha={alpha,score:v};}\n  const params=fit(fitRows,chosen.ridge);
+  const innerParams=fit(innerTrain,chosen.ridge);
+  let chosenAlpha={alpha:0,score:loss(innerVal,innerParams,0)};
+  for(const alpha of [.1,.2,.3,.4,.5,.6,.7,.8,.9,1]){const v=loss(innerVal,innerParams,alpha);if(v<chosenAlpha.score)chosenAlpha={alpha,score:v};}
+  const params=fit(fitRows,chosen.ridge);
   const testState=new Map<string,Team>();for(const m of past)add(testState,m.league,m.homeTeamId,m.awayTeamId,m.actualHomeGoals,m.actualAwayGoals,m.kickoffUtc);
   const testRows:Row[]=[];
   const testDates=[...new Set(test.map(x=>x.matchDate))].sort();
