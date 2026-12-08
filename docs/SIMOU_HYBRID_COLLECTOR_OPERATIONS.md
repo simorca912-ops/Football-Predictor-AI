@@ -49,7 +49,7 @@ After building an image from this exact research branch and creating the Job, cr
 
 Use schedule `* * * * *`, timezone `Etc/UTC`, and an OAuth service account authorized to execute Cloud Run Jobs. Set Cloud Run Job task count 1, parallelism 1, max retries 0, and timeout 1200 seconds. The worker's 30-minute database lease outlives the configured 20-minute job timeout.
 
-Do not point Scheduler at the AI Studio web-service URL. Do not create the Scheduler job until the SQL RPCs have been applied and their acquire/contend/release/expiry behavior has been tested against the target Supabase project.
+Do not point Scheduler at the AI Studio web-service URL. Before creating the Scheduler job, apply the SQL RPCs and run `npm run worker:lease-check` in an environment with the target server-side Supabase secrets. This integration check verifies acquire, contention, owner-only release, expiry, and reclaim without scanning fixtures or recording predictions.
 
 ## Current single-instance mode requirements
 
@@ -80,5 +80,6 @@ If the collector is ever operated outside the AI Studio Cloud Run deployment, al
 - Uses an atomic Supabase Postgres lease via `acquire_simou_hybrid_lease` and owner-conditional `release_simou_hybrid_lease`.
 - Lease duration: 30 minutes. Cloud Run Job timeout must be shorter than the lease duration (recommended 20 minutes), with task count 1, parallelism 1, and task retries 0. The scheduler starts another invocation on the next minute.
 - Every invocation scans all ten supported competitions, captures only fixtures currently in the five-minute pre-cutoff window, and reconciles completed outcomes.
+- Lease integration check: `npm run worker:lease-check`. It does not scan fixtures or create prediction records. It must pass against the actual Supabase project before deployment.
 - The worker is code-complete only pending CI and a real Supabase integration check. It has **not** been deployed, its SQL has **not** been applied to the user's Supabase project, and no prospective collection has started.
 - Do not turn on the old `SIMOU_HYBRID_V3_PROSPECTIVE_ENABLED` timer-based collector in the AI Studio web service.
