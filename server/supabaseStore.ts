@@ -122,14 +122,24 @@ export async function listSupabaseValuesByKeyPattern<T>(
   bucket: string,
   keyPattern: string
 ): Promise<Array<{ key: string; value: T }>> {
-  const query = new URLSearchParams({
-    bucket: `eq.${bucket}`,
-    key: `like.${keyPattern}`,
-    select: 'key,value',
-    limit: '1000',
-  });
-  const response = await request(`?${query.toString()}`, { method: 'GET' });
-  return (await response.json()) as Array<{ key: string; value: T }>;
+  const pageSize = 1000;
+  const rows: Array<{ key: string; value: T }> = [];
+  let offset = 0;
+  while (true) {
+    const query = new URLSearchParams({
+      bucket: `eq.${bucket}`,
+      key: `like.${keyPattern}`,
+      select: 'key,value',
+    });
+    const response = await request(`?${query.toString()}`, {
+      method: 'GET',
+      headers: { Range: `${offset}-${offset + pageSize - 1}`, 'Range-Unit': 'items' },
+    });
+    const page = (await response.json()) as Array<{ key: string; value: T }>;
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+    offset += pageSize;
+  }
 }
 
 export async function checkSupabaseStorageConnection() {
