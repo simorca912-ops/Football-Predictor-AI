@@ -65,7 +65,7 @@ function makeFeature(m:Match,domestic:Map<string,Team>,archive:Hist[]):Features{
  return {
   kind:kind(m.league),homeN:h.n,awayN:a.n,
   home:[log(h.gf,av.gf),log(a.ga,av.ga),h.ppm-a.ppm,hsos-asos,log(h.homeGf,av.homeGf),log(a.awayGa,av.awayGa)],
-  away:[log(a.gf,av.gf),log(h.ga,av.ga),a.ppm-h.ppm,asos-hsos,log(a.awayGf,av.awayGf),log(h.homeGf,av.homeGf)]
+  away:[log(a.gf,av.gf),log(h.ga,av.ga),a.ppm-h.ppm,asos-hsos,log(a.awayGf,av.awayGf),log(h.homeGa,av.homeGa)]
  };
 }
 function pmf(l:number,g:number){if(!(l>0)||g<0)return 0;let p=Math.exp(-l);for(let i=1;i<=g;i++)p*=l/i;return p}
