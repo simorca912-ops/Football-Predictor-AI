@@ -23,18 +23,20 @@ The current in-process implementation is suitable only for a deliberately operat
 
 Use an externally invoked worker, not a long-lived timer hidden inside the web service. A Cloud Scheduler-triggered Cloud Run Job or authenticated scheduled worker endpoint is the preferred direction, subject to implementation and verification.
 
+The one-shot worker is now implemented on this research branch as `npm run worker:simou-hybrid` (`server/simouHybridProspectiveWorker.ts`). It scans and captures due fixtures in the same invocation and never depends on `setTimeout` surviving between runs. The capture window opens five minutes before the six-hour cutoff; captures after the six-hour cutoff are rejected, and the exact six-hour contractual cutoff remains recorded separately from the actual capture timestamp. The worker acquires an atomic Postgres lease through the Supabase RPCs before scanning.
+
 The worker design must:
 
-1. Be invoked on a predictable schedule often enough to capture the six-hour cutoff within the declared tolerance. A one-minute schedule is the initial design target; actual scheduler delay and worker start latency must be measured.
+1. Be invoked every minute (`* * * * *`) in UTC. The five-minute early window gives the worker multiple opportunities, but actual scheduler delay and worker start latency must still be measured.
 2. Perform a direct due-fixture scan and capture in the same invocation. It must not rely on `setTimeout` to survive between invocations.
-3. Use an atomic, expiring distributed lease/claim per fixture (or a rigorously tested single-worker job concurrency limit) so overlapping invocations cannot repeatedly perform the same expensive analysis.
+3. Use the implemented atomic, expiring worker lease in Supabase. It serializes whole worker invocations across Cloud Run executions; the lease expires after 30 minutes if a process crashes, and release is conditional on the invocation owner. Keep Cloud Run Job task count and parallelism at one.
 4. Keep insert-only prediction/outcome records as the final duplicate-row guard, not as a substitute for a work lease.
 5. Use the exact production `analyzeMatchPrediction(..., { skipAiAnalysis: true, skipBacktestSave: true, knownUpcomingMatchId, knownUpcomingMatchDate })` result as the Poisson baseline.
 6. Enforce the six-hour cutoff and immutable first-write prediction rule inside the worker, not only in scheduler configuration.
 7. Store scheduler invocation, capture, reconciliation, and failure logs so missed windows can be audited.
 8. Keep the service-role secret server-side and restrict worker invocation to the scheduler identity or a dedicated authenticated service identity.
 
-Do not add a permanent insert-only lock row: a crash could strand it forever and suppress future work. A safe lease needs atomic acquisition, owner identity, expiry, conditional renewal/release, and tests against the actual Supabase/PostgREST schema.
+Do not replace the lease with a permanent insert-only lock row. The RPC migration is `supabase/migrations/20261208010000_simou_hybrid_worker_leases.sql`; the one-shot setup SQL `supabase/app_data.sql` also includes both lease functions. Apply one of these SQL paths before enabling the worker. The RPCs require service-role credentials and must not be granted to browser roles.
 
 ## Current single-instance mode requirements
 
@@ -55,3 +57,15 @@ If the collector is ever operated outside the AI Studio Cloud Run deployment, al
 - Never drop a fixture because its prediction was poor.
 - Keep the prospective cohort frozen. Any model or feature change requires a new model ID and a new prospective cohort.
 - The collector remains disabled by default and this research PR must not be merged into production as an implicit activation step.
+
+
+## Research-branch worker implementation status
+
+- One-shot entrypoint: `server/simouHybridProspectiveWorker.ts`.
+- Command: `npm run worker:simou-hybrid`.
+- Uses the same frozen model artifact and exact production Poisson result as the in-process collector.
+- Uses an atomic Supabase Postgres lease via `acquire_simou_hybrid_lease` and owner-conditional `release_simou_hybrid_lease`.
+- Lease duration: 30 minutes. Cloud Run Job timeout must be shorter than the lease duration (recommended 20 minutes), with task count 1, parallelism 1, and task retries 0. The scheduler starts another invocation on the next minute.
+- Every invocation scans all ten supported competitions, captures only fixtures currently in the five-minute pre-cutoff window, and reconciles completed outcomes.
+- The worker is code-complete only pending CI and a real Supabase integration check. It has **not** been deployed, its SQL has **not** been applied to the user's Supabase project, and no prospective collection has started.
+- Do not turn on the old `SIMOU_HYBRID_V3_PROSPECTIVE_ENABLED` timer-based collector in the AI Studio web service.
