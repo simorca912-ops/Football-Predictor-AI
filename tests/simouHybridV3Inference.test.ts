@@ -17,6 +17,7 @@ const model = JSON.parse(readFileSync(resolve(here, '../artifacts/simou-hybrid-v
 const snapshot: HybridFeatureSnapshot = {
   league: { avgHomeGoals: 1.5, avgAwayGoals: 1.1 },
   home: {
+    id: 'home-1',
     playedBeforeCutoff: 24, goalsFor: 39, goalsAgainst: 21, pointsPerMatch: 1.8,
     last5: [{gf:2,ga:0},{gf:1,ga:1},{gf:3,ga:1},{gf:0,ga:1},{gf:2,ga:2}],
     homeSplit: {played:12,goalsFor:23,goalsAgainst:9},
@@ -25,6 +26,7 @@ const snapshot: HybridFeatureSnapshot = {
     observedSeasonRank:4, seasonTableTeams:18, elo:1570,
   },
   away: {
+    id: 'away-1',
     playedBeforeCutoff: 24, goalsFor: 28, goalsAgainst: 31, pointsPerMatch: 1.25,
     last5: [{gf:0,ga:2},{gf:2,ga:1},{gf:1,ga:1},{gf:1,ga:3},{gf:2,ga:0}],
     homeSplit: {played:12,goalsFor:17,goalsAgainst:13},

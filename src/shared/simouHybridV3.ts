@@ -3,6 +3,7 @@
  * This module is deliberately not imported by the production prediction path.
  */
 export interface HybridFeatureTeam {
+  id: string;
   playedBeforeCutoff: number;
   goalsFor: number;
   goalsAgainst: number;
