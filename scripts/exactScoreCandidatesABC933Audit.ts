@@ -160,12 +160,31 @@ async function main(){
   const sorted=[...rows].sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.kickoffUtc.localeCompare(b.kickoffUtc)||a.fixtureId.localeCompare(b.fixtureId));
   const train=prepare(sorted.slice(0,TRAIN_N)),valid=prepare(sorted.slice(TRAIN_N));
   if(train.length!==TRAIN_N||valid.length!==VALID_N||sorted[TRAIN_N-1].matchDate>=sorted[TRAIN_N].matchDate)abort('Expected strict chronological 594/339 split.');
-  const folds=[{start:300,end:398},{start:398,end:496},{start:496,end:594}];
+  const trainingDates=[...new Set(train.map(r=>r.fixture.matchDate))].sort();
+  const warmupDateCount=Math.floor(trainingDates.length*0.55);
+  const remainingDates=trainingDates.length-warmupDateCount;
+  const folds=Array.from({length:3},(_,i)=>{
+    const startDateIndex=warmupDateCount+Math.floor(i*remainingDates/3);
+    const endDateIndex=warmupDateCount+Math.floor((i+1)*remainingDates/3);
+    const validationDates=new Set(trainingDates.slice(startDateIndex,endDateIndex));
+    const future=train.filter(r=>validationDates.has(r.fixture.matchDate));
+    if(!future.length)abort('An internal date-grouped validation fold is empty.');
+    const firstKickoff=Math.min(...future.map(r=>Date.parse(r.fixture.kickoffUtc)));
+    const cutoff=firstKickoff-6*60*60*1000;
+    const past=train.filter(r=>Date.parse(r.fixture.kickoffUtc)+6*60*60*1000<=firstKickoff);
+    if(past.length<100)abort('Insufficient strictly prior training rows for an internal fold: '+past.length);
+    return {past,future,trainingRows:past.length,validationRows:future.length,
+      trainingEnd:past.map(r=>r.fixture.matchDate).sort().at(-1)!,
+      validationStart:future.map(r=>r.fixture.matchDate).sort()[0],
+      validationEnd:future.map(r=>r.fixture.matchDate).sort().at(-1)!,
+      earliestValidationKickoffUtc:new Date(firstKickoff).toISOString(),
+      sourceOutcomeCutoffUtc:new Date(cutoff).toISOString()};
+  });
   const cvA=FACTORS.map(f=>({factor:f,loss:0,n:0}));
   const cvB=RIDGES.map(r=>({ridge:r,loss:0,n:0}));
   const cvC=RIDGES.map(r=>({ridge:r,loss:0,n:0}));
   for(const fold of folds){
-    const past=train.slice(0,fold.start),future=train.slice(fold.start,fold.end);
+    const past=fold.past,future=fold.future;
     for(const x of cvA){x.loss+=foldScore(future,'A',x.factor)*future.length;x.n+=future.length;}
     for(const x of cvB){const w=fitWeights(past,'B',x.ridge);x.loss+=foldScore(future,'B',1,w)*future.length;x.n+=future.length;}
     for(const x of cvC){const w=fitWeights(past,'C',x.ridge);x.loss+=foldScore(future,'C',1,w)*future.length;x.n+=future.length;}
@@ -189,10 +208,10 @@ async function main(){
   };
   const report={
     status:'ABC_CANDIDATES_VALIDATION_COMPLETE',
-    protocol:'Frozen exploratory-933 snapshot; chronological 594 training / 339 validation. A/B/C hyperparameters selected only by three expanding-window folds inside the 594 training partition (300 warmup, then 98/98/98). Final candidate parameters refit on all 594 training rows and evaluated once on 339 validation rows. No hold-out data read. Poisson baseline remains unchanged.',
+    protocol:'Frozen exploratory-933 snapshot; chronological 594 training / 339 validation. A/B/C hyperparameters selected only by three date-grouped expanding-window folds inside the 594 training partition. For each fold, all source fixtures must have kicked off at least six hours before the earliest validation kickoff; this prevents same-day result leakage. Final candidate parameters refit on all 594 training rows and evaluated once on 339 validation rows. No hold-out data read. Poisson baseline remains unchanged.',
     input:{path:INPUT,sha256:hash,fixtureCount:rows.length,uniqueFixtureIds:ids.size,droppedRows:0},
     split:{trainingRows:train.length,validationRows:valid.length,trainingFirstDate:sorted[0].matchDate,trainingLastDate:sorted[TRAIN_N-1].matchDate,validationFirstDate:sorted[TRAIN_N].matchDate,validationLastDate:sorted.at(-1)!.matchDate},
-    internalWalkForwardTuning:{folds:folds.map(f=>({trainingRows:f.start,validationRows:f.end-f.start,trainingEnd:sorted[f.start-1].matchDate,validationStart:sorted[f.start].matchDate,validationEnd:sorted[f.end-1].matchDate})),candidateA:cvA,candidateB:cvB,candidateC:cvC},
+    internalWalkForwardTuning:{folds:folds.map(f=>({trainingRows:f.trainingRows,validationRows:f.validationRows,trainingEnd:f.trainingEnd,validationStart:f.validationStart,validationEnd:f.validationEnd,earliestValidationKickoffUtc:f.earliestValidationKickoffUtc,sourceOutcomeCutoffUtc:f.sourceOutcomeCutoffUtc})),candidateA:cvA,candidateB:cvB,candidateC:cvC},
     results,
     pairedVsOriginal: { note:'Positive meanImprovement favors the candidate; for rank metrics values are probability fractions, not percentage points. Confidence intervals crossing zero are inconclusive.', ...pairedVsOriginal },
     safeguards:{productionChanged:false,merged:false,holdoutOpened:false,validationUsedForTuning:false}
