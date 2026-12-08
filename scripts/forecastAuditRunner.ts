@@ -97,7 +97,7 @@ function temperatureFit(rows:Fixture[],base:Map<string,Forecast>){
  let best=1,bestLoss=Infinity;for(let t=.7;t<=1.501;t+=.05){let loss=0;for(const r of rows){const f=base.get(r.fixtureId)!;const g=normalize(f.grid.map(row=>row.map(p=>Math.pow(Math.max(EPS,p),1/t))));loss-=Math.log(clamp(g[r.actualHomeGoals]?.[r.actualAwayGoals]??EPS));}if(loss<bestLoss){bestLoss=loss;best=Number(t.toFixed(2));}}return best;
 }
 function fitMarketBinaryTemperature(rows:Fixture[],base:Map<string,Forecast>,market:'over25'|'btts'){
- return fitBinaryTemperature(rows.map(r=>{const f=base.get(r.fixtureId)!;return {probability:f[market],outcome:(market==='over25'?(r.actualHomeGoals+r.actualAwayGoals>=3):(r.actualHomeGoals>0&&r.actualAwayGoals>0))?1:0};}));
+ return fitBinaryTemperature(rows.map(r=>{const f=base.get(r.fixtureId)!;return {probability:f[market],outcome:((market==='over25'?(r.actualHomeGoals+r.actualAwayGoals>=3):(r.actualHomeGoals>0&&r.actualAwayGoals>0))?1:0) as 0|1};}));
 }
 function fitMarketThreeWayTemperature(rows:Fixture[],base:Map<string,Forecast>){
  return fitThreeWayTemperature(rows.map(r=>({probabilities:base.get(r.fixtureId)!.p1x2,outcome:outcome(base.get(r.fixtureId)!,r) as 0|1|2})));
