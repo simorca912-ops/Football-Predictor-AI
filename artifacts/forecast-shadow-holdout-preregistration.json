@@ -48,10 +48,12 @@
       "p1x2.away",
       "over25",
       "btts",
-      "exactScoreGrid"
+      "exactScoreGrid",
+      "exactScoreTop5 for the live Poisson baseline when provided"
     ],
     "candidateCalibration": "Use only the frozen Tuning partition of the 933 exploratory fixtures (594 fixtures) and the exact cycle-10 fitted parameters. The 339-row Validation partition is reporting-only; no prospective holdout outcome may be used for fitting or tuning.",
-    "probabilityValidation": "All probabilities finite and in [0,1]; 1X2 sums to 1 within 1e-6; exact-score grid sums to 1 within 1e-6."
+    "probabilityValidation": "All probabilities finite and in [0,1]; 1X2 sums to 1 within 1e-6; exact-score grid sums to 1 within 1e-6.",
+    "appPoissonSource": "The Poisson baseline must preserve the exact live PredictionResponse.poisson market probabilities and topCorrectScores, converting percentages to [0,1] only for storage. Save poissonLearning profile metadata. Candidate distributions are calculated independently from the same captured live lambdas using the frozen Tuning-only calibrators."
   },
   "settlement": {
     "source": "ESPN official match summary",
