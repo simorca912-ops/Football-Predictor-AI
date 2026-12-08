@@ -29,7 +29,7 @@ function distribution(r:Fixture,kind:'poisson'|'bivariate',q=0):Cell[]{
  const hp=kind==='poisson'?Array.from({length:mh+1},(_,i)=>poissonPmf(i,r.lambdaHome)):null;
  const ap=kind==='poisson'?Array.from({length:ma+1},(_,i)=>poissonPmf(i,r.lambdaAway)):null;
  for(let h=0;h<=mh;h++)for(let a=0;a<=ma;a++){
-  const p=kind==='poisson'?hp![h]*ap![a]:bivPmf(h,a,r.lambdaHome,r.lambdaAway,q);
+  const p=(kind==='poisson'||q===0)?hp![h]*ap![a]:bivPmf(h,a,r.lambdaHome,r.lambdaAway,q);
   if(!Number.isFinite(p)||p<0)abort('Invalid cell probability '+r.fixtureId);
   out.push({home:h,away:a,p});mass+=p;
  }
@@ -41,7 +41,7 @@ function rankHit(rows:Fixture[],kind:'poisson'|'bivariate',qMap:Map<string,numbe
  const perMatch:any[]=[];
  for(const r of rows){
   const q=qMap.get(r.league)??0,dist=distribution(r,kind,q);
-  dist.sort((a,b)=>b.p-a.p||a.home-b.home||a.away-b.away);
+  dist.sort((a,b)=>Math.abs(b.p-a.p)<=1e-14?(a.home-b.home||a.away-b.away):(b.p-a.p));
   const top=dist.slice(0,5),actual=top.findIndex(c=>c.home===r.actualHomeGoals&&c.away===r.actualAwayGoals);
   if(actual>=0)rankCounts[actual]++;
   const key=r.actualHomeGoals+'-'+r.actualAwayGoals;
@@ -79,7 +79,7 @@ async function main(){
   if(x.cumulative.top1.count!==x.rankCounts[0].count||x.cumulative.top3.count!==x.rankCounts.slice(0,3).reduce((s,v)=>s+v.count,0))abort('Cumulative reconciliation failed');
  }
  const report={status:'EXACT_SCORE_TOP5_RANK_HIT_RATES_FROZEN_933_COMPLETE',
-  protocol:'For each of the untouched 339 chronological validation fixtures, rank all scorelines by model probability descending; ties use home goals then away goals ascending, matching the prior Bivariate Poisson audit. Record the exact rank of the observed score within top five. The Bivariate q values are fitted on the fixed 594 training fixtures only (league-local when >=60, otherwise pooled).',
+  protocol:'For each of the untouched 339 chronological validation fixtures, rank all scorelines by model probability descending; probabilities within 1e-14 are treated as ties and ordered by home goals then away goals ascending; when q=0 the bivariate distribution uses the exact independent-Poisson product to avoid floating-point rank drift. Record the exact rank of the observed score within top five. The Bivariate q values are fitted on the fixed 594 training fixtures only (league-local when >=60, otherwise pooled).',
   input:{path:INPUT,sha256:sha,fixtures:rows.length},split:{training:train.length,validation:valid.length,uniqueFixtureIds:ids.size,droppedRows:0,trainingDates:[train[0].matchDate,train.at(-1)!.matchDate],validationDates:[valid[0].matchDate,valid.at(-1)!.matchDate]},
   bivariateCalibration:{pooledTrainingFit:pooled,leagueFits:localFit},results:{poisson,bivariatePoissonLeagueSpecific:bivariateLocal,bivariatePoissonPooled:bivariatePooled},
   reconciliation:{poissonTop1MatchesPriorBaseline:poisson.cumulative.top1.count,poissonTop3MatchesPriorBaseline:poisson.cumulative.top3.count,poissonTop5MatchesPriorBaseline:poisson.cumulative.top5.count,allRankCountsSumToTop5:true,holdoutOpened:false,productionChanged:false}};
