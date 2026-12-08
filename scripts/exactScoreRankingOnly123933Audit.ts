@@ -11,10 +11,11 @@ const N=933,TRAIN=594,VALID=339,EPS=1e-12;
 function fail(s:string):never{throw new Error('[RANK_ONLY_ABORT] '+s);}
 function fact(n:number){let x=0;for(let i=2;i<=n;i++)x+=Math.log(i);return x;}
 function pmf(k:number,l:number){return Math.exp(-l+k*Math.log(l)-fact(k));}
+function maxGoals(l:number){let p=Math.exp(-l),sum=p,k=0;while(1-sum>1e-12&&k<80){k++;p*=l/k;sum+=p;}return k;}
 function prep(fs:F[]):R[]{
  return fs.map(f=>{
   const c:C[]=[];let mass=0;
-  for(let h=0;h<=Math.max(12,f.actualHomeGoals);h++)for(let a=0;a<=Math.max(12,f.actualAwayGoals);a++){
+  for(let h=0;h<=Math.max(maxGoals(f.lambdaHome),f.actualHomeGoals);h++)for(let a=0;a<=Math.max(maxGoals(f.lambdaAway),f.actualAwayGoals);a++){
    const p=pmf(h,f.lambdaHome)*pmf(a,f.lambdaAway);
    const total=f.lambdaHome+f.lambdaAway,gap=Math.abs(f.lambdaHome-f.lambdaAway);
    const isDraw=Number(h===a),is11=Number(h===1&&a===1),is10=Number((h===1&&a===0)||(h===0&&a===1));
@@ -96,8 +97,8 @@ async function main(){
  const all=prep(sorted),train=all.slice(0,TRAIN),valid=all.slice(TRAIN);
  if(train.length!==594||valid.length!==339||sorted[TRAIN-1].matchDate>=sorted[TRAIN].matchDate)fail('594/339 split mismatch');
  // Experiment 1: only swap original ranks 1 and 3 inside a probability-gap threshold.
- const gaps=[0,.0025,.005,.01,.02,.04,.08];let bestGap=0,bestScore=-Infinity;
- for(const gap of gaps){let hits=0;for(const fold of cvSplit(train)){for(const r of fold.future){const o=orderFor(r,'one',{gap});hits+=Number(o[0].i===r.actual);}}if(hits>bestScore){bestScore=hits;bestGap=gap;}}
+ const gaps=[0,.0025,.005,.01,.02,.04,.08];let bestGap=0,bestScore=-Infinity,cvN=0;
+ for(const gap of gaps){let hits=0,n=0;for(const fold of cvSplit(train)){for(const r of fold.future){const o=orderFor(r,'one',{gap});hits+=Number(o[0].i===r.actual);n++;}}if(hits>bestScore){bestScore=hits;bestGap=gap;cvN=n;}}
  // Experiment 2: ridge logistic candidate correctness using lambda/score-family features.
  let best2:{ridge:number;cv:number;w:number[]}|null=null;
  for(const ridge of [.1,1,10]){let hits=0,n=0;for(const fold of cvSplit(train)){const w=fitLogit(candidateRows(fold.past,2),ridge);for(const r of fold.future){const o=orderFor(r,'two',{w});hits+=Number(o[0].i===r.actual);n++;}}if(!best2||hits/n>best2.cv)best2={ridge,cv:hits/n,w:[]};}
@@ -112,7 +113,7 @@ async function main(){
   input:{sha256:hash,rows:fs.length,uniqueFixtureIds:seen.size,droppedRows:0},
   split:{trainingRows:train.length,validationRows:valid.length,trainingStart:sorted[0].matchDate,trainingEnd:sorted[TRAIN-1].matchDate,validationStart:sorted[TRAIN].matchDate,validationEnd:sorted.at(-1)!.matchDate},
   originalPoisson:{ranking:metric(valid,'base'),probabilityQuality:probMetrics(valid),probabilitiesChanged:false},
-  experiment1:{description:'Swap only original Rank 1 and Rank 3 when their original Poisson probability gap is at or below threshold.',selectedGap:bestGap,trainingCvRank1Pct:+(100*bestScore/ (train.length*3)).toFixed(4),validation:metric(valid,'one',{gap:bestGap})},
+  experiment1:{description:'Swap only original Rank 1 and Rank 3 when their original Poisson probability gap is at or below threshold.',selectedGap:bestGap,trainingCvRank1Pct:+(100*bestScore/cvN).toFixed(4),validation:metric(valid,'one',{gap:bestGap})},
   experiment2:{description:'Ridge-logistic candidate hit scorer using original log probability, lambda total/gap, score total/difference and score-family indicators. Reorders only Top 3.',ridge:best2!.ridge,trainingCvRank1Pct:+(100*best2!.cv).toFixed(4),validation:metric(valid,'two',{w:best2!.w})},
   experiment3:{description:'Pairwise ridge-logistic ranker trained on top-three candidate comparisons. Reorders only Top 3.',ridge:best3!.ridge,trainingCvRank1Pct:+(100*best3!.cv).toFixed(4),validation:metric(valid,'three',{w:best3!.w})},
   guardrails:{probabilityVectorsSharedAndUnchanged:true,logLossAndBrierComputedOnlyFromOriginalPoisson:true,rankOnly:true,productionChanged:false,merged:false,holdoutOpened:false,validationUsedForTuning:false}
