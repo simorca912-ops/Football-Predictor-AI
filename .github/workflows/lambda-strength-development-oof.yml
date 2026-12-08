@@ -28,6 +28,8 @@ jobs:
         run: npx tsx scripts/espnContinentalHistoryCoverage.ts
       - name: Collect full domestic league history
         run: npx tsx scripts/espnDomesticHistoryArchive.ts
+      - name: Build previous and current season history archive
+        run: npx tsx scripts/espnTwoSeasonHistoryArchive.ts
       - name: Confirm fixture-specific Lambda rating cache
         run: grep -F "const key=m.fixtureId" scripts/lambdaStrengthDevelopmentOof.ts
       - name: Run dynamic attack and defence Lambda OOF comparison
