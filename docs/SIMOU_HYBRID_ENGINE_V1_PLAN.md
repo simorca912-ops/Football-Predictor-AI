@@ -80,3 +80,8 @@ Build and validate the historical pre-match feature-snapshot exporter for the 2,
 The first implementation is in `scripts/historical2500FeatureSnapshotExport.ts`. It is pinned to the reviewed canonical 2,500-row cohort hash, verifies six-hour cutoffs and exact ESPN fixture joins, and keeps missing season metadata null. The workflow regenerates the cohort from the frozen audit protocol before export because cross-run artifact download is not available to the current Actions token.
 
 Workflow note: the repository has no npm lockfile, so the research workflow uses `npm install` rather than `npm ci` and does not enable setup-node's npm cache.
+
+
+## Review correction: six-hour cutoff and season table
+
+The exporter validation now matches the repository's `isEligibleCompletedPriorFixture` contract: a prior fixture is eligible only when its kickoff is strictly earlier than target kickoff minus six hours. The audit assertion checks that exact boundary (it does not subtract the six-hour buffer twice). Season-to-date totals and `observedSeasonRank` use only prior fixtures with the target season year; when season metadata is missing, those fields remain unavailable rather than silently pooling seasons. Elo remains a separate all-prior-history rating.
