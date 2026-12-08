@@ -164,6 +164,8 @@ async function main() {
   const targets=parsed.matches;
   if(targets.length!==2500||parsed.metadata.target!==2500)abort('input must contain exactly 2500 target fixtures');
   const inputHash=createHash('sha256').update(raw).digest('hex');
+  const cohortHash=createHash('sha256').update(JSON.stringify(targets)).digest('hex');
+  if (cohortHash!==parsed.metadata.sha256) abort('canonical 2500 cohort hash mismatch: '+cohortHash);
   const leagues=[...new Set(targets.map(x=>x.leagueSlug))].sort();
   const snapshots:any[]=[];
   const leagueAudit:any[]=[];
@@ -220,11 +222,11 @@ async function main() {
   }
   if (snapshots.length!==targets.length) abort('incomplete feature snapshots: '+snapshots.length+'/'+targets.length);
   if (leagueAudit.some(x=>x.missingOrMismatched!==0||x.cutoffViolations!==0)) abort('fixture join or cutoff audit failed');
-  const snapshotText=JSON.stringify({metadata:{status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:targets.length,inputSha256:inputHash,priorCompletionBufferHours:6,featureSchemaVersion:1,productionChanged:false,source:'ESPN team schedules',seasonTotalsPolicy:'seasonToDate is emitted only when ESPN event season.year is present; otherwise null, never inferred'},leagueAudit,snapshots},null,2)+'\n';
+  const snapshotText=JSON.stringify({metadata:{status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:targets.length,inputSha256:inputHash,canonicalCohortSha256:cohortHash,priorCompletionBufferHours:6,featureSchemaVersion:1,productionChanged:false,source:'ESPN team schedules',seasonTotalsPolicy:'seasonToDate is emitted only when ESPN event season.year is present; otherwise null, never inferred'},leagueAudit,snapshots},null,2)+'\n';
   const outputHash=createHash('sha256').update(snapshotText).digest('hex');
   await mkdir('artifacts',{recursive:true});
   await writeFile(OUTPUT,snapshotText);
-  await writeFile('artifacts/historical-2500-feature-snapshot-manifest.json',JSON.stringify({status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:snapshots.length,inputSha256:inputHash,outputSha256:outputHash,leagueAudit,zeroJoinFailures:true,zeroCutoffViolations:true,productionChanged:false},null,2)+'\n');
+  await writeFile('artifacts/historical-2500-feature-snapshot-manifest.json',JSON.stringify({status:'HISTORICAL_2500_FEATURE_SNAPSHOTS_COMPLETE',targetCount:snapshots.length,inputSha256:inputHash,canonicalCohortSha256:cohortHash,outputSha256:outputHash,leagueAudit,zeroJoinFailures:true,zeroCutoffViolations:true,productionChanged:false},null,2)+'\n');
   console.log('[FEATURE_EXPORT_COMPLETE]',JSON.stringify({targetCount:snapshots.length,inputSha256:inputHash,outputSha256:outputHash,leagueAudit}));
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
