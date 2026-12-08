@@ -6,6 +6,7 @@ on:
       - audit/lambda-strength-development-20261208
       - audit/original-plus-dixon-coles-20261208
       - audit/adaptive-strength-adjustment-20261208
+      - audit/all-markets-engine-tournament-20261208
   pull_request:
     branches:
       - main
