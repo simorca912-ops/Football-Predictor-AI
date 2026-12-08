@@ -89,6 +89,14 @@ async function main(){
  if(all.length!==933||manifest.fixtureCount!==933||manifest.inputSha256!==hash||hash!=='139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44') abort('frozen snapshot hash/count mismatch');
  if(historyReport.competitionSlug!=='uefa.champions'||archive.length<80) abort('continental historical archive is missing or too small');
  if(new Set(archive.map(x=>x.id)).size!==archive.length) abort('duplicate continental archive fixture IDs');
+ const archiveById=new Map(archive.map(x=>[x.id,x]));
+ const snapshotContinental=all.filter(x=>competitionType(x.league)==='continental');
+ const joined=snapshotContinental.filter(m=>{
+  const id=m.fixtureId.split(':').at(-1)??'';
+  const r=archiveById.get(id);
+  return !!r&&r.homeId===m.homeTeamId&&r.awayId===m.awayTeamId&&r.date.slice(0,10)===m.matchDate;
+ });
+ if(joined.length!==snapshotContinental.length) abort('snapshot continental fixtures failed exact ESPN event/team/date join');
  const ordered=[...all].sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.fixtureId.localeCompare(b.fixtureId));
  const train=ordered.slice(0,594);
  const dates=[...new Set(train.map(x=>x.matchDate))].sort();
@@ -124,7 +132,7 @@ async function main(){
  const report={
   status:'COMPETITION_CONTEXT_ENGINE_ESPN_HISTORY_OOF_COMPLETE',
   snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},
-  continentalHistory:{source:'ESPN public soccer scoreboard archive, queried one calendar day at a time',completedMatches:archive.length,uniqueTeams:historyReport.uniqueTeams,firstMatch:historyReport.firstMatch?.date,lastMatch:historyReport.lastMatch?.date,asOfRule:'only results with kickoff strictly earlier than the target fixture are used'},
+  continentalHistory:{source:'ESPN public soccer scoreboard archive, queried one calendar day at a time',completedMatches:archive.length,uniqueTeams:historyReport.uniqueTeams,firstMatch:historyReport.firstMatch?.date,lastMatch:historyReport.lastMatch?.date,snapshotFixtureJoin:{snapshotContinentalFixtures:snapshotContinental.length,exactIdTeamAndDateMatches:joined.length},asOfRule:'only results with kickoff strictly earlier than the target fixture are used'},
   engine:{features:['competition-specific points per match from competition start','opponent strength as mean PPM of prior opponents','strict pre-kickoff history','separate domestic and continental histories'],coefficientFit:'each fold fitted only on earlier eligible training matches',adjustment:'exp(k_points*PPM_difference + k_opponent*opponent_strength_difference), clipped to exp(-1.2)..exp(1.2)',originalPoissonLambdasPreserved:true},
   scoredMatches:allOof.length,competitionTypeCounts:typeCounts,featureCoverage:coverage,
   overall:{baselineTop1Hits:baseHits,baselineTop1Rate:+(baseHits/Math.max(1,allOof.length)).toFixed(5),adjustedTop1Hits:adjustedHits,adjustedTop1Rate:+(adjustedHits/Math.max(1,allOof.length)).toFixed(5),baselineMeanExactScoreLogLoss:+(baseLl/Math.max(1,allOof.length)).toFixed(6),adjustedMeanExactScoreLogLoss:+(adjustedLl/Math.max(1,allOof.length)).toFixed(6)},
