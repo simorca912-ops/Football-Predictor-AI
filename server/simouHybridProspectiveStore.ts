@@ -47,14 +47,18 @@ function validIdentity(value: string): boolean {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
 }
 
-export function prospectivePredictionKey(modelId: string, eventId: string): string {
-  if (!validIdentity(modelId) || !validIdentity(eventId)) throw new Error('Invalid prospective model or event identity.');
-  return `prediction:${modelId}:${eventId}`;
+export function prospectivePredictionKey(modelId: string, leagueSlug: string, eventId: string): string {
+  if (!validIdentity(modelId) || !validIdentity(leagueSlug) || !validIdentity(eventId)) {
+    throw new Error('Invalid prospective model or fixture identity.');
+  }
+  return `prediction:${modelId}:${leagueSlug}:${eventId}`;
 }
 
-export function prospectiveOutcomeKey(modelId: string, eventId: string): string {
-  if (!validIdentity(modelId) || !validIdentity(eventId)) throw new Error('Invalid prospective model or event identity.');
-  return `outcome:${modelId}:${eventId}`;
+export function prospectiveOutcomeKey(modelId: string, leagueSlug: string, eventId: string): string {
+  if (!validIdentity(modelId) || !validIdentity(leagueSlug) || !validIdentity(eventId)) {
+    throw new Error('Invalid prospective model or fixture identity.');
+  }
+  return `outcome:${modelId}:${leagueSlug}:${eventId}`;
 }
 
 export function validateProspectivePrediction(record: SimouHybridProspectivePrediction): void {
@@ -118,13 +122,13 @@ export function validateProspectiveOutcome(record: SimouHybridProspectiveOutcome
 /** Immutable first-write storage. A duplicate fixture key is never overwritten. */
 export async function saveProspectivePrediction(record: SimouHybridProspectivePrediction): Promise<boolean> {
   validateProspectivePrediction(record);
-  return insertSupabaseValueIfAbsent(BUCKET, prospectivePredictionKey(record.modelId, record.eventId), record);
+  return insertSupabaseValueIfAbsent(BUCKET, prospectivePredictionKey(record.modelId, record.leagueSlug, record.eventId), record);
 }
 
 /** Official result is a separate append-only row, never a mutation of the prediction. */
 export async function saveProspectiveOutcome(record: SimouHybridProspectiveOutcome): Promise<boolean> {
   validateProspectiveOutcome(record);
-  return insertSupabaseValueIfAbsent(BUCKET, prospectiveOutcomeKey(record.modelId, record.eventId), record);
+  return insertSupabaseValueIfAbsent(BUCKET, prospectiveOutcomeKey(record.modelId, record.leagueSlug, record.eventId), record);
 }
 
 export async function listProspectivePredictions(modelId: string): Promise<SimouHybridProspectivePrediction[]> {
