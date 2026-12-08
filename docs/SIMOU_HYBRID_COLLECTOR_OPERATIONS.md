@@ -1,15 +1,15 @@
 # Hybrid V3 prospective collector operations
 
-## Current execution model
+## Current execution models
 
-The current collector is an opt-in background task started by `server.ts` after the Express listener starts. It is not a hosted scheduled job.
+Two execution paths exist on this research branch:
 
-- The default is OFF. Do not set `SIMOU_HYBRID_V3_PROSPECTIVE_ENABLED=true` until the deployment owner explicitly approves collection.
-- It requires `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or the supported service-role alias) in server-side secrets.
-- Fixture scans run every five minutes; official-result reconciliation runs every ten minutes.
-- Capture timers and in-flight guards live in process memory. A restart loses pending timers and retry counters; the next scan reconstructs future timers from ESPN.
-- A process that is stopped or asleep across the capture window cannot recreate a valid six-hour pre-kickoff prediction after the deadline. Such a fixture must remain uncollected, not be backfilled with a late prediction.
-- Supabase insert-only keys prevent duplicate prediction/outcome rows for the same model and event. They do not prevent multiple server replicas from doing the same expensive work before one insert wins.
+- **In-process timer collector:** opt-in and disabled by default. It starts from `server.ts`, scans periodically, and keeps timers/in-flight guards in process memory. It is not suitable for scale-to-zero or horizontally scaled Cloud Run services.
+- **One-shot worker:** implemented as `npm run worker:simou-hybrid` (`server/simouHybridProspectiveWorker.ts`). This is the intended Cloud Run Job path. Each invocation directly scans due fixtures, captures within the defined early window, reconciles outcomes, and exits. It does not depend on timers surviving between invocations.
+
+Both paths require server-side `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or the supported service-role alias). The one-shot worker additionally requires the lease RPC migration to be applied. Neither path is enabled or deployed by this PR.
+
+The worker uses a five-minute capture window before the exact six-hour cutoff. If no invocation succeeds in that window, the fixture must remain uncollected, not be backfilled with a late prediction. Insert-only prediction/outcome keys remain the final duplicate-row guard; the atomic expiring lease serializes worker invocations before expensive work begins.
 
 ## Google AI Studio / Cloud Run deployment warning
 
@@ -19,11 +19,11 @@ Do not assume that a public `.ai.studio` URL means one Node process remains aliv
 
 The current in-process implementation is suitable only for a deliberately operated, continuously running, single-instance Node service with the required storage and uptime guarantees. This condition has not been verified for the user's deployed service.
 
-## Required architecture before using the AI Studio deployment
+## Required external setup before prospective collection
 
-Use an externally invoked worker, not a long-lived timer hidden inside the web service. A Cloud Scheduler-triggered Cloud Run Job or authenticated scheduled worker endpoint is the preferred direction, subject to implementation and verification.
+Use the implemented externally invoked worker, not a long-lived timer hidden inside the web service. A Cloud Scheduler-triggered Cloud Run Job is the documented deployment path. The worker implementation and repository CI are complete, but deployment and live Supabase verification remain outstanding.
 
-The one-shot worker is now implemented on this research branch as `npm run worker:simou-hybrid` (`server/simouHybridProspectiveWorker.ts`). It scans and captures due fixtures in the same invocation and never depends on `setTimeout` surviving between runs. The capture window opens five minutes before the six-hour cutoff; captures after the six-hour cutoff are rejected, and the exact six-hour contractual cutoff remains recorded separately from the actual capture timestamp. The worker acquires an atomic Postgres lease through the Supabase RPCs before scanning.
+The one-shot worker is implemented on this research branch as `npm run worker:simou-hybrid` (`server/simouHybridProspectiveWorker.ts`). It scans and captures due fixtures in the same invocation and never depends on `setTimeout` surviving between runs. The capture window opens five minutes before the six-hour cutoff; captures after the six-hour cutoff are rejected, and the exact six-hour contractual cutoff remains recorded separately from the actual capture timestamp. The worker acquires an atomic Postgres lease through the Supabase RPCs before scanning.
 
 The worker design must:
 
