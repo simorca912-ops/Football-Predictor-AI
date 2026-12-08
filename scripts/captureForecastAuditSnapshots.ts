@@ -78,7 +78,12 @@ async function main(){
    if(!Number.isFinite(Date.parse(capturedAt))||Date.parse(capturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(capturedAt)>=Date.parse(kickoffUtc))throw new Error('Prediction timestamp failed the pre-kickoff gate');
    const lambdaHome=prediction.poisson.lambdaHome,lambdaAway=prediction.poisson.lambdaAway;
    if(!Number.isFinite(lambdaHome)||lambdaHome<=0||!Number.isFinite(lambdaAway)||lambdaAway<=0)throw new Error('Poisson lambdas missing');
-   const forecasts=buildShadowForecasts(lambdaHome,lambdaAway,prediction.poisson);
+   const appPoisson=prediction.poisson;
+   const forecasts=buildShadowForecasts(lambdaHome,lambdaAway,{
+    homeWinProb:appPoisson.homeWinProb/100,drawProb:appPoisson.drawProb/100,awayWinProb:appPoisson.awayWinProb/100,
+    over25Prob:appPoisson.over25Prob/100,bttsYesProb:appPoisson.bttsYesProb/100,
+    topCorrectScores:appPoisson.topCorrectScores.map((score:any)=>({...score,probability:score.probability/100}))
+   });
    const tipsKey=[item.league.tips,kickoffUtc.slice(0,10),norm(item.home.team?.displayName??item.home.team?.name??''),norm(item.away.team?.displayName??item.away.team?.name??'')].join('|');
    const tipsRecord=tips.get(tipsKey)??null;
    const row:any={
