@@ -51,8 +51,10 @@ function pairRows(rows:R[]){
  const out:{x:number[];y:number}[]=[];
  for(const r of rows){const ord=r.c.map((c,i)=>({c,i})).sort((a,b)=>b.c.p-a.c.p).slice(0,3);
   for(let i=0;i<ord.length;i++)for(let j=i+1;j<ord.length;j++){
+   const leftIsActual=ord[i].i===r.actual,rightIsActual=ord[j].i===r.actual;
+   if(!leftIsActual&&!rightIsActual)continue;
    const a=ord[i].c.f3,b=ord[j].c.f3;
-   out.push({x:a.map((v,k)=>v-b[k]),y:Number(ord[i].i===r.actual)});
+   out.push({x:a.map((v,k)=>v-b[k]),y:Number(leftIsActual)});
   }
  }
  return out;
