@@ -48,6 +48,7 @@ type FeatureTeam = {
 const INPUT = 'artifacts/historical-2500-walk-forward-dataset.json';
 const OUTPUT = 'artifacts/historical-2500-feature-snapshots.json';
 const BUFFER_MS = 6 * 60 * 60 * 1000;
+const EXPECTED_COHORT_SHA256 = 'ad30beb1131ab31dfe205a73d8ddd641537f075eb7cf12c7bcba6ac88fcd9015';
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const cache = new Map<string, unknown>();
 
@@ -166,6 +167,7 @@ async function main() {
   const inputHash=createHash('sha256').update(raw).digest('hex');
   const cohortHash=createHash('sha256').update(JSON.stringify(targets)).digest('hex');
   if (cohortHash!==parsed.metadata.sha256) abort('canonical 2500 cohort hash mismatch: '+cohortHash);
+  if (parsed.metadata.sha256!==EXPECTED_COHORT_SHA256) abort('frozen cohort differs from the reviewed 2500-match snapshot: '+parsed.metadata.sha256);
   const leagues=[...new Set(targets.map(x=>x.leagueSlug))].sort();
   const snapshots:any[]=[];
   const leagueAudit:any[]=[];
