@@ -38,9 +38,9 @@ function topScore(lh:number,la:number){
  return score;
 }
 function metrics(rows:RatedMatch[],model:ModelName,alpha:number){
- let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0;
+ let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0,reciprocalRank=0,baselineReciprocalRank=0;
  const rankCounts=[0,0,0,0,0],baselineRankCounts=[0,0,0,0,0];
- const pairs:Array<{llDiff:number;hitDiff:number}>=[];
+ const pairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
  for(const row of rows){
   const r=row.ratings[model],lh=Math.exp((1-alpha)*Math.log(row.m.lambdaHome)+alpha*Math.log(r.home)),la=Math.exp((1-alpha)*Math.log(row.m.lambdaAway)+alpha*Math.log(r.away));
   const actual=row.m.actualHomeGoals+'-'+row.m.actualAwayGoals,baseTop=topScore(row.m.lambdaHome,row.m.lambdaAway),newTop=topScore(lh,la);
@@ -55,11 +55,11 @@ function metrics(rows:RatedMatch[],model:ModelName,alpha:number){
   const ranked=(lh:number,la:number)=>Array.from({length:100},(_,i)=>{const h=Math.floor(i/10),a=i%10;return {score:h+'-'+a,p:pmf(lh,h)*pmf(la,a)}}).sort((x,y)=>y.p-x.p);
   const rank=ranked(lh,la).findIndex(x=>x.score===actual)+1,baseRank=ranked(row.m.lambdaHome,row.m.lambdaAway).findIndex(x=>x.score===actual)+1;
   if(rank>=1&&rank<=5)rankCounts[rank-1]++;if(baseRank>=1&&baseRank<=5)baselineRankCounts[baseRank-1]++;
-  const hit=Number(newTop===actual),bhit=Number(baseTop===actual);
-  hits+=hit;baseHits+=bhit;ll+=l;baseLl+=bl;brier+=bs;baseBrier+=bbs;pairs.push({llDiff:l-bl,hitDiff:hit-bhit});
+  const hit=Number(newTop===actual),bhit=Number(baseTop===actual),top5Hit=Number(rank<=5),baseTop5Hit=Number(baseRank<=5),mrrDiff=1/rank-1/baseRank;
+  hits+=hit;baseHits+=bhit;ll+=l;baseLl+=bl;brier+=bs;baseBrier+=bbs;reciprocalRank+=1/rank;baselineReciprocalRank+=1/baseRank;pairs.push({llDiff:l-bl,hitDiff:hit-bhit,top5Diff:top5Hit-baseTop5Hit,mrrDiff});
  }
  const n=Math.max(1,rows.length);
- return {matches:rows.length,alpha,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
+ return {matches:rows.length,alpha,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(reciprocalRank/n).toFixed(6),baselineMeanReciprocalRank:+(baselineReciprocalRank/n).toFixed(6),deltaMeanReciprocalRank:+((reciprocalRank-baselineReciprocalRank)/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
 }
 function predictRating(domestic:History[],continental:History[],m:Match,venue:boolean,halfLifeDays:number):Rating{
  const source=isContinental(m.league)?continental:domestic;
@@ -122,13 +122,13 @@ function chooseAlpha(rows:RatedMatch[],model:ModelName){
  }
  return best;
 }
-function bootstrapCI(pairs:Array<{llDiff:number;hitDiff:number}>){
+function bootstrapCI(pairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>){
  const n=pairs.length;if(!n)return null;
  let seed=20261208;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
- const ll:number[]=[],hit:number[]=[];
- for(let b=0;b<1200;b++){let l=0,h=0;for(let i=0;i<n;i++){const p=pairs[Math.floor(rand()*n)];l+=p.llDiff;h+=p.hitDiff;}ll.push(l/n);hit.push(h/n);}
- ll.sort((a,b)=>a-b);hit.sort((a,b)=>a-b);
- return {logLossDelta95CI:[+ll[Math.floor(.025*ll.length)].toFixed(6),+ll[Math.floor(.975*ll.length)].toFixed(6)],top1RateDelta95CI:[+hit[Math.floor(.025*hit.length)].toFixed(6),+hit[Math.floor(.975*hit.length)].toFixed(6)]};
+ const ll:number[]=[],hit:number[]=[],top5:number[]=[],mrr:number[]=[];
+ for(let b=0;b<1200;b++){let l=0,h=0,t=0,r=0;for(let i=0;i<n;i++){const p=pairs[Math.floor(rand()*n)];l+=p.llDiff;h+=p.hitDiff;t+=p.top5Diff;r+=p.mrrDiff;}ll.push(l/n);hit.push(h/n);top5.push(t/n);mrr.push(r/n);}
+ const ci=(x:number[])=>{x.sort((a,b)=>a-b);return [+x[Math.floor(.025*x.length)].toFixed(6),+x[Math.floor(.975*x.length)].toFixed(6)];};
+ return {logLossDelta95CI:ci(ll),top1RateDelta95CI:ci(hit),top5RateDelta95CI:ci(top5),meanReciprocalRankDelta95CI:ci(mrr)};
 }
 async function main(){
  const raw=await readFile(INPUT,'utf8'),manifest=JSON.parse(await readFile(MANIFEST,'utf8')),all=JSON.parse(raw) as Match[];
@@ -187,27 +187,27 @@ async function main(){
  for(const model of models){
   const selectedRows:RatedMatch[]=[];let offset=0;
   for(const fr of foldReports){const block=oof[model].slice(offset,offset+fr.testMatches);offset+=fr.testMatches;selectedRows.push(...block);}
-  let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0,rankCounts=[0,0,0,0,0],baselineRankCounts=[0,0,0,0,0],pairs:Array<{llDiff:number;hitDiff:number}>=[];
+  let hits=0,baseHits=0,ll=0,baseLl=0,brier=0,baseBrier=0,mrr=0,baseMrr=0,rankCounts=[0,0,0,0,0],baselineRankCounts=[0,0,0,0,0],pairs:Array<{llDiff:number;hitDiff:number;top5Diff:number;mrrDiff:number}>=[];
   let offset2=0;
   for(let fi=0;fi<foldReports.length;fi++){
    const fr=foldReports[fi],block=oof[model].slice(offset2,offset2+fr.testMatches);offset2+=fr.testMatches;
    const mm=metrics(block,model,fr.selected[model].alpha);
-   hits+=mm.top1Hits;baseHits+=mm.baselineTop1Hits;rankCounts=rankCounts.map((v,i)=>v+mm.rankCounts[i]);baselineRankCounts=baselineRankCounts.map((v,i)=>v+mm.baselineRankCounts[i]);ll+=mm.meanExactScoreLogLoss*mm.matches;baseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;brier+=mm.meanExactScoreBrier*mm.matches;baseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;pairs.push(...mm.pairs);
+   hits+=mm.top1Hits;baseHits+=mm.baselineTop1Hits;rankCounts=rankCounts.map((v,i)=>v+mm.rankCounts[i]);baselineRankCounts=baselineRankCounts.map((v,i)=>v+mm.baselineRankCounts[i]);ll+=mm.meanExactScoreLogLoss*mm.matches;baseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;brier+=mm.meanExactScoreBrier*mm.matches;baseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;mrr+=mm.meanReciprocalRank*mm.matches;baseMrr+=mm.baselineMeanReciprocalRank*mm.matches;pairs.push(...mm.pairs);
   }
-  const n=479;pooled[model]={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldAlphas:foldReports.map(r=>r.selected[model].alpha)};
+  const n=479;pooled[model]={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(mrr/n).toFixed(6),baselineMeanReciprocalRank:+(baseMrr/n).toFixed(6),deltaMeanReciprocalRank:+((mrr-baseMrr)/n).toFixed(6),top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldAlphas:foldReports.map(r=>r.selected[model].alpha)};
  }
- let championHits=0,championBaseHits=0,championLl=0,championBaseLl=0,championBrier=0,championBaseBrier=0;
+ let championHits=0,championBaseHits=0,championLl=0,championBaseLl=0,championBrier=0,championBaseBrier=0,championMrr=0,championBaseMrr=0;
  const championRanks=[0,0,0,0,0],championBaseRanks=[0,0,0,0,0],championPairs:Array<{llDiff:number;hitDiff:number}>=[];
  for(const fr of foldReports){
   const mm=fr.championHeldOut as ReturnType<typeof metrics>;
   championHits+=mm.top1Hits;championBaseHits+=mm.baselineTop1Hits;
   championLl+=mm.meanExactScoreLogLoss*mm.matches;championBaseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;
-  championBrier+=mm.meanExactScoreBrier*mm.matches;championBaseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;
+  championBrier+=mm.meanExactScoreBrier*mm.matches;championBaseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;championMrr+=mm.meanReciprocalRank*mm.matches;championBaseMrr+=mm.baselineMeanReciprocalRank*mm.matches;
   for(let i=0;i<5;i++){championRanks[i]+=mm.rankCounts[i];championBaseRanks[i]+=mm.baselineRankCounts[i];}
   championPairs.push(...mm.pairs);
  }
  const championN=479;
- const exactScoreChampion={matches:championN,top1Hits:championHits,baselineTop1Hits:championBaseHits,top1Rate:+(championHits/championN).toFixed(6),baselineTop1Rate:+(championBaseHits/championN).toFixed(6),rankCounts:championRanks,baselineRankCounts:championBaseRanks,top5Hits:championRanks.reduce((a,b)=>a+b,0),baselineTop5Hits:championBaseRanks.reduce((a,b)=>a+b,0),meanExactScoreLogLoss:+(championLl/championN).toFixed(6),baselineMeanExactScoreLogLoss:+(championBaseLl/championN).toFixed(6),meanExactScoreBrier:+(championBrier/championN).toFixed(6),baselineMeanExactScoreBrier:+(championBaseBrier/championN).toFixed(6),deltaLogLoss:+((championLl-championBaseLl)/championN).toFixed(6),deltaBrier:+((championBrier-championBaseBrier)/championN).toFixed(6),bootstrap:bootstrapCI(championPairs),foldSelections:foldReports.map(fr=>fr.championSelection)};
+ const exactScoreChampion={matches:championN,top1Hits:championHits,baselineTop1Hits:championBaseHits,top1Rate:+(championHits/championN).toFixed(6),baselineTop1Rate:+(championBaseHits/championN).toFixed(6),rankCounts:championRanks,baselineRankCounts:championBaseRanks,top5Hits:championRanks.reduce((a,b)=>a+b,0),baselineTop5Hits:championBaseRanks.reduce((a,b)=>a+b,0),meanReciprocalRank:+(championMrr/championN).toFixed(6),baselineMeanReciprocalRank:+(championBaseMrr/championN).toFixed(6),deltaMeanReciprocalRank:+((championMrr-championBaseMrr)/championN).toFixed(6),meanExactScoreLogLoss:+(championLl/championN).toFixed(6),baselineMeanExactScoreLogLoss:+(championBaseLl/championN).toFixed(6),meanExactScoreBrier:+(championBrier/championN).toFixed(6),baselineMeanExactScoreBrier:+(championBaseBrier/championN).toFixed(6),deltaLogLoss:+((championLl-championBaseLl)/championN).toFixed(6),deltaBrier:+((championBrier-championBaseBrier)/championN).toFixed(6),bootstrap:bootstrapCI(championPairs),foldSelections:foldReports.map(fr=>fr.championSelection)};
  const report={status:'LAMBDA_TWO_SEASON_RANK_POSITION_AUDIT_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'two-season opponent-adjusted dynamic attack/defence Poisson ratings',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,alphaSelectedByTop1HitsOnEarlierInnerTrainingOnly:true,exactScoreFamilySelectedOnSeparateInnerValidationByTop1WithLogLossTieBreak:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,trainingFeaturesDoNotReadValidationOrHoldout:true,validationUsedOnlyForExactScoreFamilySelection:true},scoredMatches:479,baseline:overallBase,pooled,exactScoreChampion,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsedOnlyForFamilySelection:true,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,allExactScoreChampionAlphaTuningUsesEarlierInnerTrainingOnly:true,exactScoreChampionFamilySelectionUsesSeparateInnerValidationOnly:true,outerOofScoredOnce:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_STRENGTH_REPORT]',JSON.stringify(report,null,2));
 }
