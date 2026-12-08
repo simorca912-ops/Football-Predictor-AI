@@ -114,11 +114,27 @@ function summarizeGames(games: TeamGame[]) {
   return { played: games.length, goalsFor: gf, goalsAgainst: ga, avgGoalsFor: games.length ? gf/games.length : null, avgGoalsAgainst: games.length ? ga/games.length : null, points, pointsPerMatch: games.length ? points/games.length : null };
 }
 function makeTeamGames(teamId: string, prior: Match[]): TeamGame[] {
-  return prior.flatMap(m => {
-    if (m.homeId === teamId) return [{ id:m.id,date:m.kickoff,kickoffMs:m.kickoffMs,venue:'home' as const,opponentId:m.awayId,opponentName:m.awayName,gf:m.homeGoals,ga:m.awayGoals,points:m.homeGoals>m.awayGoals?3:m.homeGoals===m.awayGoals?1:0,seasonYear:m.seasonYear }];
-    if (m.awayId === teamId) return [{ id:m.id,date:m.kickoff,kickoffMs:m.kickoffMs,venue:'away' as const,opponentId:m.homeId,opponentName:m.homeName,gf:m.awayGoals,ga:m.homeGoals,points:m.awayGoals>m.homeGoals?3:m.awayGoals===m.homeGoals?1:0,seasonYear:m.seasonYear }];
-    return [];
-  }).sort((a,b)=>a.kickoffMs-b.kickoffMs || a.id.localeCompare(b.id));
+  const games: TeamGame[] = [];
+  for (const m of prior) {
+    if (m.homeId === teamId) {
+      games.push({
+        id: m.id, date: m.kickoff, kickoffMs: m.kickoffMs, venue: 'home',
+        opponentId: m.awayId, opponentName: m.awayName,
+        gf: m.homeGoals, ga: m.awayGoals,
+        points: m.homeGoals > m.awayGoals ? 3 : m.homeGoals === m.awayGoals ? 1 : 0,
+        seasonYear: m.seasonYear,
+      });
+    } else if (m.awayId === teamId) {
+      games.push({
+        id: m.id, date: m.kickoff, kickoffMs: m.kickoffMs, venue: 'away',
+        opponentId: m.homeId, opponentName: m.homeName,
+        gf: m.awayGoals, ga: m.homeGoals,
+        points: m.awayGoals > m.homeGoals ? 3 : m.awayGoals === m.homeGoals ? 1 : 0,
+        seasonYear: m.seasonYear,
+      });
+    }
+  }
+  return games.sort((a, b) => a.kickoffMs - b.kickoffMs || a.id.localeCompare(b.id));
 }
 function buildTable(prior: Match[]) {
   const table = new Map<string,{played:number;points:number;gf:number;ga:number}>();
