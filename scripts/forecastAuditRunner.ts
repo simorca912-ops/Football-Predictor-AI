@@ -250,7 +250,7 @@ function mainReport(rows:Fixture[],part:{tuning:Fixture[];calibration:Fixture[];
  };
  const leagueEloHyperparameters=cycle>=6?selectHistoricalParameter(
   [20,40,80,120].flatMap(shrinkPrior=>[40,60,80,100].map(scale=>({shrinkPrior,scale}))),
-  (prior,r,p)=>eloAdjustedForecast(prior,r,tunedHyperparameters.eloK,estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,p.shrinkPrior,p.scale),tunedHyperparameters.eloScale)
+  (prior,r,p)=>eloAdjustedForecast(prior,r,historicalHyperparameters.elo.k,estimateLeagueHomeAdvantage(prior,r.league,r.matchDate,p.shrinkPrior,p.scale),historicalHyperparameters.elo.scale)
  ):{shrinkPrior:40,scale:80};
  const tunedHyperparameters={...distributionHyperparameters,...{leagueTemperatureShrinkPrior:100,
   timeDecayHalfLifeDays:historicalHyperparameters.timeDecay.halfLife,timeDecayShrinkPrior:historicalHyperparameters.timeDecay.shrinkPrior,
