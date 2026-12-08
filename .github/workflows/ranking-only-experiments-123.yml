@@ -1,6 +1,8 @@
 name: Ranking-only exact-score experiments 1-2-3
 
 on:
+  push:
+    branches: [audit/ranking-only-123-clean-20261208]
   pull_request:
     branches: [main]
   workflow_dispatch:
