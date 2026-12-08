@@ -24,3 +24,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+# Keep the export branch's type-check, regression, and build gates explicit.
