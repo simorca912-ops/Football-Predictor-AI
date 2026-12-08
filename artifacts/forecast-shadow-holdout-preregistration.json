@@ -73,11 +73,47 @@
   },
   "historicalOddsExperiment": {
     "priority": 1,
-    "cohort": "933 exploratory fixtures only",
-    "sourceCandidate": "football-data.co.uk",
-    "allowedUse": "Only verified pre-kickoff odds matched to the exact fixture, league, date, and home/away order.",
-    "deVigMethod": "For decimal 1X2 odds, normalize reciprocal prices: q_i=(1/odds_i)/sum_j(1/odds_j). Record bookmaker, odds timestamp/line type, raw odds, overround, and source row.",
-    "missingData": "Never impute or infer odds. Unmatched or unsupported fixtures are excluded from the odds comparison and reported.",
+    "cohort": "933 exploratory fixtures only; report Tuning (594) and Validation (339) separately",
+    "sourceCandidate": "football-data.co.uk season 2026/27 CSV",
+    "coveredLeagueCodes": {
+      "eng.1": "E0",
+      "esp.1": "SP1",
+      "ita.1": "I1",
+      "ger.1": "D1",
+      "fra.1": "F1",
+      "ned.1": "N1",
+      "por.1": "P1",
+      "tur.1": "T1"
+    },
+    "unsupportedInThisSource": [
+      "uefa.champions",
+      "ksa.1"
+    ],
+    "requiredOddsFields": {
+      "oneXtwo": [
+        "AvgCH",
+        "AvgCD",
+        "AvgCA"
+      ],
+      "over25": [
+        "AvgC>2.5",
+        "AvgC<2.5"
+      ]
+    },
+    "lineType": "Closing only; do not substitute opening/pre-closing prices or Pinnacle columns",
+    "deVigMethod": "For decimal odds, q_i=(1/odds_i)/sum_j(1/odds_j). For Over/Under 2.5, normalize the two reciprocal prices.",
+    "combination": "Arithmetic probability blend with fixed equal weights: 50% Poisson + 50% no-vig market. No weight fitting on Validation.",
+    "matchJoin": "League code + exact local fixture date + normalized exact home/away team names and orientation; verify source full-time score against frozen fixture score. Convert kickoffUtc to the competition timezone for local date. Reject ambiguous or fuzzy-only matches; aliases require a committed verified mapping.",
+    "allowedUse": "Only verified pre-kickoff closing odds matched to the exact fixture. Record raw odds, no-vig probabilities, source CSV SHA256, source row and odds line type.",
+    "missingData": "Never impute, synthesize timestamps, or infer odds. Exclude unmatched rows and report coverage.",
+    "markets": [
+      "1X2",
+      "Over 2.5"
+    ],
+    "unavailableMarkets": [
+      "BTTS",
+      "Exact Score unless a separately documented odds field is verified"
+    ],
     "holdoutUse": "Forbidden"
   },
   "reporting": {
