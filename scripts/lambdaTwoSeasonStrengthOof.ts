@@ -13,7 +13,6 @@ const MANIFEST='artifacts/forecast-audit-v2-exploratory-933-manifest.json';
 const TWO_SEASON='artifacts/espn-two-season-history.json';
 const OUTPUT='artifacts/lambda-two-season-strength-oof-report.json';
 const EXPECTED_HASH='139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44';
-const HALF_LIFE_DAYS=120;
 const RIDGE=0.025;
 const ITERATIONS=180;
 const BUFFER_MS=6*60*60*1000;
@@ -58,58 +57,12 @@ function metrics(rows:RatedMatch[],model:ModelName,alpha:number){
  const n=Math.max(1,rows.length);
  return {matches:rows.length,alpha,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
 }
-function fitRatings(history:History[],league:string,cutoff:string,venue:boolean):Rating{
- const rows=history.filter(r=>(isContinental(league)?true:r.league===league)&&r.date.slice(0,10)<cutoff);
- const ids=[...new Set(rows.flatMap(r=>[r.homeId,r.awayId]))].sort();
- if(rows.length<8||ids.length<4)return {home:0,away:0,historyMatches:rows.length,teams:ids.length};
- const ix=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
- const weights=rows.map(r=>Math.pow(.5,Math.max(0,(Date.parse(cutoff+'T00:00:00Z')-Date.parse(r.date))/86400000)/halfLifeDays));
- const sw=weights.reduce((a,b)=>a+b,0);
- const muHome=Math.log(Math.max(.25,rows.reduce((s,r,i)=>s+weights[i]*r.homeGoals,0)/sw));
- const muAway=Math.log(Math.max(.25,rows.reduce((s,r,i)=>s+weights[i]*r.awayGoals,0)/sw));
- const params:FitParams={muHome,muAway,attack:Array(n).fill(0),defence:Array(n).fill(0)};
- if(venue){params.attackHome=Array(n).fill(0);params.attackAway=Array(n).fill(0);params.defenceHome=Array(n).fill(0);params.defenceAway=Array(n).fill(0);}
- for(let it=0;it<ITERATIONS;it++){
-  const ga=Array(n).fill(0),gd=Array(n).fill(0),gah=venue?Array(n).fill(0):undefined,gaa=venue?Array(n).fill(0):undefined,gdh=venue?Array(n).fill(0):undefined,gda=venue?Array(n).fill(0):undefined;
-  let gmH=0,gmA=0;
-  for(let k=0;k<rows.length;k++){
-   const r=rows[k],h=ix.get(r.homeId)!,a=ix.get(r.awayId)!,w=weights[k];
-   if(venue){
-    const ph=expSafe(params.muHome+params.attackHome![h]-params.defenceAway![a]);
-    const pa=expSafe(params.muAway+params.attackAway![a]-params.defenceHome![h]);
-    const eh=w*(ph-r.homeGoals),ea=w*(pa-r.awayGoals);
-    gah![h]+=eh;gda![a]-=eh;gaa![a]+=ea;gdh![h]-=ea;gmH+=eh;gmA+=ea;
-   }else{
-    const ph=expSafe(params.muHome+params.attack[h]-params.defence[a]);
-    const pa=expSafe(params.muAway+params.attack[a]-params.defence[h]);
-    const eh=w*(ph-r.homeGoals),ea=w*(pa-r.awayGoals);
-    ga[h]+=eh;gd[a]-=eh;ga[a]+=ea;gd[h]-=ea;gmH+=eh;gmA+=ea;
-   }
-  }
-  const rate=.28/sw;
-  params.muHome-=rate*gmH;params.muAway-=rate*gmA;
-  if(venue){
-   for(let i=0;i<n;i++){
-    params.attackHome![i]=clamp(params.attackHome![i]-rate*(gah![i]+RIDGE*sw*params.attackHome![i]),-1.25,1.25);
-    params.attackAway![i]=clamp(params.attackAway![i]-rate*(gaa![i]+RIDGE*sw*params.attackAway![i]),-1.25,1.25);
-    params.defenceHome![i]=clamp(params.defenceHome![i]-rate*(gdh![i]+RIDGE*sw*params.defenceHome![i]),-1.25,1.25);
-    params.defenceAway![i]=clamp(params.defenceAway![i]-rate*(gda![i]+RIDGE*sw*params.defenceAway![i]),-1.25,1.25);
-   }
-  }else{
-   for(let i=0;i<n;i++){
-    params.attack[i]=clamp(params.attack[i]-rate*(ga[i]+RIDGE*sw*params.attack[i]),-1.25,1.25);
-    params.defence[i]=clamp(params.defence[i]-rate*(gd[i]+RIDGE*sw*params.defence[i]),-1.25,1.25);
-   }
-  }
- }
- return {home:0,away:0,historyMatches:rows.length,teams:n};
-}
 function predictRating(domestic:History[],continental:History[],m:Match,venue:boolean,halfLifeDays:number):Rating{
  const source=isContinental(m.league)?continental:domestic;
  const rows=source.filter(r=>(isContinental(m.league)?true:r.league===m.league)&&r.date.slice(0,10)<m.matchDate);
  const ids=[...new Set(rows.flatMap(r=>[r.homeId,r.awayId]))].sort(),ix=new Map(ids.map((id,i)=>[id,i])),n=ids.length;
  if(rows.length<8||!ix.has(m.homeTeamId)||!ix.has(m.awayTeamId))return {home:m.lambdaHome,away:m.lambdaAway,historyMatches:rows.length,teams:n};
- const weights=rows.map(r=>Math.pow(.5,Math.max(0,(Date.parse(m.matchDate+'T00:00:00Z')-Date.parse(r.date))/86400000)/HALF_LIFE_DAYS));
+ const weights=rows.map(r=>Math.pow(.5,Math.max(0,(Date.parse(m.matchDate+'T00:00:00Z')-Date.parse(r.date))/86400000)/halfLifeDays));
  const sw=weights.reduce((a,b)=>a+b,0);
  const muHome=Math.log(Math.max(.25,rows.reduce((s,r,i)=>s+weights[i]*r.homeGoals,0)/sw));
  const muAway=Math.log(Math.max(.25,rows.reduce((s,r,i)=>s+weights[i]*r.awayGoals,0)/sw));
