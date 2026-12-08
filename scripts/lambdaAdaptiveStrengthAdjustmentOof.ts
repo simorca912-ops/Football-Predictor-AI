@@ -424,7 +424,7 @@ async function main(){
   const adaptiveConfig=chooseAdaptive(innerValidation.map(m=>byFixture.get(m.fixtureId)!));
   foldModel.adaptiveStrengthAdjustment=adaptiveMetrics(testRated,adaptiveConfig);
   selected.adaptiveStrengthAdjustment={...adaptiveConfig,innerValidationMatches:innerValidation.length};
-  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,innerValidationFixtureIds:innerValidation.map(x=>x.fixtureId),testFixtureIds:test.map(x=>x.fixtureId),selected,heldOut:foldModel});
+  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,innerTrainingFixtureIds:innerTrain.map(x=>x.fixtureId),innerValidationFixtureIds:innerValidation.map(x=>x.fixtureId),testMatches:test.length,testFixtureIds:test.map(x=>x.fixtureId),selected,heldOut:foldModel});
  }
  if(Object.values(oof).some(x=>x.length!==479))abort('expected exactly 479 OOF test predictions per model');
  const baselineRows=oof.overall120;
@@ -534,25 +534,25 @@ async function main(){
   });
   abort('unknown market champion candidate kind');
  }
- function chooseExpandedMarketChampion(rows:RatedMatch[],market:MarketName){
+ function chooseExpandedMarketChampion(tuningRows:RatedMatch[],selectionRows:RatedMatch[],market:MarketName){
   const candidates:ChampionCandidate[]=[{name:'originalPoisson',kind:'baseline'}];
   for(const model of models)for(const alpha of ALPHAS)candidates.push({name:'lambda:'+model+':alpha='+alpha,kind:'lambda',model,alpha});
-  const adaptiveOnly=chooseAdaptiveOnlyMarketConfig(rows,market);
-  const dixonColesOnly=chooseDixonColesOnlyConfig(rows,market);
-  const adaptivePlusDixonColes=chooseMarketConfig(rows,market);
+  const adaptiveOnly=chooseAdaptiveOnlyMarketConfig(tuningRows,market);
+  const dixonColesOnly=chooseDixonColesOnlyConfig(tuningRows,market);
+  const adaptivePlusDixonColes=chooseMarketConfig(tuningRows,market);
   candidates.push(
    {name:'adaptiveOnly',kind:'mode',mode:'adaptiveOnly',config:adaptiveOnly},
    {name:'dixonColesOnly',kind:'mode',mode:'dixonColesOnly',config:dixonColesOnly},
    {name:'adaptivePlusDixonColes',kind:'mode',mode:'adaptivePlusDixonColes',config:adaptivePlusDixonColes}
   );
-  const temperature=chooseMarketTemperature(rows,market);
+  const temperature=chooseMarketTemperature(tuningRows,market);
   candidates.push({name:'temperatureScaling:T='+temperature.temperature,kind:'temperature',temperature:temperature.temperature});
-  const mixture=chooseMarketMatrixMixture(rows,market);
+  const mixture=chooseMarketMatrixMixture(tuningRows,market);
   candidates.push({name:'scoreMatrixMixture:alpha='+mixture.alpha+':beta='+mixture.beta,kind:'mixture',alpha:mixture.alpha,beta:mixture.beta});
-  const baselineMetrics=scoreChampionCandidate(rows,market,candidates[0]);
+  const baselineMetrics=scoreChampionCandidate(selectionRows,market,candidates[0]);
   let best={candidate:candidates[0],metrics:baselineMetrics};
   for(const candidate of candidates.slice(1)){
-   const scored=scoreChampionCandidate(rows,market,candidate);
+   const scored=scoreChampionCandidate(selectionRows,market,candidate);
    if(scored.meanLogLoss<best.metrics.meanLogLoss-1e-12||
       (Math.abs(scored.meanLogLoss-best.metrics.meanLogLoss)<=1e-12&&scored.meanBrier<best.metrics.meanBrier-1e-12))best={candidate,metrics:scored};
   }
@@ -567,8 +567,9 @@ async function main(){
   const foldsForMarket:any[]=[];let offset=0;
   for(const fr of foldReports){
    const block=oof.overall120.slice(offset,offset+fr.testMatches);offset+=fr.testMatches;
+   const tuning=fr.innerTrainingFixtureIds.map((id:string)=>byFixture.get(id)!);
    const validation=fr.innerValidationFixtureIds.map((id:string)=>byFixture.get(id)!);
-   const selection=chooseExpandedMarketChampion(validation,market);
+   const selection=chooseExpandedMarketChampion(tuning,validation,market);
    const scored=scoreChampionCandidate(block,market,selection.selected);
    const externalReferenceMetrics:any={};
    for(const source of externalSources){
