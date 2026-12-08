@@ -77,9 +77,15 @@ export async function loadShadowForecastFactory(){
  const temps=calibration.negativeBinomial;
  const nbShape=development.tunedHyperparameters.negativeBinomialShape;
  const exactShape=development.tunedHyperparameters.negativeBinomialBttsShape;
- return (lh:number,la:number)=>{
+ return (lh:number,la:number,appPoisson?:{homeWinProb:number;drawProb:number;awayWinProb:number;over25Prob:number;bttsYesProb:number;topCorrectScores?:Array<{homeGoals:number;awayGoals:number;probability:number}>})=>{
   if(!Number.isFinite(lh)||lh<=0||!Number.isFinite(la)||la<=0)throw Error('Invalid pre-match Poisson lambdas');
-  const p=poissonForecast(lh,la),nb=negativeBinomialForecast(lh,la,nbShape),nbExact=negativeBinomialForecast(lh,la,exactShape);
+  const rawPoisson=poissonForecast(lh,la);
+  if(appPoisson){
+   const appP=[appPoisson.homeWinProb,appPoisson.drawProb,appPoisson.awayWinProb,appPoisson.over25Prob,appPoisson.bttsYesProb];
+   if(appP.some(x=>!Number.isFinite(x)||x<0||x>1)||Math.abs(appP.slice(0,3).reduce((a,b)=>a+b,0)-1)>1e-6)throw Error('Invalid application Poisson probabilities in shadow capture');
+  }
+  const p:Forecast=appPoisson?{...rawPoisson,p1x2:[appPoisson.homeWinProb,appPoisson.drawProb,appPoisson.awayWinProb],over25:appPoisson.over25Prob,btts:appPoisson.bttsYesProb}:rawPoisson;
+  const nb=negativeBinomialForecast(lh,la,nbShape),nbExact=negativeBinomialForecast(lh,la,exactShape);
   const poissonIso:Forecast={
    ...p,
    p1x2:normalizeThree(isoPoisson1.map((fn,k)=>applyIsotonic(fn,p.p1x2[k]))),
@@ -101,7 +107,7 @@ export async function loadShadowForecastFactory(){
    over25:poissonIso.over25,
    btts:poissonIso.btts
   };
-  const result={Poisson:p,NBMarketTemperature:nbMarketTemperature,Isotonic:poissonIso,MarketBlendTuned:marketBlend};
+  const result={Poisson:{...p,...(appPoisson?.topCorrectScores?{exactScoreTop5:appPoisson.topCorrectScores}: {})},NBMarketTemperature:nbMarketTemperature,Isotonic:poissonIso,MarketBlendTuned:marketBlend};
   for(const [name,f] of Object.entries(result))validate(f,name);
   return Object.fromEntries(Object.entries(result).map(([name,f])=>[name,{
    p1x2:{home:f.p1x2[0],draw:f.p1x2[1],away:f.p1x2[2]},
