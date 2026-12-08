@@ -1,3 +1,4 @@
+// Trigger dedicated workflow after its registration.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { poissonPmf, poissonTailSafeMaxGoals } from '../src/shared/poisson.ts';
