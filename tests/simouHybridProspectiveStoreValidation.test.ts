@@ -60,11 +60,19 @@ test('prospective prediction accepts the exact six-hour frozen feature cutoff', 
   assert.equal(prospectivePredictionKey(prediction.modelId, prediction.eventId), 'prediction:simou-hybrid-v3-frozen-2026-12-08:event-101');
 });
 
+test('prospective prediction accepts an early capture while retaining the exact six-hour information cutoff', () => {
+  assert.doesNotThrow(() => validateProspectivePrediction({
+    ...prediction,
+    capturedAt: '2026-12-10T11:55:01.000Z',
+    hoursBeforeKickoff: 6 + 299 / 3600,
+  }));
+});
+
 test('prospective prediction rejects a capture that is not aligned to the six-hour cutoff', () => {
   assert.throws(() => validateProspectivePrediction({
     ...prediction,
-    capturedAt: '2026-12-10T11:58:00.000Z',
-    hoursBeforeKickoff: 6 + 2 / 60,
+    capturedAt: '2026-12-10T11:54:59.000Z',
+    hoursBeforeKickoff: 6 + 301 / 3600,
   }), /align with the six-hour/);
 });
 
