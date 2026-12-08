@@ -1,0 +1,41 @@
+name: Exact Score Frozen 933 Audit
+
+on:
+  push:
+    branches:
+      - audit/exact-score-dixon-coles-20261207
+    paths:
+      - 'scripts/exactScoreFrozen933Audit.ts'
+      - 'artifacts/forecast-audit-v2-exploratory-933.json'
+      - 'artifacts/forecast-audit-v2-exploratory-933-manifest.json'
+      - '.github/workflows/exact-score-frozen-933-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  exact-score-frozen-933:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run exact-score audit on frozen 933 only
+        run: npx tsx scripts/exactScoreFrozen933Audit.ts
+      - name: Upload exact-score validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-score-frozen-933-report
+          path: artifacts/exact-score-frozen-933-report.json
+          if-no-files-found: error
+          retention-days: 30
