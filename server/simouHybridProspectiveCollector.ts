@@ -148,14 +148,14 @@ async function captureFixture(
   fixture: UpcomingFixture,
   teamIds: string[],
   allowInProcessRetry = true,
-): Promise<void> {
+): Promise<boolean> {
   const key = fixtureKey(leagueSlug, fixture.id);
-  if (knownPredictions.has(key) || captureInFlight.has(key)) return;
+  if (knownPredictions.has(key) || captureInFlight.has(key)) return true;
   const kickoffMs = Date.parse(fixture.date);
   const { cutoffAtMs } = prospectiveCaptureWindow(kickoffMs);
   if (Date.now() > cutoffAtMs) {
     console.info('[Simou Hybrid Prospective] Skipped late capture', { leagueSlug, eventId: fixture.id });
-    return;
+    return false;
   }
 
   captureInFlight.add(key);
@@ -216,6 +216,7 @@ async function captureFixture(
       hoursBeforeKickoff: record.hoursBeforeKickoff,
       priorFixtures: live.priorFixtureIds.length,
     });
+    return true;
   } catch (error) {
     const attempts = (captureAttempts.get(key) ?? 0) + 1;
     captureAttempts.set(key, attempts);
@@ -230,6 +231,7 @@ async function captureFixture(
     } else {
       captureAttempts.delete(key);
     }
+    return false;
   } finally {
     captureInFlight.delete(key);
   }
@@ -285,8 +287,10 @@ async function scanUpcomingFixtures(model: FrozenHybridV3Model, workerMode = fal
       }
     }
     if (workerMode) {
-      await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds, false));
-      console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length, successfulLeagues: successfulLeagueCount, failedLeagues: leagues.length - successfulLeagueCount });
+      const captureResults = await mapLimit(dueCaptures, 2, item => captureFixture(model, item.slug, item.fixture, item.teamIds, false));
+      const failedCaptures = captureResults.filter(saved => !saved).length;
+      console.info('[Simou Hybrid Worker] Due-fixture scan completed', { dueCaptureCount: dueCaptures.length, failedCaptures, successfulLeagues: successfulLeagueCount, failedLeagues: leagues.length - successfulLeagueCount });
+      if (failedCaptures > 0) throw new Error('Worker had ' + failedCaptures + ' due fixture capture failure(s); the next scheduled tick may retry before cutoff.');
     }
   } finally {
     scanInFlight = false;
