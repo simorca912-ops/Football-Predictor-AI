@@ -50,14 +50,14 @@ security definer
 set search_path = public
 as $$
 declare
-  released boolean := false;
+  affected integer := 0;
 begin
   delete from public.app_data
    where bucket = 'simou_hybrid_leases'
      and key = p_key
      and value->>'owner' = p_owner;
-  get diagnostics released = row_count;
-  return released;
+  get diagnostics affected = row_count;
+  return affected > 0;
 end;
 $$;
 
