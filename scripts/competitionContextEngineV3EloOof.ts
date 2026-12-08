@@ -91,7 +91,7 @@ function rawLoss(m:Match,f:Features,p:Params){
 }
 function loss(rows:Row[],p:Params){return rows.reduce((s,x)=>s+rawLoss(x.m,x.f,p),0)/Math.max(1,rows.length)+p.ridge*(p.home.reduce((s,x)=>s+x*x,0)+p.away.reduce((s,x)=>s+x*x,0))/Math.max(1,rows.length)}
 function fit(rows:Row[],ridge:number):Params{
- const p:Params={home:Array(7).fill(0),away:Array(6).fill(0),ridge};
+ const p:Params={home:Array(7).fill(0),away:Array(7).fill(0),ridge};
  const step=.05,grid=Array.from({length:17},(_,i)=>(i-8)*step);
  for(let pass=0;pass<4;pass++){
   for(const side of ['home','away'] as const)for(let j=0;j<7;j++){
@@ -105,7 +105,7 @@ function fit(rows:Row[],ridge:number):Params{
 function summarize(rows:Row[],p:Params){
  let hits=0,baseHits=0,ll=0,baseLl=0,dom={n:0,h:0,bh:0,ll:0,bll:0},con={n:0,h:0,bh:0,ll:0,bll:0};
  for(const x of rows){
-  const z=prediction(x.m,x.f,p),b=prediction(x.m,x.f,{home:Array(6).fill(0),away:Array(6).fill(0),ridge:0}),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;
+  const z=prediction(x.m,x.f,p),b=prediction(x.m,x.f,{home:Array(7).fill(0),away:Array(7).fill(0),ridge:0}),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;
   if(z.top===actual)hits++;if(b.top===actual)baseHits++;ll+=z.loss;baseLl+=b.loss;
   const q=x.f.kind==='domestic'?dom:con;q.n++;if(z.top===actual)q.h++;if(b.top===actual)q.bh++;q.ll+=z.loss;q.bll+=b.loss;
  }
@@ -148,7 +148,7 @@ async function main(){
  }
  // Aggregate V2 using fold-specific fitted parameters is calculated below from each fold report's held-out rows.
  let v2Hits=0,v2Loss=0,baseHits=0,baseLoss=0;
- for(const r of reports){const foldRows=oof.slice(reports.slice(0,reports.indexOf(r)).reduce((s,x)=>s+x.testMatches,0),reports.slice(0,reports.indexOf(r)+1).reduce((s,x)=>s+x.testMatches,0));const p={home:r.homeCoefficients,away:r.awayCoefficients,ridge:r.selectedRidge};for(const x of foldRows){const z=prediction(x.m,x.f,p),b=prediction(x.m,x.f,{home:Array(6).fill(0),away:Array(6).fill(0),ridge:0}),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;if(z.top===actual)v2Hits++;if(b.top===actual)baseHits++;v2Loss+=z.loss;baseLoss+=b.loss;}}
+ for(const r of reports){const foldRows=oof.slice(reports.slice(0,reports.indexOf(r)).reduce((s,x)=>s+x.testMatches,0),reports.slice(0,reports.indexOf(r)+1).reduce((s,x)=>s+x.testMatches,0));const p={home:r.homeCoefficients,away:r.awayCoefficients,ridge:r.selectedRidge};for(const x of foldRows){const z=prediction(x.m,x.f,p),b=prediction(x.m,x.f,{home:Array(7).fill(0),away:Array(7).fill(0),ridge:0}),actual=x.m.actualHomeGoals+'-'+x.m.actualAwayGoals;if(z.top===actual)v2Hits++;if(b.top===actual)baseHits++;v2Loss+=z.loss;baseLoss+=b.loss;}}
  const total=oof.length;
  const report={status:'COMPETITION_CONTEXT_V2_OOF_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},method:{recencyHalfLifeMatches:HALF_LIFE,bayesianPriorMatches:PRIOR_MATCHES,features:['separate attack and defensive concession rates','competition-specific PPM','opponent PPM strength','competition-specific Elo strength (K=20, 55-point home adjustment)','home/away venue scoring splits','exponential recency weighting','Bayesian shrinkage toward competition averages'],homeAndAwayLambdasAdjustedSeparately:true,originalPoissonLambdasPreserved:true,featuresUseStrictPreKickoffHistory:true,foldsUseSameDayBatching:true,innerChronologicalValidation:true,eloRatingsAreCompetitionSpecific:true,eloUsesOnlyEarlierResults:true},continentalArchive:{matches:archive.length,teams:hr.uniqueTeams,first:hr.firstMatch?.date,last:hr.lastMatch?.date,snapshotFixtures:european.length,exactFixtureJoins:joined.length},scoredMatches:total,overall:{baselineTop1Hits:baseHits,v2Top1Hits:v2Hits,baselineTop1Rate:+(baseHits/Math.max(1,total)).toFixed(5),v2Top1Rate:+(v2Hits/Math.max(1,total)).toFixed(5),baselineMeanExactScoreLogLoss:+(baseLoss/Math.max(1,total)).toFixed(6),v2MeanExactScoreLogLoss:+(v2Loss/Math.max(1,total)).toFixed(6)},folds:reports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,domesticAndContinentalHistoryKeptSeparate:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2));console.log('[CONTEXT_V2_REPORT]',JSON.stringify(report,null,2));
