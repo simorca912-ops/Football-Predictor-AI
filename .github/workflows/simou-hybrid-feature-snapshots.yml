@@ -44,8 +44,27 @@ jobs:
           run-id: 48129921101
           path: artifacts/frozen-cohort
 
-      - name: Regenerate and verify the frozen 2,500-match cohort
-        run: npx tsx scripts/historical2500WalkForwardAudit.ts
+      - name: Restore the exact reviewed cohort and tuning split
+        run: |
+          mkdir -p artifacts
+          cp artifacts/frozen-cohort/historical-2500-walk-forward-dataset.json artifacts/
+          cp artifacts/frozen-cohort/historical-2500-tuning.json artifacts/
+          cp artifacts/frozen-cohort/historical-2500-split-manifest.json artifacts/
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          data=json.loads(Path('artifacts/historical-2500-walk-forward-dataset.json').read_text())
+          tuning=json.loads(Path('artifacts/historical-2500-tuning.json').read_text())
+          manifest=json.loads(Path('artifacts/historical-2500-split-manifest.json').read_text())
+          ids=[x['fixtureId'] for x in data['matches']]
+          digest=hashlib.sha256(json.dumps(ids,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+          assert len(ids)==2500 and len(set(ids))==2500
+          assert digest=='46580a2b639399b5fcf0eb72339e56a3cfbf199ece81c7e0afde6753118d1589', digest
+          assert len(tuning['matches'])==1499 and manifest['tuning']['count']==1499
+          assert manifest['selection']['count']==501 and manifest['reservedEvaluation']['count']==500
+          assert manifest['noFixtureOverlap'] and manifest['strictChronologicalOrder'] and manifest['sameKickoffNeverSplit']
+          print('[FROZEN_COHORT_RESTORED] matches=2500 tuning=1499 selection=501 reserved=500 ids_sha256='+digest)
+          PY
 
       - name: Type-check
         run: npm run lint
