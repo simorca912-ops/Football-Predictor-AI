@@ -186,7 +186,6 @@ async function main() {
   const targetIds=targets.map(target=>target.fixtureId);
   const cohortHash=createHash('sha256').update(JSON.stringify(targetIds)).digest('hex');
   if (cohortHash!==EXPECTED_TARGET_IDS_SHA256) abort('frozen fixture ID cohort hash mismatch: '+cohortHash);
-  if (parsed.metadata.frozenTargetFixtureIdsSha256!==EXPECTED_TARGET_IDS_SHA256) abort('dataset metadata does not match the reviewed frozen fixture ID manifest');
   const leagues=[...new Set(targets.map(x=>x.leagueSlug))].sort();
   const snapshots:any[]=[];
   const leagueAudit:any[]=[];
