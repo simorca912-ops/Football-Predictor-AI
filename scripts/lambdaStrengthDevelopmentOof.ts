@@ -145,7 +145,7 @@ function predictRating(domestic:History[],continental:History[],m:Match,venue:bo
 function buildRatings(domestic:History[],continental:History[],matches:Match[]){
  const cache=new Map<string,Record<ModelName,Rating>>();
  return matches.map(m=>{
-  const key=m.league+'|'+m.matchDate;
+  const key=m.fixtureId;
   let values=cache.get(key);
   if(!values){
    const overall=predictRating(domestic,continental,m,false),venue=predictRating(domestic,continental,m,true);
