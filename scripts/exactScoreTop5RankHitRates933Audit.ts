@@ -26,8 +26,8 @@ function fitQ(rows:Fixture[]){
 }
 function distribution(r:Fixture,kind:'poisson'|'bivariate',q=0):Cell[]{
  const mh=poissonTailSafeMaxGoals(r.lambdaHome),ma=poissonTailSafeMaxGoals(r.lambdaAway),out:Cell[]=[];let mass=0;
- const hp=kind==='poisson'?Array.from({length:mh+1},(_,i)=>poissonPmf(i,r.lambdaHome)):null;
- const ap=kind==='poisson'?Array.from({length:ma+1},(_,i)=>poissonPmf(i,r.lambdaAway)):null;
+ const hp=(kind==='poisson'||q===0)?Array.from({length:mh+1},(_,i)=>poissonPmf(i,r.lambdaHome)):null;
+ const ap=(kind==='poisson'||q===0)?Array.from({length:ma+1},(_,i)=>poissonPmf(i,r.lambdaAway)):null;
  for(let h=0;h<=mh;h++)for(let a=0;a<=ma;a++){
   const p=(kind==='poisson'||q===0)?hp![h]*ap![a]:bivPmf(h,a,r.lambdaHome,r.lambdaAway,q);
   if(!Number.isFinite(p)||p<0)abort('Invalid cell probability '+r.fixtureId);
