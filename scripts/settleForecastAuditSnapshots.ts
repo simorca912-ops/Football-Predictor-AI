@@ -30,7 +30,7 @@ async function main(){
  const ready:any[]=[...priorReady],unsettled:any[]=[],rejected:any[]=[];const settledIds=new Set(priorReady.map(x=>x.fixtureId));let oddsJoined=0;
  for(const row of pending){
   if(settledIds.has(row.fixtureId))continue;
-  if(!row.forecasts||!['Poisson','NBMarketTemperature','Isotonic','MarketBlendTuned'].every((name:string)=>row.forecasts[name])){rejected.push({fixtureId:row.fixtureId,reason:'preregistered_shadow_forecasts_missing'});continue;}
+  if(!row.forecasts||!['Poisson','NBMarketTemperature','Isotonic','MarketBlendTuned'].every((name:string)=>row.forecasts[name])||!Array.isArray(row.forecasts.Poisson.exactScoreTop5)||!Object.prototype.hasOwnProperty.call(row,'poissonLearning')){rejected.push({fixtureId:row.fixtureId,reason:'preregistered_full_app_shadow_forecasts_missing'});continue;}
   const eventId=String(row.fixtureId).split(':').pop()??'',slug=row.league;if(!eventId){rejected.push({fixtureId:row.fixtureId,reason:'missing_event_id'});continue;}
   try{
    const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+slug+'/summary?event='+encodeURIComponent(eventId);
