@@ -78,7 +78,7 @@ async function main(){
    if(!Number.isFinite(Date.parse(capturedAt))||Date.parse(capturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(capturedAt)>=Date.parse(kickoffUtc))throw new Error('Prediction timestamp failed the pre-kickoff gate');
    const lambdaHome=prediction.poisson.lambdaHome,lambdaAway=prediction.poisson.lambdaAway;
    if(!Number.isFinite(lambdaHome)||lambdaHome<=0||!Number.isFinite(lambdaAway)||lambdaAway<=0)throw new Error('Poisson lambdas missing');
-   const forecasts=buildShadowForecasts(lambdaHome,lambdaAway);
+   const forecasts=buildShadowForecasts(lambdaHome,lambdaAway,prediction.poisson);
    const tipsKey=[item.league.tips,kickoffUtc.slice(0,10),norm(item.home.team?.displayName??item.home.team?.name??''),norm(item.away.team?.displayName??item.away.team?.name??'')].join('|');
    const tipsRecord=tips.get(tipsKey)??null;
    const row:any={
@@ -87,8 +87,9 @@ async function main(){
     homeTeam:item.home.team?.displayName??item.home.team?.name??String(item.home.id),
     awayTeam:item.away.team?.displayName??item.away.team?.name??String(item.away.id),
     lambdaHome,lambdaAway,predictionCapturedAt:capturedAt,sourceCohort:'prospective-v1',
-    preKickoffSnapshotHash:sha({fixtureId:item.fixtureId,kickoffUtc,capturedAt,lambdaHome,lambdaAway,forecasts,sources:prediction.sourcesUsed,sourceRecords:prediction.sourceRecords??[]}),
+    preKickoffSnapshotHash:sha({fixtureId:item.fixtureId,kickoffUtc,capturedAt,lambdaHome,lambdaAway,forecasts,poissonLearning:prediction.poissonLearning??null,sources:prediction.sourcesUsed,sourceRecords:prediction.sourceRecords??[]}),
     forecasts,
+    poissonLearning:prediction.poissonLearning??null,
     tipsAuditRecord:tipsRecord,
     sourceRecords:prediction.sourceRecords??[],sourcesUsed:prediction.sourcesUsed??[],
    };
