@@ -27,6 +27,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install dependencies
         run: npm install
 
@@ -45,12 +50,19 @@ jobs:
       - name: Export pre-kickoff feature snapshots
         run: npx tsx scripts/historical2500FeatureSnapshotExport.ts
 
-      - name: Upload feature snapshots and audit manifest
+      - name: Validate hybrid runner syntax
+        run: python -m py_compile scripts/simouHybridV1WalkForward.py
+
+      - name: Run frozen hybrid challenger and one-time reserved evaluation
+        run: python scripts/simouHybridV1WalkForward.py
+
+      - name: Upload feature snapshots, manifest, and frozen challenger report
         uses: actions/upload-artifact@v4
         with:
           name: simou-hybrid-2500-feature-snapshots
           path: |
             artifacts/historical-2500-feature-snapshots.json
             artifacts/historical-2500-feature-snapshot-manifest.json
+            artifacts/simou-hybrid-v1-report.json
           if-no-files-found: error
           retention-days: 30
