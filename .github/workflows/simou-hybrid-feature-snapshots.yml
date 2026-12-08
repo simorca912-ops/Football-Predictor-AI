@@ -1,12 +1,6 @@
 name: Simou Hybrid Historical Feature Snapshots
 
 on:
-  push:
-    branches:
-      - audit/simou-hybrid-engine-v1-20261208
-    paths:
-      - "scripts/historical2500FeatureSnapshotExport.ts"
-      - ".github/workflows/simou-hybrid-feature-snapshots.yml"
   pull_request:
     branches:
       - audit/historical-2500-walk-forward-20261208
