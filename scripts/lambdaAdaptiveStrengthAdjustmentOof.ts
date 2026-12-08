@@ -501,6 +501,34 @@ async function main(){
   }
  }
 
+
+ // Nested per-market champion: choose both the Lambda family and its blend alpha
+ // using only each fold's earlier inner validation, then score once on that fold's OOF test.
+ function chooseMarketChampion(rows:RatedMatch[],market:MarketName){
+  let best:{model:ModelName;alpha:number;loss:number;brier:number}|undefined;
+  for(const model of models)for(const alpha of ALPHAS){
+   const metrics=marketMetricsLambda(rows,model,alpha,market);
+   const candidate={model,alpha,loss:metrics.meanLogLoss,brier:metrics.meanBrier};
+   if(!best||candidate.loss<best.loss-1e-12||
+      (Math.abs(candidate.loss-best.loss)<=1e-12&&candidate.brier<best.brier-1e-12))best=candidate;
+  }
+  if(!best)abort('per-market champion selection produced no candidate for '+market);
+  return best;
+ }
+ const marketChampionAudit:any={};
+ for(const market of marketNames){
+  const foldsForMarket:any[]=[];let offset=0;
+  for(const fr of foldReports){
+   const block=oof.overall120.slice(offset,offset+fr.testMatches);offset+=fr.testMatches;
+   const validation=fr.innerValidationFixtureIds.map((id:string)=>byFixture.get(id)!);
+   const selected=chooseMarketChampion(validation,market);
+   const metrics=marketMetricsLambda(block,selected.model,selected.alpha,market);
+   foldsForMarket.push({fold:fr.fold,innerValidationMatches:validation.length,testMatches:metrics.matches,selected,metrics});
+  }
+  marketChampionAudit[market]=aggregateLambdaMarket(foldsForMarket,market,'nestedMarketChampion');
+  marketChampionAudit[market].foldSelections=foldsForMarket.map(({fold,selected})=>({fold,...selected}));
+ }
+
  const marketCalibrationAudit:any={};
  for(const market of marketNames){
   const temperatureFolds:any[]=[],mixtureFolds:any[]=[];
@@ -528,7 +556,7 @@ async function main(){
   };
  }
 
- const report={status:'LAMBDA_ADAPTIVE_STRENGTH_AND_MARKET_ABLATION_OOF_COMPLETE',marketAudit,marketAblation,lambdaMarketAudit,marketCalibrationAudit, snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'adaptive strength adjustment plus nested Dixon-Coles low-score dependence around original Poisson using five two-season Lambda variants',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,dixonColesRhoGrid:RHOS,alphaAndRhoSelectedByTop1HitsOnEarlierInnerChronologicalValidation:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,dixonColesOnlyChangesJointScorelineDependence:true,adaptiveRule:'per-team median of five capped log-rate deltas; adjustment gate = maxAdjustment * historyMatches/(historyMatches+priorStrength) * agreementFraction; gate only opens when agreementFraction meets threshold',adaptiveGrid:{maxAdjustment:[0.1,0.2,0.3],priorStrength:[8,20,40],agreementThreshold:[0.5,0.7,0.9],dixonColesRho:RHOS},selection:'choose Top-1 hits on earlier inner chronological validation; Log Loss tie-breaker; no outer fold or validation/holdout access',trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,marketAuditUsesSame479Fixtures:true,marketConfigSelectedOnlyOnEarlierInnerChronologicalValidation:true,marketAblationSeparatesAdaptiveStrengthFromDixonColes:true,adaptiveOnlyAndDixonColesOnlyAndCombinedTunedOnEarlierInnerValidation:true,allFiveLambdaVariantsEvaluatedOnAllThreeMarkets:true,lambdaMarketAlphaSelectedOnEarlierInnerValidationOnly:true,marketTemperatureSelectedOnEarlierInnerValidationOnly:true,marketScoreMatrixMixtureSelectedOnEarlierInnerValidationOnly:true}};
+ const report={status:'LAMBDA_ADAPTIVE_STRENGTH_AND_MARKET_ABLATION_OOF_COMPLETE',marketAudit,marketAblation,lambdaMarketAudit,marketChampionAudit,marketCalibrationAudit, snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'adaptive strength adjustment plus nested Dixon-Coles low-score dependence around original Poisson using five two-season Lambda variants',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,dixonColesRhoGrid:RHOS,alphaAndRhoSelectedByTop1HitsOnEarlierInnerChronologicalValidation:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,dixonColesOnlyChangesJointScorelineDependence:true,adaptiveRule:'per-team median of five capped log-rate deltas; adjustment gate = maxAdjustment * historyMatches/(historyMatches+priorStrength) * agreementFraction; gate only opens when agreementFraction meets threshold',adaptiveGrid:{maxAdjustment:[0.1,0.2,0.3],priorStrength:[8,20,40],agreementThreshold:[0.5,0.7,0.9],dixonColesRho:RHOS},selection:'choose Top-1 hits on earlier inner chronological validation; Log Loss tie-breaker; no outer fold or validation/holdout access',trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,marketAuditUsesSame479Fixtures:true,marketConfigSelectedOnlyOnEarlierInnerChronologicalValidation:true,marketAblationSeparatesAdaptiveStrengthFromDixonColes:true,adaptiveOnlyAndDixonColesOnlyAndCombinedTunedOnEarlierInnerValidation:true,allFiveLambdaVariantsEvaluatedOnAllThreeMarkets:true,lambdaMarketAlphaSelectedOnEarlierInnerValidationOnly:true,marketChampionFamilyAndAlphaSelectedOnEarlierInnerValidationOnly:true,marketTemperatureSelectedOnEarlierInnerValidationOnly:true,marketScoreMatrixMixtureSelectedOnEarlierInnerValidationOnly:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_STRENGTH_REPORT]',JSON.stringify(report,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
