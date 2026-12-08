@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { analyzeMatchPrediction } from '../server/footballData.ts';
+import { loadShadowForecastFactory } from '../src/shared/shadowForecast.ts';
 
 const PREREGISTERED_AT_UTC='2026-12-07T22:55:41Z';
 const LEAGUES=[
@@ -41,8 +42,10 @@ async function main(){
  const now=new Date();if(now.getTime()<Date.parse(PREREGISTERED_AT_UTC))throw new Error('Capture cannot start before preregistration.');
  const end=new Date(now.getTime()+WINDOW_DAYS*86400000);
  const tips=await loadTipsAudit();
+ const buildShadowForecasts=await loadShadowForecastFactory();
  let existing:any[]=[];try{existing=JSON.parse(await readFile(OUT,'utf8'));}catch{}
- const seen=new Set(existing.map(x=>x.fixtureId));
+ // Recapture a provisional legacy row only while its kickoff is still in the future.
+ const seen=new Set(existing.filter(x=>x.forecasts||Date.parse(x.kickoffUtc)<=now.getTime()).map(x=>x.fixtureId));
  const candidates:any[]=[];
  for(const league of LEAGUES){
   for(let day=0;day<=WINDOW_DAYS;day++){
@@ -75,6 +78,7 @@ async function main(){
    if(!Number.isFinite(Date.parse(capturedAt))||Date.parse(capturedAt)<Date.parse(PREREGISTERED_AT_UTC)||Date.parse(capturedAt)>=Date.parse(kickoffUtc))throw new Error('Prediction timestamp failed the pre-kickoff gate');
    const lambdaHome=prediction.poisson.lambdaHome,lambdaAway=prediction.poisson.lambdaAway;
    if(!Number.isFinite(lambdaHome)||lambdaHome<=0||!Number.isFinite(lambdaAway)||lambdaAway<=0)throw new Error('Poisson lambdas missing');
+   const forecasts=buildShadowForecasts(lambdaHome,lambdaAway);
    const tipsKey=[item.league.tips,kickoffUtc.slice(0,10),norm(item.home.team?.displayName??item.home.team?.name??''),norm(item.away.team?.displayName??item.away.team?.name??'')].join('|');
    const tipsRecord=tips.get(tipsKey)??null;
    const row:any={
@@ -83,16 +87,19 @@ async function main(){
     homeTeam:item.home.team?.displayName??item.home.team?.name??String(item.home.id),
     awayTeam:item.away.team?.displayName??item.away.team?.name??String(item.away.id),
     lambdaHome,lambdaAway,predictionCapturedAt:capturedAt,sourceCohort:'prospective-v1',
-    preKickoffSnapshotHash:sha({fixtureId:item.fixtureId,kickoffUtc,capturedAt,lambdaHome,lambdaAway,sources:prediction.sourcesUsed,sourceRecords:prediction.sourceRecords??[]}),
+    preKickoffSnapshotHash:sha({fixtureId:item.fixtureId,kickoffUtc,capturedAt,lambdaHome,lambdaAway,forecasts,sources:prediction.sourcesUsed,sourceRecords:prediction.sourceRecords??[]}),
+    forecasts,
     tipsAuditRecord:tipsRecord,
     sourceRecords:prediction.sourceRecords??[],sourcesUsed:prediction.sourcesUsed??[],
    };
    captured.push(row);seen.add(item.fixtureId);
   }catch(e){failures.push({fixtureId:item.fixtureId,error:e instanceof Error?e.message:String(e)});}
  }
- const merged=[...existing,...captured].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
+ const mergedById=new Map<string,any>(existing.map(row=>[row.fixtureId,row]));
+ for(const row of captured)mergedById.set(row.fixtureId,row);
+ const merged=[...mergedById.values()].sort((a,b)=>Date.parse(a.kickoffUtc)-Date.parse(b.kickoffUtc));
  await mkdir('artifacts',{recursive:true});await writeFile(OUT,JSON.stringify(merged,null,2));
- const report={capturedAt:now.toISOString(),windowEnd:end.toISOString(),discovered:candidates.length,attempted:Math.min(candidates.length,MAX_FIXTURES),captured:captured.length,existing:existing.length,totalPending:merged.length,withTipsAuditRecord:merged.filter(x=>x.tipsAuditRecord).length,failures};
+ const report={capturedAt:now.toISOString(),windowEnd:end.toISOString(),discovered:candidates.length,attempted:Math.min(candidates.length,MAX_FIXTURES),captured:captured.length,existing:existing.length,totalPending:merged.length,withShadowForecasts:merged.filter(x=>x.forecasts&&['Poisson','NBMarketTemperature','Isotonic','MarketBlendTuned'].every(name=>x.forecasts[name])).length,withTipsAuditRecord:merged.filter(x=>x.tipsAuditRecord).length,failures};
  await writeFile('artifacts/forecast-audit-v1-capture-log.json',JSON.stringify(report,null,2));
  console.log('[FORECAST_AUDIT_CAPTURE]',JSON.stringify(report,null,2));
 }
