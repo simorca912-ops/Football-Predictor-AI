@@ -299,7 +299,7 @@ async function main(){
   const adaptiveConfig=chooseAdaptive(innerValidation.map(m=>byFixture.get(m.fixtureId)!));
   foldModel.adaptiveStrengthAdjustment=adaptiveMetrics(testRated,adaptiveConfig);
   selected.adaptiveStrengthAdjustment={...adaptiveConfig,innerValidationMatches:innerValidation.length};
-  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,heldOut:foldModel});
+  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,innerValidationFixtureIds:innerValidation.map(x=>x.fixtureId),testFixtureIds:test.map(x=>x.fixtureId),selected,heldOut:foldModel});
  }
  if(Object.values(oof).some(x=>x.length!==479))abort('expected exactly 479 OOF test predictions per model');
  const baselineRows=oof.overall120;
@@ -338,15 +338,14 @@ async function main(){
  const marketAudit:any={};
  for(const market of marketNames){
   const foldResults:any[]=[];
-  let total=0,correct=0,baseCorrect=0,ll=0,baseLl=0,br=0,baseBr=0;
+  let total=0,correct=0,baseCorrect=0,ll=0,baseLl=0,br=0,baseBr=0,marketOffset=0;
   const pairs:MarketPair[]=[];
   for(const fr of foldReports){
-   const block=oof.overall120.slice(foldReports.slice(0,foldReports.indexOf(fr)).reduce((s,x)=>s+x.testMatches,0),
-     foldReports.slice(0,foldReports.indexOf(fr)+1).reduce((s,x)=>s+x.testMatches,0));
-   const validation=train.filter(m=>m.kickoffUtc.localeCompare(fr.foldsStart??'')<0);
-   const cfg=chooseMarketConfig(validation.map(m=>byFixture.get(m.fixtureId)!),market);
+   const block=oof.overall120.slice(marketOffset,marketOffset+fr.testMatches);marketOffset+=fr.testMatches;
+   const validation=fr.innerValidationFixtureIds.map((id:string)=>byFixture.get(id)!);
+   const cfg=chooseMarketConfig(validation,market);
    const scored=marketMetrics(block,cfg,market);
-   foldResults.push({fold:fr.fold,testMatches:scored.matches,selected:cfg,metrics:scored});
+   foldResults.push({fold:fr.fold,innerValidationMatches:validation.length,testMatches:scored.matches,selected:cfg,metrics:scored});
    total+=scored.matches;correct+=scored.correct;baseCorrect+=scored.baselineCorrect;
    ll+=scored.meanLogLoss*scored.matches;baseLl+=scored.baselineMeanLogLoss*scored.matches;
    br+=scored.meanBrier*scored.matches;baseBr+=scored.baselineMeanBrier*scored.matches;pairs.push(...scored.pairs);
