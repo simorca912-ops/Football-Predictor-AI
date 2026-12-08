@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isInsideProspectiveCaptureWindow,
+  isProspectiveCaptureValidAtSave,
   parseProspectiveScoreboardFixtures,
   prospectiveCaptureWindow,
 } from '../server/simouHybridProspectiveCollector.ts';
@@ -15,6 +16,16 @@ test('prospective capture window is opens five minutes before the six-hour cutof
   assert.equal(isInsideProspectiveCaptureWindow(window.triggerAtMs, kickoff), true);
   assert.equal(isInsideProspectiveCaptureWindow(window.cutoffAtMs, kickoff), true);
   assert.equal(isInsideProspectiveCaptureWindow(window.cutoffAtMs + 1, kickoff), false);
+});
+
+test('prospective capture is rejected if hybrid inference finishes after the six-hour cutoff', () => {
+  const kickoff = Date.parse('2026-12-10T18:00:00.000Z');
+  const { cutoffAtMs } = prospectiveCaptureWindow(kickoff);
+  assert.equal(isProspectiveCaptureValidAtSave(cutoffAtMs - 1, kickoff, cutoffAtMs - 60_000), true);
+  assert.equal(isProspectiveCaptureValidAtSave(cutoffAtMs, kickoff, cutoffAtMs), true);
+  assert.equal(isProspectiveCaptureValidAtSave(cutoffAtMs + 1, kickoff, cutoffAtMs - 60_000), false);
+  assert.equal(isProspectiveCaptureValidAtSave(cutoffAtMs - 1, kickoff, cutoffAtMs + 1), false);
+  assert.equal(isProspectiveCaptureValidAtSave(cutoffAtMs - 1, kickoff, cutoffAtMs - 5 * 60_000 - 1), false);
 });
 
 test('prospective scoreboard parser keeps more than the homepage 12-match limit', () => {

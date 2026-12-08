@@ -77,6 +77,14 @@ export function isInsideProspectiveCaptureWindow(nowMs: number, kickoffMs: numbe
   const window = prospectiveCaptureWindow(kickoffMs);
   return nowMs >= window.triggerAtMs && nowMs <= window.cutoffAtMs;
 }
+
+/** A prediction is eligible only if inference and feature reconstruction finish before cutoff. */
+export function isProspectiveCaptureValidAtSave(nowMs: number, kickoffMs: number, capturedAtMs: number): boolean {
+  const { cutoffAtMs } = prospectiveCaptureWindow(kickoffMs);
+  return Number.isFinite(nowMs) && Number.isFinite(capturedAtMs) &&
+    nowMs <= cutoffAtMs && capturedAtMs <= cutoffAtMs &&
+    capturedAtMs >= cutoffAtMs - CAPTURE_ALIGNMENT_MS;
+}
 function utcDateKey(timestamp: number): string {
   const iso = new Date(timestamp).toISOString();
   return iso.slice(0, 10).replace(/-/g, '');
@@ -204,6 +212,9 @@ async function captureFixture(
       hybrid,
       featureSnapshot: live.snapshot,
     };
+    if (!isProspectiveCaptureValidAtSave(Date.now(), kickoffMs, capturedMs)) {
+      throw new Error('Hybrid inference or feature reconstruction completed outside the six-hour pre-cutoff capture window; refusing late prospective capture.');
+    }
     const saved = await saveProspectivePrediction(record);
     knownPredictions.add(key);
     captureAttempts.delete(key);
