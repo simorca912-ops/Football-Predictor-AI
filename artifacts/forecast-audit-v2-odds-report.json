@@ -1,6 +1,6 @@
 {
   "schema": "forecast-audit-historical-odds-join/v1",
-  "generatedAt": "2026-12-08T10:27:01.933Z",
+  "generatedAt": "2026-12-08T10:27:38.893Z",
   "cohort": {
     "frozenRows": 933,
     "inputHash": "139f85b8a33c776864b32880f03b07a369d53d95c3a8053918a1e977cf763c44",
@@ -26,7 +26,7 @@
     },
     "deVig": "Normalize reciprocal decimal odds",
     "blend": "50% Poisson + 50% no-vig market",
-    "timeZoneJoin": "Competition local date from kickoffUtc; exact normalized home/away orientation; verify full-time score"
+    "timeZoneJoin": "Football-Data Time is interpreted as Europe/London local time, converted to the competition IANA timezone, then checked against kickoffUtc local time/date; verify exact normalized home/away orientation and full-time score"
   },
   "sourceFiles": {
     "eng.1": {
@@ -34,7 +34,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/E0.csv",
       "status": "downloaded",
       "sha256": "1ad528cbcaa65b766057ba169a064f686cc97fa321144f5faf3b7874dd7e3ba9",
-      "retrievedAt": "2026-12-08T10:26:59.060Z",
+      "retrievedAt": "2026-12-08T10:27:35.338Z",
       "dataRows": 140,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -61,7 +61,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/SP1.csv",
       "status": "downloaded",
       "sha256": "a1a1efd6c42486520ceabcd1d796c72261b348c03db2700e4a85582e5f76ce40",
-      "retrievedAt": "2026-12-08T10:26:59.416Z",
+      "retrievedAt": "2026-12-08T10:27:35.801Z",
       "dataRows": 151,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -88,7 +88,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/I1.csv",
       "status": "downloaded",
       "sha256": "12f01a46e1572c7d04ca13a2a79fb05b73027ab3dac858efafa1b6d3d0fa0559",
-      "retrievedAt": "2026-12-08T10:26:59.756Z",
+      "retrievedAt": "2026-12-08T10:27:36.237Z",
       "dataRows": 140,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -115,7 +115,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/D1.csv",
       "status": "downloaded",
       "sha256": "7cbfd037c1e7f6ba633deb239f64d391110ea595e92dcc9bd2fa0405057cdf64",
-      "retrievedAt": "2026-12-08T10:27:00.085Z",
+      "retrievedAt": "2026-12-08T10:27:36.652Z",
       "dataRows": 108,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -142,7 +142,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/F1.csv",
       "status": "downloaded",
       "sha256": "a309a330ce2eb65b90442fc02b5c305ca308af67a386ddefaa8cae48cc980d25",
-      "retrievedAt": "2026-12-08T10:27:00.411Z",
+      "retrievedAt": "2026-12-08T10:27:37.083Z",
       "dataRows": 117,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -169,7 +169,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/N1.csv",
       "status": "downloaded",
       "sha256": "3ea6b5ea97c545cf641d63ac71951c4f4806d2ca9c0f6f7466529a1dbc015a02",
-      "retrievedAt": "2026-12-08T10:27:00.745Z",
+      "retrievedAt": "2026-12-08T10:27:37.509Z",
       "dataRows": 134,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -196,7 +196,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/P1.csv",
       "status": "downloaded",
       "sha256": "d0c06ecf9caaec8fbc7cb1da4f5771ab1199d36ffa83b0bf46b34f8a1fd66a23",
-      "retrievedAt": "2026-12-08T10:27:01.084Z",
+      "retrievedAt": "2026-12-08T10:27:37.923Z",
       "dataRows": 116,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -223,7 +223,7 @@
       "url": "https://www.football-data.co.uk/mmz4281/2627/T1.csv",
       "status": "downloaded",
       "sha256": "062ced8c765ff1ee9edade07a8fc5a4fcda22a94090689f24304a1bccc7f289b",
-      "retrievedAt": "2026-12-08T10:27:01.420Z",
+      "retrievedAt": "2026-12-08T10:27:38.367Z",
       "dataRows": 126,
       "hasClosingAverage1X2": true,
       "hasClosingAverageOver25": true,
@@ -255,408 +255,7 @@
     "canonical_team_date": 767,
     "unique_date_score_time_team_evidence": 34
   },
-  "timeMismatchWarnings": [
-    {
-      "fixtureId": "tur.1:401888266",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888376",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888264",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888267",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888265",
-      "league": "tur.1",
-      "sourceTime": "18:30",
-      "localKickoff": "21:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888259",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888373",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888257",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888258",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888374",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888261",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888263",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888262",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888260",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888256",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888255",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888250",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888252",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888371",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888253",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888372",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888254",
-      "league": "tur.1",
-      "sourceTime": "15:30",
-      "localKickoff": "18:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888251",
-      "league": "tur.1",
-      "sourceTime": "18:00",
-      "localKickoff": "21:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888247",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888245",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888369",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888244",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888243",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888246",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888248",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888249",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888370",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888240",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888241",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888236",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888368",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888367",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888242",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888238",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888239",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888237",
-      "league": "tur.1",
-      "sourceTime": "18:00",
-      "localKickoff": "21:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888231",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888232",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888365",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888234",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888229",
-      "league": "tur.1",
-      "sourceTime": "10:30",
-      "localKickoff": "13:30",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888230",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888233",
-      "league": "tur.1",
-      "sourceTime": "13:00",
-      "localKickoff": "16:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888366",
-      "league": "tur.1",
-      "sourceTime": "16:00",
-      "localKickoff": "19:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    },
-    {
-      "fixtureId": "tur.1:401888235",
-      "league": "tur.1",
-      "sourceTime": "17:00",
-      "localKickoff": "20:00",
-      "timeDifferenceMinutes": 180,
-      "matchMethod": "canonical_team_date"
-    }
-  ],
+  "timeMismatchWarnings": [],
   "partitions": {
     "tuning": {
       "n": 500,
