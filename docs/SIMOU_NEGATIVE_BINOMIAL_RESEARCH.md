@@ -33,3 +33,4 @@ The reproducible CI runner is `scripts/simouNegativeBinomialResearch.py`; it wri
 ## Nine UEFA Champions League fixtures
 
 This historical tuning cohort does not contain the nine fixtures from 8 December 2026 as a saved pre-match prediction cohort. No baseline lambdas or immutable pre-kickoff predictions for those nine fixtures were found in the available artifacts. Consequently, the 587-match tuning experiment is not represented as a nine-match UCL backtest. A valid UCL comparison requires the original pre-kickoff Poisson lambdas or an explicitly labelled reconstruction from pre-match data.
+
