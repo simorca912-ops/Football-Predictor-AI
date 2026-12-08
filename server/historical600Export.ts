@@ -38,6 +38,7 @@ type ExportJob = {
   confirmedMatches: number;
   excludedMatches: number;
   excludedReasons: Record<string, number>;
+  historicalContextExclusionsByReason: Record<string, number>;
   leagueErrors: Array<{ league: string; error: string }>;
   result?: Record<string, unknown>;
   error?: string;
@@ -195,7 +196,17 @@ function runJob(job: ExportJob): Promise<void> {
       job.currentLeague = slug;
       job.updatedAt = new Date().toISOString();
       try {
-        const result = await runHistoricalWalkForwardBacktest(slug, PER_LEAGUE_LIMIT, { persist: false });
+        const auditReasons: Record<string, Set<string>> = Object.fromEntries(
+          ['delayed', 'incomplete', 'invalid_date', 'time_buffer', 'insufficient_prior_history'].map((reason) => [reason, new Set<string>()])
+        );
+        const result = await runHistoricalWalkForwardBacktest(slug, PER_LEAGUE_LIMIT, {
+          persist: false,
+          audit: { priorBufferMs: SIX_HOURS_MS, homeHistoryLimit: 1000, excludedByReason: auditReasons },
+        });
+        for (const [reason, ids] of Object.entries(auditReasons)) {
+          if (ids.size > 0) job.historicalContextExclusionsByReason[reason] =
+            (job.historicalContextExclusionsByReason[reason] ?? 0) + ids.size;
+        }
         for (const record of result.previewRecords ?? []) {
           const rejectedReason = rejectedRecordReason(record);
           if (rejectedReason) {
@@ -237,6 +248,7 @@ function runJob(job: ExportJob): Promise<void> {
           confirmedMatches: pool.length,
           excludedMatches: job.excludedMatches,
           excludedReasons: job.excludedReasons,
+          historicalContextExclusionsByReason: job.historicalContextExclusionsByReason,
           excludedCountScope: 'المباريات التي رجعها Runner بعد التقييم، إضافة إلى السجلات السابقة المتجاوزة. Fixtures التي يستبعدها Runner داخلياً قبل إنشاء سجل لا تتوفر حالياً كقائمة عددية مستقلة.',
           source: 'ESPN',
           overlapWithPrior933: { checked: false, skipped: true, reason: 'ملف 933 غير متوفر ولم يتم إيقاف الجمع بسببه.' },
@@ -315,6 +327,7 @@ export function startHistorical600Export(): ExportJob {
     confirmedMatches: 0,
     excludedMatches: 0,
     excludedReasons: {},
+    historicalContextExclusionsByReason: {},
     leagueErrors: [],
   };
   activeJob = job;
