@@ -74,6 +74,16 @@ function metric(rows:R[],kind:'base'|'one'|'two'|'three',param:any={}){
  for(const r of rows){const o=orderFor(r,kind,param);r1+=Number(o[0].i===r.actual);r3+=Number(o[2]?.i===r.actual);t3+=Number(o.slice(0,3).some(x=>x.i===r.actual));t5+=Number(o.slice(0,5).some(x=>x.i===r.actual));}
  return {n:rows.length,rank1Hits:r1,rank1Pct:+(100*r1/rows.length).toFixed(4),rank3Hits:r3,rank3Pct:+(100*r3/rows.length).toFixed(4),top3Pct:+(100*t3/rows.length).toFixed(4),top5Pct:+(100*t5/rows.length).toFixed(4)};
 }
+function pairAudit(rows:R[],kind:'one'|'two'|'three',param:any){
+ let baseOnly=0,candidateOnly=0,both=0,neither=0;
+ for(const r of rows){const b=orderFor(r,'base',{}),c=orderFor(r,kind,param);const bh=b[0].i===r.actual,ch=c[0].i===r.actual;
+  if(bh&&ch)both++;else if(bh&&!ch)baseOnly++;else if(!bh&&ch)candidateOnly++;else neither++;
+ }
+ const n=baseOnly+candidateOnly;
+ let tail=0;
+ if(n>0){const m=Math.min(baseOnly,candidateOnly);let term=Math.pow(.5,n),sum=term;for(let k=0;k<m;k++){term*=((n-k)/(k+1));sum+=term;}tail=Math.min(1,2*sum);}
+ return {baselineOnlyHits:baseOnly,candidateOnlyHits:candidateOnly,bothHit:both,bothMiss:neither,discordant:n,mcnemarExactTwoSidedP:+tail.toFixed(8)};
+}
 function probMetrics(rows:R[]){
  let ll=0,br=0;
  for(const r of rows)for(let i=0;i<r.c.length;i++){const p=r.c[i].p;ll-=i===r.actual?Math.log(Math.max(EPS,p)):0;br+=(p-(i===r.actual?1:0))**2;}
@@ -115,9 +125,9 @@ async function main(){
   input:{sha256:hash,rows:fs.length,uniqueFixtureIds:seen.size,droppedRows:0},
   split:{trainingRows:train.length,validationRows:valid.length,trainingStart:sorted[0].matchDate,trainingEnd:sorted[TRAIN-1].matchDate,validationStart:sorted[TRAIN].matchDate,validationEnd:sorted.at(-1)!.matchDate},
   originalPoisson:{ranking:metric(valid,'base'),probabilityQuality:probMetrics(valid),probabilitiesChanged:false},
-  experiment1:{description:'Swap only original Rank 1 and Rank 3 when their original Poisson probability gap is at or below threshold.',selectedGap:bestGap,trainingCvRank1Pct:+(100*bestScore/cvN).toFixed(4),validation:metric(valid,'one',{gap:bestGap})},
-  experiment2:{description:'Ridge-logistic candidate hit scorer using original log probability, lambda total/gap, score total/difference and score-family indicators. Reorders only Top 3.',ridge:best2!.ridge,trainingCvRank1Pct:+(100*best2!.cv).toFixed(4),validation:metric(valid,'two',{w:best2!.w})},
-  experiment3:{description:'Pairwise ridge-logistic ranker trained on top-three candidate comparisons. Reorders only Top 3.',ridge:best3!.ridge,trainingCvRank1Pct:+(100*best3!.cv).toFixed(4),validation:metric(valid,'three',{w:best3!.w})},
+  experiment1:{description:'Swap only original Rank 1 and Rank 3 when their original Poisson probability gap is at or below threshold.',selectedGap:bestGap,trainingCvRank1Pct:+(100*bestScore/cvN).toFixed(4),validation:metric(valid,'one',{gap:bestGap}),pairedRank1VsOriginal:pairAudit(valid,'one',{gap:bestGap})},
+  experiment2:{description:'Ridge-logistic candidate hit scorer using original log probability, lambda total/gap, score total/difference and score-family indicators. Reorders only Top 3.',ridge:best2!.ridge,trainingCvRank1Pct:+(100*best2!.cv).toFixed(4),validation:metric(valid,'two',{w:best2!.w}),pairedRank1VsOriginal:pairAudit(valid,'two',{w:best2!.w})},
+  experiment3:{description:'Pairwise ridge-logistic ranker trained on top-three candidate comparisons. Reorders only Top 3.',ridge:best3!.ridge,trainingCvRank1Pct:+(100*best3!.cv).toFixed(4),validation:metric(valid,'three',{w:best3!.w}),pairedRank1VsOriginal:pairAudit(valid,'three',{w:best3!.w})},
   guardrails:{probabilityVectorsSharedAndUnchanged:true,logLossAndBrierComputedOnlyFromOriginalPoisson:true,rankOnly:true,productionChanged:false,merged:false,holdoutOpened:false,validationUsedForTuning:false}
  };
  await writeFile(OUT,JSON.stringify(report,null,2));console.log('[RANKING_ONLY_123_REPORT]'+JSON.stringify(report,null,2));
