@@ -79,7 +79,7 @@ function marketMetrics(rows: any[], modelKey: 'baselinePoisson' | 'adjustedPoiss
     pairs
   };
 }
-function bootstrap(pairs: any[]) {
+function pairedBootstrap(pairs: any[]) {
   const keys = ['acc1','ll1','b1','rp','accO','llO','bO','accB','llB','bB','top1','top5','mrr'];
   const samples: Record<string,number[]> = Object.fromEntries(keys.map(k => [k,[]]));
   let seed = 20261208;
@@ -98,6 +98,7 @@ function bootstrap(pairs: any[]) {
     return [Number(xs[Math.floor(.025*xs.length)].toFixed(6)),Number(xs[Math.floor(.975*xs.length)].toFixed(6))];
   };
   return {
+    replicates:2000, unit:'paired fixture resampling', delta:'adjusted minus original',
     accuracy1X2:ci('acc1'), logLoss1X2:ci('ll1'), brier1X2:ci('b1'), rps1X2:ci('rp'),
     accuracyOver25:ci('accO'), logLossOver25:ci('llO'), brierOver25:ci('bO'),
     accuracyBtts:ci('accB'), logLossBtts:ci('llB'), brierBtts:ci('bB'),
@@ -206,21 +207,16 @@ async function main() {
     selectedMatches:rows.length,selectedLeagueQuotas:sampled.quotas,
     dateRange:{from:rows[0].matchDate,to:rows[rows.length-1].matchDate},
     datasetSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
-    models:{originalProductionPoisson:baseline,productionPoissonWithHistoricalRedCardContext:adjusted},
-    pairedBootstrap2000:{interpretation:'adjusted minus original; positive accuracy/rank is better, negative loss/Brier/RPS is better',ci95:{
-      accuracy1X2:ciFor(paired,'acc1'),logLoss1X2:ciFor(paired,'ll1'),brier1X2:ciFor(paired,'b1'),rps1X2:ciFor(paired,'rp'),
-      accuracyOver25:ciFor(paired,'accO'),logLossOver25:ciFor(paired,'llO'),brierOver25:ciFor(paired,'bO'),
-      accuracyBtts:ciFor(paired,'accB'),logLossBtts:ciFor(paired,'llB'),brierBtts:ciFor(paired,'bB'),
-      exactTop1:ciFor(paired,'top1'),exactTop5:ciFor(paired,'top5'),exactMeanReciprocalRank:ciFor(paired,'mrr')
-    }},
+    models:{originalProductionPoisson:withoutPairs(baseline),productionPoissonWithHistoricalRedCardContext:withoutPairs(adjusted)},
+    pairedBootstrap2000:pairedBootstrap(paired),
     guardrails:{productionChanged:false,merged:false,holdoutUsed:false,allModelsScoredOnSame2500:true,outerSampleOpenedOnce:true,originalPoissonLambdasUnmodified:true}
   };
   await writeFile(OUTPUT_DATA,JSON.stringify({metadata:{target:TARGET,sha256:report.datasetSha256},matches:rows},null,2)+'\n');
   await writeFile(OUTPUT_REPORT,JSON.stringify(report,null,2)+'\n');
   console.log('[HISTORICAL_2500_REPORT]',JSON.stringify({...report,models:undefined},null,2));
 }
-function ciFor(pairs:any[],key:string) {
-  const xs = pairs.map(x=>x[key]).sort((a,b)=>a-b);
-  return [Number(xs[Math.floor(.025*xs.length)].toFixed(6)),Number(xs[Math.floor(.975*xs.length)].toFixed(6))];
+function withoutPairs<T extends {pairs:any[]}>(metrics:T) {
+  const {pairs,...summary}=metrics;
+  return summary;
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
