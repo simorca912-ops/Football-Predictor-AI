@@ -43,7 +43,8 @@ function stats(t:Team|undefined,compAvg:{gf:number;ga:number;homeGf:number;awayG
  const hGf=hW?home.reduce((s,g)=>s+Math.pow(.5,(games.length-1-games.indexOf(g))/HALF_LIFE)*g.gf,0)/hW:compAvg.homeGf;
  const aGf=aW?away.reduce((s,g)=>s+Math.pow(.5,(games.length-1-games.indexOf(g))/HALF_LIFE)*g.gf,0)/aW:compAvg.awayGf;
  const homeGf=shrink(hGf,compAvg.homeGf,home.length),awayGf=shrink(aGf,compAvg.awayGf,away.length);
- const hGa=home.length?avg(home.map(g=>g.ga),compAvg.homeGa):compAvg.homeGa,aGa=away.length?avg(away.map(g=>g.ga),compAvg.awayGa):compAvg.awayGa;\n const homeGa=shrink(hGa,compAvg.homeGa,home.length),awayGa=shrink(aGa,compAvg.awayGa,away.length);
+ const hGa=home.length?avg(home.map(g=>g.ga),compAvg.homeGa):compAvg.homeGa,aGa=away.length?avg(away.map(g=>g.ga),compAvg.awayGa):compAvg.awayGa;
+ const homeGa=shrink(hGa,compAvg.homeGa,home.length),awayGa=shrink(aGa,compAvg.awayGa,away.length);
  const opponentPpms=games.map(g=>g.opponent);
  return {n:games.length,ppm,gf,ga,homeGf,awayGf,homeGa,awayGa,sos:opponentPpms.length?1:1};
 }
