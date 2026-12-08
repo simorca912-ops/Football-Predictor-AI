@@ -157,18 +157,27 @@ async function main(){
   if(past.length<100)abort('walk-forward fold has fewer than 100 prior training matches');
   const cut=Math.max(80,Math.floor(past.length*.8)),innerTrain=past.slice(0,cut),innerValidation=past.slice(cut);
   const testRated=test.map(m=>byFixture.get(m.fixtureId)!);
-  const selected:any={};
+  const tuning=innerTrain.map(m=>byFixture.get(m.fixtureId)!);
+  const selection=innerValidation.map(m=>byFixture.get(m.fixtureId)!);
+  const selected:any={},validationScores:any={};
   for(const model of models){
-   const tuning=innerTrain.map(m=>byFixture.get(m.fixtureId)!);
    const fit=chooseAlpha(tuning,model);
-   selected[model]={...fit,innerTrainingMatches:tuning.length,innerValidationMatches:innerValidation.length,selectionSource:'innerTrainingOnly'};
+   selected[model]={...fit,innerTrainingMatches:tuning.length,innerValidationMatches:selection.length,selectionSource:'innerTrainingOnly'};
+   validationScores[model]=metrics(selection,model,fit.alpha);
    oof[model].push(...testRated);
   }
+  const championModel=models.reduce((best,current)=>{
+   const a=validationScores[current],b=validationScores[best];
+   if(a.top1Hits>b.top1Hits)return current;
+   if(a.top1Hits===b.top1Hits&&a.meanExactScoreLogLoss<b.meanExactScoreLogLoss-1e-12)return current;
+   if(a.top1Hits===b.top1Hits&&Math.abs(a.meanExactScoreLogLoss-b.meanExactScoreLogLoss)<=1e-12&&a.meanExactScoreBrier<b.meanExactScoreBrier)return current;
+   return best;
+  },models[0]);
+  const championSelection={model:championModel,alpha:selected[championModel].alpha,validationTop1Hits:validationScores[championModel].top1Hits,validationTop5Hits:validationScores[championModel].top5Hits,validationLogLoss:validationScores[championModel].meanExactScoreLogLoss};
   const foldModel:any={};
-  for(const model of models){
-   foldModel[model]=metrics(testRated,model,selected[model].alpha);
-  }
-  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,heldOut:foldModel});
+  for(const model of models)foldModel[model]=metrics(testRated,model,selected[model].alpha);
+  const championHeldOut=metrics(testRated,championModel,selected[championModel].alpha);
+  foldReports.push({fold:fi+1,priorTrainingMatches:past.length,innerTrainingMatches:innerTrain.length,innerValidationMatches:innerValidation.length,testMatches:test.length,selected,validationScores,championSelection,heldOut:foldModel,championHeldOut});
  }
  if(Object.values(oof).some(x=>x.length!==479))abort('expected exactly 479 OOF test predictions per model');
  const baselineRows=oof.overall120;
@@ -187,7 +196,19 @@ async function main(){
   }
   const n=479;pooled[model]={matches:n,top1Hits:hits,baselineTop1Hits:baseHits,rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),bootstrap:bootstrapCI(pairs),foldAlphas:foldReports.map(r=>r.selected[model].alpha)};
  }
- const report={status:'LAMBDA_TWO_SEASON_RANK_POSITION_AUDIT_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'two-season opponent-adjusted dynamic attack/defence Poisson ratings',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,alphaSelectedByTop1HitsOnEarlierInnerTrainingOnly:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true}};
+ let championHits=0,championBaseHits=0,championLl=0,championBaseLl=0,championBrier=0,championBaseBrier=0;
+ const championRanks=[0,0,0,0,0],championBaseRanks=[0,0,0,0,0],championPairs:Array<{llDiff:number;hitDiff:number}>=[];
+ for(const fr of foldReports){
+  const mm=fr.championHeldOut as ReturnType<typeof metrics>;
+  championHits+=mm.top1Hits;championBaseHits+=mm.baselineTop1Hits;
+  championLl+=mm.meanExactScoreLogLoss*mm.matches;championBaseLl+=mm.baselineMeanExactScoreLogLoss*mm.matches;
+  championBrier+=mm.meanExactScoreBrier*mm.matches;championBaseBrier+=mm.baselineMeanExactScoreBrier*mm.matches;
+  for(let i=0;i<5;i++){championRanks[i]+=mm.rankCounts[i];championBaseRanks[i]+=mm.baselineRankCounts[i];}
+  championPairs.push(...mm.pairs);
+ }
+ const championN=479;
+ const exactScoreChampion={matches:championN,top1Hits:championHits,baselineTop1Hits:championBaseHits,top1Rate:+(championHits/championN).toFixed(6),baselineTop1Rate:+(championBaseHits/championN).toFixed(6),rankCounts:championRanks,baselineRankCounts:championBaseRanks,top5Hits:championRanks.reduce((a,b)=>a+b,0),baselineTop5Hits:championBaseRanks.reduce((a,b)=>a+b,0),meanExactScoreLogLoss:+(championLl/championN).toFixed(6),baselineMeanExactScoreLogLoss:+(championBaseLl/championN).toFixed(6),meanExactScoreBrier:+(championBrier/championN).toFixed(6),baselineMeanExactScoreBrier:+(championBaseBrier/championN).toFixed(6),deltaLogLoss:+((championLl-championBaseLl)/championN).toFixed(6),deltaBrier:+((championBrier-championBaseBrier)/championN).toFixed(6),bootstrap:bootstrapCI(championPairs),foldSelections:foldReports.map(fr=>fr.championSelection)};
+ const report={status:'LAMBDA_TWO_SEASON_RANK_POSITION_AUDIT_COMPLETE',snapshot:{rows:933,trainingRows:594,validationRowsExcluded:339,holdoutOpened:false,sha256:hash},archives:{previousSeasonMatches:archive.previousSeason.matches,currentSeasonMatches:archive.currentSeason.matches,previousSeasonTeams:archive.previousSeason.teams,currentSeasonTeams:archive.currentSeason.teams,matchesByLeague:archive.matchesByLeague,archiveSha256:archive.sha256},method:{family:'two-season opponent-adjusted dynamic attack/defence Poisson ratings',halfLifeVariantsDays:[120,240,365],venueModelSeparateHomeAwayAttackAndDefence:true,hybridIsGeometricMeanOfOverall240AndVenue240Rates:true,blendFormula:'lambda_final = lambda_original^(1-alpha) * lambda_rating^alpha',alphaGrid:ALPHAS,alphaSelectedByTop1HitsOnEarlierInnerTrainingOnly:true,exactScoreFamilySelectedOnSeparateInnerValidationByTop1WithLogLossTieBreak:true,rankPositionCountsForActualExactScore:true,historyStrictlyBeforeFixtureCalendarDate:true,sameDayResultsExcluded:true,domesticAndContinentalHistorySeparated:true,originalPoissonLambdasUnmodified:true,trainingFeaturesAndOOFPredictionsDoNotReadValidationOrHoldout:true},scoredMatches:479,baseline:overallBase,pooled,exactScoreChampion,folds:foldReports,guardrails:{productionChanged:false,merged:false,validationUsed:false,holdoutOpened:false,rankingAlgorithmChanged:false,sourceSnapshotChanged:false,allModelsUseSame479Fixtures:true,allExactScoreChampionAlphaTuningUsesEarlierInnerTrainingOnly:true,exactScoreChampionFamilySelectionUsesSeparateInnerValidationOnly:true,outerOofScoredOnce:true}};
  await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[LAMBDA_STRENGTH_REPORT]',JSON.stringify(report,null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
