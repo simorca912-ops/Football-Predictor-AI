@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - audit/lambda-strength-development-20261208
+      - audit/original-plus-dixon-coles-20261208
   pull_request:
     branches:
       - main
@@ -34,15 +35,18 @@ jobs:
         run: npx tsx scripts/lambdaTwoSeasonScoreMatrixMixtureOof.ts
       - name: Audit exact-score rank-position hit rates
         run: npx tsx scripts/lambdaTwoSeasonRankPositionAudit.ts
+      - name: Run original plus Dixon-Coles nested OOF comparison
+        run: npx tsx scripts/lambdaOriginalPlusDixonColesOof.ts
       - name: Upload two-season Lambda audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lambda-two-season-strength-oof-report
+          name: lambda-original-plus-dixon-coles-oof-report
           path: |
             artifacts/lambda-two-season-strength-oof-report.json
             artifacts/lambda-two-season-top1-tuning-oof-report.json
             artifacts/lambda-two-season-score-matrix-mixture-oof-report.json
             artifacts/lambda-two-season-rank-position-audit-report.json
+            artifacts/lambda-original-plus-dixon-coles-oof-report.json
           if-no-files-found: error
           retention-days: 14
