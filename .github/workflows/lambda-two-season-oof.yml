@@ -39,6 +39,12 @@ jobs:
         run: npx tsx scripts/competitionContextEngineV2Oof.ts
       - name: Score competition-context V2 on all three markets
         run: npx tsx scripts/competitionContextV2MarketAudit.ts
+      - name: Run competition-context V3 Elo chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV3EloOof.ts
+      - name: Run competition-context V3 tuned Elo chronological OOF challenger
+        run: npx tsx scripts/competitionContextEngineV3EloTunedOof.ts
+      - name: Score competition-context and Elo challengers on all three markets
+        run: npx tsx scripts/competitionContextVariantsMarketAudit.ts
       - name: Run 5-model two-season Lambda walk-forward audit
         run: npx tsx scripts/lambdaTwoSeasonStrengthOof.ts
       - name: Run nested Top-1 tuned Lambda comparison
@@ -65,5 +71,8 @@ jobs:
             artifacts/lambda-adaptive-strength-adjustment-oof-report.json
             artifacts/competition-context-v2-oof-report.json
             artifacts/competition-context-v2-market-oof-report.json
+            artifacts/competition-context-v3-elo-oof-report.json
+            artifacts/competition-context-v3-elo-tuned-oof-report.json
+            artifacts/competition-context-variants-market-oof-report.json
           if-no-files-found: error
           retention-days: 14
