@@ -1,0 +1,36 @@
+name: Exact Score Team Hierarchical Lambda OOF
+
+on:
+  push:
+    branches:
+      - audit/exactscore-team-hierarchical-lambda-oof-20261208
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  team-hierarchical-lambda-oof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run hierarchical team lambda OOF audit
+        run: npx tsx scripts/exactScoreTeamHierarchicalLambdaOof.ts
+      - name: Upload candidate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exactscore-team-hierarchical-lambda-oof-report
+          path: artifacts/exactscore-team-hierarchical-lambda-oof-report.json
+          if-no-files-found: error
+          retention-days: 14
