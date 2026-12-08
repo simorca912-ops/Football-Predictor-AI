@@ -97,7 +97,7 @@ async function main() {
   if (!matches.length) abort('No completed historical matches returned');
   if (!report.dataQuality.allMatchesHaveDistinctTeams || !report.dataQuality.allDatesWithinRequestedRange) abort('Data quality validation failed');
   await mkdir('artifacts',{recursive:true});
-  await writeFile(OUT, JSON.stringify(report,null,2)+'\\n');
+  await writeFile(OUT, JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({ ...report, matches: undefined }, null, 2));
 }
 main().catch(error => { console.error(error); process.exitCode=1; });
