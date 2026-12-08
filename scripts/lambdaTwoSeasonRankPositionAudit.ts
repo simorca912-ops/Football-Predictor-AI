@@ -55,8 +55,8 @@ function metrics(rows:RatedMatch[],model:ModelName,alpha:number){
   const ranked=(lh:number,la:number)=>Array.from({length:100},(_,i)=>{const h=Math.floor(i/10),a=i%10;return {score:h+'-'+a,p:pmf(lh,h)*pmf(la,a)}}).sort((x,y)=>y.p-x.p);
   const rank=ranked(lh,la).findIndex(x=>x.score===actual)+1,baseRank=ranked(row.m.lambdaHome,row.m.lambdaAway).findIndex(x=>x.score===actual)+1;
   if(rank>=1&&rank<=5)rankCounts[rank-1]++;if(baseRank>=1&&baseRank<=5)baselineRankCounts[baseRank-1]++;
-  const hit=Number(newTop===actual),bhit=Number(baseTop===actual),top5Hit=Number(rank<=5),baseTop5Hit=Number(baseRank<=5),mrrDiff=1/rank-1/baseRank;
-  hits+=hit;baseHits+=bhit;ll+=l;baseLl+=bl;brier+=bs;baseBrier+=bbs;reciprocalRank+=1/rank;baselineReciprocalRank+=1/baseRank;pairs.push({llDiff:l-bl,hitDiff:hit-bhit,top5Diff:top5Hit-baseTop5Hit,mrrDiff});
+  const hit=Number(newTop===actual),bhit=Number(baseTop===actual),top5Hit=Number(rank<=5),baseTop5Hit=Number(baseRank<=5),mrrDiff=(rank>0?1/rank:0)-(baseRank>0?1/baseRank:0);
+  hits+=hit;baseHits+=bhit;ll+=l;baseLl+=bl;brier+=bs;baseBrier+=bbs;reciprocalRank+=rank>0?1/rank:0;baselineReciprocalRank+=baseRank>0?1/baseRank:0;pairs.push({llDiff:l-bl,hitDiff:hit-bhit,top5Diff:top5Hit-baseTop5Hit,mrrDiff});
  }
  const n=Math.max(1,rows.length);
  return {matches:rows.length,alpha,top1Hits:hits,baselineTop1Hits:baseHits,top1Rate:+(hits/n).toFixed(6),baselineTop1Rate:+(baseHits/n).toFixed(6),rankCounts,baselineRankCounts,top5Hits:rankCounts.reduce((a,b)=>a+b,0),baselineTop5Hits:baselineRankCounts.reduce((a,b)=>a+b,0),meanReciprocalRank:+(reciprocalRank/n).toFixed(6),baselineMeanReciprocalRank:+(baselineReciprocalRank/n).toFixed(6),deltaMeanReciprocalRank:+((reciprocalRank-baselineReciprocalRank)/n).toFixed(6),meanExactScoreLogLoss:+(ll/n).toFixed(6),baselineMeanExactScoreLogLoss:+(baseLl/n).toFixed(6),meanExactScoreBrier:+(brier/n).toFixed(6),baselineMeanExactScoreBrier:+(baseBrier/n).toFixed(6),deltaLogLoss:+((ll-baseLl)/n).toFixed(6),deltaBrier:+((brier-baseBrier)/n).toFixed(6),pairs};
