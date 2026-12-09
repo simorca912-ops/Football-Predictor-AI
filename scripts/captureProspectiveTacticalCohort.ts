@@ -169,12 +169,30 @@ async function main(){
     }catch(error){return {eventId:String(match.eventId),eligible:false,reason:error instanceof Error?error.message:String(error)};}
   });
   const eligible=records.filter((r:any)=>r.eligible);
+  const seen=new Set<string>();
+  const validation={uniqueEventIds:true,minimumSixHourCutoff:true,validProbabilities:true,validTopFive:true,priorHistoryCoverage:true};
+  for(const row of eligible){
+    const id=String(row.eventId);
+    if(seen.has(id))validation.uniqueEventIds=false;
+    seen.add(id);
+    if(Date.parse(row.matchDate)-Date.parse(row.predictedAt)<MIN_CUTOFF_MS)validation.minimumSixHourCutoff=false;
+    const a=row.A,b=row.B;
+    const aSum=a.homeWinPct+a.drawPct+a.awayWinPct;
+    const bSum=b.homeWinPct+b.drawPct+b.awayWinPct;
+    if(Math.abs(aSum-100)>0.25||Math.abs(bSum-100)>1e-8||
+      ![a.over25Pct,a.bttsYesPct,b.over25Pct,b.bttsYesPct].every((p:number)=>Number.isFinite(p)&&p>=0&&p<=100)||
+      ![a.lambdaHome,a.lambdaAway,b.lambdaHome,b.lambdaAway].every((v:number)=>Number.isFinite(v)&&v>0))validation.validProbabilities=false;
+    if(!Array.isArray(a.top5)||a.top5.length!==5||!Array.isArray(b.top5)||b.top5.length!==5)validation.validTopFive=false;
+    if(row.priorHistory.home<3||row.priorHistory.away<3)validation.priorHistoryCoverage=false;
+  }
+  if(Object.values(validation).some(value=>!value))abort('prospective prediction validation failed: '+JSON.stringify(validation));
   const output={
     schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',
     researchOnly:true,productionChanged:false,createdAt:new Date().toISOString(),
     modelSha256:model.modelSha256,minimumKickoffBufferHours:6,
     discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},
     coverage:{attempted:records.length,eligible:eligible.length,excluded:records.length-eligible.length},
+    validation,
     records,
     warning:'Append-only run artifact. Merge multiple run artifacts by eventId only after preserving the earliest valid pre-kickoff prediction. Do not overwrite predictions or refit B during the prospective cohort.',
   };
