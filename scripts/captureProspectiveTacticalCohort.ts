@@ -134,7 +134,9 @@ async function main(){
   const writeCheckpoint=async(completed:any[])=>{
     await mkdir(ROOT,{recursive:true});
     const eligibleNow=completed.filter((r:any)=>r?.eligible);
-    const snapshot={schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',researchOnly:true,productionChanged:false,partial:true,createdAt:new Date().toISOString(),modelSha256:model.modelSha256,minimumKickoffBufferHours:6,discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},progress:{completed:completed.length,total:fixtures.length},coverage:{attempted:completed.length,eligible:eligibleNow.length,excluded:completed.length-eligibleNow.length},records:completed,warning:'PARTIAL CHECKPOINT. Do not score until the run completes and final validation passes. Append-only run artifact; preserve earliest valid forecast per eventId.'};
+    const excludedNow=completed.filter((r:any)=>!r?.eligible);
+    const excludedReasons=Object.fromEntries([...new Set(excludedNow.map((r:any)=>r.reason||'Unknown'))].map(reason=>[reason,excludedNow.filter((r:any)=> (r.reason||'Unknown')===reason).length]));
+    const snapshot={schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',researchOnly:true,productionChanged:false,partial:true,createdAt:new Date().toISOString(),modelSha256:model.modelSha256,minimumKickoffBufferHours:6,discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},progress:{completed:completed.length,total:fixtures.length},coverage:{attempted:completed.length,eligible:eligibleNow.length,excluded:excludedNow.length,excludedReasons},records:completed,warning:'PARTIAL CHECKPOINT. Do not score until the run completes and final validation passes. Append-only run artifact; preserve earliest valid forecast per eventId.'};
     const temp=OUTPUT+'.tmp';
     await writeFile(temp,JSON.stringify(snapshot,null,2)+'\n');
     await rename(temp,OUTPUT);
@@ -161,6 +163,12 @@ async function main(){
       if(hp.usableGames<3||ap.usableGames<3)return {eventId:match.eventId,eligible:false,reason:'Fewer than three verified tactical prior matches for one or both teams',homePrior:hp.usableGames,awayPrior:ap.usableGames};
       const homeFeatures=[...hp.features.slice(0,5),...ap.features.slice(5)];
       const awayFeatures=[...ap.features.slice(0,5),...hp.features.slice(5)];
+      const homeObservedFeatures=homeFeatures.filter((value):value is number=>value!==null&&Number.isFinite(value)).length;
+      const awayObservedFeatures=awayFeatures.filter((value):value is number=>value!==null&&Number.isFinite(value)).length;
+      const MIN_OBSERVED_FEATURES_PER_TEAM=8;
+      if(homeObservedFeatures<MIN_OBSERVED_FEATURES_PER_TEAM||awayObservedFeatures<MIN_OBSERVED_FEATURES_PER_TEAM){
+        return {eventId:String(match.eventId),eligible:false,reason:'Tactical feature coverage below 8/11 for one or both teams',homePrior:hp.usableGames,awayPrior:ap.usableGames,homeObservedFeatures,awayObservedFeatures};
+      }
       const bHome=lambdaHome*Math.exp(residual(model.home,homeFeatures));
       const bAway=lambdaAway*Math.exp(residual(model.away,awayFeatures));
       return {
@@ -171,12 +179,14 @@ async function main(){
         source:'ESPN scoreboard + production analysis + completed prior-match ESPN summaries',
         model:{name:model.modelName,sha256:model.modelSha256,featureSchemaVersion:model.schemaVersion},
         priorHistory:{home:hp.usableGames,away:ap.usableGames,minimumBufferHours:6},
+        featureCoverage:{homeObserved:homeObservedFeatures,awayObserved:awayObservedFeatures,requiredPerTeam:8,totalPerTeam:11},
         features:{home:homeFeatures,away:awayFeatures},
         A:{lambdaHome,lambdaAway,homeWinPct:baseline.homeWinProb,drawPct:baseline.drawProb,awayWinPct:baseline.awayWinProb,over25Pct:baseline.over25Prob,bttsYesPct:baseline.bttsYesProb,top5:baseline.topCorrectScores},
         B:{lambdaHome:bHome,lambdaAway:bAway,...markets(bHome,bAway)},
       };
     }catch(error){return {eventId:String(match.eventId),eligible:false,reason:error instanceof Error?error.message:String(error)};}
   },async (_record,_index,completed)=>{
+    if(completed.length!==1&&completed.length%10!==0&&completed.length!==fixtures.length)return;
     checkpointQueue=checkpointQueue.then(()=>writeCheckpoint(completed));
     await checkpointQueue;
     console.log(`[capture] checkpoint saved ${completed.length}/${fixtures.length}`);
@@ -199,12 +209,14 @@ async function main(){
     if(row.priorHistory.home<3||row.priorHistory.away<3)validation.priorHistoryCoverage=false;
   }
   if(Object.values(validation).some(value=>!value))abort('prospective prediction validation failed: '+JSON.stringify(validation));
+  const excluded=records.filter((r:any)=>!r.eligible);
+  const excludedReasons=Object.fromEntries([...new Set(excluded.map((r:any)=>r.reason||'Unknown'))].map(reason=>[reason,excluded.filter((r:any)=>(r.reason||'Unknown')===reason).length]));
   const output={
     schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',
     researchOnly:true,productionChanged:false,partial:false,createdAt:new Date().toISOString(),
     modelSha256:model.modelSha256,minimumKickoffBufferHours:6,
     discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},
-    coverage:{attempted:records.length,eligible:eligible.length,excluded:records.length-eligible.length},
+    coverage:{attempted:records.length,eligible:eligible.length,excluded:excluded.length,excludedReasons},
     validation,
     records,
     warning:'Append-only run artifact. Merge multiple run artifacts by eventId only after preserving the earliest valid pre-kickoff prediction. Do not overwrite predictions or refit B during the prospective cohort.',
