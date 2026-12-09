@@ -212,7 +212,6 @@ async function main() {
 
   const metricKeys = Object.keys(metricValues(selected[0], 'A'));
   const metrics: Record<string, unknown> = {};
-  for ( (constKey of metricKeys) ) {}
   for (let index = 0; index < metricKeys.length; index++) {
     const key = metricKeys[index];
     const valuesA = selected.map((row) => metricValues(row, 'A')[key]);
