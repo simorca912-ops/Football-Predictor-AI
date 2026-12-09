@@ -3,109 +3,15 @@ import {
   computeTeamStrengths,
   type StrengthInput,
 } from '../poisson.ts';
-import type { MatchRecord, SplitStats, PoissonPrediction } from '../types.ts';
+import type { PoissonPrediction } from '../types.ts';
 
-export const ENGINE_B_VERSION = '0.2.0';
-const RECENCY_DECAY = 0.82;
-const GOAL_DIFF_CAP = 3;
-const MAX_GOAL_DIFF_MULTIPLIER = 1.06;
-const NET_DIFF_MAX = 1.2;
-const NET_DIFF_LAMBDA_COEFFICIENT = 0.03;
-const MAX_DAMPENING_TEMPERATURE = 1.16;
-const CLOSE_LAMBDA_RELATIVE_BAND = 0.15;
-const MAX_CLOSE_DRAW_BOOST = 0.035;
+export const ENGINE_B_VERSION = '0.3.0';
+const CLOSE_LAMBDA_ABSOLUTE_THRESHOLD = 0.25;
+const MAX_CLOSE_DRAW_BOOST = 0.015;
+const GENTLE_SMOOTHING_STRENGTH = 0.02;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
-}
-function quantile(sorted: number[], q: number): number {
-  if (!sorted.length) return 0;
-  const position = (sorted.length - 1) * q;
-  const lower = Math.floor(position);
-  const upper = Math.ceil(position);
-  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
-}
-function winsorize(values: number[]): number[] {
-  if (values.length < 5) return values.map((v) => clamp(v, 0, 4));
-  const sorted = [...values].sort((a, b) => a - b);
-  const low = quantile(sorted, 0.10);
-  const high = quantile(sorted, 0.90);
-  return values.map((v) => clamp(v, low, high));
-}
-
-export function robustifyRecentMatches(matches: MatchRecord[]): MatchRecord[] {
-  const gf = winsorize(matches.map((m) => m.goalsFor));
-  const ga = winsorize(matches.map((m) => m.goalsAgainst));
-  return matches.map((match, index) => {
-    const total = Math.max(0, match.goalsFor + match.goalsAgainst);
-    const cappedDiff = clamp(match.goalsFor - match.goalsAgainst, -GOAL_DIFF_CAP, GOAL_DIFF_CAP);
-    const cappedPairGF = (total + cappedDiff) / 2;
-    const cappedPairGA = (total - cappedDiff) / 2;
-    const blendedGF = 0.5 * gf[index] + 0.5 * cappedPairGF;
-    const blendedGA = 0.5 * ga[index] + 0.5 * cappedPairGA;
-    const blendedTotal = Math.max(0, blendedGF + blendedGA);
-    const blendedDiff = clamp(blendedGF - blendedGA, -GOAL_DIFF_CAP, GOAL_DIFF_CAP);
-    return {
-      ...match,
-      goalsFor: Number(((blendedTotal + blendedDiff) / 2).toFixed(3)),
-      goalsAgainst: Number(((blendedTotal - blendedDiff) / 2).toFixed(3)),
-    };
-  });
-}
-
-function robustSplit(split: SplitStats | null | undefined, recent: MatchRecord[]): SplitStats | null {
-  if (!split) return null;
-  if (!recent.length) return { ...split };
-  const stable = robustifyRecentMatches(recent);
-  const avgGF = stable.reduce((sum, m) => sum + m.goalsFor, 0) / stable.length;
-  const avgGA = stable.reduce((sum, m) => sum + m.goalsAgainst, 0) / stable.length;
-  const oldGF = split.avgGoalsFor ?? avgGF;
-  const oldGA = split.avgGoalsAgainst ?? avgGA;
-  const blendedGF = 0.7 * oldGF + 0.3 * avgGF;
-  const blendedGA = 0.7 * oldGA + 0.3 * avgGA;
-  return {
-    ...split,
-    avgGoalsFor: Number(blendedGF.toFixed(3)),
-    avgGoalsAgainst: Number(blendedGA.toFixed(3)),
-    goalsFor: Number((blendedGF * split.played).toFixed(3)),
-    goalsAgainst: Number((blendedGA * split.played).toFixed(3)),
-  };
-}
-
-export function computeCappedGoalDifferenceSignal(matches: MatchRecord[]): number {
-  let weightedDiff = 0;
-  let weightSum = 0;
-  matches.slice(-10).forEach((match, index, list) => {
-    const age = list.length - 1 - index;
-    const weight = Math.pow(RECENCY_DECAY, age);
-    weightedDiff += clamp(match.goalsFor - match.goalsAgainst, -GOAL_DIFF_CAP, GOAL_DIFF_CAP) * weight;
-    weightSum += weight;
-  });
-  return weightSum > 0 ? weightedDiff / weightSum : 0;
-}
-
-/** Positive values mean the home side has the stronger combined attack/defense profile. */
-export function computeNetStrengthDifferential(home: { attackStrength: number; defenseStrength: number },
-  away: { attackStrength: number; defenseStrength: number }): number {
-  const values = [home.attackStrength, home.defenseStrength, away.attackStrength, away.defenseStrength];
-  if (values.some((v) => !Number.isFinite(v) || v <= 0)) return 0;
-  const homeIndex = Math.log(home.attackStrength) - Math.log(home.defenseStrength);
-  const awayIndex = Math.log(away.attackStrength) - Math.log(away.defenseStrength);
-  return clamp(homeIndex - awayIndex, -NET_DIFF_MAX, NET_DIFF_MAX);
-}
-
-/** Softens only the 1X2 vector; goal-market probabilities remain those of the adjusted Poisson matrix. */
-export function applyAntiOverconfidenceDampener(
-  probabilities: [number, number, number],
-): { probabilities: [number, number, number]; temperature: number } {
-  const normalized = normalize3(probabilities);
-  const maxProbability = Math.max(...normalized);
-  const strength = clamp((maxProbability - 0.60) / 0.25, 0, 1);
-  const temperature = 1 + strength * (MAX_DAMPENING_TEMPERATURE - 1);
-  if (temperature <= 1.000001) return { probabilities: normalized, temperature: 1 };
-  const softened = normalized.map((p) => Math.exp(Math.log(Math.max(1e-9, p)) / temperature));
-  const total = softened.reduce((sum, p) => sum + p, 0);
-  return { probabilities: softened.map((p) => p / total) as [number, number, number], temperature };
 }
 
 function normalize3(values: [number, number, number]): [number, number, number] {
@@ -114,31 +20,113 @@ function normalize3(values: [number, number, number]): [number, number, number] 
   return safe.map((p) => p / total) as [number, number, number];
 }
 
+/**
+ * Small draw rebalancing only when the two original Poisson lambdas are
+ * separated by at most 0.25 goals. The adjustment fades linearly to zero
+ * at the threshold and never changes either lambda or the score matrix.
+ */
 export function applyCloseLambdaDrawAwareness(
   probabilities: [number, number, number],
   lambdaHome: number,
   lambdaAway: number,
-): { probabilities: [number, number, number]; drawBoost: number; closeness: number } {
+): { probabilities: [number, number, number]; drawBoost: number; absoluteGap: number } {
   const normalized = normalize3(probabilities);
-  const averageLambda = Math.max(0.01, (lambdaHome + lambdaAway) / 2);
-  const relativeGap = Math.abs(lambdaHome - lambdaAway) / averageLambda;
-  const closeness = clamp(1 - relativeGap / CLOSE_LAMBDA_RELATIVE_BAND, 0, 1);
+  const absoluteGap = Math.abs(lambdaHome - lambdaAway);
+  if (!Number.isFinite(absoluteGap) || absoluteGap > CLOSE_LAMBDA_ABSOLUTE_THRESHOLD) {
+    return { probabilities: normalized, drawBoost: 0, absoluteGap };
+  }
+
+  const closeness = 1 - absoluteGap / CLOSE_LAMBDA_ABSOLUTE_THRESHOLD;
   const drawBoost = MAX_CLOSE_DRAW_BOOST * closeness;
-  if (drawBoost <= 0) return { probabilities: normalized, drawBoost: 0, closeness };
   const draw = normalized[1] + (1 - normalized[1]) * drawBoost;
   const nonDraw = normalized[0] + normalized[2];
   const scale = nonDraw > 0 ? (1 - draw) / nonDraw : 0.5;
-  return { probabilities: [normalized[0] * scale, draw, normalized[2] * scale], drawBoost, closeness };
+  return {
+    probabilities: [normalized[0] * scale, draw, normalized[2] * scale],
+    drawBoost,
+    absoluteGap,
+  };
 }
 
-function replace1X2(prediction: PoissonPrediction, probabilities: [number, number, number]): PoissonPrediction {
-  const [homeWinProb, drawProb, awayWinProb] = probabilities.map((p) => Number((p * 100).toFixed(2))) as [number, number, number];
+/** Shrinks only probabilities outside 40-60% very slightly toward 50%. */
+function smoothBinaryProbability(probabilityPct: number): number {
+  const p = clamp(probabilityPct, 0, 100);
+  if (p >= 40 && p <= 60) return p;
+  return Number((p + (50 - p) * GENTLE_SMOOTHING_STRENGTH).toFixed(2));
+}
+
+/**
+ * Gentle final-probability smoothing. 1X2 remains a normalized vector;
+ * binary markets are smoothed as complementary pairs. Lambdas and exact
+ * score probabilities are intentionally left untouched.
+ */
+export function applyGentleProbabilitySmoothing(
+  probabilities: [number, number, number],
+): { probabilities: [number, number, number]; strength: number } {
+  const normalized = normalize3(probabilities);
+  const mixed = normalized.map((p) =>
+    p * (1 - GENTLE_SMOOTHING_STRENGTH) + (GENTLE_SMOOTHING_STRENGTH / 3)
+  ) as [number, number, number];
+  return { probabilities: normalize3(mixed), strength: GENTLE_SMOOTHING_STRENGTH };
+}
+
+function smoothComplementaryPair(a: number, b: number): [number, number] {
+  const smoothed = smoothBinaryProbability(a);
+  return [smoothed, Number((100 - smoothed).toFixed(2))];
+}
+
+function replaceFinalProbabilities(
+  prediction: PoissonPrediction,
+  oneXTwo: [number, number, number],
+): PoissonPrediction {
+  const [homeWinProb, drawProb, awayWinProb] = oneXTwo.map((p) =>
+    Number((p * 100).toFixed(2))
+  ) as [number, number, number];
+
+  const unifiedMarkets = prediction.unifiedMarkets
+    ? { ...prediction.unifiedMarkets }
+    : undefined;
+
+  if (unifiedMarkets) {
+    unifiedMarkets.homeWinProb = homeWinProb;
+    unifiedMarkets.drawProb = drawProb;
+    unifiedMarkets.awayWinProb = awayWinProb;
+
+    [unifiedMarkets.over15Prob, unifiedMarkets.under15Prob] =
+      smoothComplementaryPair(unifiedMarkets.over15Prob, unifiedMarkets.under15Prob);
+    [unifiedMarkets.over25Prob, unifiedMarkets.under25Prob] =
+      smoothComplementaryPair(unifiedMarkets.over25Prob, unifiedMarkets.under25Prob);
+    [unifiedMarkets.over35Prob, unifiedMarkets.under35Prob] =
+      smoothComplementaryPair(unifiedMarkets.over35Prob, unifiedMarkets.under35Prob);
+    [unifiedMarkets.bttsYesProb, unifiedMarkets.bttsNoProb] =
+      smoothComplementaryPair(unifiedMarkets.bttsYesProb, unifiedMarkets.bttsNoProb);
+    [unifiedMarkets.homeScore1PlusProb, unifiedMarkets.homeZeroGoalsProb] =
+      smoothComplementaryPair(unifiedMarkets.homeScore1PlusProb, unifiedMarkets.homeZeroGoalsProb ?? 0);
+    [unifiedMarkets.awayScore1PlusProb, unifiedMarkets.awayZeroGoalsProb] =
+      smoothComplementaryPair(unifiedMarkets.awayScore1PlusProb, unifiedMarkets.awayZeroGoalsProb ?? 0);
+    [unifiedMarkets.homeOver15Prob, unifiedMarkets.homeUnder15Prob] =
+      smoothComplementaryPair(unifiedMarkets.homeOver15Prob, unifiedMarkets.homeUnder15Prob);
+    [unifiedMarkets.awayOver15Prob, unifiedMarkets.awayUnder15Prob] =
+      smoothComplementaryPair(unifiedMarkets.awayOver15Prob, unifiedMarkets.awayUnder15Prob);
+  }
+
+  const over15Prob = smoothBinaryProbability(prediction.over15Prob);
+  const over25Prob = smoothBinaryProbability(prediction.over25Prob);
+  const under35Prob = smoothBinaryProbability(prediction.under35Prob);
+  const bttsYesProb = smoothBinaryProbability(prediction.bttsYesProb);
+  const bttsNoProb = Number((100 - bttsYesProb).toFixed(2));
+
   return {
     ...prediction,
-    homeWinProb, drawProb, awayWinProb,
-    ...(prediction.unifiedMarkets ? {
-      unifiedMarkets: { ...prediction.unifiedMarkets, homeWinProb, drawProb, awayWinProb },
-    } : {}),
+    homeWinProb,
+    drawProb,
+    awayWinProb,
+    over15Prob,
+    over25Prob,
+    under35Prob,
+    bttsYesProb,
+    bttsNoProb,
+    ...(unifiedMarkets ? { unifiedMarkets } : {}),
   };
 }
 
@@ -150,63 +138,30 @@ export interface EngineBInput {
   sampleMatches: number;
   rank: number | null;
 }
+
 export interface EngineBResult {
   engine: 'B';
   version: string;
   poisson: PoissonPrediction;
-  homeCappedGoalDifference: number;
-  awayCappedGoalDifference: number;
-  homeOutlierAdjustedMatches: number;
-  awayOutlierAdjustedMatches: number;
-  netStrengthDifferential: number;
-  dampeningTemperature: number;
+  lambdaAbsoluteGap: number;
   closeLambdaDrawBoost: number;
-  lambdaGapRelative: number;
+  smoothingStrength: number;
 }
 
+/**
+ * Engine B v0.3 starts from the same unmodified team-strength and shrunk
+ * Poisson calculation as Engine A, then applies only the two isolated
+ * probability adjustments described above.
+ */
 export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput; leagueSize: number }): EngineBResult {
-  const prepare = (side: EngineBInput, venue: 'home' | 'away') => {
-    const source = side.strengthInput;
-    const recent = source.last10Matches?.length ? source.last10Matches : source.last5Matches;
-    const cappedGD = computeCappedGoalDifferenceSignal(recent);
-    const adjustedRecent = robustifyRecentMatches(source.last5Matches);
-    const adjustedLong = source.last10Matches?.length ? robustifyRecentMatches(source.last10Matches) : undefined;
-    const adjustedVenue5 = robustifyRecentMatches(source.venueMatchesLast5);
-    const adjustedVenue10 = source.venueMatchesLast10?.length
-      ? robustifyRecentMatches(source.venueMatchesLast10)
-      : undefined;
-    const strength = computeTeamStrengths({
-      ...source,
-      last5Matches: adjustedRecent,
-      last10Matches: adjustedLong,
-      venueMatchesLast5: adjustedVenue5,
-      venueMatchesLast10: adjustedVenue10,
-      seasonVenueSplit: robustSplit(source.seasonVenueSplit, source.venueMatchesLast10?.length ? source.venueMatchesLast10 : source.venueMatchesLast5),
-      seasonOverallSplit: robustSplit(source.seasonOverallSplit, recent),
-      venue,
-    });
-    const multiplier = clamp(Math.exp(0.012 * cappedGD), 1 / MAX_GOAL_DIFF_MULTIPLIER, MAX_GOAL_DIFF_MULTIPLIER);
-    return {
-      attackStrength: strength.rawAttackStrength * multiplier,
-      defenseStrength: strength.rawDefenseStrength / multiplier,
-      cappedGD,
-      adjustedCount: adjustedRecent.filter((m, i) =>
-        m.goalsFor !== source.last5Matches[i]?.goalsFor ||
-        m.goalsAgainst !== source.last5Matches[i]?.goalsAgainst
-      ).length,
-    };
-  };
-  const home = prepare(input.home, 'home');
-  const away = prepare(input.away, 'away');
-  const netStrengthDifferential = computeNetStrengthDifferential(home, away);
-  // Symmetric, bounded tilt: the better combined side gains lambda while the
-  // opponent loses the same log-scale amount. A near-zero gap barely moves either side.
-  const netTilt = Math.exp(NET_DIFF_LAMBDA_COEFFICIENT * netStrengthDifferential);
-  const poisson = calculateShrunkPoissonPrediction({
-    homeAttackStrength: home.attackStrength * Math.sqrt(netTilt),
-    homeDefenseStrength: home.defenseStrength / Math.sqrt(netTilt),
-    awayAttackStrength: away.attackStrength / Math.sqrt(netTilt),
-    awayDefenseStrength: away.defenseStrength * Math.sqrt(netTilt),
+  const home = computeTeamStrengths({ ...input.home.strengthInput, venue: 'home' });
+  const away = computeTeamStrengths({ ...input.away.strengthInput, venue: 'away' });
+
+  const baseline = calculateShrunkPoissonPrediction({
+    homeAttackStrength: home.rawAttackStrength,
+    homeDefenseStrength: home.rawDefenseStrength,
+    awayAttackStrength: away.rawAttackStrength,
+    awayDefenseStrength: away.rawDefenseStrength,
     homeSampleMatches: input.home.sampleMatches,
     awaySampleMatches: input.away.sampleMatches,
     homeRank: input.home.rank,
@@ -214,24 +169,24 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
     leagueSize: input.leagueSize,
     leagueAvgHomeGoals: input.home.leagueAvgHomeGoals,
     leagueAvgAwayGoals: input.home.leagueAvgAwayGoals,
-    usedLeagueBaselineFallback: input.home.usedLeagueBaselineFallback || input.away.usedLeagueBaselineFallback,
+    usedLeagueBaselineFallback:
+      input.home.usedLeagueBaselineFallback || input.away.usedLeagueBaselineFallback,
   }).poisson;
-  const lambdaAverage = (poisson.lambdaHome + poisson.lambdaAway) / 2;
-  const lambdaGapRelative = Math.abs(poisson.lambdaHome - poisson.lambdaAway) / Math.max(0.01, lambdaAverage);
-  const drawAdjusted = applyCloseLambdaDrawAwareness([
-    poisson.homeWinProb / 100, poisson.drawProb / 100, poisson.awayWinProb / 100,
-  ], poisson.lambdaHome, poisson.lambdaAway);
-  const dampened = applyAntiOverconfidenceDampener(drawAdjusted.probabilities);
-  const adjustedPoisson = replace1X2(poisson, dampened.probabilities);
+
+  const closeAdjusted = applyCloseLambdaDrawAwareness(
+    [baseline.homeWinProb / 100, baseline.drawProb / 100, baseline.awayWinProb / 100],
+    baseline.lambdaHome,
+    baseline.lambdaAway,
+  );
+  const smoothed = applyGentleProbabilitySmoothing(closeAdjusted.probabilities);
+  const poisson = replaceFinalProbabilities(baseline, smoothed.probabilities);
+
   return {
-    engine: 'B', version: ENGINE_B_VERSION, poisson: adjustedPoisson,
-    homeCappedGoalDifference: Number(home.cappedGD.toFixed(3)),
-    awayCappedGoalDifference: Number(away.cappedGD.toFixed(3)),
-    homeOutlierAdjustedMatches: home.adjustedCount,
-    awayOutlierAdjustedMatches: away.adjustedCount,
-    netStrengthDifferential: Number(netStrengthDifferential.toFixed(4)),
-    dampeningTemperature: Number(dampened.temperature.toFixed(4)),
-    closeLambdaDrawBoost: Number(drawAdjusted.drawBoost.toFixed(4)),
-    lambdaGapRelative: Number(lambdaGapRelative.toFixed(4)),
+    engine: 'B',
+    version: ENGINE_B_VERSION,
+    poisson,
+    lambdaAbsoluteGap: Number(closeAdjusted.absoluteGap.toFixed(4)),
+    closeLambdaDrawBoost: Number(closeAdjusted.drawBoost.toFixed(4)),
+    smoothingStrength: smoothed.strength,
   };
 }
