@@ -17,6 +17,19 @@ const arg = (name:string, fallback:string) => process.argv.find(x=>x.startsWith(
 const limit = Number(arg('--limit','600'));
 const file = arg('--input','data/engine-ab-historical-inputs.json');
 const SIX_HOURS = 6*60*60*1000;
+function historyIsAsOf(row:Row): boolean {
+ const cutoff=Date.parse(row.kickoff)-SIX_HOURS;
+ if (!Number.isFinite(cutoff)) return false;
+ for (const side of [row.home,row.away]) {
+  const input=side.strengthInput;
+  const groups=[input.last5Matches,input.last10Matches??[],input.venueMatchesLast5,input.venueMatchesLast10??[]];
+  for (const matches of groups) for (const match of matches) {
+   const matchTime=Date.parse(match.date);
+   if (String(match.id)===String(row.fixtureId)||!Number.isFinite(matchTime)||matchTime>cutoff) return false;
+  }
+ }
+ return true;
+}
 const clamp=(v:number)=>Math.max(1e-6,Math.min(1-1e-6,v));
 function probs(p:any){const raw=[p.homeWinProb,p.drawProb,p.awayWinProb].map((v:number)=>v/100);const sum=raw.reduce((a:number,b:number)=>a+b,0);return raw.map((v:number)=>v/sum);}
 function outcome(h:number,a:number){return h>a?'1':h<a?'2':'X';}
@@ -43,7 +56,7 @@ function summary(rows:any[]){
 const dataset=JSON.parse(await readFile(file,'utf8')) as Dataset;
 const eligible=dataset.matches.filter(r=>{
  const k=Date.parse(r.kickoff), c=Date.parse(r.predictionCutoff);
- return Number.isFinite(k)&&Number.isFinite(c)&&c<=k-SIX_HOURS;
+ return Number.isFinite(k)&&Number.isFinite(c)&&c<=k-SIX_HOURS&&historyIsAsOf(r);
 }).slice(0,limit);
 if(eligible.length!==limit) throw new Error(`Requested ${limit} matches, but only ${eligible.length} valid six-hour as-of rows exist in ${file}. No silent sample reduction.`);
 const rows=eligible.map(r=>{
