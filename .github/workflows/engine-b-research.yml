@@ -1,4 +1,7 @@
 name: Engine B isolated research checks
+concurrency:
+  group: engine-b-research-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: ["research/engine-b-capped-gd-robust-20261209"]
