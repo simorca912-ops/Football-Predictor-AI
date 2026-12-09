@@ -1,12 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { calculatePoissonPrediction, computeTeamStrengths, type StrengthInput } from '../src/shared/poisson.ts';
+import { calculateShrunkPoissonPrediction, computeTeamStrengths, type StrengthInput } from '../src/shared/poisson.ts';
 import { calculateEngineB } from '../src/shared/engineB/index.ts';
 
 type Actual = {homeGoals:number;awayGoals:number};
 type Row = {
   fixtureId:string; kickoff:string; predictionCutoff:string;
-  home: {strengthInput:StrengthInput;leagueAvgHomeGoals:number;leagueAvgAwayGoals:number;usedLeagueBaselineFallback:boolean};
-  away: {strengthInput:StrengthInput;leagueAvgHomeGoals:number;leagueAvgAwayGoals:number;usedLeagueBaselineFallback:boolean};
+  home: {strengthInput:StrengthInput;leagueAvgHomeGoals:number;leagueAvgAwayGoals:number;usedLeagueBaselineFallback:boolean;sampleMatches:number;rank:number|null};
+  away: {strengthInput:StrengthInput;leagueAvgHomeGoals:number;leagueAvgAwayGoals:number;usedLeagueBaselineFallback:boolean;sampleMatches:number;rank:number|null};
+  leagueSize:number;
+  homeSampleMatches:number; awaySampleMatches:number;
+  homeRank:number|null; awayRank:number|null;
   actual:Actual;
   // Optional independently recorded Best Bet market keys, if present in the historical source.
   engineABestBetMarketKey?:string|null;
@@ -61,11 +64,13 @@ const eligible=dataset.matches.filter(r=>{
 if(eligible.length!==limit) throw new Error(`Requested ${limit} matches, but only ${eligible.length} valid six-hour as-of rows exist in ${file}. No silent sample reduction.`);
 const rows=eligible.map(r=>{
  const hsA=computeTeamStrengths(r.home.strengthInput), asA=computeTeamStrengths(r.away.strengthInput);
- const A=calculatePoissonPrediction({homeAttackStrength:hsA.attackStrength,homeDefenseStrength:hsA.defenseStrength,
-  awayAttackStrength:asA.attackStrength,awayDefenseStrength:asA.defenseStrength,
+ const A=calculateShrunkPoissonPrediction({homeAttackStrength:hsA.rawAttackStrength,homeDefenseStrength:hsA.rawDefenseStrength,
+  awayAttackStrength:asA.rawAttackStrength,awayDefenseStrength:asA.rawDefenseStrength,
+  homeSampleMatches:r.homeSampleMatches,awaySampleMatches:r.awaySampleMatches,
+  homeRank:r.homeRank,awayRank:r.awayRank,leagueSize:r.leagueSize,
   leagueAvgHomeGoals:r.home.leagueAvgHomeGoals,leagueAvgAwayGoals:r.home.leagueAvgAwayGoals,
-  usedLeagueBaselineFallback:r.home.usedLeagueBaselineFallback||r.away.usedLeagueBaselineFallback});
- const B=calculateEngineB({home:r.home,away:r.away}).poisson;
+  usedLeagueBaselineFallback:r.home.usedLeagueBaselineFallback||r.away.usedLeagueBaselineFallback}).poisson;
+ const B=calculateEngineB({home:r.home,away:r.away,leagueSize:r.leagueSize}).poisson;
  return {actual:r.actual,A:evaluate(A,r.actual),B:evaluate(B,r.actual),AProb:A,BProb:B,
   aBestBet:r.engineABestBetMarketKey??null,bBestBet:r.engineBBestBetMarketKey??null};
 });
