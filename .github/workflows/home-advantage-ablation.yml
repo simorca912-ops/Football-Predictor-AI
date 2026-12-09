@@ -1,6 +1,8 @@
 name: Home Advantage A/B Ablation (600)
 
 on:
+  push:
+    branches: ["audit/home-advantage-ablation-600-20261209"]
   pull_request:
     branches: ["main"]
     paths:
