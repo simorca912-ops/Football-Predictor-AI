@@ -137,18 +137,10 @@ function buildAandB(record:any){
   const quality={score:snapshot.dataQualityScore,reliabilityLabel:(snapshot.dataQualityScore>=55?'موثوقية متوسطة':'موثوقية محدودة') as 'موثوقية متوسطة'|'موثوقية محدودة',checks:[]};
   const bestA=analyzeBestBet({leagueNameAr:snapshot.league.nameAr,home:snapshot.home,away:snapshot.away,
     poisson:A,baselinePoisson:A,dataQuality:quality,uncertainKeyPlayerScenarios:[],generatedAt:record.predictedAt}).bestBet;
-  const homeB={...snapshot.home,last5Matches:(awaitRobust(snapshot.home.last5Matches))};
-  const awayB={...snapshot.away,last5Matches:(awaitRobust(snapshot.away.last5Matches))};
-  const bestB=analyzeBestBet({leagueNameAr:snapshot.league.nameAr,home:homeB,away:awayB,
+  const bestB=analyzeBestBet({leagueNameAr:snapshot.league.nameAr,home:snapshot.home,away:snapshot.away,
     poisson:B,baselinePoisson:B,dataQuality:quality,uncertainKeyPlayerScenarios:[],generatedAt:record.predictedAt}).bestBet;
   return {A,B,bestA,bestB};
 }
-function awaitRobust(matches:MatchRecord[]):MatchRecord[]{return robustify(matches);}
-function robustify(matches:MatchRecord[]):MatchRecord[]{
-  // Reuse B's exported robust transformation without touching the snapshot.
-  return robustifyRecentMatches(matches);
-}
-import { robustifyRecentMatches } from '../src/shared/engineB/index.ts';
 
 const auditCounters={delayed:new Set<string>(),incomplete:new Set<string>(),invalid_date:new Set<string>(),time_buffer:new Set<string>(),insufficient_prior_history:new Set<string>()};
 const pool:any[]=[];
@@ -188,7 +180,9 @@ const full600=runLimit(selected);
 const output={metadata:{source:'ESPN historical walk-forward',fixtures:TARGET,cutoffHours:6,
   sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
   engineA:'frozen computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix',
-  engineB:'v0.2.0 capped GD + robust preprocessing + net strength lambda tilt + anti-overconfidence temperature + close-lambda draw awareness'},
+  engineB:'v0.3.0 exact Engine A strengths/lambdas + close-lambda draw rebalance (absolute gap <=0.25) + 2% gentle probability smoothing'},
+  fixtureManifest:selected.map((record:any)=>({fixtureId:String(record.eventId),leagueSlug:record.leagueSlug,matchDate:record.matchDate,
+    homeTeam:record.historicalSnapshot.home.team.nameEn,awayTeam:record.historicalSnapshot.away.team.nameEn})),
   first100:first100,full600:full600,
   exclusions:Object.fromEntries(Object.entries(auditCounters).map(([key,value])=>[key,value.size])),
   leagueFailures:failures};
