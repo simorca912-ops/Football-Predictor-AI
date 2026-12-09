@@ -188,7 +188,7 @@ const full600=runLimit(selected);
 const output={metadata:{source:'ESPN historical walk-forward',fixtures:TARGET,cutoffHours:6,
   sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
   engineA:'frozen computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix',
-  engineB:'capped goal difference + robust goal preprocessing + same shrinkage/rank/Poisson stages'},
+  engineB:'v0.2.0 capped GD + robust preprocessing + net strength lambda tilt + anti-overconfidence temperature + close-lambda draw awareness'},
   first100:first100,full600:full600,
   exclusions:Object.fromEntries(Object.entries(auditCounters).map(([key,value])=>[key,value.size])),
   leagueFailures:failures};
