@@ -1,5 +1,5 @@
 import {
-  calculatePoissonPrediction,
+  calculateShrunkPoissonPrediction,
   computeTeamStrengths,
   type StrengthInput,
 } from '../poisson.ts';
@@ -92,6 +92,8 @@ export interface EngineBInput {
   leagueAvgHomeGoals: number;
   leagueAvgAwayGoals: number;
   usedLeagueBaselineFallback: boolean;
+  sampleMatches: number;
+  rank: number | null;
 }
 export interface EngineBResult {
   engine: 'B';
@@ -108,7 +110,7 @@ export interface EngineBResult {
  * implementation only after independently robustifying B's strength inputs.
  * It has no database, network, cache, or production-store dependencies.
  */
-export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput }): EngineBResult {
+export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput; leagueSize: number }): EngineBResult {
   const prepare = (side: EngineBInput, venue: 'home' | 'away') => {
     const source = side.strengthInput;
     const recent = source.last10Matches?.length ? source.last10Matches : source.last5Matches;
@@ -131,9 +133,9 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
     });
     const multiplier = clamp(Math.exp(0.012 * cappedGD), 1 / MAX_GOAL_DIFF_MULTIPLIER, MAX_GOAL_DIFF_MULTIPLIER);
     return {
-      attackStrength: strength.attackStrength * multiplier,
+      attackStrength: strength.rawAttackStrength * multiplier,
       // A's defenseStrength is conceded-goal pressure, so lower is stronger defense.
-      defenseStrength: strength.defenseStrength / multiplier,
+      defenseStrength: strength.rawDefenseStrength / multiplier,
       cappedGD,
       adjustedCount: adjustedRecent.filter((m, i) =>
         m.goalsFor !== source.last5Matches[i]?.goalsFor ||
@@ -143,15 +145,20 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
   };
   const home = prepare(input.home, 'home');
   const away = prepare(input.away, 'away');
-  const poisson = calculatePoissonPrediction({
+  const poisson = calculateShrunkPoissonPrediction({
     homeAttackStrength: home.attackStrength,
     homeDefenseStrength: home.defenseStrength,
     awayAttackStrength: away.attackStrength,
     awayDefenseStrength: away.defenseStrength,
+    homeSampleMatches: input.home.sampleMatches,
+    awaySampleMatches: input.away.sampleMatches,
+    homeRank: input.home.rank,
+    awayRank: input.away.rank,
+    leagueSize: input.leagueSize,
     leagueAvgHomeGoals: input.home.leagueAvgHomeGoals,
     leagueAvgAwayGoals: input.home.leagueAvgAwayGoals,
     usedLeagueBaselineFallback: input.home.usedLeagueBaselineFallback || input.away.usedLeagueBaselineFallback,
-  });
+  }).poisson;
   return {
     engine: 'B',
     version: ENGINE_B_VERSION,
