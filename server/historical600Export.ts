@@ -1,8 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { runHistoricalWalkForwardBacktest } from './footballData.ts';
 
-const TARGET_MATCHES = 600;
-const PER_LEAGUE_LIMIT = 20;
+const TARGET_MATCHES = Number.parseInt(process.env.HISTORICAL_TARGET_MATCHES ?? '600', 10);
+const PER_LEAGUE_LIMIT = Number.parseInt(process.env.HISTORICAL_PER_LEAGUE_LIMIT ?? '20', 10);
+if (!Number.isSafeInteger(TARGET_MATCHES) || TARGET_MATCHES < 600 ||
+    !Number.isSafeInteger(PER_LEAGUE_LIMIT) || PER_LEAGUE_LIMIT < 20) {
+  throw new Error('Historical export target/league limit must be safe integers (target >= 600, per-league >= 20).');
+}
 const CALIBRATION_GROUPS = 5;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const JOB_TTL_MS = 30 * 60 * 1000;
