@@ -162,3 +162,52 @@ export function applyPlattCalibrator(probability: number, model: PlattCalibrator
   const z = Math.max(-20, Math.min(20, model.slope * logit + model.intercept));
   return clampProbability(1 / (1 + Math.exp(-z)));
 }
+
+
+export interface PlattOvr1X2Sample {
+  probabilities: [number, number, number];
+  outcome: '1' | 'X' | '2';
+}
+
+export interface PlattOvr1X2Calibrator {
+  models: [PlattCalibrator, PlattCalibrator, PlattCalibrator];
+  sampleSize: number;
+}
+
+/** Fit three one-vs-rest Platt models for home/draw/away, then normalize at application time. */
+export function fitPlattOvr1X2(
+  samples: PlattOvr1X2Sample[],
+  regularization = 0.05
+): PlattOvr1X2Calibrator | null {
+  const valid = samples.filter((sample) =>
+    sample.probabilities.length === 3 &&
+    sample.probabilities.every((p) => Number.isFinite(p) && p >= 0 && p <= 1) &&
+    (sample.outcome === '1' || sample.outcome === 'X' || sample.outcome === '2')
+  );
+  if (valid.length < 40) return null;
+  const outcomes = ['1', 'X', '2'] as const;
+  const models = outcomes.map((outcome, index) =>
+    fitPlattCalibrator(valid.map((sample) => ({
+      probability: sample.probabilities[index],
+      outcome: sample.outcome === outcome ? 1 : 0,
+    })), regularization)
+  );
+  if (models.some((model) => model === null)) return null;
+  return {
+    models: models as [PlattCalibrator, PlattCalibrator, PlattCalibrator],
+    sampleSize: valid.length,
+  };
+}
+
+/** Apply OVR Platt to 1X2 only. Returns normalized probabilities summing to one. */
+export function applyPlattOvr1X2(
+  probabilities: [number, number, number],
+  model: PlattOvr1X2Calibrator
+): [number, number, number] {
+  const calibrated = probabilities.map((probability, index) =>
+    applyPlattCalibrator(probability, model.models[index])
+  ) as [number, number, number];
+  const total = calibrated.reduce((sum, probability) => sum + probability, 0);
+  if (!Number.isFinite(total) || total <= 0) return probabilities;
+  return calibrated.map((probability) => probability / total) as [number, number, number];
+}
