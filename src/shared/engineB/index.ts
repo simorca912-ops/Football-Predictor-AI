@@ -64,6 +64,9 @@ export function applyGentleProbabilitySmoothing(
   probabilities: [number, number, number],
 ): { probabilities: [number, number, number]; strength: number } {
   const normalized = normalize3(probabilities);
+  if (Math.max(...normalized) <= 0.60) {
+    return { probabilities: normalized, strength: 0 };
+  }
   const mixed = normalized.map((p) =>
     p * (1 - GENTLE_SMOOTHING_STRENGTH) + (GENTLE_SMOOTHING_STRENGTH / 3)
   ) as [number, number, number];
