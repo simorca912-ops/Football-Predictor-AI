@@ -53,7 +53,7 @@ test('Engine B is deterministic and leaves supplied historical records untouched
   const input = {
     leagueSize:20,
     home: {strengthInput:{...base,venue:'home' as const},leagueAvgHomeGoals:1.48,leagueAvgAwayGoals:1.18,usedLeagueBaselineFallback:false,sampleMatches:6,rank:4},
-    away: {strengthInput:{...base,venue:'away' as const},leagueAvgHomeGoals:1.48,leagueAvgAwayGoals:1.18,usedLeagueBaselineFallback:false},
+    away: {strengthInput:{...base,venue:'away' as const},leagueAvgHomeGoals:1.48,leagueAvgAwayGoals:1.18,usedLeagueBaselineFallback:false,sampleMatches:6,rank:9},
   };
   const first = calculateEngineB(input);
   const second = calculateEngineB(input);
