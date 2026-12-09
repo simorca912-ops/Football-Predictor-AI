@@ -39,13 +39,48 @@ export function poissonTailSafeMaxGoals(lambda: number, tailTolerance = 1e-12): 
     throw new Error('Poisson tail tolerance must be between 0 and 1.');
   }
 
+  // Starting the recurrence at P(X=0) underflows for large lambda
+  // (Math.exp(-lambda) becomes 0), which would otherwise leave the loop
+  // running forever. For large rates, use a conservative Chernoff upper
+  // bound for P(X >= k) and find a finite score-grid ceiling instead.
+  if (lambda > 700) {
+    const logTolerance = Math.log(tailTolerance);
+    const logChernoffUpperBound = (k: number): number =>
+      -lambda + k * (1 + Math.log(lambda) - Math.log(k));
+
+    let low = Math.floor(lambda);
+    let high = Math.ceil(lambda) + 1;
+    let offset = 1;
+    while (logChernoffUpperBound(high) > logTolerance) {
+      offset *= 2;
+      high = Math.ceil(lambda + offset);
+      if (!Number.isSafeInteger(high) || high <= low) {
+        throw new Error('Poisson lambda is too large to build a safe score grid.');
+      }
+    }
+
+    while (high - low > 1) {
+      const mid = low + Math.floor((high - low) / 2);
+      if (logChernoffUpperBound(mid) <= logTolerance) {
+        high = mid;
+      } else {
+        low = mid;
+      }
+    }
+    return high - 1;
+  }
+
   let probability = Math.exp(-lambda);
   let cumulative = probability;
   let goals = 0;
   while (1 - cumulative > tailTolerance) {
+    const previousCumulative = cumulative;
     goals += 1;
     probability *= lambda / goals;
     cumulative += probability;
+    if (cumulative === previousCumulative) {
+      throw new Error('Poisson tail calculation stopped converging.');
+    }
   }
   return goals;
 }
