@@ -1,0 +1,43 @@
+name: Research historical 1000 Poisson calibration dataset
+
+on:
+  push:
+    branches:
+      - research/poisson-prob-calibration-20261209
+
+permissions:
+  contents: read
+
+jobs:
+  export-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HISTORICAL_TARGET_MATCHES: "1000"
+      HISTORICAL_PER_LEAGUE_LIMIT: "40"
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Export 1000 strict walk-forward matches
+        run: npx tsx scripts/runHistorical1000Export.ts
+      - name: Upload historical dataset
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-historical-1000-walk-forward
+          path: artifacts/espn-historical-1000-walk-forward.json
+          if-no-files-found: warn
+          retention-days: 7
