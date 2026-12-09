@@ -26,15 +26,23 @@ Available source statistics include possession, total shots, shots on target, co
 
 The collection script checks that prior fixtures kicked off at least six hours before the target information cutoff and that ESPN reports those prior fixtures completed. The source summary's `fetchedAt` is the collection time, not proof of the historical publication timestamp. These are completed prior-match statistics, not target-match data.
 
-## What is not yet implemented
+## Subsequent verified work on this branch
 
-- No reproducible feature-engineering script that creates the tactical features for each target fixture.
-- No fold-fitted tactical Poisson residual model B.
-- No end-to-end A/B/C walk-forward runner.
-- No independent prospective predictions frozen before kickoff.
-- No verified source for the exact Hybrid V1 training implementation and fold-specific preprocessing transforms. The archived report contains fitted coefficients but not enough information to reproduce its complete training/inference pipeline reliably.
+- `scripts/trainTacticalResidualModel.ts` now builds 11 team tactical features from the five most recent eligible completed matches and fits separate home/away Poisson residual models.
+- The model was frozen on 969 complete historical tuning fixtures. Missing snapshots: 31. Missing tactical history among the used cohort: 0. Additional low-coverage exclusions: 0. Recorded prior-match cutoff exclusions: 0.
+- Frozen model SHA-256: `16262c8d68937a2468b018ba9de1420f45f03ed7c1c2b3a463db297ef1929e57`.
+- `.github/workflows/tactical-model-freeze.yml` completed successfully and uploaded artifact `tactical-b-frozen-model`.
+- `scripts/captureProspectiveTacticalCohort.ts` and `.github/workflows/prospective-tactical-capture.yml` now capture A/B forecasts before kickoff. First successful batch: 20 unique fixtures, all at least six hours before kickoff and with five verified prior matches per team. Run ID: `48335356750`; artifact ID: `16300925806`.
+- An independent artifact check confirmed unique event IDs, valid probability ranges, 1X2 normalization, positive lambdas, and five Top-5 score candidates for A and B. The minimum lead time was 7.626 hours.
 
-Therefore no A/B/C performance conclusion is currently supported. Keep the original Poisson engine as the sole production reference.
+## Still not implemented or proven
+
+- No valid historical A/B/C walk-forward performance comparison. The previously displayed metrics remain withdrawn.
+- No C evaluation: the complete Hybrid V1 implementation and fold-specific transforms remain unavailable.
+- No prospective outcomes have been scored yet. Twenty frozen forecasts are the first batch only.
+- No independent test suite yet covers every possible future data mutation/leakage path, although the capture script now enforces cutoff, coverage, uniqueness, and probability-consistency assertions.
+
+Therefore no model-performance conclusion is currently supported. Keep the original Poisson engine as the sole production reference.
 
 ## Next required steps
 
