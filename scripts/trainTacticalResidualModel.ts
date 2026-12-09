@@ -147,9 +147,11 @@ async function main(){
     if(!snapshot){missingSnapshot++;continue;}
     const cutoff=Date.parse(snapshot.informationCutoff);
     const eligible=(games:any[])=>games.filter((game:any)=>{
-      const t=Date.parse(game.date), summary=summaries.get(String(game.fixtureId));
-      const valid=Number.isFinite(t)&&t<=cutoff-6*60*60*1000&&summary?.available&&summary?.completed&&summary?.dateMatches&&summary?.eventIdMatches;
-      if(!valid) rejectedCutoff++;
+      const t=Date.parse(game.date);
+      if(!Number.isFinite(t)||t>cutoff-6*60*60*1000){rejectedCutoff++;return false;}
+      const summary=summaries.get(String(game.fixtureId));
+      const valid=Boolean(summary?.available&&summary?.completed&&summary?.dateMatches&&summary?.eventIdMatches);
+      if(!valid) missingHistory++;
       return valid;
     }).slice(-5);
     const homeGames=eligible(snapshot.home?.last5||[]);
