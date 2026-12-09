@@ -1,0 +1,47 @@
+name: Capture prospective tactical A/B forecasts (research only)
+
+on:
+  push:
+    branches:
+      - audit/tactical-coach-abc-1000-20261209
+    paths:
+      - scripts/captureProspectiveTacticalCohort.ts
+      - .github/workflows/prospective-tactical-capture.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: prospective-tactical-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Download frozen tactical B model
+        uses: actions/download-artifact@v4
+        with:
+          name: tactical-b-frozen-model
+          run-id: 48334563304
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts
+      - name: Capture immutable pre-kickoff A/B predictions
+        run: node --experimental-strip-types scripts/captureProspectiveTacticalCohort.ts
+      - name: Upload prospective prediction batch
+        uses: actions/upload-artifact@v4
+        with:
+          name: prospective-tactical-predictions-${{ github.run_id }}
+          path: artifacts/prospective-tactical-predictions.json
+          if-no-files-found: error
+          retention-days: 90
