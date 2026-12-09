@@ -482,6 +482,8 @@ export interface StrengthInput {
   leagueAvgConcededForVenue: number;
   congestionPenaltyFactor: number;
   venue?: 'home' | 'away';
+  /** Disable only the bounded venue-results bonus; venue-specific goals remain intact. */
+  applyVenueResultsAdvantage?: boolean;
 }
 
 export function computeTeamStrengths(input: StrengthInput): {
@@ -503,6 +505,7 @@ export function computeTeamStrengths(input: StrengthInput): {
     leagueAvgConcededForVenue,
     congestionPenaltyFactor,
     venue = 'home',
+    applyVenueResultsAdvantage = true,
   } = input;
 
   let weightSum = 0;
@@ -637,10 +640,11 @@ export function computeTeamStrengths(input: StrengthInput): {
       ? (seasonVenueSplit.wins * 3 + seasonVenueSplit.draws) / seasonVenueSplit.played
       : null;
   const seasonVenueRecordMultiplier =
-    seasonVenuePpg === null
+    !applyVenueResultsAdvantage || seasonVenuePpg === null
       ? 1
       : Math.max(0.975, Math.min(1.025, 1 + (seasonVenuePpg - 1.35) * 0.012));
   const unbeatenHomeBonus =
+    applyVenueResultsAdvantage &&
     venue === 'home' &&
     seasonVenueSplit !== null &&
     seasonVenueSplit.played >= 5 &&
