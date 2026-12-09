@@ -29,7 +29,7 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
-import { applyPlattOvr1X2, fitPlattOvr1X2 } from '../src/shared/probabilityCalibration.ts';
+import { applyOptionalPlattOvr1X2, fitPlattOvr1X2 } from '../src/shared/probabilityCalibration.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
 import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
@@ -2648,50 +2648,33 @@ export async function analyzeMatchPrediction(
   let poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
 
   // Optional, isolated 1X2 calibration. Disabled unless explicitly enabled by the server feature flag.
-  // Training uses only completed historical records whose kickoff predates this fixture.
-  // Goal totals, BTTS, lambdas, and all other Poisson markets remain untouched.
+  // Train only on genuine saved pre-kickoff predictions, using the exact Poisson snapshot that was served.
+  // The current post-learning prediction is the input to calibration; all goal markets remain unchanged.
   if (process.env.FOOTBALL_PLATT_1X2_ENABLED === 'true' && upcomingMatchDate) {
     const calibrationCutoffMs = Date.parse(upcomingMatchDate);
     if (Number.isFinite(calibrationCutoffMs)) {
       const calibrationSamples = calibrationBacktestRecords
         .filter((record) => {
-          if (!record.actualResult) return false;
+          if (
+            record.recordOrigin !== 'pre_kickoff_saved' ||
+            record.status !== 'completed' ||
+            !record.actualResult
+          ) return false;
           const matchTime = Date.parse(record.matchDate);
           const predictionTime = Date.parse(record.predictedAt);
           return Number.isFinite(matchTime) && matchTime < calibrationCutoffMs &&
             Number.isFinite(predictionTime) && predictionTime < matchTime;
         })
-        .map((record) => {
-          const source = record.rawAdjustedPoisson ?? record.baselinePoisson;
-          return {
-            probabilities: [
-              source.homeWinProb / 100,
-              source.drawProb / 100,
-              source.awayWinProb / 100,
-            ] as [number, number, number],
-            outcome: record.actualResult!.outcome,
-          };
-        });
+        .map((record) => ({
+          probabilities: [
+            record.adjustedPoisson.homeWinProb / 100,
+            record.adjustedPoisson.drawProb / 100,
+            record.adjustedPoisson.awayWinProb / 100,
+          ] as [number, number, number],
+          outcome: record.actualResult!.outcome,
+        }));
       const calibrator = fitPlattOvr1X2(calibrationSamples);
-      if (calibrator) {
-        const [homeWinProb, drawProb, awayWinProb] = applyPlattOvr1X2([
-          rawAdjustedPoisson.homeWinProb / 100,
-          rawAdjustedPoisson.drawProb / 100,
-          rawAdjustedPoisson.awayWinProb / 100,
-        ], calibrator);
-        const calibrated1X2 = {
-          homeWinProb: Number((homeWinProb * 100).toFixed(2)),
-          drawProb: Number((drawProb * 100).toFixed(2)),
-          awayWinProb: Number((awayWinProb * 100).toFixed(2)),
-        };
-        poisson = {
-          ...poisson,
-          ...calibrated1X2,
-          ...(poisson.unifiedMarkets
-            ? { unifiedMarkets: { ...poisson.unifiedMarkets, ...calibrated1X2 } }
-            : {}),
-        };
-      }
+      poisson = applyOptionalPlattOvr1X2(poisson, true, calibrator);
     }
   }
 
