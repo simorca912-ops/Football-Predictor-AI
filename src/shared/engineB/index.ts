@@ -41,10 +41,16 @@ export function robustifyRecentMatches(matches: MatchRecord[]): MatchRecord[] {
     const cappedDiff = clamp(match.goalsFor - match.goalsAgainst, -GOAL_DIFF_CAP, GOAL_DIFF_CAP);
     const cappedPairGF = (total + cappedDiff) / 2;
     const cappedPairGA = (total - cappedDiff) / 2;
+    const blendedGF = 0.5 * gf[index] + 0.5 * cappedPairGF;
+    const blendedGA = 0.5 * ga[index] + 0.5 * cappedPairGA;
+    // Re-project after blending so the final values, not only the intermediate
+    // capped pair, are guaranteed to respect the +/-3 goal-difference bound.
+    const blendedTotal = Math.max(0, blendedGF + blendedGA);
+    const blendedDiff = clamp(blendedGF - blendedGA, -GOAL_DIFF_CAP, GOAL_DIFF_CAP);
     return {
       ...match,
-      goalsFor: Number((0.5 * gf[index] + 0.5 * cappedPairGF).toFixed(3)),
-      goalsAgainst: Number((0.5 * ga[index] + 0.5 * cappedPairGA).toFixed(3)),
+      goalsFor: Number(((blendedTotal + blendedDiff) / 2).toFixed(3)),
+      goalsAgainst: Number(((blendedTotal - blendedDiff) / 2).toFixed(3)),
     };
   });
 }
