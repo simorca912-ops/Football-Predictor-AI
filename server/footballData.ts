@@ -2643,8 +2643,8 @@ export async function analyzeMatchPrediction(
     : baselinePoisson;
 
   const rawAdjustedPoisson = adjustedPoisson;
-  const backtestRecords = loadBacktestStore().records;
-  const learningProfile = await buildPoissonLearningProfile(backtestRecords);
+  const calibrationBacktestRecords = loadBacktestStore().records;
+  const learningProfile = await buildPoissonLearningProfile(calibrationBacktestRecords);
   let poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
 
   // Optional, isolated 1X2 calibration. Disabled unless explicitly enabled by the server feature flag.
@@ -2653,7 +2653,7 @@ export async function analyzeMatchPrediction(
   if (process.env.FOOTBALL_PLATT_1X2_ENABLED === 'true' && upcomingMatchDate) {
     const calibrationCutoffMs = Date.parse(upcomingMatchDate);
     if (Number.isFinite(calibrationCutoffMs)) {
-      const calibrationSamples = backtestRecords
+      const calibrationSamples = calibrationBacktestRecords
         .filter((record) => {
           if (!record.actualResult) return false;
           const matchTime = Date.parse(record.matchDate);
