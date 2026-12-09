@@ -10,7 +10,8 @@
     "preview": "tsx server.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "audit:home-advantage": "tsx scripts/home-advantage-ablation-600.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
