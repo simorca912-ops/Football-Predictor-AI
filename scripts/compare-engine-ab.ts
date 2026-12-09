@@ -53,7 +53,7 @@ const rows=eligible.map(r=>{
   leagueAvgHomeGoals:r.home.leagueAvgHomeGoals,leagueAvgAwayGoals:r.home.leagueAvgAwayGoals,
   usedLeagueBaselineFallback:r.home.usedLeagueBaselineFallback||r.away.usedLeagueBaselineFallback});
  const B=calculateEngineB({home:r.home,away:r.away}).poisson;
- return {A:evaluate(A,r.actual),B:evaluate(B,r.actual),AProb:A,BProb:B,
+ return {actual:r.actual,A:evaluate(A,r.actual),B:evaluate(B,r.actual),AProb:A,BProb:B,
   aBestBet:r.engineABestBetMarketKey??null,bBestBet:r.engineBBestBetMarketKey??null};
 });
 const a=summary(rows.map(r=>r.A)), b=summary(rows.map(r=>r.B));
