@@ -9,6 +9,8 @@ import {
   fitPlattCalibrator,
   applyPlattCalibrator,
   trainingBaseRate,
+  fitPlattOvr1X2,
+  applyPlattOvr1X2,
 } from '../src/shared/probabilityCalibration.ts';
 
 test('isotonic regression produces a monotone step function and improves a miscalibrated sample', () => {
@@ -61,4 +63,32 @@ test('regularized Platt scaling remains bounded and preserves ordered probabilit
 test('Platt fitting rejects small and one-class samples', () => {
   assert.equal(fitPlattCalibrator(Array.from({ length: 20 }, (_, i) => ({ probability: i / 20, outcome: (i % 2) as 0 | 1 }))), null);
   assert.equal(fitPlattCalibrator(Array.from({ length: 50 }, (_, i) => ({ probability: i / 50, outcome: 0 as const }))), null);
+});
+
+
+test('OVR Platt calibrates only the 1X2 triplet and normalizes the result', () => {
+  const outcomes = ['1', 'X', '2'] as const;
+  const samples = Array.from({ length: 180 }, (_, i) => {
+    const outcome = outcomes[i % 3];
+    const probabilities: [number, number, number] = outcome === '1'
+      ? [0.58, 0.22, 0.20]
+      : outcome === 'X'
+        ? [0.48, 0.30, 0.22]
+        : [0.42, 0.23, 0.35];
+    return { probabilities, outcome };
+  });
+  const model = fitPlattOvr1X2(samples);
+  assert.ok(model);
+  assert.equal(model.sampleSize, 180);
+  const result = applyPlattOvr1X2([0.5, 0.25, 0.25], model!);
+  assert.ok(result.every((p) => Number.isFinite(p) && p > 0 && p < 1));
+  assert.ok(Math.abs(result.reduce((sum, p) => sum + p, 0) - 1) < 1e-10);
+});
+
+test('OVR Platt rejects insufficient 1X2 samples', () => {
+  const samples = Array.from({ length: 39 }, () => ({
+    probabilities: [0.5, 0.25, 0.25] as [number, number, number],
+    outcome: '1' as const,
+  }));
+  assert.equal(fitPlattOvr1X2(samples), null);
 });
