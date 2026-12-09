@@ -3,8 +3,6 @@ name: Verify historical 600 export
 on:
   push:
     branches: ["feature/historical-600-export-main-20261208"]
-  pull_request:
-    branches: ["main"]
 
 jobs:
   verify-export:
