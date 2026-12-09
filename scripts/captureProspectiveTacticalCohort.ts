@@ -136,7 +136,7 @@ async function main(){
     const eligibleNow=completed.filter((r:any)=>r?.eligible);
     const snapshot={schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',researchOnly:true,productionChanged:false,partial:true,createdAt:new Date().toISOString(),modelSha256:model.modelSha256,minimumKickoffBufferHours:6,discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},progress:{completed:completed.length,total:fixtures.length},coverage:{attempted:completed.length,eligible:eligibleNow.length,excluded:completed.length-eligibleNow.length},records:completed,warning:'PARTIAL CHECKPOINT. Do not score until the run completes and final validation passes. Append-only run artifact; preserve earliest valid forecast per eventId.'};
     const temp=OUTPUT+'.tmp';
-    await writeFile(temp,JSON.stringify(snapshot,null,2)+'\\n');
+    await writeFile(temp,JSON.stringify(snapshot,null,2)+'\n');
     await rename(temp,OUTPUT);
   };
   const records=await mapLimit(fixtures,ANALYSIS_CONCURRENCY,async match=>{
