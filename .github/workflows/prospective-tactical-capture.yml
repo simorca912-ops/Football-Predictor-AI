@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - name: Install project dependencies
-        run: npm ci
+        run: npm install --no-package-lock --no-save
       - name: Download frozen tactical B model
         uses: actions/download-artifact@v4
         with:
