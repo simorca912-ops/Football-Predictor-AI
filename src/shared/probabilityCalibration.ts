@@ -1,4 +1,4 @@
-import type { BacktestActualResult } from './types.ts';
+import type { BacktestActualResult, PoissonPrediction } from './types.ts';
 
 export interface BinaryCalibrationSample {
   probability: number;
@@ -172,6 +172,7 @@ export interface PlattOvr1X2Sample {
 export interface PlattOvr1X2Calibrator {
   models: [PlattCalibrator, PlattCalibrator, PlattCalibrator];
   sampleSize: number;
+  classCounts: { '1': number; X: number; '2': number };
 }
 
 /** Fit three one-vs-rest Platt models for home/draw/away, then normalize at application time. */
@@ -184,7 +185,12 @@ export function fitPlattOvr1X2(
     sample.probabilities.every((p) => Number.isFinite(p) && p >= 0 && p <= 1) &&
     (sample.outcome === '1' || sample.outcome === 'X' || sample.outcome === '2')
   );
-  if (valid.length < 40) return null;
+  const classCounts = {
+    '1': valid.filter((sample) => sample.outcome === '1').length,
+    X: valid.filter((sample) => sample.outcome === 'X').length,
+    '2': valid.filter((sample) => sample.outcome === '2').length,
+  };
+  if (classCounts['1'] < 40 || classCounts.X < 40 || classCounts['2'] < 40) return null;
   const outcomes = ['1', 'X', '2'] as const;
   const models = outcomes.map((outcome, index) =>
     fitPlattCalibrator(valid.map((sample) => ({
@@ -196,6 +202,7 @@ export function fitPlattOvr1X2(
   return {
     models: models as [PlattCalibrator, PlattCalibrator, PlattCalibrator],
     sampleSize: valid.length,
+    classCounts,
   };
 }
 
@@ -210,4 +217,39 @@ export function applyPlattOvr1X2(
   const total = calibrated.reduce((sum, probability) => sum + probability, 0);
   if (!Number.isFinite(total) || total <= 0) return probabilities;
   return calibrated.map((probability) => probability / total) as [number, number, number];
+}
+
+
+/** Replace only the 1X2 probability fields; every goal-model field is preserved verbatim. */
+export function applyPlattOvr1X2ToPrediction(
+  prediction: PoissonPrediction,
+  model: PlattOvr1X2Calibrator
+): PoissonPrediction {
+  const [homeWinProb, drawProb, awayWinProb] = applyPlattOvr1X2([
+    prediction.homeWinProb / 100,
+    prediction.drawProb / 100,
+    prediction.awayWinProb / 100,
+  ], model);
+  const calibrated1X2 = {
+    homeWinProb: Number((homeWinProb * 100).toFixed(2)),
+    drawProb: Number((drawProb * 100).toFixed(2)),
+    awayWinProb: Number((awayWinProb * 100).toFixed(2)),
+  };
+  return {
+    ...prediction,
+    ...calibrated1X2,
+    ...(prediction.unifiedMarkets
+      ? { unifiedMarkets: { ...prediction.unifiedMarkets, ...calibrated1X2 } }
+      : {}),
+  };
+}
+
+/** Feature-flag gate: disabled or unavailable calibration returns the exact original prediction. */
+export function applyOptionalPlattOvr1X2(
+  prediction: PoissonPrediction,
+  enabled: boolean,
+  model: PlattOvr1X2Calibrator | null
+): PoissonPrediction {
+  if (!enabled || !model) return prediction;
+  return applyPlattOvr1X2ToPrediction(prediction, model);
 }
