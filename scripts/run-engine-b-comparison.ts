@@ -134,7 +134,7 @@ function buildAandB(record:any){
     usedLeagueBaselineFallback:meta.usedLeagueBaselineFallback,sampleMatches,rank});
   const B=calculateEngineB({home:side(homeInput,meta.homeSampleMatches,meta.homeRank),
     away:side(awayInput,meta.awaySampleMatches,meta.awayRank),leagueSize:meta.leagueSize}).poisson;
-  const quality={score:snapshot.dataQualityScore,reliabilityLabel:snapshot.dataQualityScore>=55?'موثوقية متوسطة':'موثوقية محدودة',checks:[]};
+  const quality={score:snapshot.dataQualityScore,reliabilityLabel:(snapshot.dataQualityScore>=55?'موثوقية متوسطة':'موثوقية محدودة') as 'موثوقية متوسطة'|'موثوقية محدودة',checks:[]};
   const bestA=analyzeBestBet({leagueNameAr:snapshot.league.nameAr,home:snapshot.home,away:snapshot.away,
     poisson:A,baselinePoisson:A,dataQuality:quality,uncertainKeyPlayerScenarios:[],generatedAt:record.predictedAt}).bestBet;
   const homeB={...snapshot.home,last5Matches:(awaitRobust(snapshot.home.last5Matches))};
