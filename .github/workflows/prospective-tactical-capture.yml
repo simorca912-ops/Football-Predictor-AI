@@ -2,6 +2,12 @@ name: Capture prospective tactical A/B forecasts (research only)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - audit/tactical-coach-abc-1000-20261209
+    paths:
+      - '.github/workflows/prospective-tactical-capture.yml'
+      - 'scripts/captureProspectiveTacticalCohort.ts'
 
 permissions:
   contents: read
