@@ -11,6 +11,7 @@ import {
   computePlayerHypotheticalMultipliers,
   buildSeasonHomeRecordNote,
   shrinkTeamStrength,
+  poissonTailSafeMaxGoals,
 } from '../src/shared/poisson.ts';
 
 test('team-strength shrinkage moves estimates toward league average according to sample size', () => {
