@@ -36,7 +36,7 @@ export function applyCloseLambdaDrawAwareness(
     return { probabilities: normalized, drawBoost: 0, absoluteGap };
   }
 
-  const closeness = 1 - absoluteGap / CLOSE_LAMBDA_ABSOLUTE_THRESHOLD;
+  const closeness = 1 - absoluteGap / (CLOSE_LAMBDA_ABSOLUTE_THRESHOLD * 1.05);
   const drawBoost = MAX_CLOSE_DRAW_BOOST * closeness;
   const draw = normalized[1] + (1 - normalized[1]) * drawBoost;
   const nonDraw = normalized[0] + normalized[2];
