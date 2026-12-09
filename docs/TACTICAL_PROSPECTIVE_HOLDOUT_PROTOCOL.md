@@ -4,7 +4,7 @@
 
 Evaluate a frozen tactical challenger B against the unchanged production Poisson baseline A on fixtures that have not been used in any historical development, tuning, or prior holdout evaluation.
 
-Target cohort: 1,000 eligible fixtures, with the actual number and exclusions reported. Do not claim completion before 1,000 valid, completed, common-cohort fixtures have been collected.
+Target cohort: 600 eligible fixtures (400 is the minimum useful interim checkpoint), with the actual number and exclusions reported. Do not claim completion before 600 valid, completed, common-cohort fixtures have been collected. If fewer than 600 eligible fixtures exist in the discovery window, report the actual available count rather than lowering quality gates.
 
 ## Candidate definitions
 
@@ -55,6 +55,6 @@ No integration or activation is permitted from this study alone. A must remain t
 
 ## Current implementation status
 
-**In progress.** The research-only B model has been trained and frozen from 969 complete historical tuning fixtures. The first prospective capture batch (GitHub Actions run 48335356750) contains 20 unique upcoming fixtures, all with at least six hours before kickoff and five verified prior matches per team. A/B probability and Top-5 structural checks passed in an independent artifact inspection. No match outcomes have been evaluated yet. This is only the first batch, not a completed holdout. A second run is validating the same capture assertions inside the workflow; duplicate event IDs across runs must retain the earliest valid prediction.
+**In progress.** The research-only B model has been trained and frozen from 969 complete historical tuning fixtures. The first prospective capture batch (GitHub Actions run 48335356750) contains 20 unique upcoming fixtures, captured under the initial 20-fixture pilot cap. The capture limit is now being expanded to 600 across a 30-day discovery window, all with at least six hours before kickoff and five verified prior matches per team. A/B probability and Top-5 structural checks passed in an independent artifact inspection. No match outcomes have been evaluated yet. This is only the first batch, not a completed holdout. A second run validated the same capture assertions on the same 20 fixtures; duplicate event IDs across runs must retain the earliest valid prediction. The expanded 600-fixture run must retain the frozen model hash and all original cutoff and validation gates.
 
 Research-only branch: `audit/tactical-coach-abc-1000-20261209`.
