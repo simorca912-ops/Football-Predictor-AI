@@ -11,6 +11,7 @@ import {
   computePlayerHypotheticalMultipliers,
   buildSeasonHomeRecordNote,
   shrinkTeamStrength,
+  poissonTailSafeMaxGoals,
 } from '../src/shared/poisson.ts';
 
 test('team-strength shrinkage moves estimates toward league average according to sample size', () => {
@@ -350,6 +351,20 @@ test('legacy exceptional-win option cannot reweight the independent Poisson matr
   const standard = buildUnifiedPoissonMatrix(4.2, 0.25);
   const legacyOption = buildUnifiedPoissonMatrix(4.2, 0.25, 14, { allowExceptionalWinProbability: true });
   assert.deepEqual(legacyOption, standard);
+});
+
+test('Poisson tail grid remains finite when the zero-goal probability underflows', () => {
+  const maxGoals = poissonTailSafeMaxGoals(800);
+  assert.ok(Number.isSafeInteger(maxGoals));
+  assert.ok(maxGoals > 800);
+  assert.ok(maxGoals < 1200);
+});
+
+test('Poisson tail grid rejects rates too large to represent a safe score ceiling', () => {
+  assert.throws(
+    () => poissonTailSafeMaxGoals(Number.MAX_SAFE_INTEGER),
+    /too large to build a safe score grid/
+  );
 });
 
 test('Poisson score grid expands with the goal rates instead of imposing a fixed score ceiling', () => {
