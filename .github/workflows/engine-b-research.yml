@@ -4,7 +4,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: ["research/engine-b-capped-gd-robust-20261209"]
+    branches: ["research/engine-b-gentle-smoothing-20261209"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
