@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { getDailyMatchesByDate, analyzeMatchPrediction } from '../server/footballData.ts';
 
 type Json = Record<string, any>;
@@ -13,10 +13,10 @@ const SUMMARY_CONCURRENCY = 5;
 
 function abort(message:string):never{throw new Error('[PROSPECTIVE_CAPTURE_ABORT] '+message);}
 async function readJson(path:string):Promise<any>{return JSON.parse(await readFile(path,'utf8'));}
-async function mapLimit<T,R>(items:T[],limit:number,fn:(item:T,index:number)=>Promise<R>):Promise<R[]>{
+async function mapLimit<T,R>(items:T[],limit:number,fn:(item:T,index:number)=>Promise<R>,onItemComplete?:(item:R,index:number,completed:R[])=>Promise<void>):Promise<R[]>{
   const out=new Array<R>(items.length);let next=0;
   await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
-    while(true){const i=next++;if(i>=items.length)return;out[i]=await fn(items[i],i);}
+    while(true){const i=next++;if(i>=items.length)return;console.log(`[capture] started ${i+1}/${items.length}`);out[i]=await fn(items[i],i);if(onItemComplete)await onItemComplete(out[i],i,out.filter((v):v is R=>v!==undefined));}
   }));
   return out;
 }
@@ -130,6 +130,15 @@ async function main(){
     }
   }
   const fixtures=[...byId.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)).slice(0,MAX_FIXTURES);
+  let checkpointQueue=Promise.resolve();
+  const writeCheckpoint=async(completed:any[])=>{
+    await mkdir(ROOT,{recursive:true});
+    const eligibleNow=completed.filter((r:any)=>r?.eligible);
+    const snapshot={schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',researchOnly:true,productionChanged:false,partial:true,createdAt:new Date().toISOString(),modelSha256:model.modelSha256,minimumKickoffBufferHours:6,discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},progress:{completed:completed.length,total:fixtures.length},coverage:{attempted:completed.length,eligible:eligibleNow.length,excluded:completed.length-eligibleNow.length},records:completed,warning:'PARTIAL CHECKPOINT. Do not score until the run completes and final validation passes. Append-only run artifact; preserve earliest valid forecast per eventId.'};
+    const temp=OUTPUT+'.tmp';
+    await writeFile(temp,JSON.stringify(snapshot,null,2)+'\\n');
+    await rename(temp,OUTPUT);
+  };
   const records=await mapLimit(fixtures,ANALYSIS_CONCURRENCY,async match=>{
     const predictionAt=new Date().toISOString();
     const predictionMs=Date.parse(predictionAt);
@@ -167,6 +176,10 @@ async function main(){
         B:{lambdaHome:bHome,lambdaAway:bAway,...markets(bHome,bAway)},
       };
     }catch(error){return {eventId:String(match.eventId),eligible:false,reason:error instanceof Error?error.message:String(error)};}
+  },async (_record,_index,completed)=>{
+    checkpointQueue=checkpointQueue.then(()=>writeCheckpoint(completed));
+    await checkpointQueue;
+    console.log(`[capture] checkpoint saved ${completed.length}/${fixtures.length}`);
   });
   const eligible=records.filter((r:any)=>r.eligible);
   const seen=new Set<string>();
@@ -188,7 +201,7 @@ async function main(){
   if(Object.values(validation).some(value=>!value))abort('prospective prediction validation failed: '+JSON.stringify(validation));
   const output={
     schemaVersion:1,cohortName:'prospective-tactical-B-vs-production-Poisson-A',
-    researchOnly:true,productionChanged:false,createdAt:new Date().toISOString(),
+    researchOnly:true,productionChanged:false,partial:false,createdAt:new Date().toISOString(),
     modelSha256:model.modelSha256,minimumKickoffBufferHours:6,
     discovery:{daysAhead:DAYS_AHEAD,uniqueScheduledFixtures:fixtures.length,maximumPerRun:MAX_FIXTURES},
     coverage:{attempted:records.length,eligible:eligible.length,excluded:records.length-eligible.length},
