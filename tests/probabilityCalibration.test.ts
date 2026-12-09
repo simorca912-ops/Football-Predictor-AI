@@ -12,6 +12,7 @@ import {
   fitPlattOvr1X2,
   applyPlattOvr1X2,
   applyOptionalPlattOvr1X2,
+  selectPlattOvr1X2TrainingSamples,
 } from '../src/shared/probabilityCalibration.ts';
 
 test('isotonic regression produces a monotone step function and improves a miscalibrated sample', () => {
@@ -179,4 +180,46 @@ test('Platt feature flag preserves the complete Poisson prediction when disabled
       drawProb: prediction.unifiedMarkets!.drawProb, awayWinProb: prediction.unifiedMarkets!.awayWinProb },
     prediction.unifiedMarkets
   );
+});
+
+
+test('Platt training selector admits only completed genuine pre-kickoff records before target kickoff', () => {
+  const base = {
+    recordOrigin: 'pre_kickoff_saved',
+    status: 'completed',
+    actualResult: { outcome: '1' as const },
+    matchDate: '2026-10-10T15:00:00.000Z',
+    predictedAt: '2026-10-10T12:00:00.000Z',
+    adjustedPoisson: { homeWinProb: 50, drawProb: 25, awayWinProb: 25 },
+  };
+  const records = [
+    base,
+    { ...base, recordOrigin: 'historical_walk_forward' },
+    { ...base, status: 'pending' },
+    { ...base, actualResult: null },
+    { ...base, predictedAt: '2026-10-10T16:00:00.000Z' },
+    { ...base, matchDate: '2026-10-12T15:00:00.000Z' },
+    { ...base, adjustedPoisson: { homeWinProb: Number.NaN, drawProb: 25, awayWinProb: 25 } },
+  ];
+  const samples = selectPlattOvr1X2TrainingSamples(records, Date.parse('2026-10-11T00:00:00.000Z'));
+  assert.deepEqual(samples, [{
+    probabilities: [0.5, 0.25, 0.25],
+    outcome: '1',
+  }]);
+  assert.deepEqual(selectPlattOvr1X2TrainingSamples(records, Number.NaN), []);
+});
+
+test('Platt training selector excludes predictions made at or after kickoff and target fixture kickoff', () => {
+  const record = {
+    recordOrigin: 'pre_kickoff_saved',
+    status: 'completed',
+    actualResult: { outcome: 'X' as const },
+    matchDate: '2026-10-10T15:00:00.000Z',
+    predictedAt: '2026-10-10T15:00:00.000Z',
+    adjustedPoisson: { homeWinProb: 40, drawProb: 30, awayWinProb: 30 },
+  };
+  assert.deepEqual(selectPlattOvr1X2TrainingSamples([record], Date.parse('2026-10-11T00:00:00.000Z')), []);
+  assert.deepEqual(selectPlattOvr1X2TrainingSamples([{
+    ...record, predictedAt: '2026-10-10T12:00:00.000Z',
+  }], Date.parse('2026-10-10T15:00:00.000Z')), []);
 });
