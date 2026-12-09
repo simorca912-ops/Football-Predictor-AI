@@ -1,6 +1,6 @@
 name: Engine B isolated research checks
 concurrency:
-  group: engine-b-research-${{ github.ref }}
+  group: engine-b-research-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 on:
   push:
