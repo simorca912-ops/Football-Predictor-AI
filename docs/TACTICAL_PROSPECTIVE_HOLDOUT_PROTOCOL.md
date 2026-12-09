@@ -55,6 +55,6 @@ No integration or activation is permitted from this study alone. A must remain t
 
 ## Current implementation status
 
-**Blocked before first prospective prediction.** The current branch has a verified ESPN prior-history collection script, but it does not yet contain a reproducible B training/inference runner or an immutable prospective prediction-capture pipeline. Do not count any forecast as part of this cohort until the freeze gate is met.
+**In progress.** The research-only B model has been trained and frozen from 969 complete historical tuning fixtures. The first prospective capture batch (GitHub Actions run 48335356750) contains 20 unique upcoming fixtures, all with at least six hours before kickoff and five verified prior matches per team. A/B probability and Top-5 structural checks passed in an independent artifact inspection. No match outcomes have been evaluated yet. This is only the first batch, not a completed holdout. A second run is validating the same capture assertions inside the workflow; duplicate event IDs across runs must retain the earliest valid prediction.
 
 Research-only branch: `audit/tactical-coach-abc-1000-20261209`.
