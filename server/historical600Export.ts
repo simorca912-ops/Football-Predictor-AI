@@ -250,7 +250,7 @@ function runJob(job: ExportJob): Promise<void> {
     if (pool.length < TARGET_MATCHES) {
       job.status = 'insufficient_data';
       job.confirmedMatches = pool.length;
-      job.error = 'ESPN لم يوفر ${'${TARGET_MATCHES}'} مباراة مكتملة وصالحة ضمن حدود الجمع الحالية. لم يتم تخفيض العينة أو إنشاء ملف يوحي باكتمالها.';
+      job.error = 'ESPN لم يوفر ' + TARGET_MATCHES + ' مباراة مكتملة وصالحة ضمن حدود الجمع الحالية. لم يتم تخفيض العينة أو إنشاء ملف يوحي باكتمالها.';
       job.result = {
         metadata: {
           status: 'INSUFFICIENT_DATA',
@@ -278,7 +278,7 @@ function runJob(job: ExportJob): Promise<void> {
       job.confirmedMatches = selected.length;
       job.result = {
         metadata: {
-          status: `HISTORICAL_${'${TARGET_MATCHES}'}_WALK_FORWARD_EXPORT_READY`,
+          status: 'HISTORICAL_' + TARGET_MATCHES + '_WALK_FORWARD_EXPORT_READY',
           targetMatches: TARGET_MATCHES,
           confirmedMatches: selected.length,
           excludedMatches: job.excludedMatches,
