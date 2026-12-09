@@ -12,19 +12,28 @@ permissions:
   contents: read
 
 jobs:
-  historical-audit:
+  multi-league-walk-forward:
+    name: Multi-league walk-forward audit
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
-        run: npm install
+      - run: npm install
       - name: Run multi-league walk-forward audit
         run: npx tsx scripts/modelWalkForwardAudit.ts
+
+  poisson-league-baseline:
+    name: Independent Poisson versus league baseline audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
       - name: Run independent Poisson versus league baseline audit
         run: npx tsx scripts/probabilityCalibrationAudit.ts
