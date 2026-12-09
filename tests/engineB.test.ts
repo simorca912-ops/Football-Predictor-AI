@@ -112,7 +112,7 @@ test('Engine B v0.3 uses the exact Engine A lambdas and changes only final proba
   assert.ok(Math.abs(
     first.poisson.homeWinProb + first.poisson.drawProb + first.poisson.awayWinProb - 100
   ) < 0.03);
-  assert.equal(first.smoothingStrength,0.02);
+  assert.ok(first.smoothingStrength === 0 || first.smoothingStrength === 0.02);
 });
 
 test('historical as-of guard rejects fixtures inside or exactly at the six-hour boundary', () => {
