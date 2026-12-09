@@ -1,0 +1,60 @@
+# Prospective evaluation protocol: Tactical B vs production Poisson A
+
+## Objective
+
+Evaluate a frozen tactical challenger B against the unchanged production Poisson baseline A on fixtures that have not been used in any historical development, tuning, or prior holdout evaluation.
+
+Target cohort: 1,000 eligible fixtures, with the actual number and exclusions reported. Do not claim completion before 1,000 valid, completed, common-cohort fixtures have been collected.
+
+## Candidate definitions
+
+- **A:** Production Poisson baseline probabilities, captured before kickoff. Save the exact baseline lambda values, 1X2 probabilities, Over 2.5, BTTS, and Exact Score Top 5.
+- **B:** A frozen research-only tactical residual model layered over the same A lambdas. Home advantage remains in A. Tactical features are computed only from completed prior matches available before the prediction cutoff.
+- **C:** Excluded from this prospective run until the full Hybrid V1 training and inference implementation, including training-only transforms, is independently recovered and reproduced.
+
+## Freeze gate before first scored fixture
+
+The first prospective forecast must not be stored until all of the following are true:
+
+1. The feature builder and B training runner are checked in on this research branch.
+2. B is trained only on the historical tuning partition. The consumed 500-match reserved evaluation is not reused as a pristine holdout.
+3. All feature definitions, missing-value rules, regularization, blending, training window, and coefficients are frozen.
+4. A and B use the same eligible fixture set and identical information cutoff.
+5. A/B model versions and source commit hashes are recorded.
+6. A small synthetic/unit test suite proves that changing target-match or post-cutoff data cannot change the feature vector or prediction.
+
+If any gate fails, collect no scored prospective predictions and do not label the cohort started.
+
+## Prediction capture
+
+For every eligible fixture, append one immutable record containing:
+
+- provider, competition, event ID, teams, kickoff timestamp, and prediction timestamp;
+- source retrieval timestamps and the explicit information cutoff;
+- raw prior-fixture IDs and their completion/cutoff eligibility;
+- raw tactical values, normalized feature vector, and missingness indicators;
+- A and B lambdas, 1X2 probabilities, Over 2.5, BTTS, and Exact Score Top 5;
+- model version, commit SHA, and feature-schema hash.
+
+Predictions must be captured at least six hours before kickoff for this study. No update or overwrite is permitted after capture. If a fixture is postponed, abandoned, or lacks a verified final result, retain the record and exclude it from scored metrics with a reason.
+
+## Outcome capture and evaluation
+
+- Fetch official final results only after the match is completed.
+- Append outcomes to the frozen prediction record; never recompute A/B predictions after kickoff.
+- Compare A and B on the exact same complete-case fixture IDs.
+- Report sample coverage and exclusions before metrics.
+- Markets: multiclass 1X2 (accuracy, Brier, Log Loss, RPS), Over 2.5 (accuracy, Brier, Log Loss), BTTS (accuracy, Brier, Log Loss), Exact Score Top 1 and Top 5.
+- Use paired fixture bootstrap with a fixed published seed and at least 5,000 replicates.
+- Report league and date-period breakdowns to expose concentration effects.
+- Do not tune, retrain, change coefficients, or alter the feature schema during this cohort. Any change starts a new version and a new prospective cohort.
+
+## Promotion rule
+
+No integration or activation is permitted from this study alone. A must remain the production reference unless B demonstrates a consistent, statistically supported improvement without material degradation in the other markets, passes all regression tests, and receives separate explicit approval.
+
+## Current implementation status
+
+**Blocked before first prospective prediction.** The current branch has a verified ESPN prior-history collection script, but it does not yet contain a reproducible B training/inference runner or an immutable prospective prediction-capture pipeline. Do not count any forecast as part of this cohort until the freeze gate is met.
+
+Research-only branch: `audit/tactical-coach-abc-1000-20261209`.
