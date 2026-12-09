@@ -37,10 +37,11 @@ jobs:
           path: artifacts
       - name: Capture immutable pre-kickoff A/B predictions
         run: npx tsx scripts/captureProspectiveTacticalCohort.ts
-      - name: Upload prospective prediction batch
+      - name: Upload prospective prediction batch (including partial checkpoint on failure)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: prospective-tactical-predictions-${{ github.run_id }}
           path: artifacts/prospective-tactical-predictions.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
