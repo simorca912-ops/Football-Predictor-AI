@@ -36,7 +36,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts
       - name: Capture immutable pre-kickoff A/B predictions
-        run: node --experimental-strip-types scripts/captureProspectiveTacticalCohort.ts
+        run: npx tsx scripts/captureProspectiveTacticalCohort.ts
       - name: Upload prospective prediction batch
         uses: actions/upload-artifact@v4
         with:
