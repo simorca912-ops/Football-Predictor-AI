@@ -253,3 +253,45 @@ export function applyOptionalPlattOvr1X2(
   if (!enabled || !model) return prediction;
   return applyPlattOvr1X2ToPrediction(prediction, model);
 }
+
+
+export interface PlattTrainingRecord {
+  recordOrigin: string;
+  status: string;
+  actualResult: { outcome: '1' | 'X' | '2' } | null;
+  matchDate: string;
+  predictedAt: string;
+  adjustedPoisson: Pick<PoissonPrediction, 'homeWinProb' | 'drawProb' | 'awayWinProb'>;
+}
+
+/** Select only genuine, completed pre-kickoff records strictly before the target kickoff. */
+export function selectPlattOvr1X2TrainingSamples(
+  records: PlattTrainingRecord[],
+  targetKickoffMs: number
+): PlattOvr1X2Sample[] {
+  if (!Number.isFinite(targetKickoffMs)) return [];
+  return records.flatMap((record) => {
+    if (
+      record.recordOrigin !== 'pre_kickoff_saved' ||
+      record.status !== 'completed' ||
+      !record.actualResult ||
+      !['1', 'X', '2'].includes(record.actualResult.outcome)
+    ) return [];
+    const matchTime = Date.parse(record.matchDate);
+    const predictionTime = Date.parse(record.predictedAt);
+    const probabilities = [
+      record.adjustedPoisson.homeWinProb,
+      record.adjustedPoisson.drawProb,
+      record.adjustedPoisson.awayWinProb,
+    ];
+    if (
+      !Number.isFinite(matchTime) || matchTime >= targetKickoffMs ||
+      !Number.isFinite(predictionTime) || predictionTime >= matchTime ||
+      !probabilities.every((p) => Number.isFinite(p) && p >= 0 && p <= 100)
+    ) return [];
+    return [{
+      probabilities: probabilities.map((p) => p / 100) as [number, number, number],
+      outcome: record.actualResult.outcome,
+    }];
+  });
+}
