@@ -36,7 +36,7 @@ For every eligible fixture, append one immutable record containing:
 - A and B lambdas, 1X2 probabilities, Over 2.5, BTTS, and Exact Score Top 5;
 - model version, commit SHA, and feature-schema hash.
 
-Predictions must be captured at least six hours before kickoff for this study. No update or overwrite is permitted after capture. If a fixture is postponed, abandoned, or lacks a verified final result, retain the record and exclude it from scored metrics with a reason.
+Predictions must be captured at least six hours before kickoff for this study. Each team must have at least 8 of the 11 tactical features observed from verified prior-match summaries; missing features below this threshold cause fixture exclusion rather than silent mean-imputation. No update or overwrite is permitted after capture. If a fixture is postponed, abandoned, or lacks a verified final result, retain the record and exclude it from scored metrics with a reason.
 
 ## Outcome capture and evaluation
 
@@ -55,6 +55,6 @@ No integration or activation is permitted from this study alone. A must remain t
 
 ## Current implementation status
 
-**In progress.** The research-only B model has been trained and frozen from 969 complete historical tuning fixtures. The first prospective capture batch (GitHub Actions run 48335356750) contains 20 unique upcoming fixtures, captured under the initial 20-fixture pilot cap. The capture limit is now being expanded to 600 across a 30-day discovery window, all with at least six hours before kickoff and five verified prior matches per team. A/B probability and Top-5 structural checks passed in an independent artifact inspection. No match outcomes have been evaluated yet. This is only the first batch, not a completed holdout. A second run validated the same capture assertions on the same 20 fixtures; duplicate event IDs across runs must retain the earliest valid prediction. The expanded 600-fixture run must retain the frozen model hash and all original cutoff and validation gates.
+**In progress.** The research-only B model has been trained and frozen from 969 complete historical tuning fixtures. The expanded discovery run (GitHub Actions run 48338712460) captured 600 scheduled fixture records across a 30-day discovery window. Of these, 577 passed the prior-history gate (at least three verified prior matches per team); 23 failed that gate. Independent checks confirmed unique IDs, the six-hour cutoff, valid probabilities, Top-5 structure, and prior-history coverage. A deeper feature audit found that 43 of those 577 records have fewer than 8 of 11 observed tactical features for at least one team, so they must be excluded from the qualified cohort. The remaining 534 records meet the proposed feature-coverage threshold. A duplicate verification run (48340186201) used the same 600 event IDs but recalculated one fixture differently; the earliest valid predictions from run 48338712460 remain canonical. A checkpoint-enabled capture implementation with the 8/11 feature gate and reason-coded exclusions is being validated in a subsequent run. No match outcomes have been evaluated yet. The cohort is prospective and not a completed holdout.
 
 Research-only branch: `audit/tactical-coach-abc-1000-20261209`.
