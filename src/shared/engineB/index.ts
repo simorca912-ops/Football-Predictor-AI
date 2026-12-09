@@ -5,10 +5,15 @@ import {
 } from '../poisson.ts';
 import type { MatchRecord, SplitStats, PoissonPrediction } from '../types.ts';
 
-export const ENGINE_B_VERSION = '0.1.0';
+export const ENGINE_B_VERSION = '0.2.0';
 const RECENCY_DECAY = 0.82;
 const GOAL_DIFF_CAP = 3;
 const MAX_GOAL_DIFF_MULTIPLIER = 1.06;
+const NET_DIFF_MAX = 1.2;
+const NET_DIFF_LAMBDA_COEFFICIENT = 0.03;
+const MAX_DAMPENING_TEMPERATURE = 1.16;
+const CLOSE_LAMBDA_RELATIVE_BAND = 0.15;
+const MAX_CLOSE_DRAW_BOOST = 0.035;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -28,11 +33,6 @@ function winsorize(values: number[]): number[] {
   return values.map((v) => clamp(v, low, high));
 }
 
-/**
- * Pure preprocessing: cap each match's goal difference at +/-3, then blend
- * that score pair with winsorized GF/GA to reduce one-match blowouts.
- * The source MatchRecord objects are never mutated.
- */
 export function robustifyRecentMatches(matches: MatchRecord[]): MatchRecord[] {
   const gf = winsorize(matches.map((m) => m.goalsFor));
   const ga = winsorize(matches.map((m) => m.goalsAgainst));
@@ -43,8 +43,6 @@ export function robustifyRecentMatches(matches: MatchRecord[]): MatchRecord[] {
     const cappedPairGA = (total - cappedDiff) / 2;
     const blendedGF = 0.5 * gf[index] + 0.5 * cappedPairGF;
     const blendedGA = 0.5 * ga[index] + 0.5 * cappedPairGA;
-    // Re-project after blending so the final values, not only the intermediate
-    // capped pair, are guaranteed to respect the +/-3 goal-difference bound.
     const blendedTotal = Math.max(0, blendedGF + blendedGA);
     const blendedDiff = clamp(blendedGF - blendedGA, -GOAL_DIFF_CAP, GOAL_DIFF_CAP);
     return {
@@ -74,7 +72,6 @@ function robustSplit(split: SplitStats | null | undefined, recent: MatchRecord[]
   };
 }
 
-/** Recency-weighted, capped goal-difference signal in goals per match. */
 export function computeCappedGoalDifferenceSignal(matches: MatchRecord[]): number {
   let weightedDiff = 0;
   let weightSum = 0;
@@ -85,6 +82,64 @@ export function computeCappedGoalDifferenceSignal(matches: MatchRecord[]): numbe
     weightSum += weight;
   });
   return weightSum > 0 ? weightedDiff / weightSum : 0;
+}
+
+/** Positive values mean the home side has the stronger combined attack/defense profile. */
+export function computeNetStrengthDifferential(home: { attackStrength: number; defenseStrength: number },
+  away: { attackStrength: number; defenseStrength: number }): number {
+  const values = [home.attackStrength, home.defenseStrength, away.attackStrength, away.defenseStrength];
+  if (values.some((v) => !Number.isFinite(v) || v <= 0)) return 0;
+  const homeIndex = Math.log(home.attackStrength) - Math.log(home.defenseStrength);
+  const awayIndex = Math.log(away.attackStrength) - Math.log(away.defenseStrength);
+  return clamp(homeIndex - awayIndex, -NET_DIFF_MAX, NET_DIFF_MAX);
+}
+
+/** Softens only the 1X2 vector; goal-market probabilities remain those of the adjusted Poisson matrix. */
+export function applyAntiOverconfidenceDampener(
+  probabilities: [number, number, number],
+): { probabilities: [number, number, number]; temperature: number } {
+  const normalized = normalize3(probabilities);
+  const maxProbability = Math.max(...normalized);
+  const strength = clamp((maxProbability - 0.60) / 0.25, 0, 1);
+  const temperature = 1 + strength * (MAX_DAMPENING_TEMPERATURE - 1);
+  if (temperature <= 1.000001) return { probabilities: normalized, temperature: 1 };
+  const softened = normalized.map((p) => Math.exp(Math.log(Math.max(1e-9, p)) / temperature));
+  const total = softened.reduce((sum, p) => sum + p, 0);
+  return { probabilities: softened.map((p) => p / total) as [number, number, number], temperature };
+}
+
+function normalize3(values: [number, number, number]): [number, number, number] {
+  const safe = values.map((p) => clamp(Number.isFinite(p) ? p : 0, 1e-9, 1)) as [number, number, number];
+  const total = safe.reduce((sum, p) => sum + p, 0);
+  return safe.map((p) => p / total) as [number, number, number];
+}
+
+export function applyCloseLambdaDrawAwareness(
+  probabilities: [number, number, number],
+  lambdaHome: number,
+  lambdaAway: number,
+): { probabilities: [number, number, number]; drawBoost: number; closeness: number } {
+  const normalized = normalize3(probabilities);
+  const averageLambda = Math.max(0.01, (lambdaHome + lambdaAway) / 2);
+  const relativeGap = Math.abs(lambdaHome - lambdaAway) / averageLambda;
+  const closeness = clamp(1 - relativeGap / CLOSE_LAMBDA_RELATIVE_BAND, 0, 1);
+  const drawBoost = MAX_CLOSE_DRAW_BOOST * closeness;
+  if (drawBoost <= 0) return { probabilities: normalized, drawBoost: 0, closeness };
+  const draw = normalized[1] + (1 - normalized[1]) * drawBoost;
+  const nonDraw = normalized[0] + normalized[2];
+  const scale = nonDraw > 0 ? (1 - draw) / nonDraw : 0.5;
+  return { probabilities: [normalized[0] * scale, draw, normalized[2] * scale], drawBoost, closeness };
+}
+
+function replace1X2(prediction: PoissonPrediction, probabilities: [number, number, number]): PoissonPrediction {
+  const [homeWinProb, drawProb, awayWinProb] = probabilities.map((p) => Number((p * 100).toFixed(2))) as [number, number, number];
+  return {
+    ...prediction,
+    homeWinProb, drawProb, awayWinProb,
+    ...(prediction.unifiedMarkets ? {
+      unifiedMarkets: { ...prediction.unifiedMarkets, homeWinProb, drawProb, awayWinProb },
+    } : {}),
+  };
 }
 
 export interface EngineBInput {
@@ -103,13 +158,12 @@ export interface EngineBResult {
   awayCappedGoalDifference: number;
   homeOutlierAdjustedMatches: number;
   awayOutlierAdjustedMatches: number;
+  netStrengthDifferential: number;
+  dampeningTemperature: number;
+  closeLambdaDrawBoost: number;
+  lambdaGapRelative: number;
 }
 
-/**
- * Engine B is an offline research wrapper. It reuses A's frozen lambda/matrix
- * implementation only after independently robustifying B's strength inputs.
- * It has no database, network, cache, or production-store dependencies.
- */
 export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput; leagueSize: number }): EngineBResult {
   const prepare = (side: EngineBInput, venue: 'home' | 'away') => {
     const source = side.strengthInput;
@@ -134,7 +188,6 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
     const multiplier = clamp(Math.exp(0.012 * cappedGD), 1 / MAX_GOAL_DIFF_MULTIPLIER, MAX_GOAL_DIFF_MULTIPLIER);
     return {
       attackStrength: strength.rawAttackStrength * multiplier,
-      // A's defenseStrength is conceded-goal pressure, so lower is stronger defense.
       defenseStrength: strength.rawDefenseStrength / multiplier,
       cappedGD,
       adjustedCount: adjustedRecent.filter((m, i) =>
@@ -145,11 +198,15 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
   };
   const home = prepare(input.home, 'home');
   const away = prepare(input.away, 'away');
+  const netStrengthDifferential = computeNetStrengthDifferential(home, away);
+  // Symmetric, bounded tilt: the better combined side gains lambda while the
+  // opponent loses the same log-scale amount. A near-zero gap barely moves either side.
+  const netTilt = Math.exp(NET_DIFF_LAMBDA_COEFFICIENT * netStrengthDifferential);
   const poisson = calculateShrunkPoissonPrediction({
-    homeAttackStrength: home.attackStrength,
-    homeDefenseStrength: home.defenseStrength,
-    awayAttackStrength: away.attackStrength,
-    awayDefenseStrength: away.defenseStrength,
+    homeAttackStrength: home.attackStrength * Math.sqrt(netTilt),
+    homeDefenseStrength: home.defenseStrength / Math.sqrt(netTilt),
+    awayAttackStrength: away.attackStrength / Math.sqrt(netTilt),
+    awayDefenseStrength: away.defenseStrength * Math.sqrt(netTilt),
     homeSampleMatches: input.home.sampleMatches,
     awaySampleMatches: input.away.sampleMatches,
     homeRank: input.home.rank,
@@ -159,13 +216,22 @@ export function calculateEngineB(input: { home: EngineBInput; away: EngineBInput
     leagueAvgAwayGoals: input.home.leagueAvgAwayGoals,
     usedLeagueBaselineFallback: input.home.usedLeagueBaselineFallback || input.away.usedLeagueBaselineFallback,
   }).poisson;
+  const lambdaAverage = (poisson.lambdaHome + poisson.lambdaAway) / 2;
+  const lambdaGapRelative = Math.abs(poisson.lambdaHome - poisson.lambdaAway) / Math.max(0.01, lambdaAverage);
+  const drawAdjusted = applyCloseLambdaDrawAwareness([
+    poisson.homeWinProb / 100, poisson.drawProb / 100, poisson.awayWinProb / 100,
+  ], poisson.lambdaHome, poisson.lambdaAway);
+  const dampened = applyAntiOverconfidenceDampener(drawAdjusted.probabilities);
+  const adjustedPoisson = replace1X2(poisson, dampened.probabilities);
   return {
-    engine: 'B',
-    version: ENGINE_B_VERSION,
-    poisson,
+    engine: 'B', version: ENGINE_B_VERSION, poisson: adjustedPoisson,
     homeCappedGoalDifference: Number(home.cappedGD.toFixed(3)),
     awayCappedGoalDifference: Number(away.cappedGD.toFixed(3)),
     homeOutlierAdjustedMatches: home.adjustedCount,
     awayOutlierAdjustedMatches: away.adjustedCount,
+    netStrengthDifferential: Number(netStrengthDifferential.toFixed(4)),
+    dampeningTemperature: Number(dampened.temperature.toFixed(4)),
+    closeLambdaDrawBoost: Number(drawAdjusted.drawBoost.toFixed(4)),
+    lambdaGapRelative: Number(lambdaGapRelative.toFixed(4)),
   };
 }
