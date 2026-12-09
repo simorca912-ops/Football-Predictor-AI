@@ -6,8 +6,8 @@ const ROOT = process.env.TACTICAL_DATA_ROOT || 'artifacts';
 const MODEL_PATH = ROOT + '/tactical-b-frozen-model.json';
 const OUTPUT = ROOT + '/prospective-tactical-predictions.json';
 const MIN_CUTOFF_MS = 6 * 60 * 60 * 1000;
-const DAYS_AHEAD = 7;
-const MAX_FIXTURES = 20;
+const DAYS_AHEAD = 30;
+const MAX_FIXTURES = 600;
 const ANALYSIS_CONCURRENCY = 2;
 const SUMMARY_CONCURRENCY = 5;
 
