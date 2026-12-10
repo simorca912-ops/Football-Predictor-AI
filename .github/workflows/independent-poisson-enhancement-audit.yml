@@ -1,6 +1,7 @@
 name: Independent Poisson Enhancement Audit
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - experiment/poisson-independent-audit-20261210
