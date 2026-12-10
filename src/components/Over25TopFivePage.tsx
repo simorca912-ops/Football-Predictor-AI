@@ -122,36 +122,48 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Props) {
       )}
       {rows.map((item, index) => (
         <button key={item.match.eventId} type="button" onClick={() => onOpenMatchAnalysis(item.match)}
-          className="w-full rounded-xl border border-slate-800 bg-[#111827] p-3.5 text-right transition-colors hover:border-emerald-500/50">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">#{index + 1} · {item.match.competitionNameAr}</span>
-            <span className="text-[11px] text-slate-500">{formatKickoff(item.match.date)} · المغرب</span>
+          className="group w-full overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-[#172333] via-[#101a29] to-[#0b1320] text-right shadow-lg shadow-black/20 transition-all hover:border-emerald-400/50 hover:shadow-emerald-950/20">
+          <div className="flex items-center justify-between gap-3 border-b border-white/5 bg-black/15 px-4 py-3">
+            <span className="rounded-full border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[10px] font-bold text-slate-300">#{index + 1} · {item.match.competitionNameAr}</span>
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              {formatKickoff(item.match.date)} · المغرب
+            </span>
           </div>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-950/35 px-2 py-4 sm:px-4">
-            <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-              <TeamLogo logo={item.match.homeLogo} name={item.match.homeTeamNameAr} size="lg" />
-              <span className="w-full break-words text-sm font-extrabold leading-5 text-slate-100">{item.match.homeTeamNameAr}</span>
-              <span className="text-[10px] font-semibold text-slate-500">المحلي</span>
+          <div className="px-3 pb-4 pt-5 sm:px-5">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+              <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
+                <div className="flex h-[92px] w-full items-center justify-center rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.015] sm:h-[104px]">
+                  <TeamLogo logo={item.match.homeLogo} name={item.match.homeTeamNameAr} size="xl" />
+                </div>
+                <span className="min-h-10 w-full break-words text-sm font-extrabold leading-5 text-white sm:text-base">{item.match.homeTeamNameAr}</span>
+                <span className="rounded-full bg-sky-400/10 px-3 py-1 text-[10px] font-bold text-sky-300">الفريق المضيف</span>
+              </div>
+              <div className="flex flex-col items-center gap-2">
+                <span className="text-[9px] font-bold tracking-[0.2em] text-slate-500">المباراة</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-700 bg-slate-950 text-xs font-black text-emerald-300 shadow-inner sm:h-12 sm:w-12 sm:text-sm">VS</span>
+                <span className="text-[10px] font-semibold text-slate-500">ضد</span>
+              </div>
+              <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
+                <div className="flex h-[92px] w-full items-center justify-center rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.015] sm:h-[104px]">
+                  <TeamLogo logo={item.match.awayLogo} name={item.match.awayTeamNameAr} size="xl" />
+                </div>
+                <span className="min-h-10 w-full break-words text-sm font-extrabold leading-5 text-white sm:text-base">{item.match.awayTeamNameAr}</span>
+                <span className="rounded-full bg-violet-400/10 px-3 py-1 text-[10px] font-bold text-violet-300">الفريق الضيف</span>
+              </div>
             </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-black tracking-wider text-emerald-300">VS</span>
-              <span className="text-[10px] text-slate-600">ضد</span>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-400/15 bg-emerald-950/25 px-3 py-3 sm:px-4">
+              <div className="min-w-0 text-right">
+                <p className="text-[10px] font-semibold text-slate-400">توقع السوق · Poisson</p>
+                <p className="mt-1 truncate text-sm font-extrabold text-slate-100">{market === 'winner' ? item.winnerName : market === 'over25' ? 'أكثر من 2.5 هدف' : 'كلا الفريقين يسجلان'}</p>
+                {market === 'over25' && <p className="mt-0.5 text-[10px] text-slate-500">المتوسط المتوقع: {item.expectedTotalGoals?.toFixed(2) ?? 'غير متاح'} هدف</p>}
+              </div>
+              <div className="shrink-0 rounded-xl border border-emerald-400/20 bg-[#071b19] px-3 py-2 text-center sm:min-w-[104px]">
+                <p className="text-[9px] font-bold text-emerald-200/70">نسبة الاحتمال</p>
+                <p className="mt-0.5 text-2xl font-black leading-none text-emerald-300">{item.probabilityPct.toFixed(1)}<span className="text-base">%</span></p>
+              </div>
             </div>
-            <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-              <TeamLogo logo={item.match.awayLogo} name={item.match.awayTeamNameAr} size="lg" />
-              <span className="w-full break-words text-sm font-extrabold leading-5 text-slate-100">{item.match.awayTeamNameAr}</span>
-              <span className="text-[10px] font-semibold text-slate-500">الضيف</span>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-800 pt-3">
-            <div className="text-right">
-              <p className="text-[10px] text-slate-500">{market === 'winner' ? 'اختيار الفوز' : selectedTab.label}</p>
-              <p className="text-xs font-bold text-slate-200">{market === 'winner' ? item.winnerName : market === 'over25' ? `متوقع ${item.expectedTotalGoals?.toFixed(2)} هدف` : 'الفريقان يسجلان'}</p>
-            </div>
-            <div className="text-left">
-              <p className="text-[10px] text-slate-500">احتمال Poisson</p>
-              <p className="font-num text-xl font-extrabold text-emerald-400">{item.probabilityPct.toFixed(1)}%</p>
-            </div>
+            <p className="mt-3 text-center text-[10px] font-semibold text-slate-500 transition-colors group-hover:text-emerald-300">اضغط لعرض التحليل الكامل للمباراة ←</p>
           </div>
         </button>
       ))}
