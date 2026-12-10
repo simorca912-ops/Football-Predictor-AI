@@ -1375,7 +1375,9 @@ async function startServer() {
       const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
       // A single ESPN event ID is not enough to identify the full prediction input.
       // Keep requests with different league/team/date context from sharing a snapshot.
-      const requestKey = JSON.stringify([date, eventId, leagueSlug, homeTeamId, awayTeamId, matchDate ?? null]);
+      // The storage key omits matchDate, so concurrent requests for this same fixture must share one lock.
+      // The event/league/team identity is the persisted history identity; date metadata cannot split its writes.
+      const requestKey = JSON.stringify([date, eventId, leagueSlug, homeTeamId, awayTeamId]);
       const result = await runSingleFlight(activeLiveRadarRequests, requestKey, async () => {
         // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
         const refreshedPrediction = await analyzeMatchPrediction(leagueSlug, homeTeamId, awayTeamId, {
@@ -1405,7 +1407,10 @@ async function startServer() {
       res.json(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحديث تحليل المباراة';
-      res.status(400).json({ error: message });
+      console.error('[POST /api/live-match-radar] Refresh failed:', { eventId, leagueSlug, homeTeamId, awayTeamId, message, err });
+      // Inputs have already been validated. Failures from prediction providers, ESPN, or storage
+      // are server/upstream failures, not malformed client requests.
+      res.status(500).json({ error: message });
     }
   });
 
