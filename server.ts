@@ -1354,8 +1354,11 @@ async function startServer() {
       const date = getMoroccoDateKey();
       // Coalesce overlapping refreshes for the same match. This prevents concurrent
       // read-modify-write operations from overwriting one another's saved history.
-      const result = await runSingleFlight(activeLiveRadarRequests, `${date}:${eventId}`, async () => {
-        const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
+      const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
+      // A single ESPN event ID is not enough to identify the full prediction input.
+      // Keep requests with different league/team/date context from sharing a snapshot.
+      const requestKey = JSON.stringify([date, eventId, leagueSlug, homeTeamId, awayTeamId, matchDate ?? null]);
+      const result = await runSingleFlight(activeLiveRadarRequests, requestKey, async () => {
         // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
         const refreshedPrediction = await analyzeMatchPrediction(leagueSlug, homeTeamId, awayTeamId, {
           skipBacktestSave: true, skipAiAnalysis: true,
