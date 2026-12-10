@@ -16,6 +16,9 @@ test('parses minute and stoppage-time formats', () => {
   assert.equal(parseClockMinute("45+2'"), 47);
   assert.equal(parseClockMinute('90 min'), 90);
   assert.equal(parseClockMinute('45:00'), 45);
+  assert.equal(parseClockMinute('Halftime'), 45);
+  assert.equal(parseClockMinute('Half-time'), 45);
+  assert.equal(parseClockMinute('End of 1st Half'), 45);
 });
 
 test('parses three-digit extra-time clock values', () => {
