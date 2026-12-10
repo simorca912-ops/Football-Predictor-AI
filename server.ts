@@ -1329,13 +1329,18 @@ async function startServer() {
   // Manual live match analysis. Each refresh fetches fresh match data and persists an independent snapshot.
   app.get('/api/live-match-radar', async (req, res) => {
     const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
-    if (!/^\d{1,12}$/.test(eventId)) {
-      res.status(400).json({ error: 'معرّف المباراة غير صالح' });
+    const leagueSlug = typeof req.query.leagueSlug === 'string' ? req.query.leagueSlug.trim() : '';
+    const homeTeamId = typeof req.query.homeTeamId === 'string' ? req.query.homeTeamId.trim() : '';
+    const awayTeamId = typeof req.query.awayTeamId === 'string' ? req.query.awayTeamId.trim() : '';
+    if (!isValidNumericId(eventId) || !isValidLeagueSlug(leagueSlug) ||
+        !isValidNumericId(homeTeamId) || !isValidNumericId(awayTeamId) || homeTeamId === awayTeamId) {
+      res.status(400).json({ error: 'معطيات المباراة غير صالحة لتحميل السجل' });
       return;
     }
     try {
       const date = getMoroccoDateKey();
-      const saved = await loadAnalysis(date, `live-radar:event:${eventId}`) as { snapshots?: unknown[] } | null;
+      const matchKey = `live-radar:v2:event:${eventId}:${leagueSlug}:${homeTeamId}:${awayTeamId}`;
+      const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
       res.setHeader('Cache-Control', 'no-store');
       res.json({ history: Array.isArray(saved?.snapshots) ? saved.snapshots : [] });
     } catch (err) {
@@ -1390,7 +1395,7 @@ async function startServer() {
           homeStartersCount: refreshedPrediction.home.officialLineupVerification.starters.length,
           awayStartersCount: refreshedPrediction.away.officialLineupVerification.starters.length,
         } };
-        const matchKey = `live-radar:event:${eventId}`;
+        const matchKey = `live-radar:v2:event:${eventId}:${leagueSlug}:${homeTeamId}:${awayTeamId}`;
         const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
         const history = [snapshotWithLineups, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
         await saveAnalysis(date, matchKey, { eventId, snapshots: history });
