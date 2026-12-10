@@ -20,6 +20,17 @@ type EspnStatusSummary = {
   };
 };
 
+export function parseExplicitMatchMinute(...labels: unknown[]): number | null {
+  for (const label of labels) {
+    if (typeof label !== 'string') continue;
+    const match = label.trim().match(/^(\d{1,2})\s*['′]$|^(\d{1,2})(?:st|nd|rd|th)\s+minute$/i);
+    if (!match) continue;
+    const minute = Number(match[1] ?? match[2]);
+    if (Number.isInteger(minute) && minute >= 0 && minute <= 130) return minute;
+  }
+  return null;
+}
+
 function parseScore(value: unknown): number | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   if (String(value).trim() === '') return null;
@@ -59,11 +70,7 @@ export function parseEspnMatchStatus(
     (state === 'post' ? 'انتهت' : state === 'in' ? 'جارية' : state === 'pre' ? 'لم تبدأ' : 'حالة غير معروفة');
   // Only accept an explicit elapsed-minute label. Do not infer a minute from
   // vague live labels or countdown clocks whose semantics are not guaranteed.
-  const minuteLabel = [status?.shortDetail, status?.detail]
-    .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? '';
-  const minuteMatch = minuteLabel.trim().match(/^(\d{1,2})\s*['′]$|^(\d{1,2})(?:st|nd|rd|th)\s+minute$/i);
-  const minuteValue = minuteMatch ? Number(minuteMatch[1] ?? minuteMatch[2]) : null;
-  const minute = minuteValue !== null && Number.isInteger(minuteValue) && minuteValue >= 0 && minuteValue <= 130 ? minuteValue : null;
+  const minute = parseExplicitMatchMinute(status?.shortDetail, status?.detail);
 
   return { eventId, state, statusText, homeScore, awayScore, checkedAt, minute };
 }
