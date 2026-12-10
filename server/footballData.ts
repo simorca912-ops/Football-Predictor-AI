@@ -31,6 +31,7 @@ import {
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
 import { applyOptionalPlattOvr1X2, fitPlattOvr1X2, selectPlattOvr1X2TrainingSamples } from '../src/shared/probabilityCalibration.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
+import { getEspnSoccerTeamLogoUrl } from '../src/shared/teamLogo.ts';
 import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
@@ -366,7 +367,7 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
       nameAr: translateTeamName(team.displayName),
       shortName: team.shortDisplayName || team.displayName,
       abbreviation: team.abbreviation || '',
-      logo: team.logos?.[0]?.href ?? null,
+      logo: team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(team.id),
       color: team.color ? `#${team.color}` : null,
     });
   }
@@ -383,7 +384,7 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
         nameAr: translateTeamName(homeComp.team.displayName),
         shortName: homeComp.team.shortDisplayName || homeComp.team.displayName,
         abbreviation: homeComp.team.abbreviation || '',
-        logo: homeComp.team.logos?.[0]?.href ?? null,
+        logo: homeComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(homeComp.id),
         color: homeComp.team.color ? `#${homeComp.team.color}` : null,
       });
     }
@@ -394,7 +395,7 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
         nameAr: translateTeamName(awayComp.team.displayName),
         shortName: awayComp.team.shortDisplayName || awayComp.team.displayName,
         abbreviation: awayComp.team.abbreviation || '',
-        logo: awayComp.team.logos?.[0]?.href ?? null,
+        logo: awayComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(awayComp.id),
         color: awayComp.team.color ? `#${awayComp.team.color}` : null,
       });
     }
@@ -409,8 +410,8 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
       awayTeamId: String(awayComp.id),
       homeTeamName: translateTeamName(homeComp.team.displayName),
       awayTeamName: translateTeamName(awayComp.team.displayName),
-      homeLogo: homeComp.team.logos?.[0]?.href ?? null,
-      awayLogo: awayComp.team.logos?.[0]?.href ?? null,
+      homeLogo: homeComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(homeComp.id),
+      awayLogo: awayComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(awayComp.id),
     });
   }
 
@@ -579,12 +580,12 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       homeTeamId: home?.id ? String(home.id) : '',
       homeTeamNameEn: homeEn,
       homeTeamNameAr: translateTeamName(homeEn),
-      homeLogo: home?.team?.logos?.[0]?.href ?? null,
+      homeLogo: home?.team?.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(home?.id),
       homeScore: home?.score !== undefined ? String(home.score) : null,
       awayTeamId: away?.id ? String(away.id) : '',
       awayTeamNameEn: awayEn,
       awayTeamNameAr: translateTeamName(awayEn),
-      awayLogo: away?.team?.logos?.[0]?.href ?? null,
+      awayLogo: away?.team?.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(away?.id),
       awayScore: away?.score !== undefined ? String(away.score) : null,
       statusState,
       statusText: reason,
@@ -657,12 +658,12 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       homeTeamId: String(homeComp.id),
       homeTeamNameEn: homeComp.team.displayName,
       homeTeamNameAr: translateTeamName(homeComp.team.displayName),
-      homeLogo: homeComp.team.logos?.[0]?.href ?? null,
+      homeLogo: homeComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(homeComp.id),
       homeScore: homeComp.score !== undefined ? String(homeComp.score) : null,
       awayTeamId: String(awayComp.id),
       awayTeamNameEn: awayComp.team.displayName,
       awayTeamNameAr: translateTeamName(awayComp.team.displayName),
-      awayLogo: awayComp.team.logos?.[0]?.href ?? null,
+      awayLogo: awayComp.team.logos?.[0]?.href || getEspnSoccerTeamLogoUrl(awayComp.id),
       awayScore: awayComp.score !== undefined ? String(awayComp.score) : null,
       statusState,
       statusText,
