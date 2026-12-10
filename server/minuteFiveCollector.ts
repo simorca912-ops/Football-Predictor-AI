@@ -81,6 +81,13 @@ function makeBaseRecord(match: DailyMatchItem, date: string, checkedAt: string):
   };
 }
 
+function explicitMinuteLabel(value: string): number | null {
+  const match = value.trim().match(/^(\d{1,2})\s*['′]$|^(\d{1,2})(?:st|nd|rd|th)\s+minute$/i);
+  if (!match) return null;
+  const minute = Number(match[1] ?? match[2]);
+  return Number.isInteger(minute) && minute >= 0 && minute <= 130 ? minute : null;
+}
+
 function validScore(status: MatchStatusSnapshot): status is MatchStatusSnapshot & { homeScore: number; awayScore: number } {
   return Number.isSafeInteger(status.homeScore) && Number.isSafeInteger(status.awayScore) &&
     (status.homeScore ?? -1) >= 0 && (status.awayScore ?? -1) >= 0;
@@ -224,12 +231,9 @@ export function startMinuteFiveExperimentScheduler(
         const matchDateKey = date;
         if (await loadMinuteFiveRecord(matchDateKey, match.eventId)) continue;
         try {
-          const status = await deps.getMatchStatusByEventId(
-            match.competitionSlug, match.eventId, match.homeTeamId, match.awayTeamId,
-          );
-          if (status.state === 'post') {
+          if (match.statusState === 'post') {
             const missed = await saveMinuteFiveRecord({
-              ...makeBaseRecord(match, matchDateKey, status.checkedAt),
+              ...makeBaseRecord(match, matchDateKey, new Date(timestamp).toISOString()),
               status: 'missed_minute_five',
               reason: 'انتهت المباراة دون تسجيل توقع مؤكد عند الدقيقة الخامسة.',
             });
@@ -238,19 +242,24 @@ export function startMinuteFiveExperimentScheduler(
             }
             continue;
           }
-          if (status.state !== 'in' || status.minute === null) continue;
-          if (status.minute > 5) {
+          const scoreboardMinute = explicitMinuteLabel(match.statusText);
+          if (scoreboardMinute === null) continue;
+          if (scoreboardMinute > 5) {
             const missed = await saveMinuteFiveRecord({
-              ...makeBaseRecord(match, matchDateKey, status.checkedAt),
+              ...makeBaseRecord(match, matchDateKey, new Date(timestamp).toISOString()),
               status: 'missed_minute_five',
-              reason: `لم يتم رصد الدقيقة الخامسة؛ أول دقيقة مؤكدة عند الفحص كانت ${status.minute}.`,
+              reason: `لم يتم رصد الدقيقة الخامسة؛ أول دقيقة صريحة من لوحة النتائج كانت ${scoreboardMinute}.`,
             });
             if (!missed.skippedExisting) {
-              console.info('[Minute Five Experiment] Minute five missed', { eventId: match.eventId, minute: status.minute });
+              console.info('[Minute Five Experiment] Minute five missed', { eventId: match.eventId, minute: scoreboardMinute });
             }
             continue;
           }
-          if (status.minute !== 5 || !validScore(status)) continue;
+          if (scoreboardMinute !== 5) continue;
+          const status = await deps.getMatchStatusByEventId(
+            match.competitionSlug, match.eventId, match.homeTeamId, match.awayTeamId,
+          );
+          if (status.state !== 'in' || status.minute !== 5 || !validScore(status)) continue;
 
           const cached = asPrediction(await deps.loadAnalysis(matchDateKey, predictionKey(match.eventId)));
           const kickoff = Date.parse(match.date);
