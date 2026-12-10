@@ -70,7 +70,8 @@ function brier(record: BacktestPredictionRecord, prediction: Prediction) {
   const actual = outcomeIndex(record);
   return probs.reduce((sum, value, index) => sum + (value - (index === actual ? 1 : 0)) ** 2, 0);
 }
-function metrics(rows: Row[], factorFor: (row: Row) => number) {
+type SelectedRow = Row & { selectedFactor: number };
+function metrics(rows: SelectedRow[], factorFor: (row: SelectedRow) => number) {
   if (!rows.length) return null;
   const scores = rows.map((row) => {
     const p = row.predictions.get(factorFor(row))!;
