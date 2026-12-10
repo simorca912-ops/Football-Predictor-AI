@@ -100,7 +100,13 @@ export async function fetchLiveMatchRadar(input: {
   if (!homeComp || !awayComp) throw new Error('لم يتم العثور على طرفي المباراة في تحديث ESPN');
   const status = competition?.status?.type;
   const state = status?.completed ? 'post' : status?.state === 'in' ? 'in' : status?.state === 'pre' ? 'pre' : 'unknown';
-  const clock = status?.shortDetail || competition?.status?.displayClock || status?.detail || null;
+  // ESPN shortDetail can contain labels such as "Halftime" with no numeric clock.
+  // Prefer the first available field that actually yields a minute, then fall back to text.
+  const clockCandidates = [status?.shortDetail, competition?.status?.displayClock, status?.detail]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  const clock = clockCandidates.find((value) => parseClockMinute(value) !== null)
+    || clockCandidates[0]
+    || null;
   const minute = parseClockMinute(clock);
   const homeScore = Number.parseInt(String(homeComp.score ?? ''), 10);
   const awayScore = Number.parseInt(String(awayComp.score ?? ''), 10);
