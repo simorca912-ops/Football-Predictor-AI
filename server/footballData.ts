@@ -36,7 +36,7 @@ import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKT
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
-import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
+import { parseEspnMatchStatus, parseExplicitMatchMinute, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import {
   filterBacktestRecords,
   insertHistoricalWalkForwardRecords,
@@ -642,9 +642,15 @@ export async function getDailyMatchesByDate(dateInput?: string, bypassCache = fa
         : stateRaw === 'in'
           ? 'in'
           : 'pre';
+    const statusLabels = [
+      comp?.status?.type?.shortDetail,
+      ev.status?.type?.shortDetail,
+      comp?.status?.type?.detail,
+      ev.status?.type?.detail,
+    ];
     const statusText =
-      comp?.status?.type?.shortDetail ||
-      ev.status?.type?.shortDetail ||
+      statusLabels.find((label) => parseExplicitMatchMinute(label) !== null) ||
+      statusLabels.find((label) => typeof label === 'string' && label.trim().length > 0) ||
       (statusState === 'post' ? 'انتهت' : statusState === 'in' ? 'جارية' : 'مجدولة');
 
     matches.push({
