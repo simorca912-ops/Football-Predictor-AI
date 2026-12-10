@@ -1,0 +1,32 @@
+name: Platt 1X2 Walk-Forward Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/dixon-coles-asof-guard-20261210
+    paths:
+      - 'src/shared/probabilityCalibration.ts'
+      - 'scripts/plattOvrWalkForwardAudit.ts'
+      - 'tests/probabilityCalibration.test.ts'
+      - '.github/workflows/platt-1x2-walk-forward-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Expanding-window Platt calibration comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      - name: Run five-league Platt 1X2 walk-forward audit
+        run: npx tsx scripts/plattOvrWalkForwardAudit.ts
+      - run: npm run build
