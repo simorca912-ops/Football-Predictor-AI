@@ -101,26 +101,20 @@ export function startMinuteFiveExperimentScheduler(
   const lastSettlementCheck = new Map<string, number>();
   let activeTick = false;
   let lastPrecomputeStartedAt = 0;
-  let lastLedgerRefreshAt = 0;
   let capturedCount = 0;
-  let ledgerInitialized = false;
 
   const tick = async () => {
     if (activeTick) return;
     activeTick = true;
     try {
       const timestamp = now();
-      if (!ledgerInitialized || timestamp - lastLedgerRefreshAt >= 5 * 60 * 1000) {
-        const ledger = await listAllMinuteFiveRecords();
-        capturedCount = ledger.filter((record) =>
-          record.status === 'captured' || record.status === 'settled'
-        ).length;
-        ledgerInitialized = true;
-        lastLedgerRefreshAt = timestamp;
-      }
+      // Refresh the full experiment ledger once per tick so progress and settlements survive restarts.
+      const ledger = await listAllMinuteFiveRecords();
+      capturedCount = ledger.filter((record) =>
+        record.status === 'captured' || record.status === 'settled'
+      ).length;
 
       // Always settle previously captured games, including records from earlier days.
-      const ledger = await listAllMinuteFiveRecords();
       for (const record of ledger) {
         if (record.status !== 'captured' || !record.prediction) continue;
         const kickoffMs = Date.parse(record.kickoffAt);
@@ -226,13 +220,24 @@ export function startMinuteFiveExperimentScheduler(
       }
 
       for (const match of fixtures) {
-        if (match.statusState !== 'in') continue;
+        if (match.statusState !== 'in' && match.statusState !== 'post') continue;
         const matchDateKey = date;
         if (await loadMinuteFiveRecord(matchDateKey, match.eventId)) continue;
         try {
           const status = await deps.getMatchStatusByEventId(
             match.competitionSlug, match.eventId, match.homeTeamId, match.awayTeamId,
           );
+          if (status.state === 'post') {
+            const missed = await saveMinuteFiveRecord({
+              ...makeBaseRecord(match, matchDateKey, status.checkedAt),
+              status: 'missed_minute_five',
+              reason: 'انتهت المباراة دون تسجيل توقع مؤكد عند الدقيقة الخامسة.',
+            });
+            if (!missed.skippedExisting) {
+              console.info('[Minute Five Experiment] Finished without a minute-five capture', { eventId: match.eventId });
+            }
+            continue;
+          }
           if (status.state !== 'in' || status.minute === null) continue;
           if (status.minute > 5) {
             const missed = await saveMinuteFiveRecord({
