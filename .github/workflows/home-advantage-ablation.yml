@@ -1,0 +1,44 @@
+name: Home Advantage A/B Ablation (600)
+
+on:
+  push:
+    branches: ["audit/home-advantage-ablation-600-20261209"]
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "src/shared/poisson.ts"
+      - "server/footballData.ts"
+      - "scripts/home-advantage-ablation-600.ts"
+      - "tests/poisson.test.ts"
+      - "package.json"
+      - ".github/workflows/home-advantage-ablation.yml"
+  workflow_dispatch:
+
+jobs:
+  verify-and-ablate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run paired 600-match A/B experiment
+        run: npm run audit:home-advantage
+      - name: Upload A/B report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-advantage-ablation-600
+          path: artifacts/home-advantage-ablation-600.json
+          if-no-files-found: ignore

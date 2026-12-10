@@ -191,6 +191,36 @@ test('an unbeaten home season record adds only a small bounded Poisson strength 
   assert.ok(unbeaten.attackStrength / withLosses.attackStrength < 1.06);
 });
 
+test('venue-results advantage can be disabled without changing venue goal inputs', () => {
+  const base = {
+    last5Matches: [],
+    venueMatchesLast5: [],
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.4,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+    applyVenueResultsAdvantage: false,
+  };
+  const unbeaten = computeTeamStrengths({
+    ...base,
+    seasonVenueSplit: {
+      played: 8, wins: 5, draws: 3, losses: 0,
+      goalsFor: 12, goalsAgainst: 5,
+      avgGoalsFor: 1.5, avgGoalsAgainst: 0.625, cleanSheets: 4,
+    },
+  });
+  const withLosses = computeTeamStrengths({
+    ...base,
+    seasonVenueSplit: {
+      played: 8, wins: 4, draws: 2, losses: 2,
+      goalsFor: 12, goalsAgainst: 5,
+      avgGoalsFor: 1.5, avgGoalsAgainst: 0.625, cleanSheets: 4,
+    },
+  });
+  assert.deepEqual(unbeaten, withLosses);
+});
+
 test('season home record note distinguishes a genuine unbeaten record and small samples', () => {
   const makeSplit = (played: number, losses: number) => ({
     played, wins: played - losses, draws: 0, losses,
