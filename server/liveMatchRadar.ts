@@ -37,9 +37,6 @@ export function statValue(stats: EspnStat[] | undefined, names: string[]): numbe
 }
 export function parseClockMinute(clock: string | null | undefined): number | null {
   if (!clock) return null;
-  // ESPN may report a reset 0:00 displayClock at the interval. Treat an
-  // explicit halftime label as minute 45 instead of restarting the live clock.
-  if (/\b(?:half[\s-]?time|end of (?:the )?1st half)\b/i.test(clock)) return 45;
   const minuteMatch = clock.match(/(\d{1,3})(?:\+(\d{1,3}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
   if (minuteMatch) {
     return Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0));
@@ -52,7 +49,12 @@ export function parseClockMinute(clock: string | null | undefined): number | nul
 
 export function selectClockLabel(candidates: Array<string | null | undefined>): string | null {
   const available = candidates.filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-  return available.find((value) => parseClockMinute(value) !== null) || available[0] || null;
+  const numericClock = available.find((value) => parseClockMinute(value) !== null);
+  if (numericClock) return numericClock;
+  // Some ESPN feeds reset displayClock to 0:00 and only expose a phase label
+  // during the interval. Normalize an explicit halftime phase to minute 45.
+  if (available.some((value) => /\b(?:half[\s-]?time|end of (?:the )?1st half)\b/i.test(value))) return '45:00';
+  return available[0] || null;
 }
 function poissonPmf(k: number, lambda: number): number {
   let value = Math.exp(-lambda);
