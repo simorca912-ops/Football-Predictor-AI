@@ -68,6 +68,12 @@ function poissonTailAtLeast(count: number, lambda: number): number {
   for (let i = 0; i < count; i++) cumulative += poissonPmf(i, lambda);
   return Math.max(0, Math.min(1, 1 - cumulative));
 }
+export function isTooLateForLiveRecommendation(state: 'pre' | 'in' | 'post' | 'unknown', minute: number | null): boolean {
+  // Keep the existing safety cutoff: no new recommendations from minute 85 onward,
+  // including extra time where the elapsed clock exceeds 90.
+  return state === 'in' && minute !== null && minute >= 85;
+}
+
 export function liveMarketProbabilities(homeScore: number, awayScore: number, lambdaHome: number, lambdaAway: number, minute: number) {
   const remaining = Math.max(0, Math.min(1, (95 - minute) / 90));
   const lh = lambdaHome * remaining;
@@ -150,7 +156,7 @@ export async function fetchLiveMatchRadar(input: {
   const liveLambdaAway = hasLiveXg
     ? input.lambdaAway * 0.65 + (away.expectedGoals! / elapsedFraction) * 0.35
     : input.lambdaAway;
-  const tooLate = state === 'in' && minute !== null && minute >= 85;
+  const tooLate = isTooLateForLiveRecommendation(state, minute);
   const markets = tooLate
     ? { homeWin: null, draw: null, awayWin: null, over25: null, btts: null }
     : state === 'in' && minute !== null && home.score !== null && away.score !== null
@@ -176,7 +182,7 @@ export async function fetchLiveMatchRadar(input: {
     dataQuality: { available, possible, percent, label: percent >= 70 ? 'جيدة' : percent >= 40 ? 'متوسطة' : 'محدودة' },
     markets, recommendation,
     calculationNote: tooLate
-      ? 'توقف التحليل لأن المباراة وصلت إلى آخر خمس دقائق تقريباً، لتجنب تقديم اختيار متأخر.'
+      ? 'توقف التحليل ابتداءً من الدقيقة 85، ويستمر التوقف خلال الوقت الإضافي لتجنب تقديم اختيار متأخر.'
       : state === 'pre'
         ? 'تحليل قبل المباراة مبني على توقع Poisson الأصلي والمعطيات المحفوظة في التحليل، دون تغيير نسب Poisson الأصلية.'
         : state === 'post'
