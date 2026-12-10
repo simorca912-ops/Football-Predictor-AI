@@ -117,11 +117,11 @@ function score(pairs: Pair[]) {
   };
 }
 function clusteredBootstrap(pairs: Pair[], metric: 'brier' | 'logLoss') {
-  const weeks = [...new Set(pairs.map((pair) => pair.week))].sort();
-  if (pairs.length < 60 || weeks.length < 12) {
-    return { sampleCount: pairs.length, weekClusters: weeks.length, assessment: 'Insufficient sample' };
+  const weeks = [...new Set(pairs.map((pair) => `${pair.league}:${pair.week}`))].sort();
+  if (pairs.length < 60 || weeks.length < 30) {
+    return { sampleCount: pairs.length, leagueWeekClusters: weeks.length, assessment: 'Insufficient sample' };
   }
-  const grouped = new Map(weeks.map((week) => [week, pairs.filter((pair) => pair.week === week)]));
+  const grouped = new Map(weeks.map((cluster) => [cluster, pairs.filter((pair) => `${pair.league}:${pair.week}` === cluster)]));
   let seed = metric === 'brier' ? 0x2a17c9e1 : 0x5d83a4b7;
   const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
   const draws: number[] = [];
@@ -213,7 +213,7 @@ const summary = {
     name: 'Pooled prior-only intercept logistic recalibration for binary goal markets',
     training: 'All five leagues pooled; each training match must be completed at least six hours before target kickoff; frozen pre-kickoff target predictions.',
     minimum: { total: MIN_TRAINING, positive: MIN_PER_CLASS, negative: MIN_PER_CLASS },
-    evaluation: 'Expanding walk-forward, paired on identical eligible targets; 3,000 whole-week cluster bootstrap resamples.',
+    evaluation: 'Expanding walk-forward, paired on identical eligible targets; 3,000 league-week cluster bootstrap resamples.',
     markets: Object.keys(marketLabels),
     productionChanged: false,
   },
