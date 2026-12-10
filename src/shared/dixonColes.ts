@@ -61,6 +61,55 @@ export function selectDixonColesTrainingSamples(
   });
 }
 
+/**
+ * Offline-only selector for retrospective walk-forward research.
+ *
+ * Historical backfill records have an actualResult.fetchedAt timestamp from the
+ * present-day backfill operation, not from the historical final whistle. Do not
+ * use that timestamp to simulate historical availability. Instead, require the
+ * record's own prediction to predate its fixture and conservatively model the
+ * result as available six hours after that fixture's kickoff.
+ *
+ * This selector must never be used by live production inference. Live inference
+ * continues to use selectDixonColesTrainingSamples and its observed result fetch time.
+ */
+export function selectHistoricalDixonColesTrainingSamples(
+  records: readonly BacktestPredictionRecord[],
+  leagueSlug: string,
+  targetKickoffMs: number,
+  targetEventId?: string,
+  bufferMs = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS
+): DixonColesTrainingSample[] {
+  if (!Number.isFinite(targetKickoffMs) || !leagueSlug) return [];
+
+  return records.flatMap((record) => {
+    if (
+      record.recordOrigin !== 'historical_walk_forward' ||
+      record.status !== 'completed' ||
+      !record.actualResult ||
+      record.leagueSlug !== leagueSlug ||
+      (targetEventId !== undefined && record.eventId === targetEventId)
+    ) return [];
+
+    const fixtureKickoffMs = Date.parse(record.matchDate);
+    const predictedAtMs = Date.parse(record.predictedAt);
+    if (
+      !Number.isFinite(fixtureKickoffMs) ||
+      !Number.isFinite(predictedAtMs) ||
+      predictedAtMs >= fixtureKickoffMs ||
+      fixtureKickoffMs + bufferMs > targetKickoffMs
+    ) return [];
+
+    const sample = {
+      lambdaHome: record.adjustedPoisson.lambdaHome,
+      lambdaAway: record.adjustedPoisson.lambdaAway,
+      homeGoals: record.actualResult.homeGoals,
+      awayGoals: record.actualResult.awayGoals,
+    };
+    return validSample(sample) ? [sample] : [];
+  });
+}
+
 export function dixonColesTau(homeGoals: number, awayGoals: number, lambdaHome: number, lambdaAway: number, rho: number): number {
   if (homeGoals === 0 && awayGoals === 0) return 1 - lambdaHome * lambdaAway * rho;
   if (homeGoals === 0 && awayGoals === 1) return 1 + lambdaHome * rho;
