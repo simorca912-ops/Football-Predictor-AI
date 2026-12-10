@@ -6,10 +6,15 @@ interface TeamLogoProps {
   name: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   accentColor?: string | null;
+  fallbackLogo?: string | null;
 }
 
-export function TeamLogo({ logo, name, size = 'md', accentColor }: TeamLogoProps) {
+export function TeamLogo({ logo, name, size = 'md', accentColor, fallbackLogo }: TeamLogoProps) {
   const [failed, setFailed] = useState(false);
+  const [usingFallback, setUsingFallback] = useState(false);
+  const primaryLogo = logo?.trim() || null;
+  const backupLogo = fallbackLogo?.trim() || null;
+  const displayedLogo = usingFallback && backupLogo ? backupLogo : primaryLogo || backupLogo;
 
   const dims =
     size === 'xl'
@@ -23,7 +28,7 @@ export function TeamLogo({ logo, name, size = 'md', accentColor }: TeamLogoProps
   const iconDims =
     size === 'xl' ? 'w-9 h-9' : size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-4 h-4' : 'w-5 h-5';
 
-  if (!logo || failed) {
+  if (!displayedLogo || failed) {
     return (
       <div
         className={`${dims} rounded-xl bg-slate-800/90 border border-slate-700/70 flex items-center justify-center shrink-0`}
@@ -42,10 +47,16 @@ export function TeamLogo({ logo, name, size = 'md', accentColor }: TeamLogoProps
       className={`${dims} rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-center p-1.5 shrink-0`}
     >
       <img
-        src={logo}
+        src={displayedLogo}
         alt={`شعار ${name}`}
         referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (!usingFallback && primaryLogo && backupLogo && primaryLogo !== backupLogo) {
+            setUsingFallback(true);
+          } else {
+            setFailed(true);
+          }
+        }}
         className="w-full h-full object-contain"
         loading="lazy"
       />
