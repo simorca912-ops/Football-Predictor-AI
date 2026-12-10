@@ -1,0 +1,44 @@
+name: CMP vs Production Paired Benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/12-model-vs-production-20261207
+    paths:
+      - 'scripts/cmpVsProductionPairedBenchmark.ts'
+      - 'server/footballData.ts'
+      - 'src/shared/poisson.ts'
+      - '.github/workflows/cmp-vs-production-paired.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  paired-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run paired frozen CMP vs production benchmark
+        run: npx tsx scripts/cmpVsProductionPairedBenchmark.ts
+      - name: Upload paired report and frozen snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmp-vs-production-paired-results
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+# Re-run after CMP support and pooled-metric audit corrections.
