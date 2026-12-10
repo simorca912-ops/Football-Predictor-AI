@@ -22,10 +22,12 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const currentEventId = useRef(match.eventId);
+  const requestVersion = useRef(0);
   currentEventId.current = match.eventId;
 
   useEffect(() => {
     let active = true;
+    const version = ++requestVersion.current;
     setSnapshot(null);
     setHistory([]);
     setLoading(false);
@@ -34,18 +36,19 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
       .then(async (response) => {
         const result = await response.json() as { history?: LiveSnapshot[]; error?: string };
         if (!response.ok) throw new Error(result.error || 'تعذر تحميل التحليل المحفوظ');
-        if (active) {
+        if (active && requestVersion.current === version) {
           const saved = Array.isArray(result.history) ? result.history : [];
           setHistory(saved);
           setSnapshot(saved[0] ?? null);
         }
       })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل التحليل المحفوظ'); });
+      .catch((err) => { if (active && requestVersion.current === version) setError(err instanceof Error ? err.message : 'تعذر تحميل التحليل المحفوظ'); });
     return () => { active = false; };
   }, [match.eventId]);
 
   const refresh = async () => {
     const requestedEventId = match.eventId;
+    const version = ++requestVersion.current;
     if (!/^\d{1,12}$/.test(match.eventId)) { setError('معرّف المباراة غير متوفر من المصدر.'); return; }
     setLoading(true);
     setError(null);
@@ -64,16 +67,16 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         }),
       });
       const result = await response.json() as { snapshot?: LiveSnapshot; history?: LiveSnapshot[]; error?: string };
-      if (currentEventId.current !== requestedEventId) return;
+      if (currentEventId.current !== requestedEventId || requestVersion.current !== version) return;
       if (!response.ok || !result.snapshot) throw new Error(result.error || 'تعذر تحديث التحليل المباشر');
       setSnapshot(result.snapshot);
       setHistory(Array.isArray(result.history) ? result.history : [result.snapshot]);
     } catch (err) {
-      if (currentEventId.current === requestedEventId) {
+      if (currentEventId.current === requestedEventId && requestVersion.current === version) {
         setError(err instanceof Error ? err.message : 'حدث خطأ أثناء التحديث');
       }
     } finally {
-      if (currentEventId.current === requestedEventId) setLoading(false);
+      if (currentEventId.current === requestedEventId && requestVersion.current === version) setLoading(false);
     }
   };
 
