@@ -804,6 +804,135 @@ async function startServer() {
     res.json({ status: 'running', progress: 0, total: 0 });
   });
 
+
+  // Daily three-market Poisson rankings. Keep the original Poisson engine as the sole probability source.
+  const threeMarketRankingJobs = new Map<string, {
+    status: 'running' | 'ready' | 'error';
+    progress: number;
+    total: number;
+    report?: { date: string; totalMatches: number; analyzedMatches: number; markets: {
+      over25: Array<{ match: import('./src/shared/types.ts').DailyMatchItem; probabilityPct: number; expectedTotalGoals: number }>;
+      btts: Array<{ match: import('./src/shared/types.ts').DailyMatchItem; probabilityPct: number }>;
+      winner: Array<{ match: import('./src/shared/types.ts').DailyMatchItem; probabilityPct: number; winner: 'home' | 'away'; winnerName: string }>;
+    }};
+    error?: string;
+  }>();
+
+  app.get('/api/daily-poisson-markets', topFivePollingRateLimit, async (req, res) => {
+    const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+    if (rawDate && !DATE_FILTER_REGEX.test(rawDate)) {
+      res.status(400).json({ error: 'صيغة التاريخ غير صحيحة، يجب أن تكون YYYY-MM-DD' });
+      return;
+    }
+    const date = rawDate || getMoroccoDateKey();
+    const storeKey = `markets:three-poisson:${date}`;
+    const saved = await loadAnalysis(date, storeKey) as
+      | { date: string; totalMatches: number; analyzedMatches: number; markets: { over25: Array<any>; btts: Array<any>; winner: Array<any> } }
+      | null;
+    if (saved) {
+      res.setHeader('X-Daily-Poisson-Markets-Cache', 'persistent');
+      res.json({ status: 'ready', ...saved });
+      return;
+    }
+    if (req.query.retry === 'true') threeMarketRankingJobs.delete(date);
+    const current = threeMarketRankingJobs.get(date);
+    if (current?.status === 'running') {
+      res.json({ status: 'running', progress: current.progress, total: current.total });
+      return;
+    }
+    if (current?.status === 'ready' && current.report) {
+      res.json({ status: 'ready', ...current.report });
+      return;
+    }
+    if (current?.status === 'error') {
+      res.status(503).json({ error: current.error || 'تعذر تجهيز قوائم الأسواق الثلاثة.' });
+      return;
+    }
+
+    const job = { status: 'running' as const, progress: 0, total: 0 };
+    threeMarketRankingJobs.set(date, job);
+    void (async () => {
+      try {
+        const daily = await getDailyMatchesByDate(date);
+        const inWindow = (value: string): boolean => {
+          const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+          }).formatToParts(new Date(value));
+          const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+          const minutes = Number(values.hour) * 60 + Number(values.minute);
+          return Number.isFinite(minutes) && minutes >= 660 && minutes <= 1230;
+        };
+        const candidates = daily.matches.filter((match) =>
+          match.statusState === 'pre' && match.verifiedTeamsData && inWindow(match.date) &&
+          isValidNumericId(match.eventId) && isValidLeagueSlug(match.competitionSlug) &&
+          isValidNumericId(match.homeTeamId) && isValidNumericId(match.awayTeamId) &&
+          match.homeTeamId !== match.awayTeamId
+        );
+        job.total = candidates.length;
+        const over25: Array<{ match: typeof candidates[number]; probabilityPct: number; expectedTotalGoals: number }> = [];
+        const btts: Array<{ match: typeof candidates[number]; probabilityPct: number }> = [];
+        const winner: Array<{ match: typeof candidates[number]; probabilityPct: number; winner: 'home' | 'away'; winnerName: string }> = [];
+        const batchSize = 3;
+        let analyzedMatches = 0;
+        for (let start = 0; start < candidates.length; start += batchSize) {
+          const batch = candidates.slice(start, start + batchSize);
+          await Promise.all(batch.map(async (match) => {
+            try {
+              const cached = await loadAnalysis(date, match.eventId) as any;
+              const prediction = cached ?? await analyzeMatchPrediction(
+                match.competitionSlug, match.homeTeamId, match.awayTeamId,
+                { knownUpcomingMatchId: match.eventId, knownUpcomingMatchDate: match.date, skipAiAnalysis: true }
+              );
+              const qualityReason = getOver25TopFiveDataQualityReason({
+                home: prediction?.home, away: prediction?.away, poisson: prediction?.poisson,
+              });
+              const p = prediction?.poisson;
+              if (qualityReason || !p ||
+                  ![p.lambdaHome, p.lambdaAway, p.homeWinProb, p.awayWinProb, p.over25Prob, p.bttsYesProb]
+                    .every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return;
+              if (!cached) await saveAnalysis(date, match.eventId, prediction);
+              const totalGoals = p.lambdaHome + p.lambdaAway;
+              const overPct = Math.max(0, Math.min(100, p.over25Prob));
+              const bttsPct = Math.max(0, Math.min(100, p.bttsYesProb));
+              const homePct = Math.max(0, Math.min(100, p.homeWinProb));
+              const awayPct = Math.max(0, Math.min(100, p.awayWinProb));
+              over25.push({ match, probabilityPct: overPct, expectedTotalGoals: Number(totalGoals.toFixed(2)) });
+              btts.push({ match, probabilityPct: bttsPct });
+              const isHome = homePct >= awayPct;
+              winner.push({
+                match, probabilityPct: isHome ? homePct : awayPct,
+                winner: isHome ? 'home' : 'away',
+                winnerName: isHome ? match.homeTeamNameAr : match.awayTeamNameAr,
+              });
+              analyzedMatches += 1;
+            } catch (error) {
+              console.warn('[Daily Poisson Markets] Skipped fixture with unavailable/invalid data', {
+                eventId: match.eventId, error: error instanceof Error ? error.message : String(error),
+              });
+            }
+          }));
+          job.progress = Math.min(start + batch.length, candidates.length);
+        }
+        over25.sort((a,b) => b.probabilityPct - a.probabilityPct);
+        btts.sort((a,b) => b.probabilityPct - a.probabilityPct);
+        winner.sort((a,b) => b.probabilityPct - a.probabilityPct);
+        const report = {
+          date, totalMatches: candidates.length, analyzedMatches,
+          markets: { over25, btts, winner },
+        };
+        await saveAnalysis(date, storeKey, report);
+        threeMarketRankingJobs.set(date, { status: 'ready', progress: job.progress, total: job.total, report });
+      } catch (error) {
+        console.error('[Daily Poisson Markets] Ranking failed:', error);
+        threeMarketRankingJobs.set(date, {
+          status: 'error', progress: job.progress, total: job.total,
+          error: error instanceof Error ? error.message : 'تعذر تجهيز قوائم الأسواق الثلاثة',
+        });
+      }
+    })();
+    res.json({ status: 'running', progress: 0, total: 0 });
+  });
+
   // Daily HT/FT shortlist: rank all eligible fixtures with verified two-half Poisson data,
   // then expose only the five strongest candidates and precompute their full analyses.
   const htFtTopFiveJobs = new Map<string, {
