@@ -364,7 +364,7 @@ export function buildDixonColesMarketModel(
     rho: estimate.rho,
     sampleSize: estimate.sampleSize,
     lowScoreSampleSize: estimate.lowScoreSampleSize,
-    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. يصحح 0-0 و1-0 و0-1 و1-1، وقد يغيّر احتمالات 1X2 وأسواق تسجيل الفريقين، دون تغيير قيم λ؛ أسواق مجموع الأهداف تبقى ثابتة رياضياً.`,
+    note: `تقدير Dixon-Coles مستقل من ${estimate.sampleSize} مباراة مكتملة في نفس الدوري، منها ${estimate.lowScoreSampleSize} نتيجة منخفضة الأهداف. يصحح 0-0 و1-0 و0-1 و1-1، وقد يغيّر احتمالات 1X2 وأسواق تسجيل الفريقين ومجموع الأهداف بسبب إعادة تطبيع توزيع النتائج، دون تغيير قيم λ.`,
     markets,
     topCorrectScores,
   };
