@@ -36,9 +36,12 @@ export function selectDixonColesTrainingSamples(
 
     const fixtureKickoffMs = Date.parse(record.matchDate);
     const predictedAtMs = Date.parse(record.predictedAt);
+    const resultFetchedAtMs = Date.parse(record.actualResult.fetchedAt);
     if (
       !Number.isFinite(predictedAtMs) ||
       predictedAtMs >= fixtureKickoffMs ||
+      !Number.isFinite(resultFetchedAtMs) ||
+      resultFetchedAtMs > targetKickoffMs ||
       !isEligibleCompletedPriorFixture(
         fixtureKickoffMs,
         targetKickoffMs,
