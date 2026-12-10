@@ -97,7 +97,7 @@ export async function loadMinuteFiveRecord(
 
 /** Persists each fixture independently. Captured picks are immutable; only captured -> settled is allowed. */
 export async function saveMinuteFiveRecord(
-  record: MinuteFiveExperimentRecord,
+  record: Omit<MinuteFiveExperimentRecord, 'persistence'> & { persistence?: MinuteFiveExperimentRecord['persistence'] },
   storePath = DEFAULT_STORE_PATH,
   useCloud = true,
 ): Promise<{ record: MinuteFiveExperimentRecord; cloudPersisted: boolean; skippedExisting: boolean }> {
