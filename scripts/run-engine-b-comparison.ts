@@ -208,7 +208,7 @@ function doubleChanceSelections(rows:any[], engine:'A'|'B', rule:'close5'|'close
   for (const row of rows) {
     const [home,draw,away] = probabilities(row[engine==='A'?'engineA':'engineB']);
     const allSorted = [home,draw,away].sort((a,b)=>b-a);
-    const closeGapPct = (Math.max(home,away)-allSorted[1])*100;
+    const closeGapPct = Math.abs(Math.max(home,away)-allSorted[1])*100;
     const close5 = closeGapPct <= 5, close10 = closeGapPct <= 10;
     const draw28 = draw*100 >= 28, draw30 = draw*100 >= 30;
     const trigger = rule==='close5'?close5:rule==='close10'?close10:rule==='draw28'?draw28:rule==='draw30'?draw30:rule==='combined5_28'?(close5||draw28):(close10||draw30);
