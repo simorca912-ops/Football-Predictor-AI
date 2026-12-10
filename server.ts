@@ -57,6 +57,7 @@ async function saveCloudAndLocal(bucket: string, key: string, value: unknown, lo
 }
 
 const activePredictionRequests = new Map<string, Promise<{ prediction: unknown; cacheStatus: 'persistent' | 'saved' | 'refreshed' }>>();
+const activeLiveRadarRequests = new Map<string, Promise<Record<string, unknown>>>();
 
 const MATCH_ANALYSIS_CACHE_VERSION = 6;
 const BETTING_SLIP_CACHE_VERSION = 6;
@@ -1350,32 +1351,37 @@ async function startServer() {
     const homeTeamId = typeof body.homeTeamId === 'string' ? body.homeTeamId.trim() : '';
     const awayTeamId = typeof body.awayTeamId === 'string' ? body.awayTeamId.trim() : '';
     try {
-      const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
-      // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
-      const refreshedPrediction = await analyzeMatchPrediction(leagueSlug, homeTeamId, awayTeamId, {
-        skipBacktestSave: true, skipAiAnalysis: true,
-        knownUpcomingMatchId: eventId, knownUpcomingMatchDate: matchDate,
-      });
-      const snapshot = await fetchLiveMatchRadar({
-        eventId, leagueSlug, homeTeamId, awayTeamId,
-        lambdaHome: refreshedPrediction.poisson.lambdaHome,
-        lambdaAway: refreshedPrediction.poisson.lambdaAway,
-      });
-      const snapshotWithLineups = { ...snapshot, lineupContext: {
-        homeOfficial: refreshedPrediction.home.officialLineupVerification.officialConfirmed,
-        awayOfficial: refreshedPrediction.away.officialLineupVerification.officialConfirmed,
-        homeFormation: refreshedPrediction.home.officialLineupVerification.formation,
-        awayFormation: refreshedPrediction.away.officialLineupVerification.formation,
-        homeStartersCount: refreshedPrediction.home.officialLineupVerification.starters.length,
-        awayStartersCount: refreshedPrediction.away.officialLineupVerification.starters.length,
-      } };
       const date = getMoroccoDateKey();
-      const matchKey = `live-radar:event:${eventId}`;
-      const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
-      const history = [snapshotWithLineups, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
-      await saveAnalysis(date, matchKey, { eventId, snapshots: history });
+      // Coalesce overlapping refreshes for the same match. This prevents concurrent
+      // read-modify-write operations from overwriting one another's saved history.
+      const result = await runSingleFlight(activeLiveRadarRequests, `${date}:${eventId}`, async () => {
+        const matchDate = typeof body.matchDate === 'string' && body.matchDate.trim().length >= 10 ? body.matchDate.trim() : undefined;
+        // Refresh current team data and lineups through the normal Poisson pipeline, with AI and backtest writes disabled.
+        const refreshedPrediction = await analyzeMatchPrediction(leagueSlug, homeTeamId, awayTeamId, {
+          skipBacktestSave: true, skipAiAnalysis: true,
+          knownUpcomingMatchId: eventId, knownUpcomingMatchDate: matchDate,
+        });
+        const snapshot = await fetchLiveMatchRadar({
+          eventId, leagueSlug, homeTeamId, awayTeamId,
+          lambdaHome: refreshedPrediction.poisson.lambdaHome,
+          lambdaAway: refreshedPrediction.poisson.lambdaAway,
+        });
+        const snapshotWithLineups = { ...snapshot, lineupContext: {
+          homeOfficial: refreshedPrediction.home.officialLineupVerification.officialConfirmed,
+          awayOfficial: refreshedPrediction.away.officialLineupVerification.officialConfirmed,
+          homeFormation: refreshedPrediction.home.officialLineupVerification.formation,
+          awayFormation: refreshedPrediction.away.officialLineupVerification.formation,
+          homeStartersCount: refreshedPrediction.home.officialLineupVerification.starters.length,
+          awayStartersCount: refreshedPrediction.away.officialLineupVerification.starters.length,
+        } };
+        const matchKey = `live-radar:event:${eventId}`;
+        const saved = await loadAnalysis(date, matchKey) as { snapshots?: unknown[] } | null;
+        const history = [snapshotWithLineups, ...(Array.isArray(saved?.snapshots) ? saved.snapshots : [])].slice(0, 12);
+        await saveAnalysis(date, matchKey, { eventId, snapshots: history });
+        return { snapshot: snapshotWithLineups, history };
+      });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ snapshot: snapshotWithLineups, history });
+      res.json(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحديث تحليل المباراة';
       res.status(400).json({ error: message });
