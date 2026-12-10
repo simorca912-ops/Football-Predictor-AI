@@ -144,7 +144,6 @@ export async function fetchLiveMatchRadar(input: {
   const percent = Math.round(available / possible * 100);
   const hasLiveXg = home.expectedGoals !== null && away.expectedGoals !== null;
   const elapsedFraction = minute === null ? 0 : Math.max(0.08, Math.min(1, minute / 90));
-  const remainingFraction = minute === null ? 0 : Math.max(0, Math.min(1, (95 - minute) / 90));
   const liveLambdaHome = hasLiveXg
     ? input.lambdaHome * 0.65 + (home.expectedGoals! / elapsedFraction) * 0.35
     : input.lambdaHome;
