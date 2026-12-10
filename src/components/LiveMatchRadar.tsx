@@ -117,7 +117,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         <span>{modeLabel}</span>
         <span>آخر تحديث: {new Date(snapshot.fetchedAt).toLocaleString()}</span>
       </div>
-      {snapshot.state === 'in' && (
+      {(snapshot.state === 'in' || snapshot.state === 'post') && (
         <p className="text-sm font-semibold text-slate-200">
           {snapshot.home.name} {snapshot.home.score ?? '؟'} - {snapshot.away.score ?? '؟'} {snapshot.away.name}
           {snapshot.clock ? ` · ${snapshot.clock}` : ''}
