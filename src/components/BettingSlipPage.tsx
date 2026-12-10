@@ -36,11 +36,16 @@ export function BettingSlipPage({
   const activeSelections = activeSlip === 1 ? (report?.selections ?? []) : (report?.selections2 ?? []);
   const activeCount = activeSlip === 1 ? (report?.selectedCount ?? 0) : (report?.selectedCount2 ?? 0);
   const [linebetLoading, setLinebetLoading] = useState(false);
+  const [linebetTestEnabled, setLinebetTestEnabled] = useState(false);
+  const [linebetTestUsed, setLinebetTestUsed] = useState(false);
   const [linebetCode, setLinebetCode] = useState<string | null>(null);
   const [linebetError, setLinebetError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    void safeFetchJson<{ enabled: boolean }>('/api/linebet/status', undefined, 'تعذر فحص حالة ربط Linebet')
+      .then((status) => { if (active) setLinebetTestEnabled(status.enabled); })
+      .catch(() => { if (active) setLinebetTestEnabled(false); });
     setReport(null);
     setError(null);
     setLinebetCode(null);
@@ -109,6 +114,7 @@ export function BettingSlipPage({
         throw new Error('تم رفض الكود لأن التحقق من تحميل القسيمة لم ينجح.');
       }
       setLinebetCode(result.code);
+      setLinebetTestUsed(true);
     } catch (err) {
       setLinebetError(err instanceof Error ? err.message : 'وقع خطأ أثناء إنشاء كود Linebet.');
     } finally {
@@ -526,11 +532,11 @@ export function BettingSlipPage({
               </div>
               <button
                 type="button"
-                disabled={linebetLoading || activeCount !== 6}
+                disabled={!linebetTestEnabled || linebetTestUsed || linebetLoading || activeCount !== 6}
                 onClick={() => void handleCreateLinebetCode()}
                 className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
-                {linebetLoading ? 'جاري إنشاء الكود والتحقق...' : 'إنشاء كود Linebet'}
+                {linebetLoading ? 'جاري إنشاء الكود والتحقق...' : linebetTestUsed ? 'تم إنشاء كود الاختبار' : linebetTestEnabled ? 'إنشاء كود اختبار واحد' : 'الربط متوقف مؤقتاً'}
               </button>
             </div>
             {linebetError && (
