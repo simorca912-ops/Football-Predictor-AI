@@ -3,6 +3,7 @@ import { AlertTriangle, Flame, Loader2, RefreshCw, ShieldCheck, Target, Trophy }
 import type { DailyMatchItem } from '../shared/types.ts';
 import { safeFetchJson } from '../shared/safeFetchJson.ts';
 import { TeamLogo } from './TeamLogo.tsx';
+import { getEspnSoccerTeamLogoUrl } from '../shared/teamLogo.ts';
 
 type MarketKey = 'over25' | 'btts' | 'winner';
 interface RankedMarketItem {
@@ -134,7 +135,7 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Props) {
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
               <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
                 <div className="flex h-[92px] w-full items-center justify-center rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.015] sm:h-[104px]">
-                  <TeamLogo logo={item.match.homeLogo} name={item.match.homeTeamNameAr} size="xl" />
+                  <TeamLogo logo={item.match.homeLogo} fallbackLogo={getEspnSoccerTeamLogoUrl(item.match.homeTeamId)} name={item.match.homeTeamNameAr} size="xl" />
                 </div>
                 <span className="min-h-10 w-full break-words text-sm font-extrabold leading-5 text-white sm:text-base">{item.match.homeTeamNameAr}</span>
                 <span className="rounded-full bg-sky-400/10 px-3 py-1 text-[10px] font-bold text-sky-300">الفريق المضيف</span>
@@ -146,7 +147,7 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Props) {
               </div>
               <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
                 <div className="flex h-[92px] w-full items-center justify-center rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.015] sm:h-[104px]">
-                  <TeamLogo logo={item.match.awayLogo} name={item.match.awayTeamNameAr} size="xl" />
+                  <TeamLogo logo={item.match.awayLogo} fallbackLogo={getEspnSoccerTeamLogoUrl(item.match.awayTeamId)} name={item.match.awayTeamNameAr} size="xl" />
                 </div>
                 <span className="min-h-10 w-full break-words text-sm font-extrabold leading-5 text-white sm:text-base">{item.match.awayTeamNameAr}</span>
                 <span className="rounded-full bg-violet-400/10 px-3 py-1 text-[10px] font-bold text-violet-300">الفريق الضيف</span>
