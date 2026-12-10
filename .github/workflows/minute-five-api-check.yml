@@ -1,0 +1,53 @@
+name: Minute-five API connection check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify Football API secret and read one finished fixture
+        env:
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const key = process.env.FOOTBALL_API_KEY;
+          if (!key) {
+            console.error('Missing repository secret: FOOTBALL_API_KEY');
+            process.exit(1);
+          }
+
+          async function get(path) {
+            const response = await fetch(`https://api.footballapi.org/v1${path}`, {
+              headers: { 'X-API-Key': key, 'Accept': 'application/json' },
+              signal: AbortSignal.timeout(20000),
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              const code = body?.error?.code ?? body?.error?.message ?? `HTTP_${response.status}`;
+              throw new Error(`${path}: ${code}`);
+            }
+            return body;
+          }
+
+          const usage = await get('/usage');
+          const u = usage.data ?? {};
+          console.log(`API key status: ${u.key_status ?? 'unknown'}`);
+          console.log(`Plan: ${u.plan ?? 'unknown'}`);
+          console.log(`Daily calls used: ${u.calls_today ?? 'unknown'} / ${u.limit_per_day ?? 'unknown'}`);
+          console.log(`Readable competitions: ${u.reads ?? 'unknown'}`);
+
+          const matches = await get('/matches?competition=premier-league&status=finished&per_page=1');
+          const first = Array.isArray(matches.data) ? matches.data[0] : null;
+          if (!first?.match_id) throw new Error('API connected, but no finished Premier League match was returned.');
+          console.log('Finished-match sample received successfully.');
+          console.log(`Sample: ${first.home_club_name} vs ${first.away_club_name}`);
+          console.log(`Kickoff: ${first.kickoff_utc}`);
+          console.log(`Full time: ${first.home_goals} - ${first.away_goals}`);
+          console.log('Secret was not printed or exposed.');
+          NODE
