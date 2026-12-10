@@ -38,3 +38,37 @@ test('live 1X2 probabilities remain normalized for asymmetric high scoring rates
 
   assert.ok(Math.abs(total - 100) < 0.01, `expected 1X2 total near 100%, got ${total}%`);
 });
+
+test('normalizes ESPN statistic labels with spaces and punctuation', async () => {
+  const { statValue } = await import('../server/liveMatchRadar.ts');
+  assert.equal(statValue([{ name: 'Shots on Target', displayValue: '7' }], ['shotsontarget']), 7);
+  assert.equal(statValue([{ name: 'Possession %', displayValue: '54%' }], ['possessionpct', 'possession']), 54);
+});
+
+test('live goal markets respect already-scored goals and zero remaining rates', () => {
+  const noGoalsExpected = liveMarketProbabilities(0, 0, 0, 0, 0);
+  assert.equal(noGoalsExpected.over25, 0);
+  assert.equal(noGoalsExpected.btts, 0);
+  assert.equal(noGoalsExpected.draw, 100);
+
+  const overAlreadyWon = liveMarketProbabilities(2, 1, 0, 0, 50);
+  assert.equal(overAlreadyWon.over25, 100);
+  assert.equal(overAlreadyWon.btts, 100);
+});
+
+test('live goal market probabilities stay within 0..100 at score boundaries', () => {
+  const scenarios = [
+    liveMarketProbabilities(0, 0, 0.7, 0.6, 1),
+    liveMarketProbabilities(1, 0, 0.7, 0.6, 45),
+    liveMarketProbabilities(0, 1, 0.2, 1.1, 84),
+    liveMarketProbabilities(3, 2, 0, 0, 70),
+  ];
+  for (const markets of scenarios) {
+    for (const [name, value] of Object.entries(markets)) {
+      assert.ok(Number.isFinite(value), `${name} must be finite`);
+      assert.ok(value >= 0 && value <= 100, `${name} must be within 0..100, got ${value}`);
+    }
+    const total = markets.homeWin! + markets.draw! + markets.awayWin!;
+    assert.ok(Math.abs(total - 100) < 0.01, `expected 1X2 total near 100%, got ${total}%`);
+  }
+});
