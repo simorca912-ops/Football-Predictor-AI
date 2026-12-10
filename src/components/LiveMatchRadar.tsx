@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PredictionResponse } from '../shared/types.ts';
 import type { SelectedMatchContext } from './MatchSelectionPage.tsx';
 
@@ -21,9 +21,15 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   const [history, setHistory] = useState<LiveSnapshot[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentEventId = useRef(match.eventId);
+  currentEventId.current = match.eventId;
 
   useEffect(() => {
     let active = true;
+    setSnapshot(null);
+    setHistory([]);
+    setLoading(false);
+    setError(null);
     fetch(`/api/live-match-radar?eventId=${encodeURIComponent(match.eventId)}`, { cache: 'no-store' })
       .then(async (response) => {
         const result = await response.json() as { history?: LiveSnapshot[]; error?: string };
@@ -39,6 +45,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   }, [match.eventId]);
 
   const refresh = async () => {
+    const requestedEventId = match.eventId;
     if (!/^\d{1,12}$/.test(match.eventId)) { setError('معرّف المباراة غير متوفر من المصدر.'); return; }
     setLoading(true);
     setError(null);
@@ -57,13 +64,16 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         }),
       });
       const result = await response.json() as { snapshot?: LiveSnapshot; history?: LiveSnapshot[]; error?: string };
+      if (currentEventId.current !== requestedEventId) return;
       if (!response.ok || !result.snapshot) throw new Error(result.error || 'تعذر تحديث التحليل المباشر');
       setSnapshot(result.snapshot);
       setHistory(Array.isArray(result.history) ? result.history : [result.snapshot]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'حدث خطأ أثناء التحديث');
+      if (currentEventId.current === requestedEventId) {
+        setError(err instanceof Error ? err.message : 'حدث خطأ أثناء التحديث');
+      }
     } finally {
-      setLoading(false);
+      if (currentEventId.current === requestedEventId) setLoading(false);
     }
   };
 
