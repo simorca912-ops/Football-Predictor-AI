@@ -8,6 +8,7 @@ on:
     paths:
       - 'scripts/homeAdvantageWalkForwardAudit.ts'
       - 'scripts/adaptiveHomeAdvantageWalkForwardAudit.ts'
+      - 'scripts/bivariatePoissonWalkForwardAudit.ts'
       - 'server/footballData.ts'
       - 'server/backtestStore.ts'
       - 'src/shared/poisson.ts'
@@ -34,4 +35,6 @@ jobs:
         run: npx tsx scripts/homeAdvantageWalkForwardAudit.ts
       - name: Run expanding-window adaptive home advantage audit
         run: npx tsx scripts/adaptiveHomeAdvantageWalkForwardAudit.ts
+      - name: Run bivariate Poisson shared-component audit
+        run: npx tsx scripts/bivariatePoissonWalkForwardAudit.ts
       - run: npm run build
