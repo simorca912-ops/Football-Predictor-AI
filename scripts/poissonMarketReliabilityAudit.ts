@@ -127,11 +127,11 @@ function score(rows: Observation[]) {
 // Resample whole UTC match-weeks, not individual matches, to reduce dependence
 // between fixtures played in the same match week.
 function clusteredBootstrap(rows: Observation[], key: 'gap' | 'brier' | 'logLoss') {
-  const weeks = [...new Set(rows.map((row) => row.week))].sort();
-  if (rows.length < 60 || weeks.length < 12) {
-    return { sampleCount: rows.length, weekClusters: weeks.length, assessment: 'Insufficient sample for clustered interval' };
+  const weeks = [...new Set(rows.map((row) => `${row.league}:${row.week}`))].sort();
+  if (rows.length < 60 || weeks.length < 30) {
+    return { sampleCount: rows.length, leagueWeekClusters: weeks.length, assessment: 'Insufficient sample for clustered interval' };
   }
-  const grouped = new Map(weeks.map((week) => [week, rows.filter((row) => row.week === week)]));
+  const grouped = new Map(weeks.map((cluster) => [cluster, rows.filter((row) => `${row.league}:${row.week}` === cluster)]));
   let seed = key === 'gap' ? 0x71c3a51d : key === 'brier' ? 0x2a17c9e1 : 0x5d83a4b7;
   const random = () => {
     seed = (1664525 * seed + 1013904223) >>> 0;
@@ -183,7 +183,7 @@ const summary = {
     predictionSnapshot: 'Saved adjusted Poisson probabilities only; no post-kickoff prediction accepted.',
     targetEligibility: 'Completed historical walk-forward records with unique event IDs.',
     calibration: 'Ten fixed-width probability bins; ECE weighted by bin sample count.',
-    uncertainty: '3,000 paired whole-match-week cluster bootstrap resamples; 95% percentile interval.',
+    uncertainty: '3,000 paired league-week cluster bootstrap resamples; 95% percentile interval.',
     productionChanged: false,
   },
   recordsFetched: records.length,
