@@ -238,7 +238,7 @@ function runLimit(rows:any[]){
       engineB:{homeWinProb:B.homeWinProb,drawProb:B.drawProb,awayWinProb:B.awayWinProb,
         over25Prob:B.over25Prob,bttsYesProb:B.bttsYesProb,lambdaHome:B.lambdaHome,lambdaAway:B.lambdaAway,
         topOutcome:b.top,topProbabilityPct:b.confidence,correct:b.correct},
-      a,b,bestA,bestB,actual:record.actualResult};
+      a,b,bestA,bestB};
   });
   const bestA=scored.map(x=>({key:x.bestA.hasClearBet?x.bestA.selectedMarketKey:null,hit:x.bestA.hasClearBet?marketHit(x.bestA.selectedMarketKey,x.actual):null}));
   const bestB=scored.map(x=>({key:x.bestB.hasClearBet?x.bestB.selectedMarketKey:null,hit:x.bestB.hasClearBet?marketHit(x.bestB.selectedMarketKey,x.actual):null}));
@@ -257,7 +257,7 @@ function runLimit(rows:any[]){
   return {engineA:metrics(scored.map(x=>x.a)),engineB:metrics(scored.map(x=>x.b)),
     selection,comparison:{topOutcomeChanged:scored.filter(x=>x.a.top!==x.b.top).length,
       bestBetChanged:scored.filter(x=>(x.bestA.hasClearBet?x.bestA.selectedMarketKey:null)!==(x.bestB.hasClearBet?x.bestB.selectedMarketKey:null)).length,
-      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB)},detailedRows:scored.map(({a,b,bestA,bestB,actual,...row})=>row)};
+      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB)},detailedRows:scored.map(({a,b,bestA,bestB,...row})=>row)};
 }
 const full600=runLimit(selected);
 const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 in pinned PR #109 manifest order; full 600 is the primary result.'};
