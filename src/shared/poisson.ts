@@ -482,6 +482,8 @@ export interface StrengthInput {
   leagueAvgConcededForVenue: number;
   congestionPenaltyFactor: number;
   venue?: 'home' | 'away';
+  /** Research-tunable exponential recency decay; defaults to the production value. */
+  recencyDecay?: number;
 }
 
 export function computeTeamStrengths(input: StrengthInput): {
@@ -504,6 +506,9 @@ export function computeTeamStrengths(input: StrengthInput): {
     congestionPenaltyFactor,
     venue = 'home',
   } = input;
+  const recencyDecay = Number.isFinite(input.recencyDecay)
+    ? Math.max(0.5, Math.min(1, input.recencyDecay!))
+    : 0.82;
 
   let weightSum = 0;
   let weightedGF = 0;
@@ -521,11 +526,11 @@ export function computeTeamStrengths(input: StrengthInput): {
   const recentMatches = (last10Matches?.length ? last10Matches : last5Matches).slice(-10);
   const n = recentMatches.length;
 
-  // Exponential decay over up to ten matches: newest=1, each older match=0.82^age.
+  // Exponential decay over up to ten matches: newest=1, each older match=recencyDecay^age (default 0.82).
   // The chronological order is oldest-to-newest in the ESPN schedule collector.
   recentMatches.forEach((m, idx) => {
     const age = n - 1 - idx;
-    const recencyW = Math.pow(0.82, age);
+    const recencyW = Math.pow(recencyDecay, age);
     let oppFactorAttack = 1.0;
     let oppFactorDefense = 1.0;
     if (m.opponentPPG !== null && Number.isFinite(m.opponentPPG)) {
@@ -561,16 +566,16 @@ export function computeTeamStrengths(input: StrengthInput): {
   const recentVenueMatches = (venueMatchesLast10?.length ? venueMatchesLast10 : venueMatchesLast5).slice(-10);
   const recentVenuePlayed = recentVenueMatches.length;
   const venueWeightSum = recentVenueMatches.reduce((sum, _match, idx) =>
-    sum + Math.pow(0.82, recentVenuePlayed - 1 - idx), 0);
+    sum + Math.pow(recencyDecay, recentVenuePlayed - 1 - idx), 0);
   const recentVenueGF =
     recentVenuePlayed > 0
       ? recentVenueMatches.reduce((sum, match, idx) =>
-          sum + match.goalsFor * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
+          sum + match.goalsFor * Math.pow(recencyDecay, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
   const recentVenueGA =
     recentVenuePlayed > 0
       ? recentVenueMatches.reduce((sum, match, idx) =>
-          sum + match.goalsAgainst * Math.pow(0.82, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
+          sum + match.goalsAgainst * Math.pow(recencyDecay, recentVenuePlayed - 1 - idx), 0) / venueWeightSum
       : null;
 
   if (
