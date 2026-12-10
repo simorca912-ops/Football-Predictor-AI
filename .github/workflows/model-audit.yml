@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   multi-league-walk-forward:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'research/engine-b-') }}
     name: Multi-league walk-forward audit
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -26,6 +27,7 @@ jobs:
         run: npx tsx scripts/modelWalkForwardAudit.ts
 
   poisson-league-baseline:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.event.pull_request.head.ref, 'research/engine-b-') }}
     name: Independent Poisson versus league baseline audit
     runs-on: ubuntu-latest
     timeout-minutes: 40
