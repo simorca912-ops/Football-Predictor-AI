@@ -18,6 +18,11 @@ test('parses minute and stoppage-time formats', () => {
   assert.equal(parseClockMinute('45:00'), 45);
 });
 
+test('parses three-digit extra-time clock values', () => {
+  assert.equal(parseClockMinute('105:00'), 105);
+  assert.equal(parseClockMinute('120:00'), 120);
+});
+
 test('rejects missing or malformed clocks instead of guessing', () => {
   assert.equal(parseClockMinute(null), null);
   assert.equal(parseClockMinute(undefined), null);
