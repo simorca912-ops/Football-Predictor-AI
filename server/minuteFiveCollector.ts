@@ -16,7 +16,8 @@ import {
 const TARGET_CAPTURE_COUNT = 100;
 const PRECOMPUTE_HORIZON_MS = 12 * 60 * 60 * 1000;
 const PRECOMPUTE_INTERVAL_MS = 90 * 1000;
-const SETTLEMENT_RECHECK_MS = 60 * 1000;
+const SETTLEMENT_RECHECK_MS = 5 * 60 * 1000;
+const SETTLEMENT_START_DELAY_MS = 2 * 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 30 * 1000;
 
 type AnalysisOptions = {
@@ -63,10 +64,6 @@ function asPrediction(value: unknown): PredictionResponse | null {
 
 function predictionKey(eventId: string): string {
   return `prediction:event:${eventId}`;
-}
-
-function recordDate(match: DailyMatchItem): string {
-  return getMoroccoDateKey(new Date(match.date));
 }
 
 function makeBaseRecord(match: DailyMatchItem, date: string, checkedAt: string): Omit<MinuteFiveExperimentRecord, 'status' | 'persistence'> {
@@ -126,6 +123,8 @@ export function startMinuteFiveExperimentScheduler(
       const ledger = await listAllMinuteFiveRecords();
       for (const record of ledger) {
         if (record.status !== 'captured' || !record.prediction) continue;
+        const kickoffMs = Date.parse(record.kickoffAt);
+        if (!Number.isFinite(kickoffMs) || timestamp < kickoffMs + SETTLEMENT_START_DELAY_MS) continue;
         const lastChecked = lastSettlementCheck.get(record.eventId) ?? 0;
         if (timestamp - lastChecked < SETTLEMENT_RECHECK_MS) continue;
         lastSettlementCheck.set(record.eventId, timestamp);
@@ -228,8 +227,8 @@ export function startMinuteFiveExperimentScheduler(
 
       for (const match of fixtures) {
         if (match.statusState !== 'in') continue;
-        const date = recordDate(match);
-        if (await loadMinuteFiveRecord(date, match.eventId)) continue;
+        const matchDateKey = date;
+        if (await loadMinuteFiveRecord(matchDateKey, match.eventId)) continue;
         try {
           const status = await deps.getMatchStatusByEventId(
             match.competitionSlug, match.eventId, match.homeTeamId, match.awayTeamId,
@@ -237,7 +236,7 @@ export function startMinuteFiveExperimentScheduler(
           if (status.state !== 'in' || status.minute === null) continue;
           if (status.minute > 5) {
             const missed = await saveMinuteFiveRecord({
-              ...makeBaseRecord(match, date, status.checkedAt),
+              ...makeBaseRecord(match, matchDateKey, status.checkedAt),
               status: 'missed_minute_five',
               reason: `لم يتم رصد الدقيقة الخامسة؛ أول دقيقة مؤكدة عند الفحص كانت ${status.minute}.`,
             });
@@ -248,7 +247,7 @@ export function startMinuteFiveExperimentScheduler(
           }
           if (status.minute !== 5 || !validScore(status)) continue;
 
-          const cached = asPrediction(await deps.loadAnalysis(date, predictionKey(match.eventId)));
+          const cached = asPrediction(await deps.loadAnalysis(matchDateKey, predictionKey(match.eventId)));
           const kickoff = Date.parse(match.date);
           if (!cached || Date.parse(cached.generatedAt) >= kickoff) {
             const unavailable = await saveMinuteFiveRecord({
