@@ -15,6 +15,7 @@ on:
       - 'tests/probabilityCalibration.test.ts'
       - '.github/workflows/dixon-coles-walk-forward-audit.yml'
       - 'scripts/poissonMarketReliabilityAudit.ts'
+      - 'scripts/binaryMarketCalibrationAudit.ts'
       - '.github/workflows/poisson-market-reliability-audit.yml'
 
 permissions:
@@ -39,4 +40,6 @@ jobs:
         run: npx tsx scripts/plattOvrWalkForwardAudit.ts
       - name: Run pre-kickoff Poisson market reliability audit
         run: npx tsx scripts/poissonMarketReliabilityAudit.ts
+      - name: Run prior-only binary market calibration audit
+        run: npx tsx scripts/binaryMarketCalibrationAudit.ts
       - run: npm run build
