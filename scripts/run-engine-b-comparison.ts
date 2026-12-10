@@ -196,7 +196,7 @@ function selectionSummary(items:any[]) {
 }
 function eliteSelections(rows:any[], engine:'A'|'B', threshold:number) {
   return rows.flatMap(row => {
-    const p = probabilities(row[engine]);
+    const p = probabilities(row[engine==='A'?'engineA':'engineB']);
     const max = Math.max(...p);
     if (max*100 < threshold) return [];
     const index = p.indexOf(max), actual = outcome(row.actual.homeGoals,row.actual.awayGoals);
@@ -206,8 +206,7 @@ function eliteSelections(rows:any[], engine:'A'|'B', threshold:number) {
 function doubleChanceSelections(rows:any[], engine:'A'|'B', rule:'close5'|'close10'|'draw28'|'draw30'|'combined5_28'|'combined10_30') {
   const selected:any[]=[];
   for (const row of rows) {
-    const [home,draw,away] = probabilities(row[engine]);
-    const winSorted = [home,away].sort((a,b)=>b-a);
+    const [home,draw,away] = probabilities(row[engine==='A'?'engineA':'engineB']);
     const allSorted = [home,draw,away].sort((a,b)=>b-a);
     const closeGapPct = (Math.max(home,away)-allSorted[1])*100;
     const close5 = closeGapPct <= 5, close10 = closeGapPct <= 10;
