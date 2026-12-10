@@ -31,7 +31,7 @@ export function statValue(stats: EspnStat[] | undefined, names: string[]): numbe
 }
 export function parseClockMinute(clock: string | null | undefined): number | null {
   if (!clock) return null;
-  const minuteMatch = clock.match(/(\d{1,3})(?:\+(\d{1,2}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
+  const minuteMatch = clock.match(/(\d{1,3})(?:\+(\d{1,3}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
   if (minuteMatch) {
     return Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0));
   }
