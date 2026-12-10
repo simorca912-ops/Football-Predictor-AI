@@ -1,0 +1,49 @@
+name: Independent Poisson Enhancement Audit
+
+on:
+  push:
+    branches:
+      - experiment/poisson-independent-audit-20261210
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    name: Type-check, regression tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  shrinkage-walk-forward:
+    name: Walk-forward shrinkage comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run chronological shrinkage audit
+        run: npx tsx scripts/modelWalkForwardAudit.ts
+
+  poisson-vs-league:
+    name: Poisson versus league-average baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run independent probability audit
+        run: npx tsx scripts/probabilityCalibrationAudit.ts
