@@ -228,10 +228,10 @@ function correctScoreEngineSummary(rows:any[],engine:'A'|'B'|'C') {
   const top1=rows.map(row=>row.correctScores[engine][0]);
   const top5=rows.map(row=>row.correctScores[engine]);
   const actual=rows.map(row=>row.actual.homeGoals+'-'+row.actual.awayGoals);
-  const oneOne=top1.filter(score=>score.homeGoals===1&&score.awayGoals===1).length;
+  const oneOne=top1.filter((score:any)=>score.homeGoals===1&&score.awayGoals===1).length;
   const unique=new Set(top1.map(scorelineKey)).size;
   const top1Hits=rows.filter((row,index)=>top1[index]&&top1[index].homeGoals===row.actual.homeGoals&&top1[index].awayGoals===row.actual.awayGoals).length;
-  const top5Hits=rows.filter(row=>row.correctScores[engine].some(score=>score.homeGoals===row.actual.homeGoals&&score.awayGoals===row.actual.awayGoals)).length;
+  const top5Hits=rows.filter(row=>row.correctScores[engine].some((score:any)=>score.homeGoals===row.actual.homeGoals&&score.awayGoals===row.actual.awayGoals)).length;
   return {
     matches:rows.length,
     top1:{oneOneCount:oneOne,oneOnePct:Number((100*oneOne/n).toFixed(2)),
