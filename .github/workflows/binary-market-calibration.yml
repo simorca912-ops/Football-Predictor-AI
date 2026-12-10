@@ -7,6 +7,7 @@ on:
       - experiment/poisson-market-reliability-20261210
     paths:
       - 'scripts/binaryMarketCalibrationAudit.ts'
+      - 'scripts/leagueBinaryMarketCalibrationAudit.ts'
       - 'server/footballData.ts'
       - 'server/backtestStore.ts'
       - 'src/shared/types.ts'
@@ -30,4 +31,6 @@ jobs:
       - run: npm test
       - name: Run prior-only binary market calibration audit
         run: npx tsx scripts/binaryMarketCalibrationAudit.ts
+      - name: Run same-league shrunk binary market calibration audit
+        run: npx tsx scripts/leagueBinaryMarketCalibrationAudit.ts
       - run: npm run build
