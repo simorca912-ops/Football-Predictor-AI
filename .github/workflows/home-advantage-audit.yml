@@ -7,6 +7,7 @@ on:
       - experiment/poisson-market-reliability-20261210
     paths:
       - 'scripts/homeAdvantageWalkForwardAudit.ts'
+      - 'scripts/adaptiveHomeAdvantageWalkForwardAudit.ts'
       - 'server/footballData.ts'
       - 'server/backtestStore.ts'
       - 'src/shared/poisson.ts'
@@ -31,4 +32,6 @@ jobs:
       - run: npm test
       - name: Run five-league home advantage walk-forward audit
         run: npx tsx scripts/homeAdvantageWalkForwardAudit.ts
+      - name: Run expanding-window adaptive home advantage audit
+        run: npx tsx scripts/adaptiveHomeAdvantageWalkForwardAudit.ts
       - run: npm run build
