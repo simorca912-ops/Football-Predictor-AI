@@ -28,7 +28,7 @@ import {
   computeSplitStats,
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
-import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
+import { buildDixonColesMarketModel, selectDixonColesTrainingSamples } from '../src/shared/dixonColes.ts';
 import { applyOptionalPlattOvr1X2, fitPlattOvr1X2, selectPlattOvr1X2TrainingSamples } from '../src/shared/probabilityCalibration.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
 import { getEspnSoccerTeamLogoUrl } from '../src/shared/teamLogo.ts';
@@ -3237,21 +3237,11 @@ export async function analyzeMatchPrediction(
   const backtestRecords = loadBacktestStore().records;
   const historicalMarketStats = computeHistoricalMarketStats(backtestRecords);
   const targetKickoffMs = Date.parse(upcomingMatchDate ?? nowIso);
-  const dixonColesSamples = backtestRecords
-    .filter((record) =>
-      record.recordOrigin === 'pre_kickoff_saved' &&
-      record.status === 'completed' &&
-      record.actualResult &&
-      record.leagueSlug === league.slug &&
-      Number.isFinite(Date.parse(record.matchDate)) &&
-      Date.parse(record.matchDate) < (Number.isFinite(targetKickoffMs) ? targetKickoffMs : Date.now())
-    )
-    .map((record) => ({
-      lambdaHome: record.adjustedPoisson.lambdaHome,
-      lambdaAway: record.adjustedPoisson.lambdaAway,
-      homeGoals: record.actualResult!.homeGoals,
-      awayGoals: record.actualResult!.awayGoals,
-    }));
+  const dixonColesSamples = selectDixonColesTrainingSamples(
+    backtestRecords,
+    league.slug,
+    Number.isFinite(targetKickoffMs) ? targetKickoffMs : Date.now()
+  );
   const enhancedMarketModel = buildDixonColesMarketModel(
     poisson.lambdaHome,
     poisson.lambdaAway,
