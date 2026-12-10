@@ -8,6 +8,7 @@ interface LiveSnapshot {
   state: 'pre' | 'in' | 'post' | 'unknown';
   analysisMode: 'pre_match' | 'live' | 'too_late' | 'finished' | 'unavailable';
   clock: string | null;
+  minute: number | null;
   home: { name: string; score: number | null };
   away: { name: string; score: number | null };
   dataQuality: { available: number; possible: number; percent: number; label: string };
@@ -87,7 +88,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   const modeLabel = snapshot?.analysisMode === 'pre_match'
     ? 'تحليل قبل بداية المباراة'
     : snapshot?.analysisMode === 'live'
-      ? 'تحليل أثناء المباراة'
+      ? (snapshot.minute === null ? 'المباراة جارية، لكن ساعة اللعب غير متاحة' : 'تحليل أثناء المباراة')
       : snapshot?.analysisMode === 'too_late'
         ? 'توقف التحليل لأن المباراة وصلت لآخر خمس دقائق'
         : snapshot?.analysisMode === 'finished'
@@ -156,7 +157,11 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
               ? 'ما غاديش نعطيك اختيار فآخر خمس دقائق من المباراة.'
               : snapshot.analysisMode === 'finished'
                 ? 'المباراة سالات، ما كاينش توقع مباشر جديد.'
-                : 'ما كاين حتى اختيار قوي كافي فهاد التحليل. الأفضل ما نعطيوش اختيار بالإجبار.'}
+                : snapshot.analysisMode === 'unavailable'
+                  ? 'حالة المباراة غير مؤكدة من المصدر، لذلك ما حسبناش توقعاً جديداً.'
+                  : snapshot.state === 'in' && snapshot.minute === null
+                    ? 'ساعة اللعب غير متاحة أو غير موثوقة، لذلك ما حسبناش احتمالات مباشرة.'
+                    : 'ما كاين حتى اختيار قوي كافي فهاد التحليل. الأفضل ما نعطيوش اختيار بالإجبار.'}
           </p>}
       {snapshot.lineupContext && (
         <div className="rounded-xl bg-slate-950/60 p-3 space-y-2">
@@ -184,7 +189,11 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
               <p key={item.fetchedAt}>
                 {new Date(item.fetchedAt).toLocaleString()} · {item.recommendation
                   ? `${item.recommendation.label} (${pct(item.recommendation.probability)})`
-                  : item.analysisMode === 'too_late' ? 'آخر دقائق المباراة' : 'لا يوجد اختيار قوي'}
+                  : item.analysisMode === 'too_late' ? 'آخر دقائق المباراة'
+                  : item.analysisMode === 'finished' ? 'المباراة انتهت'
+                  : item.analysisMode === 'unavailable' ? 'حالة المباراة غير واضحة'
+                  : item.state === 'in' && item.minute === null ? 'ساعة اللعب غير متاحة'
+                  : 'لا يوجد اختيار قوي'}
               </p>
             ))}
           </div>
