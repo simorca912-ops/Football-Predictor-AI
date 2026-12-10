@@ -16,9 +16,6 @@ test('parses minute and stoppage-time formats', () => {
   assert.equal(parseClockMinute("45+2'"), 47);
   assert.equal(parseClockMinute('90 min'), 90);
   assert.equal(parseClockMinute('45:00'), 45);
-  assert.equal(parseClockMinute('Halftime'), 45);
-  assert.equal(parseClockMinute('Half-time'), 45);
-  assert.equal(parseClockMinute('End of 1st Half'), 45);
 });
 
 test('parses three-digit extra-time clock values', () => {
@@ -84,6 +81,8 @@ test('live goal market probabilities stay within 0..100 at score boundaries', ()
 test('selects a parseable ESPN clock when shortDetail is only a phase label', () => {
   assert.equal(selectClockLabel(['Halftime', '45:00', '1st Half']), '45:00');
   assert.equal(selectClockLabel(['2nd Half', '45:00 - 2nd Half']), '45:00 - 2nd Half');
+  assert.equal(selectClockLabel(['Halftime', '0:00']), '45:00');
+  assert.equal(selectClockLabel(['End of 1st Half']), '45:00');
   assert.equal(selectClockLabel(['Final', null, undefined]), 'Final');
   assert.equal(selectClockLabel([null, undefined]), null);
 });
