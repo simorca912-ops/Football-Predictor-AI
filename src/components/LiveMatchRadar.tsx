@@ -21,9 +21,10 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   const [history, setHistory] = useState<LiveSnapshot[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const currentEventId = useRef(match.eventId);
+  const matchIdentity = `${match.eventId}:${match.leagueSlug}:${match.homeTeamId}:${match.awayTeamId}`;
+  const currentMatchIdentity = useRef(matchIdentity);
   const requestVersion = useRef(0);
-  currentEventId.current = match.eventId;
+  currentMatchIdentity.current = matchIdentity;
 
   useEffect(() => {
     let active = true;
@@ -32,7 +33,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
     setHistory([]);
     setLoading(false);
     setError(null);
-    fetch(`/api/live-match-radar?eventId=${encodeURIComponent(match.eventId)}`, { cache: 'no-store' })
+    fetch(`/api/live-match-radar?eventId=${encodeURIComponent(match.eventId)}&leagueSlug=${encodeURIComponent(match.leagueSlug)}&homeTeamId=${encodeURIComponent(match.homeTeamId)}&awayTeamId=${encodeURIComponent(match.awayTeamId)}`, { cache: 'no-store' })
       .then(async (response) => {
         const result = await response.json() as { history?: LiveSnapshot[]; error?: string };
         if (!response.ok) throw new Error(result.error || 'تعذر تحميل التحليل المحفوظ');
@@ -44,10 +45,10 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
       })
       .catch((err) => { if (active && requestVersion.current === version) setError(err instanceof Error ? err.message : 'تعذر تحميل التحليل المحفوظ'); });
     return () => { active = false; };
-  }, [match.eventId]);
+  }, [match.eventId, match.leagueSlug, match.homeTeamId, match.awayTeamId]);
 
   const refresh = async () => {
-    const requestedEventId = match.eventId;
+    const requestedMatchIdentity = matchIdentity;
     const version = ++requestVersion.current;
     if (!/^\d{1,12}$/.test(match.eventId)) { setError('معرّف المباراة غير متوفر من المصدر.'); return; }
     setLoading(true);
@@ -67,12 +68,12 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         }),
       });
       const result = await response.json() as { snapshot?: LiveSnapshot; history?: LiveSnapshot[]; error?: string };
-      if (currentEventId.current !== requestedEventId || requestVersion.current !== version) return;
+      if (currentMatchIdentity.current !== requestedMatchIdentity || requestVersion.current !== version) return;
       if (!response.ok || !result.snapshot) throw new Error(result.error || 'تعذر تحديث التحليل المباشر');
       setSnapshot(result.snapshot);
       setHistory(Array.isArray(result.history) ? result.history : [result.snapshot]);
     } catch (err) {
-      if (currentEventId.current === requestedEventId && requestVersion.current === version) {
+      if (currentMatchIdentity.current === requestedMatchIdentity && requestVersion.current === version) {
         setError(err instanceof Error ? err.message : 'حدث خطأ أثناء التحديث');
       }
     } finally {
