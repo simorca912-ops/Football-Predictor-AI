@@ -7,7 +7,7 @@ function summary(state: string, completed = false, homeScore = '0', awayScore = 
     header: {
       id: '12345',
       competitions: [{
-        status: { type: { state, completed, shortDetail: state.toUpperCase() } },
+        status: { type: { state, completed, shortDetail: state.toUpperCase(), detail: undefined as string | undefined } },
         competitors: [
           { id: '10', homeAway: 'home', score: homeScore },
           { id: '20', homeAway: 'away', score: awayScore },
