@@ -1,5 +1,5 @@
 import type { DailyMatchItem, DailyMatchesResponse, PredictionResponse } from '../src/shared/types.ts';
-import type { MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
+import { parseExplicitMatchMinute, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import {
   createMinuteFivePrediction,
@@ -79,13 +79,6 @@ function makeBaseRecord(match: DailyMatchItem, date: string, checkedAt: string):
     kickoffAt: match.date,
     checkedAt,
   };
-}
-
-function explicitMinuteLabel(value: string): number | null {
-  const match = value.trim().match(/^(\d{1,2})\s*['′]$|^(\d{1,2})(?:st|nd|rd|th)\s+minute$/i);
-  if (!match) return null;
-  const minute = Number(match[1] ?? match[2]);
-  return Number.isInteger(minute) && minute >= 0 && minute <= 130 ? minute : null;
 }
 
 function validScore(status: MatchStatusSnapshot): status is MatchStatusSnapshot & { homeScore: number; awayScore: number } {
@@ -242,7 +235,7 @@ export function startMinuteFiveExperimentScheduler(
             }
             continue;
           }
-          const scoreboardMinute = explicitMinuteLabel(match.statusText);
+          const scoreboardMinute = parseExplicitMatchMinute(match.statusText);
           if (scoreboardMinute === null) continue;
           if (scoreboardMinute > 5) {
             const missed = await saveMinuteFiveRecord({
