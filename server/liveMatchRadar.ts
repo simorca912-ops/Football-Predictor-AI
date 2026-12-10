@@ -37,7 +37,7 @@ export function parseClockMinute(clock: string | null | undefined): number | nul
   }
   // ESPN often appends a half label, e.g. "45:00 - 2nd Half".
   // Match the time token even when descriptive text surrounds it.
-  const clockMatch = clock.match(/(?:^|\s)(\d{1,2}):([0-5]\d)(?:$|\s)/);
+  const clockMatch = clock.match(/(?:^|\s)(\d{1,3}):([0-5]\d)(?:$|\s)/);
   return clockMatch ? Math.min(120, Number(clockMatch[1])) : null;
 }
 
