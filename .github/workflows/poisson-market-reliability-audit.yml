@@ -1,0 +1,33 @@
+name: Poisson Market Reliability Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/poisson-market-reliability-20261210
+    paths:
+      - 'scripts/poissonMarketReliabilityAudit.ts'
+      - 'server/footballData.ts'
+      - 'server/backtestStore.ts'
+      - 'src/shared/types.ts'
+      - '.github/workflows/poisson-market-reliability-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Pre-kickoff market reliability and clustered uncertainty
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      - name: Run five-league Poisson market reliability audit
+        run: npx tsx scripts/poissonMarketReliabilityAudit.ts
+      - run: npm run build
