@@ -103,7 +103,20 @@ export async function saveMinuteFiveRecord(
 ): Promise<{ record: MinuteFiveExperimentRecord; cloudPersisted: boolean; skippedExisting: boolean }> {
   const key = recordKey(record.date, record.eventId);
   const store = readLocal(storePath);
-  const existing = store.records[key] ?? null;
+  const configured = useCloud && getSupabaseStorageStatus().configured;
+  let existing = store.records[key] ?? null;
+
+  // Check the cloud ledger before every write so a process restart or a second
+  // server instance cannot silently replace an already captured prediction.
+  if (configured) {
+    try {
+      const cloudExisting = await readSupabaseValue<MinuteFiveExperimentRecord>(BUCKET, key);
+      if (cloudExisting) existing = cloudExisting;
+    } catch (error) {
+      throw new Error('Cannot safely check the minute-five cloud ledger before writing: ' +
+        (error instanceof Error ? error.message : String(error)));
+    }
+  }
 
   if (existing && (existing.status !== 'captured' || record.status !== 'settled')) {
     return { record: existing, cloudPersisted: existing.persistence === 'supabase', skippedExisting: true };
@@ -112,8 +125,6 @@ export async function saveMinuteFiveRecord(
       (!record.prediction?.finalScore || !record.prediction.outcome)) {
     throw new Error('Minute-five settlement requires a final score and settled outcome');
   }
-
-  const configured = useCloud && getSupabaseStorageStatus().configured;
   const next: MinuteFiveExperimentRecord = {
     ...record,
     persistence: configured ? 'supabase' : 'local_only',
