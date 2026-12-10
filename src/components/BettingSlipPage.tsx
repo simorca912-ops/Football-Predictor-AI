@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Copy,
+  TicketCheck,
   ArrowUpLeft,
   Calendar,
   FileText,
@@ -33,11 +35,16 @@ export function BettingSlipPage({
   const [activeSlip, setActiveSlip] = useState<1 | 2>(1);
   const activeSelections = activeSlip === 1 ? (report?.selections ?? []) : (report?.selections2 ?? []);
   const activeCount = activeSlip === 1 ? (report?.selectedCount ?? 0) : (report?.selectedCount2 ?? 0);
+  const [linebetLoading, setLinebetLoading] = useState(false);
+  const [linebetCode, setLinebetCode] = useState<string | null>(null);
+  const [linebetError, setLinebetError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setReport(null);
     setError(null);
+    setLinebetCode(null);
+    setLinebetError(null);
 
     const params = new URLSearchParams({ date: slipDate });
     void safeFetchJson<{ report: BettingSlipReport | null }>(
@@ -83,6 +90,31 @@ export function BettingSlipPage({
       active = false;
     };
   }, [slipDate]);
+
+  const handleCreateLinebetCode = async () => {
+    setLinebetLoading(true);
+    setLinebetError(null);
+    setLinebetCode(null);
+    try {
+      const result = await safeFetchJson<{ code: string; verified: boolean }>(
+        '/api/linebet/book',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: slipDate, slipNumber: activeSlip }),
+        },
+        'تعذر إنشاء كود Linebet'
+      );
+      if (!result.verified || !result.code) {
+        throw new Error('تم رفض الكود لأن التحقق من تحميل القسيمة لم ينجح.');
+      }
+      setLinebetCode(result.code);
+    } catch (err) {
+      setLinebetError(err instanceof Error ? err.message : 'وقع خطأ أثناء إنشاء كود Linebet.');
+    } finally {
+      setLinebetLoading(false);
+    }
+  };
 
   const handleGenerateSlip = async (refresh = false) => {
     setLoading(true);
@@ -479,6 +511,47 @@ export function BettingSlipPage({
                 ? 'غير متاح: الورقة ناقصة'
                 : `${(activeSlip === 1 ? report.combinedProbabilityPct : report.combinedProbabilityPct2)?.toFixed(2)}%`}
             </p>
+          </section>
+
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <TicketCheck className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                  كود قسيمة Linebet
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  ينشئ كوداً من اختيارات الورقة المحفوظة، ولا يضع أي رهان أو مبلغ.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={linebetLoading || activeCount !== 6}
+                onClick={() => void handleCreateLinebetCode()}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                {linebetLoading ? 'جاري إنشاء الكود والتحقق...' : 'إنشاء كود Linebet'}
+              </button>
+            </div>
+            {linebetError && (
+              <p role="alert" className="text-xs text-red-300">{linebetError}</p>
+            )}
+            {linebetCode && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-[#090D16] border border-emerald-500/30 rounded-xl p-3">
+                <code className="font-num text-lg font-bold text-emerald-300 break-all flex-1">{linebetCode}</code>
+                <button
+                  type="button"
+                  onClick={() => void navigator.clipboard.writeText(linebetCode)}
+                  className="min-h-[40px] px-3 rounded-lg border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  نسخ الكود
+                </button>
+              </div>
+            )}
+            {activeCount !== 6 && (
+              <p className="text-[11px] text-amber-300">خاص الورقة تكون مكتملة من 6 اختيارات قبل إنشاء الكود.</p>
+            )}
           </section>
 
           {/* Direct Final Predictions Slip */}
