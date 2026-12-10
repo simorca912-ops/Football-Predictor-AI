@@ -4,7 +4,7 @@ import { Shield } from 'lucide-react';
 interface TeamLogoProps {
   logo: string | null;
   name: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   accentColor?: string | null;
 }
 
@@ -12,14 +12,16 @@ export function TeamLogo({ logo, name, size = 'md', accentColor }: TeamLogoProps
   const [failed, setFailed] = useState(false);
 
   const dims =
-    size === 'lg'
-      ? 'w-14 h-14 sm:w-16 sm:h-16'
-      : size === 'sm'
+    size === 'xl'
+      ? 'w-[76px] h-[76px] sm:w-20 sm:h-20'
+      : size === 'lg'
+        ? 'w-14 h-14 sm:w-16 sm:h-16'
+        : size === 'sm'
         ? 'w-7 h-7'
         : 'w-10 h-10';
 
   const iconDims =
-    size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-4 h-4' : 'w-5 h-5';
+    size === 'xl' ? 'w-9 h-9' : size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-4 h-4' : 'w-5 h-5';
 
   if (!logo || failed) {
     return (
