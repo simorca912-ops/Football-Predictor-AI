@@ -77,7 +77,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
         setError(err instanceof Error ? err.message : 'حدث خطأ أثناء التحديث');
       }
     } finally {
-      if (currentEventId.current === requestedEventId && requestVersion.current === version) setLoading(false);
+      if (currentMatchIdentity.current === requestedMatchIdentity && requestVersion.current === version) setLoading(false);
     }
   };
 
