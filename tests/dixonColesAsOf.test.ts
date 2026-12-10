@@ -63,6 +63,15 @@ test('Dixon-Coles selector rejects predictions made at or after their own kickof
   assert.equal(selected.length, 0);
 });
 
+test('Dixon-Coles selector rejects results fetched after target kickoff or with invalid fetch timestamps', () => {
+  const selected = selectDixonColesTrainingSamples([
+    record({ id: 'late-result', actualResult: { ...record().actualResult!, fetchedAt: '2026-12-10T20:01:00.000Z' } }),
+    record({ id: 'invalid-result-time', actualResult: { ...record().actualResult!, fetchedAt: 'not-a-date' } }),
+  ], 'eng.1', targetKickoff);
+
+  assert.equal(selected.length, 0);
+});
+
 test('Dixon-Coles selector enforces the six-hour completion buffer before target kickoff', () => {
   const recentFixture = record({
     matchDate: '2026-12-10T15:00:00.000Z',
