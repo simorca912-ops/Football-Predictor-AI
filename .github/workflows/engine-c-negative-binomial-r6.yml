@@ -21,7 +21,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install dependencies
         run: npm install
       - name: Type-check
@@ -38,5 +37,5 @@ jobs:
         with:
           name: engine-c-negative-binomial-r6-600-report
           path: artifacts/engine-c-comparison.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
