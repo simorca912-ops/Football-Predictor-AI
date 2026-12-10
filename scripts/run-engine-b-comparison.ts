@@ -163,9 +163,46 @@ for(const league of LEAGUES){
   }catch(error){failures.push({league,error:error instanceof Error?error.message:String(error)});}
   console.log('[ENGINE_B_COLLECT]',JSON.stringify({league,poolCount:pool.length,failed:failures.length}));
 }
-const missingIds = pinnedIds.filter(id => !recordsById.has(id));
+let missingIds = pinnedIds.filter(id => !recordsById.has(id));
+const targetedRecovery:Array<{fixtureId:string;league:string;status:'found'|'not_in_schedule'|'insufficient_history'|'error';error?:string}> = [];
+if (missingIds.length) {
+  const likelyLeagueForId = (id:string):string[] => {
+    if (id.startsWith('401915')) return ['uefa.champions'];
+    if (id.startsWith('401880')) return ['eng.2'];
+    return [];
+  };
+  for (const fixtureId of missingIds) {
+    const preferred = likelyLeagueForId(fixtureId);
+    const searchOrder = [...preferred, ...LEAGUES.filter(slug => !preferred.includes(slug))];
+    for (const league of searchOrder) {
+      try {
+        const targetedAudit={priorBufferMs:SIX_HOURS_MS,homeHistoryLimit:1000,
+          excludedByReason:{delayed:new Set<string>(),incomplete:new Set<string>(),invalid_date:new Set<string>(),
+            time_buffer:new Set<string>(),insufficient_prior_history:new Set<string>()}};
+        const targeted = await runHistoricalWalkForwardBacktest(league,1,{targetEventId:fixtureId,persist:false,audit:targetedAudit});
+        const found = (targeted.previewRecords??[]).find((record:any)=>String(record.eventId)===fixtureId);
+        if (found) {
+          recordsById.set(fixtureId,found);
+          targetedRecovery.push({fixtureId,league,status:'found'});
+          console.log('[ENGINE_B_TARGET_RECOVERY]',JSON.stringify({fixtureId,league,status:'found'}));
+          break;
+        }
+        const insufficient = targetedAudit.excludedByReason.insufficient_prior_history.has(fixtureId);
+        const status = insufficient ? 'insufficient_history' : 'not_in_schedule';
+        targetedRecovery.push({fixtureId,league,status});
+        if (insufficient) {
+          console.log('[ENGINE_B_TARGET_RECOVERY]',JSON.stringify({fixtureId,league,status}));
+          break;
+        }
+      } catch(error) {
+        targetedRecovery.push({fixtureId,league,status:'error',error:error instanceof Error?error.message:String(error)});
+      }
+    }
+  }
+}
+missingIds = pinnedIds.filter(id => !recordsById.has(id));
 if (missingIds.length || recordsById.size !== TARGET) {
-  throw new Error(`Pinned PR #109 fixture set validation failed: expected ${TARGET}, found ${recordsById.size}, missing ${missingIds.length}. Missing fixtureIds: ${missingIds.join(', ')}. No partial report was written.`);
+  throw new Error(`Pinned PR #109 fixture set validation failed: expected ${TARGET}, found ${recordsById.size}, missing ${missingIds.length}. Missing fixtureIds: ${missingIds.join(', ')}. Targeted recovery diagnostics: ${JSON.stringify(targetedRecovery)}. No partial report was written.`);
 }
 const selected = pinnedIds.map(id => recordsById.get(id));
 if (selected.length !== TARGET || new Set(selected.map((r:any) => String(r.eventId))).size !== TARGET) {
@@ -248,7 +285,7 @@ function runLimit(rows:any[]){
 const full600=runLimit(selected);
 const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 in pinned PR #109 manifest order; full 600 is the primary result.'};
 const output={metadata:{source:'ESPN historical walk-forward',fixtures:TARGET,manifestPath:MANIFEST_PATH,
-  manifestSource:manifest.source??null,manifestValidation:'600 unique pinned fixtureIds; every ID resolved exactly once',
+  manifestSource:manifest.source??null,manifestValidation:'600 unique pinned fixtureIds; every ID resolved exactly once',targetedRecovery,
   cutoffHours:6,sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
   productionWrites:'Disabled: runHistoricalWalkForwardBacktest called with persist:false; no write API is invoked by this runner.',
   engineA:'frozen computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix',
