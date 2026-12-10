@@ -303,7 +303,7 @@ function runLimit(rows:any[]){
 }
 const targetedRecovery:any[] = [];
 const full600=runLimit(selected);
-const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 in pinned PR #109 manifest order; full 600 is the primary result.'};
+const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 from the deterministic OOS fixture selection (same 600-match OOS manifest); full 600 is the primary result.'};
 const output={metadata:{source:'ESPN historical walk-forward, strict out-of-sample validation',fixtures:TARGET,manifestPath:'tests/fixtures/engine-b-v03-oos-600-fixture-ids.json',
   manifestSource:oosManifest.source,manifestValidation:'600 unique eligible fixtures; disjoint from all 600 development fixtures',targetedRecovery,
   cutoffHours:6,sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
