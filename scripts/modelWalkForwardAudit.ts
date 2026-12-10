@@ -135,6 +135,83 @@ const selectedHoldout = selectedShrinkage
   ? scoreRecords(holdoutRecords, selectedShrinkage.priorMatches)
   : null;
 
+function pairedHoldoutComparison(records: typeof report.records, candidatePrior: number) {
+  const pairs = records.flatMap((record) => {
+    const snapshot = record.strengthSnapshot;
+    const actual = record.actualResult;
+    if (!snapshot || !actual) return [];
+    const score = (priorMatches: number) => {
+      const { poisson } = calculateShrunkPoissonPrediction({
+        homeAttackStrength: snapshot.homeAttackStrength,
+        homeDefenseStrength: snapshot.homeDefenseStrength,
+        awayAttackStrength: snapshot.awayAttackStrength,
+        awayDefenseStrength: snapshot.awayDefenseStrength,
+        homeSampleMatches: snapshot.homeSampleMatches,
+        awaySampleMatches: snapshot.awaySampleMatches,
+        homeRank: snapshot.homeRank,
+        awayRank: snapshot.awayRank,
+        leagueSize: snapshot.leagueSize,
+        leagueAvgHomeGoals: snapshot.leagueAvgHomeGoals,
+        leagueAvgAwayGoals: snapshot.leagueAvgAwayGoals,
+        usedLeagueBaselineFallback: snapshot.usedLeagueBaselineFallback,
+        priorMatches,
+      });
+      const probabilities = [poisson.homeWinProb, poisson.drawProb, poisson.awayWinProb].map((p) => p / 100);
+      const actualIndex = actual.outcome === '1' ? 0 : actual.outcome === 'X' ? 1 : 2;
+      const actualProbability = Math.max(1e-6, probabilities[actualIndex]);
+      return {
+        hit: probabilities.indexOf(Math.max(...probabilities)) === actualIndex ? 1 : 0,
+        brier: probabilities.reduce((sum, p, index) => sum + (p - (index === actualIndex ? 1 : 0)) ** 2, 0),
+        logLoss: -Math.log(actualProbability),
+        homeMae: Math.abs(poisson.lambdaHome - actual.homeGoals),
+        awayMae: Math.abs(poisson.lambdaAway - actual.awayGoals),
+      };
+    };
+    return [{ baseline: score(0), candidate: score(candidatePrior) }];
+  });
+
+  if (pairs.length < 30) return { sampleCount: pairs.length, assessment: 'عينة غير كافية لاختبار الدلالة' };
+  let seed = 0x71c3a5d9;
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const metricKeys = ['accuracy', 'brier', 'logLoss', 'homeMae', 'awayMae'] as const;
+  const differences = (key: typeof metricKeys[number]) => pairs.map(({ baseline, candidate }) => {
+    if (key === 'accuracy') return candidate.hit - baseline.hit;
+    if (key === 'brier') return baseline.brier - candidate.brier;
+    if (key === 'logLoss') return baseline.logLoss - candidate.logLoss;
+    if (key === 'homeMae') return baseline.homeMae - candidate.homeMae;
+    return baseline.awayMae - candidate.awayMae;
+  });
+  const bootstrap = (values: number[]) => {
+    const draws: number[] = [];
+    for (let iteration = 0; iteration < 2000; iteration++) {
+      let total = 0;
+      for (let i = 0; i < values.length; i++) total += values[Math.floor(random() * values.length)];
+      draws.push(total / values.length);
+    }
+    draws.sort((a, b) => a - b);
+    return {
+      meanImprovement: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(5)),
+      ci95: [Number(draws[Math.floor(draws.length * 0.025)].toFixed(5)), Number(draws[Math.floor(draws.length * 0.975)].toFixed(5))],
+    };
+  };
+  const metrics = Object.fromEntries(metricKeys.map((key) => [key, bootstrap(differences(key))]));
+  const significantMetrics = metricKeys.filter((key) => metrics[key].ci95[0] > 0);
+  return {
+    sampleCount: pairs.length,
+    comparison: `prior=${candidatePrior} selected on chronological training only versus prior=0 baseline`,
+    bootstrapResamples: 2000,
+    interpretation: 'positive improvement favors selected shrinkage; 95% CI lower bound above zero indicates evidence of improvement for that metric',
+    metrics,
+    significantMetrics,
+  };
+}
+const selectedPriorHoldoutSignificance = selectedShrinkage
+  ? pairedHoldoutComparison(holdoutRecords, selectedShrinkage.priorMatches)
+  : null;
+
 const summary = {
   totalRecords: report.totalRecords,
   completedCount: report.completedCount,
@@ -164,6 +241,7 @@ const summary = {
     trainingScores,
     baselineHoldout,
     selectedShrinkageHoldout: selectedHoldout,
+    selectedPriorHoldoutSignificance,
   },
   failures,
 };
