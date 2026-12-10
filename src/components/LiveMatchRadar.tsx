@@ -90,7 +90,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
     : snapshot?.analysisMode === 'live'
       ? ((snapshot.minute === null || snapshot.minute === undefined) ? 'المباراة جارية، لكن ساعة اللعب غير متاحة' : 'تحليل أثناء المباراة')
       : snapshot?.analysisMode === 'too_late'
-        ? 'توقف التحليل لأن المباراة وصلت لآخر خمس دقائق'
+        ? 'توقف التحليل ابتداءً من الدقيقة 85، بما في ذلك الوقت الإضافي'
         : snapshot?.analysisMode === 'finished'
           ? 'المباراة انتهت'
           : 'حالة المباراة غير واضحة';
@@ -154,7 +154,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
           </div>
         : <p className="rounded-xl bg-slate-950/60 p-3 text-sm text-amber-200">
             {snapshot.analysisMode === 'too_late'
-              ? 'ما غاديش نعطيك اختيار فآخر خمس دقائق من المباراة.'
+              ? 'ما غاديش نعطيك اختيار ابتداءً من الدقيقة 85 أو خلال الوقت الإضافي.'
               : snapshot.analysisMode === 'finished'
                 ? 'المباراة سالات، ما كاينش توقع مباشر جديد.'
                 : snapshot.analysisMode === 'unavailable'
