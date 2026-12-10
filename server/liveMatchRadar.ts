@@ -41,6 +41,10 @@ export function parseClockMinute(clock: string | null | undefined): number | nul
   return clockMatch ? Math.min(120, Number(clockMatch[1])) : null;
 }
 
+export function selectClockLabel(candidates: Array<string | null | undefined>): string | null {
+  const available = candidates.filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  return available.find((value) => parseClockMinute(value) !== null) || available[0] || null;
+}
 function poissonPmf(k: number, lambda: number): number {
   let value = Math.exp(-lambda);
   for (let i = 1; i <= k; i++) value *= lambda / i;
@@ -102,11 +106,7 @@ export async function fetchLiveMatchRadar(input: {
   const state = status?.completed ? 'post' : status?.state === 'in' ? 'in' : status?.state === 'pre' ? 'pre' : 'unknown';
   // ESPN shortDetail can contain labels such as "Halftime" with no numeric clock.
   // Prefer the first available field that actually yields a minute, then fall back to text.
-  const clockCandidates = [status?.shortDetail, competition?.status?.displayClock, status?.detail]
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-  const clock = clockCandidates.find((value) => parseClockMinute(value) !== null)
-    || clockCandidates[0]
-    || null;
+  const clock = selectClockLabel([status?.shortDetail, competition?.status?.displayClock, status?.detail]);
   const minute = parseClockMinute(clock);
   const homeScore = Number.parseInt(String(homeComp.score ?? ''), 10);
   const awayScore = Number.parseInt(String(awayComp.score ?? ''), 10);
