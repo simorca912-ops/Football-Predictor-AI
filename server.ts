@@ -38,6 +38,7 @@ import { buildHistoricalPredictionResponse } from './src/shared/historicalPredic
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
+import { bookLinebetSlip } from './server/linebetBooking.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -540,6 +541,7 @@ async function startServer() {
   const adminRateLimit = createApiRateLimiter({ windowMs: 5 * 60_000, maxRequests: 3 });
   const historical600StartRateLimit = createApiRateLimiter({ windowMs: 60 * 60_000, maxRequests: 1 });
   const historical600PollRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 45 });
+  const linebetBookingRateLimit = createApiRateLimiter({ windowMs: 10 * 60_000, maxRequests: 3 });
   app.use('/api', apiRateLimit);
   app.use(express.json({ limit: '100kb' }));
 
@@ -1013,6 +1015,42 @@ async function startServer() {
         err,
       });
       res.status(500).json({ error: `فشل تحديث مباريات اليوم: ${msg}` });
+    }
+  });
+
+  // Create a verified Linebet booking code from one of the already-saved daily slips.
+  // The provider key remains server-side; no stake or bet is submitted.
+  app.post('/api/linebet/book', linebetBookingRateLimit, async (req, res) => {
+    const date = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    const slipNumber = Number(req.body?.slipNumber);
+    if (!DATE_FILTER_REGEX.test(date)) {
+      res.status(400).json({ error: 'تاريخ الورقة غير صالح.' });
+      return;
+    }
+    if (slipNumber !== 1 && slipNumber !== 2) {
+      res.status(400).json({ error: 'رقم الورقة يجب أن يكون 1 أو 2.' });
+      return;
+    }
+    try {
+      const report = await loadSlip(date);
+      if (!report) {
+        res.status(404).json({ error: 'لم يتم العثور على ورقة محفوظة لهذا التاريخ. حدّث الورقة أولاً.' });
+        return;
+      }
+      const selections = slipNumber === 1 ? report.selections : (report.selections2 ?? []);
+      if (selections.length !== 6) {
+        res.status(422).json({ error: 'لا يمكن إنشاء كود إلا لورقة مكتملة من 6 اختيارات.' });
+        return;
+      }
+      const booking = await bookLinebetSlip(selections);
+      res.status(201).json(booking);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر إنشاء كود Linebet.';
+      const status = typeof (err as { statusCode?: unknown })?.statusCode === 'number'
+        ? (err as { statusCode: number }).statusCode
+        : 502;
+      console.error('[POST /api/linebet/book] Failed:', { date, slipNumber, message });
+      res.status(status).json({ error: message });
     }
   });
 
