@@ -19,8 +19,12 @@ type EspnSummary = {
   header?: { competitions?: Array<{ status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { displayName?: string } }> }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: EspnStat[] }> };
 };
-function statValue(stats: EspnStat[] | undefined, names: string[]): number | null {
-  const row = stats?.find((item) => names.includes(String(item.name || '').toLowerCase()));
+export function statValue(stats: EspnStat[] | undefined, names: string[]): number | null {
+  // ESPN statistic labels vary in spacing and punctuation between competitions.
+  // Compare canonical labels so "Shots on Target" and "shotsontarget" resolve equally.
+  const canonical = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const acceptedNames = new Set(names.map(canonical));
+  const row = stats?.find((item) => acceptedNames.has(canonical(String(item.name || ''))));
   if (!row?.displayValue) return null;
   const parsed = Number.parseFloat(row.displayValue.replace('%', '').replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : null;
