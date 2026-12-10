@@ -141,7 +141,7 @@ function clusteredBootstrap(pairs: Pair[], metric: 'brier' | 'logLoss') {
       Math.log(Math.max(1e-6, pair.y ? pair.calibratedP : 1 - pair.calibratedP)));
   return {
     sampleCount: pairs.length,
-    weekClusters: weeks.length,
+    leagueWeekClusters: weeks.length,
     meanImprovement: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6)),
     ci95: [Number(draws[74].toFixed(6)), Number(draws[2924].toFixed(6))],
     positiveFavorsCalibration: true,
@@ -157,11 +157,6 @@ for (const market of Object.keys(samples) as Market[]) {
   let offsets: number[] = [];
   for (const targetRecord of uniqueRecords) {
     const targetTime = Date.parse(targetRecord.matchDate);
-    const target = marketSamples.find((sample) =>
-      sample.league === targetRecord.leagueSlug &&
-      sample.week === isoWeek(new Date(targetRecord.matchDate))
-    );
-    void target;
     const trainingRecords = uniqueRecords.filter((record) =>
       record.eventId !== targetRecord.eventId &&
       Date.parse(record.matchDate) + BUFFER_MS <= targetTime &&
