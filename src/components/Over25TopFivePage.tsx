@@ -127,15 +127,20 @@ export function Over25TopFivePage({ initialDate, onOpenMatchAnalysis }: Props) {
             <span className="text-[11px] text-slate-400">#{index + 1} · {item.match.competitionNameAr}</span>
             <span className="text-[11px] text-slate-500">{formatKickoff(item.match.date)} · المغرب</span>
           </div>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <TeamLogo logo={item.match.homeLogo} name={item.match.homeTeamNameAr} size="sm" />
-              <span className="truncate text-sm font-bold text-slate-100">{item.match.homeTeamNameAr}</span>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-950/35 px-2 py-4 sm:px-4">
+            <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+              <TeamLogo logo={item.match.homeLogo} name={item.match.homeTeamNameAr} size="lg" />
+              <span className="w-full break-words text-sm font-extrabold leading-5 text-slate-100">{item.match.homeTeamNameAr}</span>
+              <span className="text-[10px] font-semibold text-slate-500">المحلي</span>
             </div>
-            <span className="text-xs text-slate-500">ضد</span>
-            <div className="flex min-w-0 items-center justify-end gap-2">
-              <span className="truncate text-sm font-bold text-slate-100">{item.match.awayTeamNameAr}</span>
-              <TeamLogo logo={item.match.awayLogo} name={item.match.awayTeamNameAr} size="sm" />
+            <div className="flex flex-col items-center gap-1">
+              <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-black tracking-wider text-emerald-300">VS</span>
+              <span className="text-[10px] text-slate-600">ضد</span>
+            </div>
+            <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+              <TeamLogo logo={item.match.awayLogo} name={item.match.awayTeamNameAr} size="lg" />
+              <span className="w-full break-words text-sm font-extrabold leading-5 text-slate-100">{item.match.awayTeamNameAr}</span>
+              <span className="text-[10px] font-semibold text-slate-500">الضيف</span>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-800 pt-3">
