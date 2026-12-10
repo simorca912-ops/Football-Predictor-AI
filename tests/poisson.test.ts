@@ -273,6 +273,42 @@ test('recency decay is tunable for research while the default remains exactly 0.
   assert.notEqual(fasterDecay.rawDefenseStrength, slowerDecay.rawDefenseStrength);
 });
 
+test('recent-season blend weight is tunable while the production default remains 0.40', () => {
+  const matches = [
+    { ...makeXgStrengthMatch(0, null, null), goalsFor: 0, goalsAgainst: 2, result: 'L' as const },
+    { ...makeXgStrengthMatch(1, null, null), goalsFor: 1, goalsAgainst: 1, result: 'D' as const },
+    { ...makeXgStrengthMatch(2, null, null), goalsFor: 0, goalsAgainst: 2, result: 'L' as const },
+    { ...makeXgStrengthMatch(3, null, null), goalsFor: 3, goalsAgainst: 0, result: 'W' as const },
+    { ...makeXgStrengthMatch(4, null, null), goalsFor: 2, goalsAgainst: 0, result: 'W' as const },
+  ];
+  const input = {
+    last5Matches: matches,
+    venueMatchesLast5: matches.filter((match) => match.isHome),
+    seasonVenueSplit: {
+      played: 5, wins: 2, draws: 2, losses: 1,
+      goalsFor: 8, goalsAgainst: 6,
+      avgGoalsFor: 1.6, avgGoalsAgainst: 1.2, cleanSheets: 2,
+    },
+    seasonOverallSplit: {
+      played: 10, wins: 4, draws: 3, losses: 3,
+      goalsFor: 16, goalsAgainst: 14,
+      avgGoalsFor: 1.6, avgGoalsAgainst: 1.4, cleanSheets: 3,
+    },
+    leagueAvgScoredForVenue: 1.5,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const defaultResult = computeTeamStrengths(input);
+  const explicitDefault = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.40 });
+  const lowerRecentWeight = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.25 });
+  const higherRecentWeight = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.55 });
+
+  assert.deepEqual(defaultResult, explicitDefault);
+  assert.notEqual(lowerRecentWeight.rawAttackStrength, higherRecentWeight.rawAttackStrength);
+  assert.notEqual(lowerRecentWeight.rawDefenseStrength, higherRecentWeight.rawDefenseStrength);
+});
+
 test('reliable paired recent xG and xGA gently adjust expected-goal strengths', () => {
   const base = {
     venueMatchesLast5: [],
