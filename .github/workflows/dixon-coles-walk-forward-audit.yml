@@ -1,0 +1,32 @@
+name: Dixon-Coles Walk-Forward Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/dixon-coles-asof-guard-20261210
+    paths:
+      - 'src/shared/dixonColes.ts'
+      - 'scripts/dixonColesWalkForwardAudit.ts'
+      - 'tests/dixonColesHistoricalAsOf.test.ts'
+      - '.github/workflows/dixon-coles-walk-forward-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Leak-aware historical Dixon-Coles comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      - name: Run five-league Dixon-Coles walk-forward audit
+        run: npx tsx scripts/dixonColesWalkForwardAudit.ts
+      - run: npm run build
