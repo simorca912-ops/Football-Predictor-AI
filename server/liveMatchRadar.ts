@@ -48,13 +48,19 @@ function poissonTailAtLeast(count: number, lambda: number): number {
   for (let i = 0; i < count; i++) cumulative += poissonPmf(i, lambda);
   return Math.max(0, Math.min(1, 1 - cumulative));
 }
-function liveMarketProbabilities(homeScore: number, awayScore: number, lambdaHome: number, lambdaAway: number, minute: number) {
+export function liveMarketProbabilities(homeScore: number, awayScore: number, lambdaHome: number, lambdaAway: number, minute: number) {
   const remaining = Math.max(0, Math.min(1, (95 - minute) / 90));
   const lh = lambdaHome * remaining;
   const la = lambdaAway * remaining;
+  // Extend each Poisson grid far enough into its tail so 1X2 probabilities
+  // retain effectively all probability mass, including high-scoring inputs.
+  const maxHomeGoals = Math.max(12, Math.ceil(lh + 10 * Math.sqrt(lh + 1)));
+  const maxAwayGoals = Math.max(12, Math.ceil(la + 10 * Math.sqrt(la + 1)));
+  const homePmf = Array.from({ length: maxHomeGoals + 1 }, (_, goals) => poissonPmf(goals, lh));
+  const awayPmf = Array.from({ length: maxAwayGoals + 1 }, (_, goals) => poissonPmf(goals, la));
   let home = 0, draw = 0, away = 0;
-  for (let h = 0; h <= 12; h++) for (let a = 0; a <= 12; a++) {
-    const p = poissonPmf(h, lh) * poissonPmf(a, la);
+  for (let h = 0; h <= maxHomeGoals; h++) for (let a = 0; a <= maxAwayGoals; a++) {
+    const p = homePmf[h] * awayPmf[a];
     const finalHome = homeScore + h;
     const finalAway = awayScore + a;
     if (finalHome > finalAway) home += p;
