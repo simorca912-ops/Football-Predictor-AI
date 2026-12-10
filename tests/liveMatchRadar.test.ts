@@ -72,6 +72,10 @@ test('normalizes ESPN statistic labels with spaces and punctuation', async () =>
   const { statValue } = await import('../server/liveMatchRadar.ts');
   assert.equal(statValue([{ name: 'Shots on Target', displayValue: '7' }], ['shotsontarget']), 7);
   assert.equal(statValue([{ name: 'Possession %', displayValue: '54%' }], ['possessionpct', 'possession']), 54);
+  assert.equal(statValue([{ name: 'Expected Goals', displayValue: '1,25' }], ['expectedgoals']), 1.25);
+  assert.equal(statValue([{ name: 'Shots', displayValue: '7 shots' }], ['shots']), null);
+  assert.equal(statValue([{ name: 'Possession', displayValue: '54abc' }], ['possession']), null);
+  assert.equal(statValue([{ name: 'Expected Goals', displayValue: '1.2.3' }], ['expectedgoals']), null);
 });
 
 test('live goal markets respect already-scored goals and zero remaining rates', () => {
