@@ -49,3 +49,14 @@ test('does not assume pre-match when ESPN omits lifecycle state', () => {
   const result = parseEspnMatchStatus(data, '12345', '10', '20');
   assert.equal(result.state, 'unknown');
 });
+
+
+test('extracts minute five only from an explicit ESPN minute label', () => {
+  const atFive = summary('in');
+  atFive.header.competitions[0].status.type.shortDetail = "5'";
+  assert.equal(parseEspnMatchStatus(atFive, '12345', '10', '20').minute, 5);
+  const atSix = summary('in');
+  atSix.header.competitions[0].status.type.shortDetail = "6'";
+  assert.equal(parseEspnMatchStatus(atSix, '12345', '10', '20').minute, 6);
+  assert.equal(parseEspnMatchStatus(summary('in'), '12345', '10', '20').minute, null);
+});
