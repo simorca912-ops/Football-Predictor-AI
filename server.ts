@@ -1350,6 +1350,19 @@ async function startServer() {
     const leagueSlug = typeof body.leagueSlug === 'string' ? body.leagueSlug.trim() : '';
     const homeTeamId = typeof body.homeTeamId === 'string' ? body.homeTeamId.trim() : '';
     const awayTeamId = typeof body.awayTeamId === 'string' ? body.awayTeamId.trim() : '';
+    // Reject malformed inputs before starting the expensive Poisson refresh or ESPN request.
+    if (!isValidNumericId(eventId)) {
+      res.status(400).json({ error: 'معرّف المباراة غير صالح' });
+      return;
+    }
+    if (!isValidLeagueSlug(leagueSlug)) {
+      res.status(400).json({ error: 'معرّف الدوري غير صالح' });
+      return;
+    }
+    if (!isValidNumericId(homeTeamId) || !isValidNumericId(awayTeamId) || homeTeamId === awayTeamId) {
+      res.status(400).json({ error: 'معرّفا الفريقين غير صالحين أو متطابقان' });
+      return;
+    }
     try {
       const date = getMoroccoDateKey();
       // Coalesce overlapping refreshes for the same match. This prevents concurrent
