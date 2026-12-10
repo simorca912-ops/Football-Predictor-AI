@@ -1,6 +1,9 @@
 name: Minute-five API connection check
 
 on:
+  push:
+    branches:
+      - feature/historical-minute-five-api
   workflow_dispatch:
 
 permissions:
