@@ -12,6 +12,7 @@ on:
       - 'scripts/recencyDecayWalkForwardAudit.ts'
       - 'scripts/adaptiveRecencyDecayWalkForwardAudit.ts'
       - 'scripts/recentSeasonBlendWalkForwardAudit.ts'
+      - 'scripts/adaptiveRecentSeasonBlendWalkForwardAudit.ts'
       - 'src/shared/poisson.ts'
       - 'tests/poisson.test.ts'
       - 'src/shared/poisson.ts'
@@ -50,4 +51,6 @@ jobs:
         run: npx tsx scripts/adaptiveRecencyDecayWalkForwardAudit.ts
       - name: Run recent-season blend walk-forward audit
         run: npx tsx scripts/recentSeasonBlendWalkForwardAudit.ts
+      - name: Run adaptive recent-season blend audit
+        run: npx tsx scripts/adaptiveRecentSeasonBlendWalkForwardAudit.ts
       - run: npm run build
