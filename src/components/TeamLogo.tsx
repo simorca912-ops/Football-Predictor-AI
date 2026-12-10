@@ -11,6 +11,7 @@ interface TeamLogoProps {
 export function TeamLogo({ logo, name, size = 'md', accentColor }: TeamLogoProps) {
   const [failed, setFailed] = useState(false);
 
+  // XL is reserved for the prominent crests in the Poisson market cards.
   const dims =
     size === 'xl'
       ? 'w-[76px] h-[76px] sm:w-20 sm:h-20'
