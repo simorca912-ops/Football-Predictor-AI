@@ -1,0 +1,34 @@
+name: Home Advantage Walk-Forward Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/poisson-market-reliability-20261210
+    paths:
+      - 'scripts/homeAdvantageWalkForwardAudit.ts'
+      - 'server/footballData.ts'
+      - 'server/backtestStore.ts'
+      - 'src/shared/poisson.ts'
+      - 'src/shared/types.ts'
+      - '.github/workflows/home-advantage-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Chronological home advantage factor audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      - name: Run five-league home advantage walk-forward audit
+        run: npx tsx scripts/homeAdvantageWalkForwardAudit.ts
+      - run: npm run build
