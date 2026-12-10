@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { liveMarketProbabilities, parseClockMinute, selectClockLabel, selectMatchCompetitors } from '../server/liveMatchRadar.ts';
+import { isTooLateForLiveRecommendation, liveMarketProbabilities, parseClockMinute, selectClockLabel, selectMatchCompetitors } from '../server/liveMatchRadar.ts';
 
 test('parses ESPN clock values with a half label after the time', () => {
   assert.equal(parseClockMinute('45:00 - 2nd Half'), 45);
@@ -28,6 +28,17 @@ test('rejects missing or malformed clocks instead of guessing', () => {
   assert.equal(parseClockMinute(undefined), null);
   assert.equal(parseClockMinute('Half-time'), null);
   assert.equal(parseClockMinute('12:99 - 1st Half'), null);
+});
+
+test('late recommendation cutoff applies from minute 85 through extra time only while live', () => {
+  assert.equal(isTooLateForLiveRecommendation('in', 84), false);
+  assert.equal(isTooLateForLiveRecommendation('in', 85), true);
+  assert.equal(isTooLateForLiveRecommendation('in', 90), true);
+  assert.equal(isTooLateForLiveRecommendation('in', 105), true);
+  assert.equal(isTooLateForLiveRecommendation('in', 120), true);
+  assert.equal(isTooLateForLiveRecommendation('post', 90), false);
+  assert.equal(isTooLateForLiveRecommendation('pre', 0), false);
+  assert.equal(isTooLateForLiveRecommendation('in', null), false);
 });
 
 test('live 1X2 probabilities preserve the full Poisson probability mass', () => {
