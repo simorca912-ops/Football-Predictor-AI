@@ -94,8 +94,9 @@ export function createMinuteFivePrediction(input: {
 }): MinuteFivePrediction {
   if (!/^\d{1,12}$/.test(input.eventId)) throw new Error('Invalid event ID for minute-five experiment');
   if (input.state !== 'in' || input.minute !== 5) throw new Error('A prediction can only be captured while the match is live at minute 5');
-  if (!Number.isSafeInteger(input.homeScore) || !Number.isSafeInteger(input.awayScore) ||
-      input.homeScore! < 0 || input.awayScore! < 0) {
+  if (typeof input.homeScore !== 'number' || typeof input.awayScore !== 'number' ||
+      !Number.isSafeInteger(input.homeScore) || !Number.isSafeInteger(input.awayScore) ||
+      input.homeScore < 0 || input.awayScore < 0) {
     throw new Error('A valid minute-five score is required');
   }
   if (!Number.isFinite(input.lambdaHome) || !Number.isFinite(input.lambdaAway) ||
