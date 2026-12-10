@@ -482,7 +482,7 @@ export function BettingSlipPage({
                 <button
                   key={slipNumber}
                   type="button"
-                  onClick={() => setActiveSlip(slipNumber as 1 | 2)}
+                  onClick={() => { setActiveSlip(slipNumber as 1 | 2); setLinebetCode(null); setLinebetError(null); }}
                   aria-pressed={selected}
                   className={`min-h-[58px] rounded-xl border px-4 py-3 text-right transition-colors cursor-pointer ${
                     selected
