@@ -11,6 +11,10 @@ on:
       - 'scripts/shrinkagePriorWalkForwardAudit.ts'
       - 'scripts/adaptiveShrinkagePriorWalkForwardAudit.ts'
       - 'scripts/homeAdvantageWalkForwardAudit.ts'
+      - 'scripts/recentSeasonBlendWalkForwardAudit.ts'
+      - 'scripts/adaptiveRecentSeasonBlendWalkForwardAudit.ts'
+      - 'scripts/adaptiveRecencyDecayWalkForwardAudit.ts'
+      - 'scripts/recencyDecayWalkForwardAudit.ts'
       - 'scripts/adaptiveHomeAdvantageWalkForwardAudit.ts'
       - 'server/footballData.ts'
       - 'server/backtestStore.ts'
@@ -45,4 +49,8 @@ jobs:
         run: npx tsx scripts/homeAdvantageWalkForwardAudit.ts
       - name: Run adaptive home advantage walk-forward audit
         run: npx tsx scripts/adaptiveHomeAdvantageWalkForwardAudit.ts
+      - name: Run recent-season blend walk-forward audit
+        run: npx tsx scripts/recentSeasonBlendWalkForwardAudit.ts
+      - name: Run adaptive recent-season blend audit
+        run: npx tsx scripts/adaptiveRecentSeasonBlendWalkForwardAudit.ts
       - run: npm run build
