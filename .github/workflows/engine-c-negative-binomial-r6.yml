@@ -1,0 +1,42 @@
+name: Engine C Negative Binomial r6 research
+concurrency:
+  group: engine-c-negative-binomial-r6-${{ github.ref }}
+  cancel-in-progress: false
+on:
+  push:
+    branches: ["research/engine-c-negative-binomial-r6-20261210"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine-c-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout isolated Engine C research branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run pinned 600-match A/B/C comparison
+        run: npx tsx scripts/run-engine-c-comparison.ts
+      - name: Upload Engine C comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-c-negative-binomial-r6-600-report
+          path: artifacts/engine-c-comparison.json
+          if-no-files-found: error
+          retention-days: 14
