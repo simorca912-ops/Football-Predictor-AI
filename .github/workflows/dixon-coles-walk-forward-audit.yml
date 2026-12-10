@@ -9,6 +9,7 @@ on:
       - 'src/shared/dixonColes.ts'
       - 'scripts/dixonColesWalkForwardAudit.ts'
       - 'tests/dixonColesHistoricalAsOf.test.ts'
+      - 'tests/dixon-coles.test.ts'
       - 'src/shared/probabilityCalibration.ts'
       - 'scripts/plattOvrWalkForwardAudit.ts'
       - 'tests/probabilityCalibration.test.ts'
