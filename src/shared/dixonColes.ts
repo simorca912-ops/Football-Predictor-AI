@@ -1,4 +1,5 @@
-import type { CorrectScorePrediction, DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
+import type { BacktestPredictionRecord, CorrectScorePrediction, DixonColesMarketModel, DixonColesMarketProbabilities } from './types.ts';
+import { BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS, isEligibleCompletedPriorFixture } from './backtestAsOf.ts';
 import { poissonTailSafeMaxGoals } from './poisson.ts';
 
 export interface DixonColesTrainingSample {
@@ -10,6 +11,52 @@ export interface DixonColesTrainingSample {
 
 export const DIXON_COLES_MIN_SAMPLE = 60;
 export const DIXON_COLES_MIN_LOW_SCORE_SAMPLE = 20;
+
+/**
+ * Select only genuinely pre-kickoff, completed predictions from the same league.
+ * A conservative completion buffer prevents a recently finished match from
+ * entering training before its final result would reliably have been available.
+ * Invalid timestamps and post-kickoff predictions fail closed.
+ */
+export function selectDixonColesTrainingSamples(
+  records: readonly BacktestPredictionRecord[],
+  leagueSlug: string,
+  targetKickoffMs: number,
+  bufferMs = BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS
+): DixonColesTrainingSample[] {
+  if (!Number.isFinite(targetKickoffMs) || !leagueSlug) return [];
+
+  return records.flatMap((record) => {
+    if (
+      record.recordOrigin !== 'pre_kickoff_saved' ||
+      record.status !== 'completed' ||
+      !record.actualResult ||
+      record.leagueSlug !== leagueSlug
+    ) return [];
+
+    const fixtureKickoffMs = Date.parse(record.matchDate);
+    const predictedAtMs = Date.parse(record.predictedAt);
+    if (
+      !Number.isFinite(predictedAtMs) ||
+      predictedAtMs >= fixtureKickoffMs ||
+      !isEligibleCompletedPriorFixture(
+        fixtureKickoffMs,
+        targetKickoffMs,
+        true,
+        '',
+        bufferMs
+      )
+    ) return [];
+
+    const sample = {
+      lambdaHome: record.adjustedPoisson.lambdaHome,
+      lambdaAway: record.adjustedPoisson.lambdaAway,
+      homeGoals: record.actualResult.homeGoals,
+      awayGoals: record.actualResult.awayGoals,
+    };
+    return validSample(sample) ? [sample] : [];
+  });
+}
 
 export function dixonColesTau(homeGoals: number, awayGoals: number, lambdaHome: number, lambdaAway: number, rho: number): number {
   if (homeGoals === 0 && awayGoals === 0) return 1 - lambdaHome * lambdaAway * rho;
