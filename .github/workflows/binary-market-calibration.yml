@@ -9,6 +9,7 @@ on:
       - 'scripts/binaryMarketCalibrationAudit.ts'
       - 'scripts/leagueBinaryMarketCalibrationAudit.ts'
       - 'scripts/shrinkagePriorWalkForwardAudit.ts'
+      - 'scripts/adaptiveShrinkagePriorWalkForwardAudit.ts'
       - 'server/footballData.ts'
       - 'server/backtestStore.ts'
       - 'src/shared/types.ts'
@@ -36,4 +37,6 @@ jobs:
         run: npx tsx scripts/leagueBinaryMarketCalibrationAudit.ts
       - name: Run chronological shrinkage prior walk-forward audit
         run: npx tsx scripts/shrinkagePriorWalkForwardAudit.ts
+      - name: Run expanding-window adaptive shrinkage audit
+        run: npx tsx scripts/adaptiveShrinkagePriorWalkForwardAudit.ts
       - run: npm run build
