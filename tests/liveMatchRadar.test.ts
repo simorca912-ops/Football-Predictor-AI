@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { liveMarketProbabilities, parseClockMinute, selectClockLabel } from '../server/liveMatchRadar.ts';
+import { liveMarketProbabilities, parseClockMinute, selectClockLabel, selectMatchCompetitors } from '../server/liveMatchRadar.ts';
 
 test('parses ESPN clock values with a half label after the time', () => {
   assert.equal(parseClockMinute('45:00 - 2nd Half'), 45);
@@ -83,4 +83,18 @@ test('selects a parseable ESPN clock when shortDetail is only a phase label', ()
   assert.equal(selectClockLabel(['2nd Half', '45:00 - 2nd Half']), '45:00 - 2nd Half');
   assert.equal(selectClockLabel(['Final', null, undefined]), 'Final');
   assert.equal(selectClockLabel([null, undefined]), null);
+});
+
+test('matches ESPN competitors by exact team IDs, not homeAway fallback', () => {
+  const competitors = [
+    { id: '101', homeAway: 'home', team: { displayName: 'Home A' } },
+    { id: '202', homeAway: 'away', team: { displayName: 'Away A' } },
+  ];
+  const selected = selectMatchCompetitors(competitors, '101', '202');
+  assert.equal(selected?.home.team?.displayName, 'Home A');
+  assert.equal(selected?.away.team?.displayName, 'Away A');
+
+  // If IDs do not match, do not silently substitute teams based only on homeAway.
+  assert.equal(selectMatchCompetitors(competitors, '303', '404'), null);
+  assert.equal(selectMatchCompetitors(competitors, '101', '101'), null);
 });
