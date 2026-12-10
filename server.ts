@@ -825,7 +825,7 @@ async function startServer() {
       return;
     }
     const date = rawDate || getMoroccoDateKey();
-    const storeKey = `markets:three-poisson:${date}`;
+    const storeKey = `markets:three-poisson:v2:${date}`;
     const saved = await loadAnalysis(date, storeKey) as
       | { date: string; totalMatches: number; analyzedMatches: number; markets: { over25: Array<any>; btts: Array<any>; winner: Array<any> } }
       | null;
