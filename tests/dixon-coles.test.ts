@@ -83,6 +83,20 @@ test('rho zero reproduces independent Poisson probabilities within rounding tole
   for (const [actual, expected] of pairs) assert.ok(Math.abs(actual - expected) <= 0.1, `${actual} vs ${expected}`);
 });
 
+test('Dixon-Coles changes low-score-sensitive 1X2 and BTTS markets but preserves total-goals markets', () => {
+  const independent = calculateDixonColesMarketProbabilities(1.5, 1.1, 0);
+  const corrected = calculateDixonColesMarketProbabilities(1.5, 1.1, -0.1);
+  assert.ok(independent);
+  assert.ok(corrected);
+  assert.notEqual(corrected.home, independent.home);
+  assert.notEqual(corrected.draw, independent.draw);
+  assert.notEqual(corrected.away, independent.away);
+  assert.notEqual(corrected.btts, independent.btts);
+  assert.equal(corrected.o15, independent.o15);
+  assert.equal(corrected.o25, independent.o25);
+  assert.equal(corrected.o35, independent.o35);
+});
+
 test('enhanced market complements and 1X2 probabilities remain normalized', () => {
   const result = buildDixonColesMarketModel(1.7, 0.9, trainingSamples());
   assert.ok(result.available);
