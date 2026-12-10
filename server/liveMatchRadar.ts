@@ -25,6 +25,11 @@ type EspnSummary = {
   header?: { competitions?: Array<{ status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: EspnCompetitor[] }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: EspnStat[] }> };
 };
+export function parseEspnScore(score: string | null | undefined): number | null {
+  if (typeof score !== 'string' || !/^\d+$/.test(score.trim())) return null;
+  const parsed = Number(score.trim());
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
 export function statValue(stats: EspnStat[] | undefined, names: string[]): number | null {
   // ESPN statistic labels vary in spacing and punctuation between competitions.
   // Compare canonical labels so "Shots on Target" and "shotsontarget" resolve equally.
@@ -126,12 +131,12 @@ export async function fetchLiveMatchRadar(input: {
   // Prefer the first available field that actually yields a minute, then fall back to text.
   const clock = selectClockLabel([status?.shortDetail, competition?.status?.displayClock, status?.detail]);
   const minute = parseClockMinute(clock);
-  const homeScore = Number.parseInt(String(homeComp.score ?? ''), 10);
-  const awayScore = Number.parseInt(String(awayComp.score ?? ''), 10);
+  const homeScore = parseEspnScore(homeComp.score);
+  const awayScore = parseEspnScore(awayComp.score);
   const homeBox = summary.boxscore?.teams?.find((team) => String(team.team?.id) === homeTeamId);
   const awayBox = summary.boxscore?.teams?.find((team) => String(team.team?.id) === awayTeamId);
-  const mapStats = (teamId: string, name: string, score: number, stats: EspnStat[] | undefined) => ({
-    teamId, name, score: Number.isFinite(score) ? score : null,
+  const mapStats = (teamId: string, name: string, score: number | null, stats: EspnStat[] | undefined) => ({
+    teamId, name, score,
     possession: statValue(stats, ['possessionpct', 'possession']),
     shots: statValue(stats, ['totalshots', 'shots']),
     shotsOnTarget: statValue(stats, ['shotson target', 'shotsontarget']),
