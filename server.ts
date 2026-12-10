@@ -38,6 +38,7 @@ import { buildHistoricalPredictionResponse } from './src/shared/historicalPredic
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
+import { startMinuteFiveExperimentScheduler } from './server/minuteFiveCollector.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -426,6 +427,14 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
 }
 
 function startDailyHomeBackgroundScheduler() {
+  startMinuteFiveExperimentScheduler({
+    getDailyMatchesByDate,
+    getMatchStatusByEventId,
+    analyzeMatchPrediction,
+    loadAnalysis,
+    saveAnalysis,
+    getDateKey: getMoroccoDateKey,
+  });
   let observedDate = getMoroccoDateKey();
   let lastBacktestSyncStartedAt = 0;
   let activeBacktestSync: Promise<unknown> | null = null;
