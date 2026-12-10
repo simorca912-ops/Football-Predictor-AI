@@ -9,7 +9,6 @@ import { BottomNav, type BottomNavTab } from './components/BottomNav.tsx';
 import { DailyTop4Page } from './components/DailyTop4Page.tsx';
 import { FavoritesPage } from './components/FavoritesPage.tsx';
 import { Header } from './components/Header.tsx';
-import { HtFtPredictionPage } from './components/HtFtPredictionPage.tsx';
 import { Over25TopFivePage } from './components/Over25TopFivePage.tsx';
 import { LeaguesPage } from './components/LeaguesPage.tsx';
 import {
@@ -253,7 +252,7 @@ export default function App() {
   useEffect(() => {
     // The prepared homepage fetches its own filtered daily report.
     // Load the broad fixture list only when a page that needs it is opened.
-    if (activeTab !== 'leagues' && activeTab !== 'htft') return;
+    if (activeTab !== 'leagues') return;
     const controller = new AbortController();
     void loadDailyMatches(selectedDate, controller.signal);
     return () => controller.abort();
@@ -658,13 +657,6 @@ export default function App() {
           <BettingSlipPage
             initialDate={selectedDate}
             onOpenMatchAnalysis={handleSelectDailyMatch}
-            showEnglishNames={preferences.showEnglishNames}
-          />
-        ) : activeTab === 'htft' ? (
-          /* INDEPENDENT PAGE: HT/FT PREDICTION ("توقع الشوط الأول والنتيجة النهائية") */
-          <HtFtPredictionPage
-            initialDate={selectedDate}
-            initialDailyMatches={dailyMatches}
             showEnglishNames={preferences.showEnglishNames}
           />
         ) : activeTab === 'over25' ? (
