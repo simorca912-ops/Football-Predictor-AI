@@ -145,6 +145,32 @@ export async function saveMinuteFiveRecord(
   }
 }
 
+export async function listAllMinuteFiveRecords(
+  storePath = DEFAULT_STORE_PATH,
+  useCloud = true,
+): Promise<MinuteFiveExperimentRecord[]> {
+  const merged = new Map<string, MinuteFiveExperimentRecord>();
+  for (const record of Object.values(readLocal(storePath).records)) {
+    merged.set(record.date + ':' + record.eventId, record);
+  }
+  if (useCloud && getSupabaseStorageStatus().configured) {
+    try {
+      const cloudRows = await listSupabaseValuesByKeyPattern<MinuteFiveExperimentRecord>(
+        BUCKET,
+        'v' + STORE_VERSION + ':*',
+      );
+      for (const row of cloudRows) {
+        merged.set(row.value.date + ':' + row.value.eventId, row.value);
+      }
+    } catch (error) {
+      console.error('[Minute Five Store] Full ledger listing failed; using local records:', error);
+    }
+  }
+  return Array.from(merged.values()).sort((a, b) =>
+    a.date.localeCompare(b.date) || a.eventId.localeCompare(b.eventId)
+  );
+}
+
 export async function listMinuteFiveRecords(
   date: string,
   storePath = DEFAULT_STORE_PATH,
