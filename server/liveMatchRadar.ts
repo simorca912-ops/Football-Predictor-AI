@@ -40,7 +40,7 @@ export function statValue(stats: EspnStat[] | undefined, names: string[]): numbe
   const normalized = row.displayValue.trim().replace(',', '.');
   // Accept a complete numeric value, optionally followed by a percent sign.
   // parseFloat alone would silently accept malformed values such as "54abc".
-  if (!/^-?\\d+(?:\\.\\d+)?%?$/.test(normalized)) return null;
+  if (!/^-?\d+(?:\.\d+)?%?$/.test(normalized)) return null;
   const parsed = Number(normalized.replace(/%$/, ''));
   return Number.isFinite(parsed) ? parsed : null;
 }
