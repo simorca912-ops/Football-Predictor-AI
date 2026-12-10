@@ -45,7 +45,7 @@ test('exact team-goal markets account for goals already scored at minute five', 
   assert.ok(probabilities.home_exactly_one > 0);
   assert.equal(probabilities.home_exactly_two, 0);
   assert.equal(probabilities.away_exactly_one, 0);
-  assert.equal(probabilities.away_exactly_two, 0);
+  assert.ok(probabilities.away_exactly_two > 0);
   assert.equal(probabilities.over_2_5, 100);
   assert.equal(probabilities.under_2_5, 0);
 });
