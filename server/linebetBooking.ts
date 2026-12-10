@@ -29,6 +29,7 @@ interface LinebetSearchResponse {
 interface LinebetBookResponse {
   success?: boolean;
   code?: string;
+  bookmaker?: { key?: string; name?: string };
   verified?: boolean;
   total_odds?: string;
   warning?: string;
@@ -182,6 +183,9 @@ export async function bookLinebetSlip(selections: BettingSlipSelection[]): Promi
     `linebet-${randomUUID()}`
   );
 
+  if (booked.bookmaker?.key && booked.bookmaker.key !== BOOKMAKER) {
+    throw new LinebetBookingError('أكد مزود الخدمة أن القسيمة صدرت لعلامة مراهنات مختلفة عن Linebet.', 502);
+  }
   if (!booked.success || !booked.code || booked.verified !== true) {
     throw new LinebetBookingError(
       booked.warning || 'لم ينجح التحقق من القسيمة بعد إنشائها. لم نعرض الكود على أنه صالح.',
