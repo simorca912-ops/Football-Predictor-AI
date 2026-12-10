@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { liveMarketProbabilities, parseClockMinute } from '../server/liveMatchRadar.ts';
+import { liveMarketProbabilities, parseClockMinute, selectClockLabel } from '../server/liveMatchRadar.ts';
 
 test('parses ESPN clock values with a half label after the time', () => {
   assert.equal(parseClockMinute('45:00 - 2nd Half'), 45);
@@ -71,4 +71,11 @@ test('live goal market probabilities stay within 0..100 at score boundaries', ()
     const total = markets.homeWin! + markets.draw! + markets.awayWin!;
     assert.ok(Math.abs(total - 100) < 0.01, `expected 1X2 total near 100%, got ${total}%`);
   }
+});
+
+test('selects a parseable ESPN clock when shortDetail is only a phase label', () => {
+  assert.equal(selectClockLabel(['Halftime', '45:00', '1st Half']), '45:00');
+  assert.equal(selectClockLabel(['2nd Half', '45:00 - 2nd Half']), '45:00 - 2nd Half');
+  assert.equal(selectClockLabel(['Final', null, undefined]), 'Final');
+  assert.equal(selectClockLabel([null, undefined]), null);
 });
