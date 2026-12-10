@@ -37,6 +37,9 @@ export function statValue(stats: EspnStat[] | undefined, names: string[]): numbe
 }
 export function parseClockMinute(clock: string | null | undefined): number | null {
   if (!clock) return null;
+  // ESPN may report a reset 0:00 displayClock at the interval. Treat an
+  // explicit halftime label as minute 45 instead of restarting the live clock.
+  if (/\b(?:half[\s-]?time|end of (?:the )?1st half)\b/i.test(clock)) return 45;
   const minuteMatch = clock.match(/(\d{1,3})(?:\+(\d{1,3}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
   if (minuteMatch) {
     return Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0));
