@@ -93,8 +93,11 @@ test('Dixon-Coles low-score correction can change 1X2, BTTS, and total-goals mar
   assert.notEqual(corrected.away, independent.away);
   assert.notEqual(corrected.btts, independent.btts);
   assert.notEqual(corrected.o15, independent.o15);
-  assert.notEqual(corrected.o25, independent.o25);
-  assert.notEqual(corrected.o35, independent.o35);
+  // Dixon-Coles only reweights 0-0, 1-0, 0-1, and 1-1. The O2.5 and O3.5
+  // event regions contain none of these cells, so their probabilities remain
+  // unchanged after normalization of the complete score grid.
+  assert.equal(corrected.o25, independent.o25);
+  assert.equal(corrected.o35, independent.o35);
 });
 
 test('enhanced market complements and 1X2 probabilities remain normalized', () => {
