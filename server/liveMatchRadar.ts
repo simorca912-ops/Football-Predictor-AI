@@ -15,8 +15,14 @@ export interface LiveMatchRadarSnapshot {
   lineupContext?: { homeOfficial: boolean; awayOfficial: boolean; homeFormation: string | null; awayFormation: string | null; homeStartersCount: number; awayStartersCount: number };
 }
 type EspnStat = { name?: string; displayValue?: string };
+type EspnCompetitor = { id?: string; homeAway?: string; score?: string; team?: { displayName?: string } };
+export function selectMatchCompetitors(competitors: EspnCompetitor[], homeTeamId: string, awayTeamId: string) {
+  const home = competitors.find((item) => String(item.id) === homeTeamId);
+  const away = competitors.find((item) => String(item.id) === awayTeamId);
+  return home && away && home !== away ? { home, away } : null;
+}
 type EspnSummary = {
-  header?: { competitions?: Array<{ status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { displayName?: string } }> }> };
+  header?: { competitions?: Array<{ status?: { displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string; completed?: boolean } }; competitors?: EspnCompetitor[] }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: EspnStat[] }> };
 };
 export function statValue(stats: EspnStat[] | undefined, names: string[]): number | null {
@@ -99,9 +105,9 @@ export async function fetchLiveMatchRadar(input: {
   const summary = await response.json() as EspnSummary;
   const competition = summary.header?.competitions?.[0];
   const competitors = competition?.competitors ?? [];
-  const homeComp = competitors.find((item) => String(item.id) === homeTeamId || item.homeAway === 'home');
-  const awayComp = competitors.find((item) => String(item.id) === awayTeamId || item.homeAway === 'away');
-  if (!homeComp || !awayComp) throw new Error('لم يتم العثور على طرفي المباراة في تحديث ESPN');
+  const selectedCompetitors = selectMatchCompetitors(competitors, homeTeamId, awayTeamId);
+  if (!selectedCompetitors) throw new Error('معرّفات الفريقين لا تطابق طرفي المباراة في تحديث ESPN');
+  const { home: homeComp, away: awayComp } = selectedCompetitors;
   const status = competition?.status?.type;
   const state = status?.completed ? 'post' : status?.state === 'in' ? 'in' : status?.state === 'pre' ? 'pre' : 'unknown';
   // ESPN shortDetail can contain labels such as "Halftime" with no numeric clock.
