@@ -10,6 +10,7 @@ on:
       - 'scripts/adaptiveHomeAdvantageWalkForwardAudit.ts'
       - 'scripts/bivariatePoissonWalkForwardAudit.ts'
       - 'scripts/recencyDecayWalkForwardAudit.ts'
+      - 'scripts/adaptiveRecencyDecayWalkForwardAudit.ts'
       - 'src/shared/poisson.ts'
       - 'tests/poisson.test.ts'
       - 'server/footballData.ts'
@@ -42,4 +43,6 @@ jobs:
         run: npx tsx scripts/bivariatePoissonWalkForwardAudit.ts
       - name: Run recent-form recency decay walk-forward audit
         run: npx tsx scripts/recencyDecayWalkForwardAudit.ts
+      - name: Run adaptive recent-form decay audit
+        run: npx tsx scripts/adaptiveRecencyDecayWalkForwardAudit.ts
       - run: npm run build
