@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTooLateForLiveRecommendation, liveMarketProbabilities, parseClockMinute, selectClockLabel, selectMatchCompetitors } from '../server/liveMatchRadar.ts';
+import { isTooLateForLiveRecommendation, liveMarketProbabilities, parseClockMinute, parseEspnScore, selectClockLabel, selectMatchCompetitors } from '../server/liveMatchRadar.ts';
+
+test('accepts only complete non-negative integer ESPN scores', () => {
+  assert.equal(parseEspnScore('0'), 0);
+  assert.equal(parseEspnScore('2'), 2);
+  assert.equal(parseEspnScore(' 12 '), 12);
+  assert.equal(parseEspnScore('2abc'), null);
+  assert.equal(parseEspnScore('1.5'), null);
+  assert.equal(parseEspnScore('-1'), null);
+  assert.equal(parseEspnScore(''), null);
+  assert.equal(parseEspnScore(null), null);
+  assert.equal(parseEspnScore(undefined), null);
+  assert.equal(parseEspnScore('9007199254740992'), null);
+});
 
 test('parses ESPN clock values with a half label after the time', () => {
   assert.equal(parseClockMinute('45:00 - 2nd Half'), 45);
