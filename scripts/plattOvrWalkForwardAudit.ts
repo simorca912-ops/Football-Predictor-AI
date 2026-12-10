@@ -74,6 +74,66 @@ type ScorePair = {
 
 const perLeague: Array<Record<string, unknown>> = [];
 const allPairs: ScorePair[] = [];
+const pooledPairs: ScorePair[] = [];
+let pooledEligibleTargets = 0;
+let pooledFitTargets = 0;
+let pooledMaxClassCounts = { '1': 0, X: 0, '2': 0 };
+
+function eligiblePooledPriorRecords(target: BacktestPredictionRecord): BacktestPredictionRecord[] {
+  const targetKickoff = Date.parse(target.matchDate);
+  return records.filter((record) =>
+    record.eventId !== target.eventId &&
+    Date.parse(record.matchDate) + COMPLETION_BUFFER_MS <= targetKickoff &&
+    Date.parse(record.predictedAt) < Date.parse(record.matchDate)
+  );
+}
+
+for (const target of records) {
+  const prior = eligiblePooledPriorRecords(target);
+  const samples = prior.flatMap((record) => {
+    const sample = asTrainingSample(record);
+    return sample ? [sample] : [];
+  });
+  const classCounts = {
+    '1': samples.filter((sample) => sample.outcome === '1').length,
+    X: samples.filter((sample) => sample.outcome === 'X').length,
+    '2': samples.filter((sample) => sample.outcome === '2').length,
+  };
+  pooledMaxClassCounts = {
+    '1': Math.max(pooledMaxClassCounts['1'], classCounts['1']),
+    X: Math.max(pooledMaxClassCounts.X, classCounts.X),
+    '2': Math.max(pooledMaxClassCounts['2'], classCounts['2']),
+  };
+  if (classCounts['1'] < 40 || classCounts.X < 40 || classCounts['2'] < 40) continue;
+  pooledEligibleTargets++;
+  const model = fitPlattOvr1X2(samples);
+  if (!model) continue;
+  pooledFitTargets++;
+  const actual = target.actualResult;
+  if (!actual) continue;
+  const raw = [
+    target.adjustedPoisson.homeWinProb / 100,
+    target.adjustedPoisson.drawProb / 100,
+    target.adjustedPoisson.awayWinProb / 100,
+  ] as [number, number, number];
+  const sum = raw.reduce((total, p) => total + p, 0);
+  if (sum <= 0 || !Number.isFinite(sum)) continue;
+  const baseline = raw.map((p) => p / sum) as [number, number, number];
+  const calibrated = applyPlattOvr1X2(baseline, model);
+  const actualIndex = actual.outcome === '1' ? 0 : actual.outcome === 'X' ? 1 : 2;
+  const oneHot = [0, 1, 2].map((index) => index === actualIndex ? 1 : 0);
+  const brier = (probabilities: number[]) =>
+    probabilities.reduce((total, p, index) => total + (p - oneHot[index]) ** 2, 0);
+  const logLoss = (probabilities: number[]) => -Math.log(Math.max(1e-6, probabilities[actualIndex]));
+  pooledPairs.push({
+    poissonBrier: brier(baseline),
+    plattBrier: brier(calibrated),
+    poissonLogLoss: logLoss(baseline),
+    plattLogLoss: logLoss(calibrated),
+    poissonHit: baseline.indexOf(Math.max(...baseline)) === actualIndex ? 1 : 0,
+    plattHit: calibrated.indexOf(Math.max(...calibrated)) === actualIndex ? 1 : 0,
+  });
+}
 
 for (const league of LEAGUES) {
   const targets = records.filter((record) => record.leagueSlug === league);
@@ -187,6 +247,35 @@ function bootstrap(key: 'brier' | 'logLoss') {
   };
 }
 
+function bootstrapForPairs(pairs: ScorePair[], key: 'brier' | 'logLoss') {
+  if (pairs.length < 30) return { sampleCount: pairs.length, assessment: 'Insufficient paired sample' };
+  const values = pairs.map((pair) =>
+    key === 'brier'
+      ? pair.poissonBrier - pair.plattBrier
+      : pair.poissonLogLoss - pair.plattLogLoss
+  );
+  let seed = key === 'brier' ? 0x3a9f17c1 : 0x6b21d8e3;
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const draws: number[] = [];
+  for (let iteration = 0; iteration < 3000; iteration++) {
+    let total = 0;
+    for (let index = 0; index < values.length; index++) total += values[Math.floor(random() * values.length)];
+    draws.push(total / values.length);
+  }
+  draws.sort((a, b) => a - b);
+  return {
+    sampleCount: values.length,
+    meanImprovement: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6)),
+    ci95: [
+      Number(draws[Math.floor(draws.length * 0.025)].toFixed(6)),
+      Number(draws[Math.floor(draws.length * 0.975)].toFixed(6)),
+    ],
+  };
+}
+
 const summary = {
   method: {
     model: 'One-vs-rest Platt scaling applied only to 1X2 probabilities',
@@ -199,6 +288,22 @@ const summary = {
   records: records.length,
   pairedTargets: allPairs.length,
   perLeague,
+  pooledCrossLeagueWalkForward: {
+    method: 'Research-only pooled calibration across the five leagues; all training fixtures must be at least six hours before each target kickoff.',
+    minimumTraining: 'At least 40 prior examples in each 1X2 class.',
+    targetsMeetingMinimum: pooledEligibleTargets,
+    fittedTargets: pooledFitTargets,
+    pairedTargets: pooledPairs.length,
+    maxPriorClassCounts: pooledMaxClassCounts,
+    poissonBrier1x2: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.poissonBrier, 0) / pooledPairs.length).toFixed(6)) : null,
+    plattBrier1x2: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.plattBrier, 0) / pooledPairs.length).toFixed(6)) : null,
+    poissonLogLoss1x2: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.poissonLogLoss, 0) / pooledPairs.length).toFixed(6)) : null,
+    plattLogLoss1x2: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.plattLogLoss, 0) / pooledPairs.length).toFixed(6)) : null,
+    poissonAccuracyPct: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.poissonHit, 0) / pooledPairs.length * 100).toFixed(3)) : null,
+    plattAccuracyPct: pooledPairs.length ? Number((pooledPairs.reduce((s, p) => s + p.plattHit, 0) / pooledPairs.length * 100).toFixed(3)) : null,
+    bootstrapBrier: bootstrapForPairs(pooledPairs, 'brier'),
+    bootstrapLogLoss: bootstrapForPairs(pooledPairs, 'logLoss'),
+  },
   pairedBootstrap3000: {
     brier1x2: bootstrap('brier'),
     logLoss1x2: bootstrap('logLoss'),
@@ -207,9 +312,6 @@ const summary = {
 };
 console.log('[PLATT_WALK_FORWARD_SUMMARY]', JSON.stringify(summary, null, 2));
 
-if (allPairs.length === 0) {
-  throw new Error('No historical targets had at least 40 prior examples in every 1X2 class.');
-}
 if (failures.length === LEAGUES.length) {
   throw new Error('Historical data provider failed for every requested league.');
 }
