@@ -155,7 +155,7 @@ function clusteredBootstrap(rows: Observation[], key: 'gap' | 'brier' | 'logLoss
   draws.sort((a, b) => a - b);
   return {
     sampleCount: rows.length,
-    weekClusters: weeks.length,
+    leagueWeekClusters: weeks.length,
     ci95: key === 'gap'
       ? [Number((draws[74] * 100).toFixed(3)), Number((draws[2924] * 100).toFixed(3))]
       : [Number(draws[74].toFixed(6)), Number(draws[2924].toFixed(6))],
