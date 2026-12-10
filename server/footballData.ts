@@ -455,7 +455,7 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
   }
 }
 
-export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMatchesResponse> {
+export async function getDailyMatchesByDate(dateInput?: string, bypassCache = false): Promise<DailyMatchesResponse> {
   const moroccoDateParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: DAILY_HOME_TIMEZONE,
     year: 'numeric',
@@ -474,13 +474,13 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
 
   const [scorepanelRes, allScoreboardRes, catalogMeta] = await Promise.all([
     fetchJsonCached<EspnScorepanelResponse>(
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates=${yyyymmdd}`
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates=${yyyymmdd}`, undefined, bypassCache
     ).catch((err) => {
       scorepanelErr = err instanceof Error ? err.message : 'فشل الاتصال بـ scorepanel';
       return null;
     }),
     fetchJsonCached<EspnScoreboardResponse>(
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${yyyymmdd}`
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${yyyymmdd}`, undefined, bypassCache
     ).catch((err) => {
       allScoreboardErr = err instanceof Error ? err.message : 'فشل الاتصال بـ scoreboard';
       return null;
@@ -516,7 +516,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const leagueResults = await Promise.all(
       coreSlugs.map((lg) =>
         fetchJsonCached<EspnScoreboardResponse>(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/scoreboard?dates=${yyyymmdd}`
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/scoreboard?dates=${yyyymmdd}`, undefined, bypassCache
         )
           .then((res) => ({
             slug: lg.slug,
@@ -715,7 +715,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         const ev = extraEvents[idx];
         try {
           const sum = await fetchJsonCached<EspnSummaryResponse>(
-            `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${ev.id}`
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${ev.id}`, undefined, bypassCache
           );
           const lSlug = sum.data.header?.league?.slug || sum.data.leagues?.[0]?.slug || null;
           const lName = sum.data.header?.league?.name || sum.data.leagues?.[0]?.name || lSlug || '';
