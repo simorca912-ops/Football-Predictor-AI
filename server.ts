@@ -1018,9 +1018,18 @@ async function startServer() {
     }
   });
 
+  // Public status reveals only the feature switch, never the API key or provider account data.
+  app.get('/api/linebet/status', (_req, res) => {
+    res.json({ enabled: process.env.LINEBET_BOOKING_TEST_MODE === 'true' && process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_') === true });
+  });
+
   // Create a verified Linebet booking code from one of the already-saved daily slips.
   // The provider key remains server-side; no stake or bet is submitted.
   app.post('/api/linebet/book', linebetBookingRateLimit, async (req, res) => {
+    if (process.env.LINEBET_BOOKING_TEST_MODE !== 'true' || !process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_')) {
+      res.status(503).json({ error: 'إنشاء أكواد Linebet متوقف افتراضياً. لم يتم تفعيل اختبار الكود الواحد.' });
+      return;
+    }
     const date = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
     const slipNumber = Number(req.body?.slipNumber);
     if (!DATE_FILTER_REGEX.test(date)) {
