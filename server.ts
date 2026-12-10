@@ -542,6 +542,7 @@ async function startServer() {
   const historical600StartRateLimit = createApiRateLimiter({ windowMs: 60 * 60_000, maxRequests: 1 });
   const historical600PollRateLimit = createApiRateLimiter({ windowMs: 60_000, maxRequests: 45 });
   const linebetBookingRateLimit = createApiRateLimiter({ windowMs: 10 * 60_000, maxRequests: 3 });
+  let linebetTestBookingUsed = false;
   app.use('/api', apiRateLimit);
   app.use(express.json({ limit: '100kb' }));
 
@@ -1020,13 +1021,13 @@ async function startServer() {
 
   // Public status reveals only the feature switch, never the API key or provider account data.
   app.get('/api/linebet/status', (_req, res) => {
-    res.json({ enabled: process.env.LINEBET_BOOKING_TEST_MODE === 'true' && process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_') === true });
+    res.json({ enabled: process.env.LINEBET_BOOKING_TEST_MODE === 'true' && process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_') === true && !linebetTestBookingUsed });
   });
 
   // Create a verified Linebet booking code from one of the already-saved daily slips.
   // The provider key remains server-side; no stake or bet is submitted.
   app.post('/api/linebet/book', linebetBookingRateLimit, async (req, res) => {
-    if (process.env.LINEBET_BOOKING_TEST_MODE !== 'true' || !process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_')) {
+    if (process.env.LINEBET_BOOKING_TEST_MODE !== 'true' || !process.env.MANAGE_BET_CODES_API_KEY?.startsWith('mbc_live_') || linebetTestBookingUsed) {
       res.status(503).json({ error: 'إنشاء أكواد Linebet متوقف افتراضياً. لم يتم تفعيل اختبار الكود الواحد.' });
       return;
     }
@@ -1052,6 +1053,7 @@ async function startServer() {
         return;
       }
       const booking = await bookLinebetSlip(selections);
+      linebetTestBookingUsed = true;
       res.status(201).json(booking);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر إنشاء كود Linebet.';
