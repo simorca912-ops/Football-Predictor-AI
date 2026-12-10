@@ -88,7 +88,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
   const modeLabel = snapshot?.analysisMode === 'pre_match'
     ? 'تحليل قبل بداية المباراة'
     : snapshot?.analysisMode === 'live'
-      ? (snapshot.minute === null ? 'المباراة جارية، لكن ساعة اللعب غير متاحة' : 'تحليل أثناء المباراة')
+      ? ((snapshot.minute === null || snapshot.minute === undefined) ? 'المباراة جارية، لكن ساعة اللعب غير متاحة' : 'تحليل أثناء المباراة')
       : snapshot?.analysisMode === 'too_late'
         ? 'توقف التحليل لأن المباراة وصلت لآخر خمس دقائق'
         : snapshot?.analysisMode === 'finished'
@@ -159,7 +159,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
                 ? 'المباراة سالات، ما كاينش توقع مباشر جديد.'
                 : snapshot.analysisMode === 'unavailable'
                   ? 'حالة المباراة غير مؤكدة من المصدر، لذلك ما حسبناش توقعاً جديداً.'
-                  : snapshot.state === 'in' && snapshot.minute === null
+                  : snapshot.state === 'in' && (snapshot.minute === null || snapshot.minute === undefined)
                     ? 'ساعة اللعب غير متاحة أو غير موثوقة، لذلك ما حسبناش احتمالات مباشرة.'
                     : 'ما كاين حتى اختيار قوي كافي فهاد التحليل. الأفضل ما نعطيوش اختيار بالإجبار.'}
           </p>}
@@ -192,7 +192,7 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
                   : item.analysisMode === 'too_late' ? 'آخر دقائق المباراة'
                   : item.analysisMode === 'finished' ? 'المباراة انتهت'
                   : item.analysisMode === 'unavailable' ? 'حالة المباراة غير واضحة'
-                  : item.state === 'in' && item.minute === null ? 'ساعة اللعب غير متاحة'
+                  : item.state === 'in' && (item.minute === null || item.minute === undefined) ? 'ساعة اللعب غير متاحة'
                   : 'لا يوجد اختيار قوي'}
               </p>
             ))}
