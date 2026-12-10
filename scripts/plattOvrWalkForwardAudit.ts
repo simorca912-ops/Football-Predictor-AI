@@ -75,6 +75,8 @@ type ScorePair = {
 const perLeague: Array<Record<string, unknown>> = [];
 const allPairs: ScorePair[] = [];
 const pooledPairs: ScorePair[] = [];
+type TemperaturePair = { poissonBrier: number; calibratedBrier: number; poissonLogLoss: number; calibratedLogLoss: number; poissonHit: number; calibratedHit: number };
+const temperaturePairs: TemperaturePair[] = [];
 let pooledEligibleTargets = 0;
 let pooledFitTargets = 0;
 let pooledMaxClassCounts = { '1': 0, X: 0, '2': 0 };
@@ -86,6 +88,30 @@ function eligiblePooledPriorRecords(target: BacktestPredictionRecord): BacktestP
     Date.parse(record.matchDate) + COMPLETION_BUFFER_MS <= targetKickoff &&
     Date.parse(record.predictedAt) < Date.parse(record.matchDate)
   );
+}
+
+function applyTemperature(probabilities: [number, number, number], temperature: number): [number, number, number] {
+  const weights = probabilities.map((p) => Math.exp(Math.log(Math.max(1e-6, p)) / temperature));
+  const total = weights.reduce((sum, value) => sum + value, 0);
+  return weights.map((value) => value / total) as [number, number, number];
+}
+
+function fitTemperature(samples: PlattOvr1X2Sample[]): number {
+  let bestTemperature = 1;
+  let bestLoss = Number.POSITIVE_INFINITY;
+  for (let step = 50; step <= 250; step += 1) {
+    const temperature = step / 100;
+    let loss = 0;
+    for (const sample of samples) {
+      const index = sample.outcome === '1' ? 0 : sample.outcome === 'X' ? 1 : 2;
+      loss -= Math.log(Math.max(1e-6, applyTemperature(sample.probabilities, temperature)[index]));
+    }
+    if (loss < bestLoss) {
+      bestLoss = loss;
+      bestTemperature = temperature;
+    }
+  }
+  return bestTemperature;
 }
 
 for (const target of records) {
@@ -109,6 +135,7 @@ for (const target of records) {
   const model = fitPlattOvr1X2(samples);
   if (!model) continue;
   pooledFitTargets++;
+  const temperature = fitTemperature(samples);
   const actual = target.actualResult;
   if (!actual) continue;
   const raw = [
@@ -120,6 +147,7 @@ for (const target of records) {
   if (sum <= 0 || !Number.isFinite(sum)) continue;
   const baseline = raw.map((p) => p / sum) as [number, number, number];
   const calibrated = applyPlattOvr1X2(baseline, model);
+  const temperatureCalibrated = applyTemperature(baseline, temperature);
   const actualIndex = actual.outcome === '1' ? 0 : actual.outcome === 'X' ? 1 : 2;
   const oneHot = [0, 1, 2].map((index) => index === actualIndex ? 1 : 0);
   const brier = (probabilities: number[]) =>
@@ -132,6 +160,14 @@ for (const target of records) {
     plattLogLoss: logLoss(calibrated),
     poissonHit: baseline.indexOf(Math.max(...baseline)) === actualIndex ? 1 : 0,
     plattHit: calibrated.indexOf(Math.max(...calibrated)) === actualIndex ? 1 : 0,
+  });
+  temperaturePairs.push({
+    poissonBrier: brier(baseline),
+    calibratedBrier: brier(temperatureCalibrated),
+    poissonLogLoss: logLoss(baseline),
+    calibratedLogLoss: logLoss(temperatureCalibrated),
+    poissonHit: baseline.indexOf(Math.max(...baseline)) === actualIndex ? 1 : 0,
+    calibratedHit: temperatureCalibrated.indexOf(Math.max(...temperatureCalibrated)) === actualIndex ? 1 : 0,
   });
 }
 
@@ -247,6 +283,35 @@ function bootstrap(key: 'brier' | 'logLoss') {
   };
 }
 
+function bootstrapTemperature(key: 'brier' | 'logLoss') {
+  if (temperaturePairs.length < 30) return { sampleCount: temperaturePairs.length, assessment: 'Insufficient paired sample' };
+  const values = temperaturePairs.map((pair) =>
+    key === 'brier'
+      ? pair.poissonBrier - pair.calibratedBrier
+      : pair.poissonLogLoss - pair.calibratedLogLoss
+  );
+  let seed = key === 'brier' ? 0x2a17c9e1 : 0x5d83a4b7;
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const draws: number[] = [];
+  for (let iteration = 0; iteration < 3000; iteration++) {
+    let total = 0;
+    for (let index = 0; index < values.length; index++) total += values[Math.floor(random() * values.length)];
+    draws.push(total / values.length);
+  }
+  draws.sort((a, b) => a - b);
+  return {
+    sampleCount: values.length,
+    meanImprovement: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6)),
+    ci95: [
+      Number(draws[Math.floor(draws.length * 0.025)].toFixed(6)),
+      Number(draws[Math.floor(draws.length * 0.975)].toFixed(6)),
+    ],
+  };
+}
+
 function bootstrapForPairs(pairs: ScorePair[], key: 'brier' | 'logLoss') {
   if (pairs.length < 30) return { sampleCount: pairs.length, assessment: 'Insufficient paired sample' };
   const values = pairs.map((pair) =>
@@ -288,6 +353,18 @@ const summary = {
   records: records.length,
   pairedTargets: allPairs.length,
   perLeague,
+  pooledTemperatureScalingWalkForward: {
+    method: 'Research-only single-temperature softmax scaling; temperature fitted on prior pooled five-league samples only.',
+    pairedTargets: temperaturePairs.length,
+    poissonBrier1x2: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.poissonBrier, 0) / temperaturePairs.length).toFixed(6)) : null,
+    temperatureBrier1x2: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.calibratedBrier, 0) / temperaturePairs.length).toFixed(6)) : null,
+    poissonLogLoss1x2: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.poissonLogLoss, 0) / temperaturePairs.length).toFixed(6)) : null,
+    temperatureLogLoss1x2: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.calibratedLogLoss, 0) / temperaturePairs.length).toFixed(6)) : null,
+    poissonAccuracyPct: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.poissonHit, 0) / temperaturePairs.length * 100).toFixed(3)) : null,
+    temperatureAccuracyPct: temperaturePairs.length ? Number((temperaturePairs.reduce((s, p) => s + p.calibratedHit, 0) / temperaturePairs.length * 100).toFixed(3)) : null,
+    bootstrapBrier: bootstrapTemperature('brier'),
+    bootstrapLogLoss: bootstrapTemperature('logLoss'),
+  },
   pooledCrossLeagueWalkForward: {
     method: 'Research-only pooled calibration across the five leagues; all training fixtures must be at least six hours before each target kickoff.',
     minimumTraining: 'At least 40 prior examples in each 1X2 class.',
