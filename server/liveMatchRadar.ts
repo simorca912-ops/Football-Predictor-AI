@@ -25,6 +25,18 @@ function statValue(stats: EspnStat[] | undefined, names: string[]): number | nul
   const parsed = Number.parseFloat(row.displayValue.replace('%', '').replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : null;
 }
+export function parseClockMinute(clock: string | null | undefined): number | null {
+  if (!clock) return null;
+  const minuteMatch = clock.match(/(\d{1,3})(?:\+(\d{1,2}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
+  if (minuteMatch) {
+    return Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0));
+  }
+  // ESPN often appends a half label, e.g. "45:00 - 2nd Half".
+  // Match the time token even when descriptive text surrounds it.
+  const clockMatch = clock.match(/(?:^|\s)(\d{1,2}):([0-5]\d)(?:$|\s)/);
+  return clockMatch ? Math.min(120, Number(clockMatch[1])) : null;
+}
+
 function poissonPmf(k: number, lambda: number): number {
   let value = Math.exp(-lambda);
   for (let i = 1; i <= k; i++) value *= lambda / i;
@@ -79,11 +91,7 @@ export async function fetchLiveMatchRadar(input: {
   const status = competition?.status?.type;
   const state = status?.completed ? 'post' : status?.state === 'in' ? 'in' : status?.state === 'pre' ? 'pre' : 'unknown';
   const clock = status?.shortDetail || competition?.status?.displayClock || status?.detail || null;
-  const minuteMatch = clock?.match(/(\d{1,3})(?:\+(\d{1,2}))?\s*(?:['′]|min(?:ute)?s?\b)/i);
-  const clockMatch = minuteMatch ? null : clock?.match(/(?:^|\\s)(\d{1,2}):([0-5]\d)(?:$|\\s)/);
-  const minute = minuteMatch
-    ? Math.min(120, Number(minuteMatch[1]) + Number(minuteMatch[2] || 0))
-    : clockMatch ? Math.min(120, Number(clockMatch[1])) : null;
+  const minute = parseClockMinute(clock);
   const homeScore = Number.parseInt(String(homeComp.score ?? ''), 10);
   const awayScore = Number.parseInt(String(awayComp.score ?? ''), 10);
   const homeBox = summary.boxscore?.teams?.find((team) => String(team.team?.id) === homeTeamId);
