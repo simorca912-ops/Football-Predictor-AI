@@ -239,6 +239,40 @@ function makeXgStrengthMatch(index: number, xG: number | null, xGA: number | nul
   };
 }
 
+test('recency decay is tunable for research while the default remains exactly 0.82', () => {
+  const makeMatch = (index: number, goalsFor: number, goalsAgainst: number) => ({
+    ...makeXgStrengthMatch(index, null, null),
+    goalsFor,
+    goalsAgainst,
+    result: goalsFor > goalsAgainst ? 'W' as const : goalsFor < goalsAgainst ? 'L' as const : 'D' as const,
+  });
+  const matches = [
+    makeMatch(0, 0, 2),
+    makeMatch(1, 1, 1),
+    makeMatch(2, 0, 2),
+    makeMatch(3, 2, 0),
+    makeMatch(4, 3, 0),
+  ];
+  const input = {
+    last5Matches: matches,
+    venueMatchesLast5: matches.filter((match) => match.isHome),
+    seasonVenueSplit: null,
+    seasonOverallSplit: null,
+    leagueAvgScoredForVenue: 1.5,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+  const defaultResult = computeTeamStrengths(input);
+  const explicitDefault = computeTeamStrengths({ ...input, recencyDecay: 0.82 });
+  const fasterDecay = computeTeamStrengths({ ...input, recencyDecay: 0.65 });
+  const slowerDecay = computeTeamStrengths({ ...input, recencyDecay: 0.95 });
+
+  assert.deepEqual(defaultResult, explicitDefault);
+  assert.notEqual(fasterDecay.rawAttackStrength, slowerDecay.rawAttackStrength);
+  assert.notEqual(fasterDecay.rawDefenseStrength, slowerDecay.rawDefenseStrength);
+});
+
 test('reliable paired recent xG and xGA gently adjust expected-goal strengths', () => {
   const base = {
     venueMatchesLast5: [],
