@@ -39,6 +39,7 @@ import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './s
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 import { startMinuteFiveExperimentScheduler } from './server/minuteFiveCollector.ts';
+import { listAllMinuteFiveRecords } from './server/minuteFiveExperimentStore.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
   if (getSupabaseStorageStatus().configured) {
@@ -556,6 +557,77 @@ async function startServer() {
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  app.get('/api/minute-five-experiment/report', async (_req, res) => {
+    try {
+      const records = await listAllMinuteFiveRecords();
+      const predictions = records.filter((record) => record.prediction);
+      const settled = predictions.filter((record) => record.status === 'settled' && record.prediction?.outcome);
+      const won = settled.filter((record) => record.prediction?.outcome === 'won').length;
+      const lost = settled.filter((record) => record.prediction?.outcome === 'lost').length;
+      const marketKeys = [
+        'home_exactly_one', 'away_exactly_one', 'under_2_5', 'over_2_5',
+        'home_win', 'away_win', 'home_exactly_two', 'away_exactly_two',
+      ] as const;
+      const byMarket = marketKeys.map((market) => {
+        const picked = predictions.filter((record) => record.prediction?.pick.market === market);
+        const marketSettled = picked.filter((record) => record.status === 'settled' && record.prediction?.outcome);
+        const marketWon = marketSettled.filter((record) => record.prediction?.outcome === 'won').length;
+        return {
+          market,
+          picked: picked.length,
+          settled: marketSettled.length,
+          won: marketWon,
+          lost: marketSettled.length - marketWon,
+          hitRatePct: marketSettled.length > 0
+            ? Number((marketWon / marketSettled.length * 100).toFixed(2))
+            : null,
+        };
+      });
+      const captured = predictions.length;
+      const pending = predictions.filter((record) => record.status === 'captured').length;
+      const unavailable = records.filter((record) => record.status === 'unavailable').length;
+      const missed = records.filter((record) => record.status === 'missed_minute_five').length;
+      res.json({
+        target: 100,
+        captured,
+        settled: settled.length,
+        pending,
+        won,
+        lost,
+        hitRatePct: settled.length > 0 ? Number((won / settled.length * 100).toFixed(2)) : null,
+        unavailable,
+        missedMinuteFive: missed,
+        captureTargetReached: captured >= 100,
+        resultsComplete: captured >= 100 && pending === 0,
+        cloudStorageConfigured: getSupabaseStorageStatus().configured,
+        byMarket,
+        records: records.map((record) => ({
+          date: record.date,
+          eventId: record.eventId,
+          homeTeamName: record.homeTeamName,
+          awayTeamName: record.awayTeamName,
+          kickoffAt: record.kickoffAt,
+          status: record.status,
+          reason: record.reason ?? null,
+          persistence: record.persistence,
+          minute: record.minuteFiveSnapshot?.minute ?? null,
+          scoreAtCapture: record.minuteFiveSnapshot
+            ? { home: record.minuteFiveSnapshot.homeScore, away: record.minuteFiveSnapshot.awayScore }
+            : null,
+          market: record.prediction?.pick.market ?? null,
+          probability: record.prediction?.pick.probability ?? null,
+          finalScore: record.prediction?.finalScore ?? null,
+          outcome: record.prediction?.outcome ?? null,
+        })),
+        note: 'نتائج أولية وصفية فقط؛ لا تثبت نجاح أي سوق منفرد دون عينة مستقلة كافية.',
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'تعذر قراءة سجل تجربة الدقيقة الخامسة',
+      });
+    }
   });
 
   // One-time, read-only historical 600-match export page. Keep this page open while the server collects data.
