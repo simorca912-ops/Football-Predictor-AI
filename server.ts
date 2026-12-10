@@ -878,7 +878,7 @@ async function startServer() {
           const batch = candidates.slice(start, start + batchSize);
           await Promise.all(batch.map(async (match) => {
             try {
-              const cached = await loadAnalysis(date, match.eventId) as any;
+              const cached = await loadAnalysis(date, `prediction:event:${match.eventId}`) as any;
               const prediction = cached ?? await analyzeMatchPrediction(
                 match.competitionSlug, match.homeTeamId, match.awayTeamId,
                 { knownUpcomingMatchId: match.eventId, knownUpcomingMatchDate: match.date, skipAiAnalysis: true }
@@ -890,7 +890,7 @@ async function startServer() {
               if (qualityReason || !p ||
                   ![p.lambdaHome, p.lambdaAway, p.homeWinProb, p.awayWinProb, p.over25Prob, p.bttsYesProb]
                     .every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return;
-              if (!cached) await saveAnalysis(date, match.eventId, prediction);
+              if (!cached) await saveAnalysis(date, `prediction:event:${match.eventId}`, prediction);
               const totalGoals = p.lambdaHome + p.lambdaAway;
               const overPct = Math.max(0, Math.min(100, p.over25Prob));
               const bttsPct = Math.max(0, Math.min(100, p.bttsYesProb));
