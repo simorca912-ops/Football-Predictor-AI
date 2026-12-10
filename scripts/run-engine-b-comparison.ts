@@ -246,6 +246,28 @@ function doubleChanceSelections(rows:any[], engine:'A'|'B', rule:'close5'|'close
   }
   return selected;
 }
+function bestBetDiagnostic(best:any,actual:any){
+  const markets=(best.allAnalyzedMarkets??[]).map((market:any)=>({
+    marketKey:market.marketKey,marketLabel:market.marketLabel,categoryLabel:market.categoryLabel,
+    poissonProbPct:market.poissonProbPct,empiricalProbPct:market.empiricalProbPct,
+    modelFormAlignmentPct:market.modelFormAlignmentPct,compositeScore:market.compositeScore,
+    keyPlayerSensitivityPct:market.keyPlayerSensitivityPct,
+    historicalHitRatePct:market.historicalHitRatePct,historicalSampleSize:market.historicalSampleSize,
+    hit:marketHit(market.marketKey,actual),
+  })).sort((x:any,y:any)=>y.compositeScore-x.compositeScore);
+  const selectedKey=best.hasClearBet?best.selectedMarketKey:null;
+  return {
+    hasClearBet:best.hasClearBet,haltedByValidation:best.haltedByValidation,
+    selectedMarketKey:selectedKey,selectedMarketLabel:best.hasClearBet?best.selectedMarketLabel:null,
+    selectedPoissonProbPct:best.hasClearBet?best.poissonProbPct:null,
+    selectedEmpiricalProbPct:best.hasClearBet?best.empiricalProbPct:null,
+    selectedAlignmentPct:best.hasClearBet?best.modelFormAlignmentPct:null,
+    selectedCompositeScore:best.hasClearBet?best.compositeScore:null,
+    selectedHit:selectedKey?marketHit(selectedKey,actual):null,
+    noBetReasons:best.noBetReasons,
+    topCandidates:markets.slice(0,3),allMarketScores:markets,
+  };
+}
 function runLimit(rows:any[]){
   const scored=rows.map(record=>{
     const {A,B,bestA,bestB}=buildAandB(record);
@@ -277,10 +299,22 @@ function runLimit(rows:any[]){
     }
     selection[engine]={noFilter:selectionSummary(noFilter),eliteFilter:elite,doubleChance:safer};
   }
+  const detailedRows=scored.map(({a,b,bestA,bestB,...row})=>({
+    ...row,
+    bestBetA:bestBetDiagnostic(bestA,row.actual),
+    bestBetB:bestBetDiagnostic(bestB,row.actual),
+    bestBetChanged:(bestA.hasClearBet?bestA.selectedMarketKey:null)!==(bestB.hasClearBet?bestB.selectedMarketKey:null),
+  }));
+  const bestBetChangedRows=detailedRows.filter(row=>row.bestBetChanged).map(row=>({
+    fixtureId:row.fixtureId,leagueSlug:row.leagueSlug,kickoff:row.kickoff,
+    homeTeam:row.homeTeam,awayTeam:row.awayTeam,actual:row.actual,
+    engineA:row.bestBetA,engineB:row.bestBetB,
+  }));
   return {engineA:metrics(scored.map(x=>x.a)),engineB:metrics(scored.map(x=>x.b)),
     selection,comparison:{topOutcomeChanged:scored.filter(x=>x.a.top!==x.b.top).length,
-      bestBetChanged:scored.filter(x=>(x.bestA.hasClearBet?x.bestA.selectedMarketKey:null)!==(x.bestB.hasClearBet?x.bestB.selectedMarketKey:null)).length,
-      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB)},detailedRows:scored.map(({a,b,bestA,bestB,...row})=>row)};
+      bestBetChanged:bestBetChangedRows.length,
+      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB),
+      bestBetChangedRows},detailedRows};
 }
 const full600=runLimit(selected);
 const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 in pinned PR #109 manifest order; full 600 is the primary result.'};
