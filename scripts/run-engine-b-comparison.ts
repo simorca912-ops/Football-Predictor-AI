@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 import {
   calculateShrunkPoissonPrediction,
@@ -10,6 +10,7 @@ import { analyzeBestBet } from '../src/shared/bestBet.ts';
 import type { MatchRecord, TeamDetailedAnalysis } from '../src/shared/types.ts';
 
 const TARGET = 600;
+const MANIFEST_PATH = 'tests/fixtures/engine-b-pr109-fixture-ids.json';
 const PER_LEAGUE_LIMIT = 20;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const LEAGUES = [
@@ -142,8 +143,21 @@ function buildAandB(record:any){
   return {A,B,bestA,bestB};
 }
 
+const manifest = JSON.parse(await readFile(MANIFEST_PATH, 'utf8')) as { count:number; fixtureIds:string[]; source?:string; cutoffHours?:number };
+if (manifest.count !== TARGET || !Array.isArray(manifest.fixtureIds) || manifest.fixtureIds.length !== TARGET) {
+  throw new Error(`Pinned manifest must declare exactly ${TARGET} IDs; declared count=${manifest.count}, actual list length=${manifest.fixtureIds?.length ?? 'invalid'}.`);
+}
+const pinnedIds = manifest.fixtureIds.map(String);
+const pinnedSet = new Set(pinnedIds);
+if (pinnedSet.size !== TARGET) {
+  const duplicates = pinnedIds.filter((id, index) => pinnedIds.indexOf(id) !== index);
+  throw new Error(`Pinned manifest contains duplicate fixtureIds: ${[...new Set(duplicates)].join(', ')}`);
+}
+if (manifest.cutoffHours !== 6) throw new Error(`Expected a six-hour cutoff in pinned manifest, got ${manifest.cutoffHours}.`);
+
 const auditCounters={delayed:new Set<string>(),incomplete:new Set<string>(),invalid_date:new Set<string>(),time_buffer:new Set<string>(),insufficient_prior_history:new Set<string>()};
 const pool:any[]=[];
+const recordsById = new Map<string, any>();
 const failures:Array<{league:string;error:string}>=[];
 for(const league of LEAGUES){
   try{
@@ -156,35 +170,110 @@ for(const league of LEAGUES){
       const histories=[...record.historicalSnapshot.home.last5Matches,...record.historicalSnapshot.away.last5Matches];
       if(histories.some((m:MatchRecord)=>String(m.id)===String(record.eventId)||!Number.isFinite(Date.parse(m.date))||Date.parse(m.date)>kickoff-SIX_HOURS_MS))continue;
       pool.push(record);
+      const id = String(record.eventId);
+      if (pinnedSet.has(id)) recordsById.set(id, record);
     }
   }catch(error){failures.push({league,error:error instanceof Error?error.message:String(error)});}
   console.log('[ENGINE_B_COLLECT]',JSON.stringify({league,poolCount:pool.length,failed:failures.length}));
 }
-if(pool.length<TARGET)throw new Error(`Need exactly ${TARGET} eligible fixtures; collected ${pool.length}. No reduced-sample result will be published.`);
-const selected=selectStratified(pool,TARGET);
+const missingIds = pinnedIds.filter(id => !recordsById.has(id));
+if (missingIds.length || recordsById.size !== TARGET) {
+  throw new Error(`Pinned PR #109 fixture set validation failed: expected ${TARGET}, found ${recordsById.size}, missing ${missingIds.length}. Missing fixtureIds: ${missingIds.join(', ')}. No partial report was written.`);
+}
+const selected = pinnedIds.map(id => recordsById.get(id));
+if (selected.length !== TARGET || new Set(selected.map((r:any) => String(r.eventId))).size !== TARGET) {
+  throw new Error('Resolved fixture rows do not match the pinned 600 unique fixtureIds. No report was written.');
+}
+function probabilities(p:any):[number,number,number] {
+  const raw = [p.homeWinProb,p.drawProb,p.awayWinProb].map((v:number)=>v/100);
+  const sum = raw.reduce((a:number,b:number)=>a+b,0);
+  if (!raw.every(Number.isFinite) || !Number.isFinite(sum) || sum <= 0) throw new Error('Invalid 1X2 probability vector.');
+  return raw.map(v=>v/sum) as [number,number,number];
+}
+function selectionSummary(items:any[]) {
+  const hits = items.filter(x=>x.hit).length;
+  return {selectedCount:items.length,hits,accuracyPct:items.length?Number((100*hits/items.length).toFixed(2)):null};
+}
+function eliteSelections(rows:any[], engine:'A'|'B', threshold:number) {
+  return rows.flatMap(row => {
+    const p = probabilities(row[engine]);
+    const max = Math.max(...p);
+    if (max*100 < threshold) return [];
+    const index = p.indexOf(max), actual = outcome(row.actual.homeGoals,row.actual.awayGoals);
+    return [{fixtureId:row.fixtureId,market:(['1','X','2'] as const)[index],hit:(['1','X','2'] as const)[index]===actual}];
+  });
+}
+function doubleChanceSelections(rows:any[], engine:'A'|'B', rule:'close5'|'close10'|'draw28'|'draw30'|'combined5_28'|'combined10_30') {
+  const selected:any[]=[];
+  for (const row of rows) {
+    const [home,draw,away] = probabilities(row[engine]);
+    const winSorted = [home,away].sort((a,b)=>b-a);
+    const allSorted = [home,draw,away].sort((a,b)=>b-a);
+    const closeGapPct = (Math.max(home,away)-allSorted[1])*100;
+    const close5 = closeGapPct <= 5, close10 = closeGapPct <= 10;
+    const draw28 = draw*100 >= 28, draw30 = draw*100 >= 30;
+    const trigger = rule==='close5'?close5:rule==='close10'?close10:rule==='draw28'?draw28:rule==='draw30'?draw30:rule==='combined5_28'?(close5||draw28):(close10||draw30);
+    if (!trigger) continue;
+    const oneX = home+draw, xTwo = draw+away;
+    const market = oneX >= xTwo ? '1X' : 'X2'; // deterministic tie-break: 1X
+    const actual = outcome(row.actual.homeGoals,row.actual.awayGoals);
+    selected.push({fixtureId:row.fixtureId,market,combinedProbabilityPct:Number((Math.max(oneX,xTwo)*100).toFixed(2)),
+      closeWinGapPct:Number(closeGapPct.toFixed(2)),drawProbabilityPct:Number((draw*100).toFixed(2)),
+      hit:market==='1X'?(actual==='1'||actual==='X'):(actual==='X'||actual==='2')});
+  }
+  return selected;
+}
 function runLimit(rows:any[]){
   const scored=rows.map(record=>{
     const {A,B,bestA,bestB}=buildAandB(record);
     const a=evaluate(A,record.actualResult),b=evaluate(B,record.actualResult);
-    return {a,b,A,B,bestA,bestB,actual:record.actualResult};
+    return {fixtureId:String(record.eventId),leagueSlug:record.leagueSlug,kickoff:record.matchDate,
+      homeTeam:record.historicalSnapshot.home.team.nameEn,awayTeam:record.historicalSnapshot.away.team.nameEn,
+      actual:{homeGoals:record.actualResult.homeGoals,awayGoals:record.actualResult.awayGoals,
+        totalGoals:record.actualResult.homeGoals+record.actualResult.awayGoals,
+        outcome:outcome(record.actualResult.homeGoals,record.actualResult.awayGoals),
+        btts:record.actualResult.homeGoals>0&&record.actualResult.awayGoals>0},
+      engineA:{homeWinProb:A.homeWinProb,drawProb:A.drawProb,awayWinProb:A.awayWinProb,
+        over25Prob:A.over25Prob,bttsYesProb:A.bttsYesProb,lambdaHome:A.lambdaHome,lambdaAway:A.lambdaAway,
+        topOutcome:a.top,topProbabilityPct:a.confidence,correct:a.correct},
+      engineB:{homeWinProb:B.homeWinProb,drawProb:B.drawProb,awayWinProb:B.awayWinProb,
+        over25Prob:B.over25Prob,bttsYesProb:B.bttsYesProb,lambdaHome:B.lambdaHome,lambdaAway:B.lambdaAway,
+        topOutcome:b.top,topProbabilityPct:b.confidence,correct:b.correct},
+      a,b,bestA,bestB,actual:record.actualResult};
   });
   const bestA=scored.map(x=>({key:x.bestA.hasClearBet?x.bestA.selectedMarketKey:null,hit:x.bestA.hasClearBet?marketHit(x.bestA.selectedMarketKey,x.actual):null}));
   const bestB=scored.map(x=>({key:x.bestB.hasClearBet?x.bestB.selectedMarketKey:null,hit:x.bestB.hasClearBet?marketHit(x.bestB.selectedMarketKey,x.actual):null}));
+  const selection:any = {};
+  for (const engine of ['A','B'] as const) {
+    const evalRows=scored.map(x=>x[engine==='A'?'a':'b']);
+    const noFilter=scored.map((x:any)=>({hit:x[engine==='A'?'a':'b'].correct}));
+    const elite:any={};
+    for (const threshold of [60,65,70]) elite[`topOutcomeAtLeast${threshold}Pct`]=selectionSummary(eliteSelections(scored,engine,threshold));
+    const safer:any={};
+    for (const rule of ['close5','close10','draw28','draw30','combined5_28','combined10_30'] as const) {
+      safer[rule]=selectionSummary(doubleChanceSelections(scored,engine,rule));
+    }
+    selection[engine]={noFilter:selectionSummary(noFilter),eliteFilter:elite,doubleChance:safer};
+  }
   return {engineA:metrics(scored.map(x=>x.a)),engineB:metrics(scored.map(x=>x.b)),
-    comparison:{topOutcomeChanged:scored.filter(x=>x.a.top!==x.b.top).length,
+    selection,comparison:{topOutcomeChanged:scored.filter(x=>x.a.top!==x.b.top).length,
       bestBetChanged:scored.filter(x=>(x.bestA.hasClearBet?x.bestA.selectedMarketKey:null)!==(x.bestB.hasClearBet?x.bestB.selectedMarketKey:null)).length,
-      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB)}};
+      bestBetA:bestBetSummary(bestA),bestBetB:bestBetSummary(bestB)},detailedRows:scored.map(({a,b,bestA,bestB,actual,...row})=>row)};
 }
-const first100=runLimit(selected.slice(0,100));
 const full600=runLimit(selected);
-const output={metadata:{source:'ESPN historical walk-forward',fixtures:TARGET,cutoffHours:6,
-  sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
+const first100={fixtureIds:selected.slice(0,100).map((r:any)=>String(r.eventId)),note:'First 100 in pinned PR #109 manifest order; full 600 is the primary result.'};
+const output={metadata:{source:'ESPN historical walk-forward',fixtures:TARGET,manifestPath:MANIFEST_PATH,
+  manifestSource:manifest.source??null,manifestValidation:'600 unique pinned fixtureIds; every ID resolved exactly once',
+  cutoffHours:6,sameFixturesForAandB:true,asOfHistoryGuard:true,persist:false,noProductionStoreWrites:true,
+  productionWrites:'Disabled: runHistoricalWalkForwardBacktest called with persist:false; no write API is invoked by this runner.',
   engineA:'frozen computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix',
-  engineB:'v0.3.0 exact Engine A strengths/lambdas + close-lambda draw rebalance (absolute gap <=0.25) + 2% gentle probability smoothing'},
-  fixtureManifest:selected.map((record:any)=>({fixtureId:String(record.eventId),leagueSlug:record.leagueSlug,matchDate:record.matchDate,
-    homeTeam:record.historicalSnapshot.home.team.nameEn,awayTeam:record.historicalSnapshot.away.team.nameEn})),
-  first100:first100,full600:full600,
-  exclusions:Object.fromEntries(Object.entries(auditCounters).map(([key,value])=>[key,value.size])),
+  engineB:'v0.3.0 exact Engine A strengths/lambdas + close-lambda draw rebalance (absolute gap <=0.25) + 2% gentle probability smoothing',
+  doubleChancePolicy:'For each trigger, select the higher combined-probability side of 1X and X2; exact tie selects 1X. Each fixture counted once per rule.',
+  doubleChanceRules:{close5:'(max(home,away) - second-highest of 1X2) <= 5 percentage points',
+    close10:'same gap <= 10 percentage points',draw28:'draw probability >= 28%',draw30:'draw probability >= 30%',
+    combined5_28:'close5 OR draw28',combined10_30:'close10 OR draw30'},
+  eliteFilterRules:'Top 1X2 outcome probability >= 60%, >= 65%, >= 70%'},
+  first100,full600:full600,exclusions:Object.fromEntries(Object.entries(auditCounters).map(([key,value])=>[key,value.size])),
   leagueFailures:failures};
 await mkdir('artifacts',{recursive:true});
 await writeFile('artifacts/engine-b-comparison.json',JSON.stringify(output,null,2));
