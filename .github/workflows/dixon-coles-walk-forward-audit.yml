@@ -14,6 +14,8 @@ on:
       - 'scripts/plattOvrWalkForwardAudit.ts'
       - 'tests/probabilityCalibration.test.ts'
       - '.github/workflows/dixon-coles-walk-forward-audit.yml'
+      - 'scripts/poissonMarketReliabilityAudit.ts'
+      - '.github/workflows/poisson-market-reliability-audit.yml'
 
 permissions:
   contents: read
@@ -35,4 +37,6 @@ jobs:
         run: npx tsx scripts/dixonColesWalkForwardAudit.ts
       - name: Run five-league Platt 1X2 walk-forward audit
         run: npx tsx scripts/plattOvrWalkForwardAudit.ts
+      - name: Run pre-kickoff Poisson market reliability audit
+        run: npx tsx scripts/poissonMarketReliabilityAudit.ts
       - run: npm run build
