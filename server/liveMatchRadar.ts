@@ -49,12 +49,13 @@ export function parseClockMinute(clock: string | null | undefined): number | nul
 
 export function selectClockLabel(candidates: Array<string | null | undefined>): string | null {
   const available = candidates.filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  const halftimeLabel = available.some((value) => /\b(?:half[\s-]?time|end of (?:the )?1st half)\b/i.test(value));
   const numericClock = available.find((value) => parseClockMinute(value) !== null);
-  if (numericClock) return numericClock;
-  // Some ESPN feeds reset displayClock to 0:00 and only expose a phase label
-  // during the interval. Normalize an explicit halftime phase to minute 45.
-  if (available.some((value) => /\b(?:half[\s-]?time|end of (?:the )?1st half)\b/i.test(value))) return '45:00';
-  return available[0] || null;
+  // Some ESPN feeds reset displayClock to 0:00 at halftime. Prefer the
+  // explicit interval phase only when the numeric clock has reset to zero.
+  if (numericClock && !(halftimeLabel && parseClockMinute(numericClock) === 0)) return numericClock;
+  if (halftimeLabel) return '45:00';
+  return numericClock || available[0] || null;
 }
 function poissonPmf(k: number, lambda: number): number {
   let value = Math.exp(-lambda);
