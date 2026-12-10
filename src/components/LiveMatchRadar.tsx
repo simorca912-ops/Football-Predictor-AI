@@ -12,6 +12,7 @@ interface LiveSnapshot {
   away: { name: string; score: number | null };
   dataQuality: { available: number; possible: number; percent: number; label: string };
   markets: { homeWin: number | null; draw: number | null; awayWin: number | null; over25: number | null; btts: number | null };
+  lineupContext?: { homeOfficial: boolean; awayOfficial: boolean; homeFormation: string | null; awayFormation: string | null; homeStartersCount: number; awayStartersCount: number };
   recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
 }
@@ -157,6 +158,23 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
                 ? 'المباراة سالات، ما كاينش توقع مباشر جديد.'
                 : 'ما كاين حتى اختيار قوي كافي فهاد التحليل. الأفضل ما نعطيوش اختيار بالإجبار.'}
           </p>}
+      {snapshot.lineupContext && (
+        <div className="rounded-xl bg-slate-950/60 p-3 space-y-2">
+          <p className="text-xs font-semibold text-slate-300">حالة التشكيلتين</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-slate-400">{snapshot.home.name}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-100">{snapshot.lineupContext.homeOfficial ? 'تشكيلة رسمية' : 'لم تؤكد رسمياً'}</p>
+              <p className="text-xs text-slate-400">{snapshot.lineupContext.homeFormation || 'الخطة غير متاحة'} · {snapshot.lineupContext.homeStartersCount} لاعباً</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">{snapshot.away.name}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-100">{snapshot.lineupContext.awayOfficial ? 'تشكيلة رسمية' : 'لم تؤكد رسمياً'}</p>
+              <p className="text-xs text-slate-400">{snapshot.lineupContext.awayFormation || 'الخطة غير متاحة'} · {snapshot.lineupContext.awayStartersCount} لاعباً</p>
+            </div>
+          </div>
+        </div>
+      )}
       <p className="text-xs leading-5 text-slate-400">{snapshot.calculationNote}</p>
       {history.length > 1 && (
         <details className="text-xs text-slate-400">
