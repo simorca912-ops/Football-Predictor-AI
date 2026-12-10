@@ -484,6 +484,8 @@ export interface StrengthInput {
   venue?: 'home' | 'away';
   /** Research-tunable exponential recency decay; defaults to the production value. */
   recencyDecay?: number;
+  /** Research-tunable recent-form share when season-wide stats are reliable; defaults to 0.40. */
+  recentOverallBlendWeight?: number;
 }
 
 export function computeTeamStrengths(input: StrengthInput): {
@@ -509,6 +511,10 @@ export function computeTeamStrengths(input: StrengthInput): {
   const recencyDecay = Number.isFinite(input.recencyDecay)
     ? Math.max(0.5, Math.min(1, input.recencyDecay!))
     : 0.82;
+  const recentOverallBlendWeight = Number.isFinite(input.recentOverallBlendWeight)
+    ? Math.max(0.2, Math.min(0.6, input.recentOverallBlendWeight!))
+    : 0.40;
+  const seasonOverallBlendWeight = 0.70 - recentOverallBlendWeight;
 
   let weightSum = 0;
   let weightedGF = 0;
@@ -605,10 +611,10 @@ export function computeTeamStrengths(input: StrengthInput): {
     seasonOverallSplit.avgGoalsAgainst !== null
   );
   const blendedGF = hasReliableSeasonOverall
-    ? 0.40 * recentAvgGF + 0.30 * venueAvgGF + 0.30 * seasonOverallSplit!.avgGoalsFor!
+    ? recentOverallBlendWeight * recentAvgGF + 0.30 * venueAvgGF + seasonOverallBlendWeight * seasonOverallSplit!.avgGoalsFor!
     : 0.55 * recentAvgGF + 0.45 * venueAvgGF;
   const blendedGA = hasReliableSeasonOverall
-    ? 0.40 * recentAvgGA + 0.30 * venueAvgGA + 0.30 * seasonOverallSplit!.avgGoalsAgainst!
+    ? recentOverallBlendWeight * recentAvgGA + 0.30 * venueAvgGA + seasonOverallBlendWeight * seasonOverallSplit!.avgGoalsAgainst!
     : 0.55 * recentAvgGA + 0.45 * venueAvgGA;
 
   // xG is a secondary signal for exact-goal expectations, not a replacement for
