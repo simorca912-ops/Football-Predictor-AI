@@ -67,19 +67,6 @@ function metrics(rows:Eval[]){
     btts:{accuracyPct:Number((100*mean('bttsHit')).toFixed(2)),brier:Number(mean('bttsBrier').toFixed(6)),logLoss:Number(mean('bttsLogLoss').toFixed(6))},
     calibration:calibration(rows)};
 }
-function selectStratified(rows:any[],target:number){
-  const byLeague=new Map<string,any[]>();
-  for(const row of rows){const list=byLeague.get(row.leagueSlug)??[];list.push(row);byLeague.set(row.leagueSlug,list);}
-  const groups=[...byLeague.entries()].map(([league,items])=>({league,items:items.slice().sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.eventId.localeCompare(b.eventId)),
-    quota:Math.floor(target*items.length/rows.length),remainder:(target*items.length)%rows.length}));
-  let assigned=groups.reduce((s,g)=>s+g.quota,0);
-  groups.sort((a,b)=>b.remainder-a.remainder||a.league.localeCompare(b.league));
-  for(let i=0;assigned<target;i=(i+1)%groups.length,assigned++)groups[i].quota++;
-  const selected:any[]=[];
-  for(const group of groups){const n=group.items.length;for(let i=0;i<group.quota;i++){
-    const index=Math.min(n-1,Math.floor((i+0.5)*n/group.quota));selected.push(group.items[index]);}}
-  return selected.sort((a,b)=>a.matchDate.localeCompare(b.matchDate)||a.eventId.localeCompare(b.eventId));
-}
 function strengthInput(team:TeamDetailedAnalysis,venue:'home'|'away',leagueHome:number,leagueAway:number):StrengthInput{
   const last5=team.last5Matches;
   return {last5Matches:last5,venueMatchesLast5:last5.filter(m=>venue==='home'?m.isHome:!m.isHome),
@@ -244,7 +231,6 @@ function runLimit(rows:any[]){
   const bestB=scored.map(x=>({key:x.bestB.hasClearBet?x.bestB.selectedMarketKey:null,hit:x.bestB.hasClearBet?marketHit(x.bestB.selectedMarketKey,x.actual):null}));
   const selection:any = {};
   for (const engine of ['A','B'] as const) {
-    const evalRows=scored.map(x=>x[engine==='A'?'a':'b']);
     const noFilter=scored.map((x:any)=>({hit:x[engine==='A'?'a':'b'].correct}));
     const elite:any={};
     for (const threshold of [60,65,70]) elite[`topOutcomeAtLeast${threshold}Pct`]=selectionSummary(eliteSelections(scored,engine,threshold));
