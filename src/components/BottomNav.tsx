@@ -17,7 +17,7 @@ export function BottomNav({ activeTab, favoritesCount, onSelectTab }: BottomNavP
     { id: 'home', label: 'الرئيسية', icon: Home },
     { id: 'leagues', label: 'الدوريات', icon: Trophy },
     { id: 'betting-slip', label: 'ورقة الرهانات', icon: FileText },
-    { id: 'over25', label: '+2.5 أهداف', icon: Flame },
+    { id: 'over25', label: 'الأسواق', icon: Flame },
     { id: 'favorites', label: 'المفضلة', icon: Star },
     { id: 'settings', label: 'الإعدادات', icon: Settings },
   ];
