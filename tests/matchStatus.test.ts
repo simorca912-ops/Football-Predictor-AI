@@ -58,5 +58,9 @@ test('extracts minute five only from an explicit ESPN minute label', () => {
   const atSix = summary('in');
   atSix.header.competitions[0].status.type.shortDetail = "6'";
   assert.equal(parseEspnMatchStatus(atSix, '12345', '10', '20').minute, 6);
+  const detailOnly = summary('in');
+  detailOnly.header.competitions[0].status.type.shortDetail = '1st Half';
+  detailOnly.header.competitions[0].status.type.detail = '5th minute';
+  assert.equal(parseEspnMatchStatus(detailOnly, '12345', '10', '20').minute, 5);
   assert.equal(parseEspnMatchStatus(summary('in'), '12345', '10', '20').minute, null);
 });
