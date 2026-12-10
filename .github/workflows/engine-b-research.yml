@@ -1,0 +1,36 @@
+name: Engine B isolated research checks
+concurrency:
+  group: engine-b-research-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+on:
+  push:
+    branches: ["research/engine-b-gentle-smoothing-20261209"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Run 100-match smoke test then 600-match A/B walk-forward comparison
+        run: npx tsx scripts/run-engine-b-comparison.ts
+      - name: Upload Engine B comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-b-a-b-100-600-report
+          path: artifacts/engine-b-comparison.json
+          if-no-files-found: warn
+          retention-days: 14
