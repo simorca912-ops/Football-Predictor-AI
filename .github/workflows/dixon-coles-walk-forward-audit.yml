@@ -9,6 +9,9 @@ on:
       - 'src/shared/dixonColes.ts'
       - 'scripts/dixonColesWalkForwardAudit.ts'
       - 'tests/dixonColesHistoricalAsOf.test.ts'
+      - 'src/shared/probabilityCalibration.ts'
+      - 'scripts/plattOvrWalkForwardAudit.ts'
+      - 'tests/probabilityCalibration.test.ts'
       - '.github/workflows/dixon-coles-walk-forward-audit.yml'
 
 permissions:
@@ -29,4 +32,6 @@ jobs:
       - run: npm test
       - name: Run five-league Dixon-Coles walk-forward audit
         run: npx tsx scripts/dixonColesWalkForwardAudit.ts
+      - name: Run five-league Platt 1X2 walk-forward audit
+        run: npx tsx scripts/plattOvrWalkForwardAudit.ts
       - run: npm run build
