@@ -10,6 +10,8 @@ interface LiveSnapshot {
   clock: string | null;
   home: { name: string; score: number | null };
   away: { name: string; score: number | null };
+  dataQuality: { available: number; possible: number; percent: number; label: string };
+  markets: { homeWin: number | null; draw: number | null; awayWin: number | null; over25: number | null; btts: number | null };
   recommendation: { label: string; probability: number; reason: string } | null;
   calculationNote: string;
 }
@@ -120,6 +122,27 @@ export function LiveMatchRadar({ match, prediction }: LiveMatchRadarProps) {
           {snapshot.clock ? ` · ${snapshot.clock}` : ''}
         </p>
       )}
+      <div className="rounded-xl bg-slate-950/60 p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-300">احتمالات الأسواق الحالية</span>
+          <span className="text-[11px] text-slate-400">جودة البيانات: {snapshot.dataQuality.label} ({snapshot.dataQuality.percent}%)</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {([
+            ['فوز المحلي', snapshot.markets.homeWin],
+            ['التعادل', snapshot.markets.draw],
+            ['فوز الضيف', snapshot.markets.awayWin],
+            ['أكثر من 2.5', snapshot.markets.over25],
+            ['الفريقان يسجلان', snapshot.markets.btts],
+          ] as const).map(([label, value]) => (
+            <div key={label} className="rounded-lg border border-slate-700/70 p-2">
+              <p className="text-[11px] text-slate-400">{label}</p>
+              <p className="mt-1 text-base font-bold text-slate-100">{value === null ? 'غير متاح' : pct(value)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-500">توفر {snapshot.dataQuality.available} من أصل {snapshot.dataQuality.possible} حقلاً إحصائياً.</p>
+      </div>
       {snapshot.recommendation
         ? <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
             <p className="text-xs text-emerald-300">النتيجة الأقوى للتحليل الحالي</p>
