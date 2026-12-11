@@ -484,7 +484,7 @@ function startDailyHomeBackgroundScheduler() {
     ) {
       lastLearningResultSyncStartedAt = Date.now();
       activeLearningResultSync = syncLearningPredictionResults()
-        .then((result) => {
+        .then(async (result) => {
           console.info('[Learning Results Auto Sync] Official result evaluation', result);
           await refreshSelfLearningShadowHistory();
           return result;
