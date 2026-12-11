@@ -310,7 +310,9 @@ function resultHistory(
     const kickoff = dateMs(record.kickoffAt);
     const predicted = dateMs(record.predictedAt);
     const result = resultById.get(record.id);
-    if (!result || !Number.isFinite(kickoff) || kickoff >= targetKickoff ||
+    if (!result || result.kickoffAt !== record.kickoffAt ||
+        result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
+        !Number.isFinite(kickoff) || kickoff >= targetKickoff ||
         !Number.isFinite(predicted) || predicted >= kickoff ||
         !Number.isFinite(dateMs(result.completedAt!))) return [];
     return [{ record, result }];
@@ -442,7 +444,9 @@ export async function getSelfLearningShadowReport(): Promise<{
   const byId = new Map(results.map((result) => [result.id, result]));
   const completed = predictions.flatMap((record) => {
     const result = byId.get(record.id);
-    if (!result || result.homeScore === null || result.awayScore === null ||
+    if (!result || result.kickoffAt !== record.kickoffAt ||
+        result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
+        result.homeScore === null || result.awayScore === null ||
         !result.completedAt || dateMs(result.completedAt) >= dateMs(record.kickoffAt) ||
         dateMs(record.predictedAt) >= dateMs(record.kickoffAt)) return [];
     return [{ record, result }];
