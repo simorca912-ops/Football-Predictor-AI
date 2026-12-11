@@ -1484,10 +1484,10 @@ async function startServer() {
   });
 
   // Read-only report for the independent prediction/result learning ledger.
-  app.get('/api/learning-results', (_req, res) => {
+  app.get('/api/learning-results', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      report: getLearningResultReport(),
+      report: await getLearningResultReport(),
       mode: 'shadow',
       source: 'ESPN exact fixture summary',
       note: 'تقييم مستقل لا يغير توقعات Poisson الأصلية أو نتائج التطبيق.',
@@ -1499,7 +1499,7 @@ async function startServer() {
     try {
       const sync = await syncLearningPredictionResults();
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, sync, report: getLearningResultReport(), mode: 'shadow' });
+      res.json({ success: true, sync, report: await getLearningResultReport(), mode: 'shadow' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر مزامنة نتائج سجل التعلم';
       res.status(500).json({ error: message });
