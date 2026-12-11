@@ -12,6 +12,11 @@ const STORE_PATH = path.resolve(
 );
 const CLOUD_BUCKET = 'learning_predictions';
 
+function cloudPredictionKey(record: LearningPredictionRecord): string {
+  const cohortPrefix = record.researchShadow?.captureSource === 'scheduled_worker' ? 'scheduled_worker:' : '';
+  return `v1:${cohortPrefix}${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+}
+
 export interface LearningPredictionRecord {
   schemaVersion: 1;
   id: string;
@@ -150,7 +155,7 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
   if (!getSupabaseStorageStatus().configured || cloudWritesInFlight.has(record.id)) return;
   cloudWritesInFlight.add(record.id);
   try {
-    const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+    const key = cloudPredictionKey(record);
     const existing = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
     if (!existing) {
       const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
@@ -200,7 +205,7 @@ export async function ensureLearningPredictionCloudPersisted(recordId: string): 
   const record = loadLearningPredictionStore().records.find((item) => item.id === recordId);
   if (!record || !isValidLearningPrediction(record)) throw new Error('Captured learning prediction is missing or invalid in the local ledger.');
   await persistCloudFirstWrite(record);
-  const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+  const key = cloudPredictionKey(record);
   for (let attempt = 0; attempt < 100; attempt++) {
     const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
     if (canonical && isValidLearningPrediction(canonical) && canonical.id === record.id) return canonical;
