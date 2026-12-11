@@ -158,3 +158,35 @@ export async function checkSupabaseStorageConnection() {
     };
   }
 }
+
+
+/** Acquire a cross-instance lease using an atomic Postgres RPC. */
+export async function acquireLearningShadowLease(key: string, owner: string, leaseSeconds: number): Promise<boolean> {
+  if (!key.trim() || !owner.trim() || !Number.isInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) {
+    throw new Error('Invalid learning shadow worker lease request.');
+  }
+  const { url, secret, configured } = config();
+  if (!configured) throw new Error('Supabase storage is not configured for the learning shadow worker lease.');
+  const response = await fetch(`${url}/rest/v1/rpc/acquire_simou_hybrid_lease`, {
+    method: 'POST', headers: headers(secret),
+    body: JSON.stringify({ p_key: key, p_owner: owner, p_lease_seconds: leaseSeconds }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Learning shadow lease acquisition failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
+  const result = await response.json() as boolean | boolean[];
+  return Array.isArray(result) ? result[0] === true : result === true;
+}
+
+/** Release only the lease still owned by this worker invocation. */
+export async function releaseLearningShadowLease(key: string, owner: string): Promise<boolean> {
+  const { url, secret, configured } = config();
+  if (!configured) throw new Error('Supabase storage is not configured for the learning shadow worker lease.');
+  const response = await fetch(`${url}/rest/v1/rpc/release_simou_hybrid_lease`, {
+    method: 'POST', headers: headers(secret),
+    body: JSON.stringify({ p_key: key, p_owner: owner }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Learning shadow lease release failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
+  const result = await response.json() as boolean | boolean[];
+  return Array.isArray(result) ? result[0] === true : result === true;
+}
