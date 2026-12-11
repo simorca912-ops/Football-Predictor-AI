@@ -24,7 +24,15 @@ The worker obtains an atomic 30-minute Supabase lease. Multiple overlapping invo
 
 ## Cloud Run Job deployment
 
-Build a dedicated container from this research branch, not from the public AI Studio web-service image. Configure `deploy/cloud-run/self-learning-shadow-worker.job.yaml.example` with the built image URI and a dedicated service account. Keep task count and parallelism at one, max retries zero, and timeout 1200 seconds.
+Build a dedicated container from this research branch, not from the public AI Studio web-service image. The Docker build definition is `Dockerfile.self-learning-shadow-worker`. For example, after configuring your project and Artifact Registry repository, build and push an immutable image tag from the exact commit:
+
+```bash
+gcloud builds submit --project PROJECT_ID --region REGION \
+  --tag REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/self-learning-shadow-worker:COMMIT_SHA \
+  --file Dockerfile.self-learning-shadow-worker .
+```
+
+Configure `deploy/cloud-run/self-learning-shadow-worker.job.yaml.example` with that image URI and a dedicated service account. Keep task count and parallelism at one, max retries zero, and timeout 1200 seconds.
 
 Create an authenticated Cloud Scheduler HTTP job targeting the Cloud Run Jobs `:run` endpoint with schedule `* * * * *` and timezone `Etc/UTC`. The scheduler service account needs permission to execute this Cloud Run Job. Do not target the AI Studio `.ai.studio` web-service URL and do not enable an in-process timer.
 
