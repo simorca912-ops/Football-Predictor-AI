@@ -31,6 +31,9 @@ let cloudHistory: ShadowHistory = { predictions: [], results: [] };
 
 export async function refreshSelfLearningShadowHistory(): Promise<{ predictions: number; results: number }> {
   const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
+  if (predictionState.limitReached || resultState.limitReached) {
+    throw new Error('Cloud learning ledger is truncated; refusing to train shadow models from incomplete history.');
+  }
   cloudHistory = { predictions: predictionState.records, results: resultState.records };
   return { predictions: cloudHistory.predictions.length, results: cloudHistory.results.length };
 }
