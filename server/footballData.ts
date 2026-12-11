@@ -2404,6 +2404,7 @@ export async function analyzeMatchPrediction(
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
     requiredPredictionWindow?: { opensAt: string; closesAt: string };
+    researchShadowCaptureSource?: 'interactive' | 'scheduled_worker';
     allowFixtureDiscovery?: boolean;
     homepageSelectedMarket?: { marketKey: NonNullable<PredictionResponse['bestBet']['selectedMarketKey']>; marketLabel: string; poissonProbPct: number } | null;
   }
@@ -3400,6 +3401,7 @@ export async function analyzeMatchPrediction(
         kickoffAt: upcomingMatchDate,
         predictedAt: nowIso,
         rawAdjustedPoisson,
+        captureSource: options?.researchShadowCaptureSource ?? 'interactive',
       }),
       markets: {
         homeWin: rawAdjustedPoisson.homeWinProb,
