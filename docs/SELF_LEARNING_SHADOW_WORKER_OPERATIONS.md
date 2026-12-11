@@ -24,17 +24,50 @@ The worker obtains an atomic 30-minute Supabase lease. Multiple overlapping invo
 
 ## Cloud Run Job deployment
 
-Build a dedicated container from this research branch, not from the public AI Studio web-service image. The Docker build definition is `Dockerfile.self-learning-shadow-worker`. For example, after configuring your project and Artifact Registry repository, build and push an immutable image tag from the exact commit:
+Build a dedicated container from this research branch, not from the public AI Studio web-service image. The Docker build definition is `Dockerfile.self-learning-shadow-worker`. First configure Docker authentication for Artifact Registry, then build and push an immutable image tag from the exact checked-out commit:
 
 ```bash
-gcloud builds submit --project PROJECT_ID --region REGION \
-  --tag REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/self-learning-shadow-worker:COMMIT_SHA \
-  --file Dockerfile.self-learning-shadow-worker .
+IMAGE="REGION-docker.pkg.dev/PROJECT_ID/REPOSITORY/self-learning-shadow-worker:COMMIT_SHA"
+gcloud auth configure-docker REGION-docker.pkg.dev
+docker build -f Dockerfile.self-learning-shadow-worker -t "$IMAGE" .
+docker push "$IMAGE"
 ```
 
-Configure `deploy/cloud-run/self-learning-shadow-worker.job.yaml.example` with that image URI and a dedicated service account. Keep task count and parallelism at one, max retries zero, and timeout 1200 seconds.
+The earlier Cloud Build `--file` form is not valid for selecting an alternate Dockerfile with `gcloud builds submit`; the explicit Docker commands above select the correct file.
 
-Create an authenticated Cloud Scheduler HTTP job targeting the Cloud Run Jobs `:run` endpoint with schedule `* * * * *` and timezone `Etc/UTC`. The scheduler service account needs permission to execute this Cloud Run Job. Do not target the AI Studio `.ai.studio` web-service URL and do not enable an in-process timer.
+Create two separate service accounts. The **worker runtime** service account needs `roles/secretmanager.secretAccessor` on only the two referenced secrets (`SUPABASE_URL` and `SUPABASE_SECRET_KEY`). The **scheduler** service account needs `roles/run.invoker` on this Cloud Run Job. Do not grant the worker runtime account scheduler permissions, and do not use a user key file.
+
+Replace `REPLACE_WITH_WORKER_SERVICE_ACCOUNT` and `REPLACE_WITH_IMAGE_URI` in `deploy/cloud-run/self-learning-shadow-worker.job.yaml.example`, then deploy it:
+
+```bash
+gcloud run jobs replace deploy/cloud-run/self-learning-shadow-worker.job.yaml.example \
+  --project PROJECT_ID --region REGION
+```
+
+Before scheduling, run one manual execution and inspect its Cloud Logging output:
+
+```bash
+gcloud run jobs execute simou-self-learning-shadow-worker \
+  --project PROJECT_ID --region REGION --wait
+```
+
+After the manual execution and the live Supabase lease check both pass, grant the scheduler identity job-level invocation permission and create the one-minute UTC schedule:
+
+```bash
+gcloud run jobs add-iam-policy-binding simou-self-learning-shadow-worker \
+  --project PROJECT_ID --region REGION \
+  --member="serviceAccount:SCHEDULER_SERVICE_ACCOUNT_EMAIL" \
+  --role="roles/run.invoker"
+
+gcloud scheduler jobs create http simou-self-learning-shadow-minute \
+  --project PROJECT_ID --location SCHEDULER_REGION \
+  --schedule="* * * * *" --time-zone="Etc/UTC" \
+  --uri="https://run.googleapis.com/v2/projects/PROJECT_ID/locations/REGION/jobs/simou-self-learning-shadow-worker:run" \
+  --http-method=POST --message-body='{}' \
+  --oauth-service-account-email="SCHEDULER_SERVICE_ACCOUNT_EMAIL"
+```
+
+The scheduler service account must be in the same project as the Scheduler job. Keep task count and parallelism at one, max retries zero, and timeout 1200 seconds. Do not target the AI Studio `.ai.studio` web-service URL and do not enable an in-process timer.
 
 ## Go-live verification gates
 
