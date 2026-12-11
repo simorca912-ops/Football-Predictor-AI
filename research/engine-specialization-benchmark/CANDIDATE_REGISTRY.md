@@ -57,7 +57,7 @@ A model is counted only after its source revision, input contract, market output
 - Scoreline A multiplier=1, Bivariate Poisson q=0 and the Poisson-NB mixture weight=1 are degenerate/duplicate configurations and are not counted as independent challengers.
 - No challenger passed Holm correction across 56 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_FIFTEEN_MODEL_SCREEN.md`, `results/COMPETITION_CONTEXT_SNAPSHOT_ADAPTATION_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/ENGINE_B_V0_3_0_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/ZERO_INFLATED_POISSON_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
+- Authoritative results: `results/FROZEN_COHORT_FIFTEEN_MODEL_SCREEN.md`, `results/MARKET_LEADERBOARD.md`, `results/COMPETITION_CONTEXT_SNAPSHOT_ADAPTATION_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/ENGINE_B_V0_3_0_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/ZERO_INFLATED_POISSON_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
 
 ## Counting and eligibility rules
 
