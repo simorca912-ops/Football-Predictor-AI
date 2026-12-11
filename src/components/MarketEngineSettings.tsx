@@ -33,9 +33,8 @@ function loadSelections(): MarketEngineSelections {
 const MARKET_HINTS: Record<MarketEngineKey, string> = {
   homeWin: 'احتمال فوز الفريق المستضيف.',
   awayWin: 'احتمال فوز الفريق الزائر.',
+  goals25: 'يعرض احتمال أكثر من 2.5 وأقل من 2.5 معاً. مجموع الاحتمالين يساوي 100%.',
   btts: 'احتمال تسجيل الفريقين لهدف واحد على الأقل.',
-  over25: 'احتمال تسجيل 3 أهداف أو أكثر.',
-  under25: 'احتمال تسجيل هدفين أو أقل. مكمل رياضي لسوق أكثر من 2.5.',
   exactScoreTop5: 'ترتيب أفضل خمس نتائج دقيقة محتملة.',
 };
 
@@ -62,7 +61,7 @@ export function MarketEngineSettings() {
       <div className="space-y-1">
         <h2 className="text-sm font-bold text-emerald-400">تخصيص محرك كل سوق</h2>
         <p className="text-xs text-slate-400">
-          اختر المحرك البحثي المفضل لكل سوق. الاختيارات تُحفظ على هذا الجهاز، لكنها لا تغيّر التوقعات الحية قبل اجتياز الاختبار المستقبلي والموافقة على التفعيل.
+          خمسة أسواق مستقلة، ولكل سوق محرك مفضل خاص به. الاختيارات تُحفظ على هذا الجهاز ولا تغيّر التوقعات الحية قبل اجتياز مراحل التأكيد الثلاث.
         </p>
       </div>
 
@@ -90,6 +89,18 @@ export function MarketEngineSettings() {
           <p className="text-xs text-slate-400">السوق المختار</p>
           <p className="font-bold text-slate-100">{MARKET_ENGINE_LABELS[activeMarket]}</p>
           <p className="text-xs text-slate-400">{MARKET_HINTS[activeMarket]}</p>
+          {activeMarket === 'goals25' && (
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <div className="rounded-lg bg-slate-800/70 p-2">
+                <p className="text-[11px] text-slate-400">أكثر من 2.5</p>
+                <p className="text-xs font-semibold text-slate-100">P(3 أهداف أو أكثر)</p>
+              </div>
+              <div className="rounded-lg bg-slate-800/70 p-2">
+                <p className="text-[11px] text-slate-400">أقل من 2.5</p>
+                <p className="text-xs font-semibold text-slate-100">1 − P(أكثر من 2.5)</p>
+              </div>
+            </div>
+          )}
         </div>
 
         <label className="block space-y-2">
