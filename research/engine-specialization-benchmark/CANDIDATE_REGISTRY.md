@@ -1,45 +1,47 @@
-# Candidate Registry (initial)
+# Candidate Registry
 
-This registry is intentionally conservative. A model is not counted as a tournament entrant until its source revision, inputs, output schema, and deterministic replay are pinned.
+A model is counted only after its source revision, input contract, market outputs and replay are verified. Variants and parameter sweeps are not counted as independent engines.
 
 ## Frozen reference
 
 | ID | Candidate | Scope | Status |
 |---|---|---|---|
-| P0 | Original Poisson reference | All six markets via one joint score matrix | Reference; frozen |
+| P0 | Original production Poisson | All markets from one joint score matrix | Frozen reference |
 
-## Full-match candidates found in repository artifacts
+## Full-match challengers
 
-| ID | Candidate | Known definition / artifact | Initial eligibility |
+| ID | Candidate | Definition / source | Status |
 |---|---|---|---|
-| E-A | Engine A | Frozen `computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix`; A/B comparison artifact | Candidate; pin exact commit and adapter |
-| E-B | Engine B | Capped goal difference + robust goal preprocessing + same shrinkage/rank/Poisson stages | Candidate; pin exact commit and adapter |
-| E-C | Engine C | Negative Binomial score distribution, fixed `r=6`, retaining the same home/away lambdas; isolated research branch | Candidate; pin exact commit and adapter |
-| E-SH3 | Simou Hybrid V3 | Frozen model artifact and `src/shared/simouHybridV3.ts`; Dixon-Coles research lineage | Candidate; verify exact frozen feature contract and replay |
+| E-A | Engine A | `computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix`; A/B research artifacts | Source candidate; exact commit/replay pending |
+| E-B | Engine B | Capped goal-difference preprocessing + shrinkage/rank/Poisson stages | Source candidate; exact commit/replay pending |
+| E-C | Engine C | Negative Binomial independent marginals, fixed r=6; source branch `research/engine-c-negative-binomial-r6-20261210` | **Screened** on tuning and selection partitions; no market winner |
+| E-SH3 | Simou Hybrid V3 | Frozen model `simou-hybrid-v3-frozen-2026-12-08`; source commit `1e65712807fbd2f367df068bbee8e42eec7ac182`; residual GLM + Dixon-Coles rho -0.035 + temperature 1.15 | **Screened** on 478 selection fixtures; no market winner |
 
-## Specialist families found in source history
+## Specialist families
 
-These are market-specific candidate families, not automatically full-match engines. They may compete in Exact Score Top-5 or another market only when their output genuinely supports it.
+| ID | Candidate family | Source evidence | Potential scope | Status |
+|---|---|---|---|---|
+| X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Needs deduplication against Hybrid V3 |
+| X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
+| X-CMP | Conway-Maxwell-Poisson | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
+| X-NB | Negative Binomial scoreline | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C until proven distinct |
+| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
+| X-EB | Empirical-Bayes scoreline calibration | `scripts/exactScoreEmpiricalBayesCalibrationOof.ts` | Exact-score ranking/distribution | Source/replay pending |
+| X-CONS | Scoreline probability consensus | `scripts/scoreline-probability-consensus` audit | Exact-score ranking/distribution | Source/replay pending |
+| X-TEMP | Exact-score temperature scaling | Train-only and walk-forward temperature audits | Exact-score distribution | Source/replay pending |
+| X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Source/replay pending |
 
-| ID | Candidate family | Source evidence | Market scope |
-|---|---|---|---|
-| X-DC | Dixon-Coles scoreline adjustment / fitted rho | `src/shared/dixonColes.ts`, `scripts/lambdaOriginalPlusDixonColesOof.ts` | Scoreline distribution; derive other markets if normalized |
-| X-BIV | Bivariate Poisson | Exact-score candidate audit lineage | Exact-score distribution |
-| X-CMP | Conway-Maxwell-Poisson | Exact-score candidate audit lineage | Exact-score distribution |
-| X-NB | Negative Binomial scoreline model | `scripts/simouNegativeBinomialResearch.py`; Engine C is a separate implementation/version | Scoreline distribution |
-| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit lineage | Exact-score distribution |
-| X-EB | Empirical-Bayes scoreline calibration | `scripts/exactScoreEmpiricalBayesCalibrationOof.ts` | Exact-score ranking/distribution |
-| X-CONS | Scoreline probability consensus | `scripts/scoreline-probability-consensus` workflow and audit | Exact-score ranking/distribution |
-| X-TEMP | Exact-score temperature scaling | Exact-score train-only and walk-forward temperature audits | Exact-score distribution |
-| X-LAMBDA | Team/league lambda adjustment variants | Exact-score team/league lambda and hierarchical-lambda audit lineage | Exact-score distribution; all markets only if full matrix retained |
+## Screened results
 
-## Important deduplication
+- E-C tuning screen: 1,499 matches, 29 leagues. It did not establish a market advantage; exact-score MRR favoured Poisson.
+- E-C and E-SH3 selection screen: 478 common fixtures out of 501 selection rows. 23 missing feature snapshots were excluded, not imputed. All 478 cutoffs and kickoff instants matched. The reserved 500-match evaluation partition remains unopened.
+- Every paired 95% interval in the selection screen included zero. Neither challenger is promoted.
+- Detailed results: `results/ENGINE_C_NB_R6_TUNING_SCREEN.md` and `results/SELECTION_SCREEN_ENGINE_C_AND_HYBRID_V3.md`.
 
-- E-C and X-NB must not be counted as two independent ideas until the implementations and parameterizations are shown to differ materially.
-- E-SH3 and X-DC may share the same Dixon-Coles core. Treat them as one family unless their feature and parameter contracts differ.
-- A/B/C, exact-score-only methods, and provider/LLM systems are different candidate classes. Do not mix provider text judgments with probability-generating mathematical engines without a separately defined protocol.
-- The requested 15–16 count is a target inventory size, not a quota. Do not add aliases, parameter sweeps, or duplicate forks to reach it.
+## Counting and eligibility rules
 
-## Next registry gate
-
-For each candidate, record: immutable commit SHA, source file(s), required historical inputs, cutoff compliance, market outputs, exact-score grid coverage, deterministic replay result, and missing-fixture count. Only then mark it `READY`.
+- E-C and X-NB are one family unless implementation/parameter contracts differ materially.
+- E-SH3 and X-DC are one family unless feature and parameter contracts differ materially.
+- Do not mix provider/LLM judgments with probability-generating mathematical engines without a separately defined protocol.
+- The target of 15–16 is not a quota. Do not pad the registry with aliases, duplicate implementations or parameter sweeps.
+- Each candidate must record immutable source SHA, inputs, cutoff compliance, supported markets, exact-score grid, deterministic replay, and missing-fixture count before it becomes READY.
