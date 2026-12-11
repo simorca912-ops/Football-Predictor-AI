@@ -72,15 +72,17 @@ Lower is better for Brier. Higher is better for accuracy.
 
 For Brier, negative candidate-minus-Poisson is better. Intervals are 95% cluster-bootstrap intervals.
 
-| Candidate / market | Mean Brier delta | 95% interval | Unadjusted p | Holm p across 28 market tests |
+| Candidate / market | Mean Brier delta | 95% interval | Unadjusted p | Holm p across 32 market tests |
 |---|---:|---:|---:|---:|
-| Engine C / Over 2.5 | -0.002942 | [-0.005574, -0.000224] | 0.0356 | 0.819 |
-| Fitted NB / Over 2.5 | -0.000623 | [-0.001078, -0.000162] | 0.0096 | 0.250 |
-| COM-Poisson / Over 2.5 | -0.000459 | [-0.000788, -0.000123] | 0.0092 | 0.248 |
-| COM-Poisson / Home win | -0.000376 | [-0.000718, -0.000050] | 0.0232 | 0.580 |
-| Fitted NB / BTTS | -0.000859 | [-0.001668, -0.000059] | 0.0376 | 0.827 |
-| COM-Poisson / BTTS | -0.000819 | [-0.001611, -0.000032] | 0.0408 | 0.857 |
-| Temperature / Over 2.5 | +0.003472 | [+0.001003, +0.005894] | 0.0056 | 0.157 |
+| Engine C / Over 2.5 | -0.002942 | [-0.005574, -0.000224] | 0.0356 | 0.915 |
+| Fitted NB / Over 2.5 | -0.000623 | [-0.001078, -0.000162] | 0.0096 | 0.288 |
+| COM-Poisson / Over 2.5 | -0.000459 | [-0.000788, -0.000123] | 0.0092 | 0.285 |
+| COM-Poisson / Home win | -0.000376 | [-0.000718, -0.000050] | 0.0232 | 0.650 |
+| Fitted NB / BTTS | -0.000859 | [-0.001668, -0.000059] | 0.0376 | 0.915 |
+| COM-Poisson / BTTS | -0.000819 | [-0.001611, -0.000032] | 0.0408 | 0.938 |
+| Temperature / Over 2.5 | +0.003472 | [+0.001003, +0.005894] | 0.0056 | 0.179 |
+| Empirical Bayes / Over 2.5 | +0.001467 | [+0.000351, +0.002557] | 0.0096 | 0.288 |
+| Empirical Bayes / BTTS | +0.000968 | [+0.000063, +0.001875] | 0.0352 | 0.915 |
 
 The apparent improvements do not survive correction across 32 candidate-market comparisons. No challenger is statistically confirmed as a specialist winner.
 
