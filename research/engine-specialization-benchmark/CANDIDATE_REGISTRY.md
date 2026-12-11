@@ -6,14 +6,13 @@ A model is counted only after its source revision, input contract, market output
 
 | ID | Candidate | Scope | Status |
 |---|---|---|---|
-| P0 | Original production Poisson | All markets from one joint score matrix | Frozen reference |
+| P0 / Engine A | Original production Poisson | All markets from one joint score matrix | Frozen reference; Engine A is not counted as a separate challenger |
 
 ## Full-match challengers
 
 | ID | Candidate | Definition / source | Status |
 |---|---|---|---|
-| E-A | Engine A | `computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix`; A/B research artifacts | Source candidate; exact commit/replay pending |
-| E-B | Engine B | Capped goal-difference preprocessing + shrinkage/rank/Poisson stages | Source candidate; exact commit/replay pending |
+| E-B | Engine B v0.3.0 | Source branch `research/engine-b-gentle-smoothing-20261209`, commit `afe946eec6614bede392b50b07674d67a84fe326`; close-lambda draw awareness and gentle probability smoothing | Screened on all 501 selection fixtures; no market winner |
 | E-C | Engine C | Negative Binomial independent marginals, fixed r=6; source branch `research/engine-c-negative-binomial-r6-20261210` | Screened on frozen tuning/selection; no market winner |
 | E-SH3 | Simou Hybrid V3 | Frozen model `simou-hybrid-v3-frozen-2026-12-08`; source commit `1e65712807fbd2f367df068bbee8e42eec7ac182`; residual GLM + Dixon-Coles rho -0.035 + temperature 1.15 | Screened on all 501 selection fixtures; no market winner |
 
@@ -33,7 +32,7 @@ A model is counted only after its source revision, input contract, market output
 | X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Tested; q=0, identical to Poisson, deduplicated |
 | X-NB | Negative Binomial fixed/variable dispersion | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C / X-NBF |
 | X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Tested; weight=1, collapses to its NB component |
-| X-CONS | Scoreline probability consensus | Probability-consensus research scripts | Exact-score ranking/distribution | Not yet admitted; separate audit lineage |
+| X-CONS | Scoreline probability consensus | Probability-consensus research scripts | Exact-score ranking/distribution | Not yet admitted; exact source revision and independent replay pending |
 | X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Not yet admitted; exact input archive required |
 
 ## Rejected direct market models
@@ -49,12 +48,12 @@ A model is counted only after its source revision, input contract, market output
 
 - Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
 - All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
-- Nine distinct challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature scaling, Empirical Bayes and Zero-Inflated Poisson. The main results table therefore contains ten models including the Poisson reference.
+- Ten distinct challengers were screened against Poisson on the same 501 fixtures: Engine B, Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature scaling, Empirical Bayes and Zero-Inflated Poisson. The main results table therefore contains eleven models including the Poisson reference.
 - Three direct market GLMs and standalone Dixon-Coles were also screened and rejected.
 - Scoreline A multiplier=1, Bivariate Poisson q=0 and the Poisson-NB mixture weight=1 are degenerate/duplicate configurations and are not counted as independent challengers.
-- No challenger passed Holm correction across 36 primary market comparisons. No market is promoted.
+- No challenger passed Holm correction across 40 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/ZERO_INFLATED_POISSON_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
+- Authoritative results: `results/FROZEN_COHORT_ELEVEN_MODEL_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/ENGINE_B_V0_3_0_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/ZERO_INFLATED_POISSON_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
 
 ## Counting and eligibility rules
 
