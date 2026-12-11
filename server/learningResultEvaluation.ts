@@ -10,6 +10,7 @@ import {
   writeSupabaseValue,
 } from './supabaseStore.ts';
 import {
+  isValidLearningPrediction,
   loadLearningPredictionStore,
   type LearningPredictionRecord,
 } from './learningPredictionStore.ts';
@@ -295,7 +296,7 @@ async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord
     const byId = new Map<string, LearningPredictionRecord>();
     // The cloud first-write snapshot is canonical when the same fixture exists in both stores.
     for (const record of [...local, ...cloud.records.map((item) => item.value)]) {
-      if (record && record.id && record.eventId && record.leagueSlug) byId.set(record.id, record);
+      if (record && isValidLearningPrediction(record)) byId.set(record.id, record);
     }
     return { records: [...byId.values()], limitReached: cloud.truncated };
   } catch (error) {
