@@ -157,6 +157,7 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
             opensAt: new Date(selfLearningShadowCaptureWindow(kickoffMs).opensAt).toISOString(),
             closesAt: new Date(selfLearningShadowCaptureWindow(kickoffMs).closesAt).toISOString(),
           },
+          researchShadowCaptureSource: 'scheduled_worker',
         });
         const local = loadLearningPredictionStore().records.find((record) =>
           record.leagueSlug === leagueSlug && record.eventId === fixture.id);
