@@ -257,7 +257,7 @@ async function insertImmutableFinalResult(record: LearningResultRecord): Promise
   }
 }
 
-async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
+export async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
   const local = loadLearningResultStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
@@ -288,7 +288,7 @@ async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limi
   }
 }
 
-async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord[]; limitReached: boolean }> {
+export async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord[]; limitReached: boolean }> {
   const local = loadLearningPredictionStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
