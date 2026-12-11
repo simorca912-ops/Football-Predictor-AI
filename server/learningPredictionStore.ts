@@ -200,11 +200,12 @@ export async function ensureLearningPredictionCloudPersisted(recordId: string): 
   if (!record || !isValidLearningPrediction(record)) throw new Error('Captured learning prediction is missing or invalid in the local ledger.');
   await persistCloudFirstWrite(record);
   const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
-  const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
-  if (!canonical || !isValidLearningPrediction(canonical) || canonical.id !== record.id) {
-    throw new Error('Captured learning prediction could not be verified in the immutable Supabase ledger.');
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
+    if (canonical && isValidLearningPrediction(canonical) && canonical.id === record.id) return canonical;
+    await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  return canonical;
+  throw new Error('Captured learning prediction could not be verified in the immutable Supabase ledger after 20 seconds.');
 }
 
 /**
