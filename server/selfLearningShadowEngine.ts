@@ -28,6 +28,7 @@ const MAX_1X2_CLASS_OFFSET = 0.15;
 const EPS = 1e-7;
 
 let cloudHistory: ShadowHistory = { predictions: [], results: [] };
+let cloudOnlyHistory = false;
 
 export async function refreshSelfLearningShadowHistory(requireCloud = false): Promise<{ predictions: number; results: number }> {
   const [predictionState, resultState] = await Promise.all([loadAllPredictions(requireCloud), loadAllResults(requireCloud)]);
@@ -35,10 +36,12 @@ export async function refreshSelfLearningShadowHistory(requireCloud = false): Pr
     throw new Error('Cloud learning ledger is truncated; refusing to train shadow models from incomplete history.');
   }
   cloudHistory = { predictions: predictionState.records, results: resultState.records };
+  cloudOnlyHistory = requireCloud;
   return { predictions: cloudHistory.predictions.length, results: cloudHistory.results.length };
 }
 
 function currentShadowHistory(): ShadowHistory {
+  if (cloudOnlyHistory) return cloudHistory;
   const predictions = new Map<string, LearningPredictionRecord>();
   for (const record of [...cloudHistory.predictions, ...loadLearningPredictionStore().records]) {
     if (!predictions.has(record.id)) predictions.set(record.id, record);
