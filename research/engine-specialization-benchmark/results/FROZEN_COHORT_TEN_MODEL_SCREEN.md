@@ -67,7 +67,7 @@ Lower is better for Brier. Higher is better for accuracy.
 | Scoreline C | 53 | 237 | 47.31% | 0.23097 | 3.00561 |
 | Fitted NB | 53 | **244** | **48.70%** | 0.23583 | **3.00128** |
 | COM-Poisson | **57** | **244** | **48.70%** | **0.24032** | 3.00232 |
-| Temperature T=1.15 | 55 | 239 | 47.70% | 0.23839 | 3.01840 |
+| Temperature T=1.15 | 56 | 240 | 47.90% | 0.23912 | 3.01840 |
 | Empirical-Bayes scoreline | 54 | 242 | 48.30% | 0.23210 | 3.01005 |
 | Zero-Inflated Poisson | **57** | **241** | **48.10%** | **0.23959** | **3.00402** |
 
@@ -85,7 +85,13 @@ For Brier, negative candidate-minus-Poisson is better. Intervals are 95% cluster
 | COM-Poisson / BTTS | -0.000819 | [-0.001611, -0.000032] | 0.0408 | 1.000 |
 | Temperature / Over 2.5 | +0.003472 | [+0.001003, +0.005894] | 0.0056 | 0.224 |
 | Empirical Bayes / Over 2.5 | +0.001467 | [+0.000351, +0.002557] | 0.0096 | 0.317 |
-| Empirical Bayes / BTTS | +0.000968 | [+0.000063, +0.001875] | 0.0352 | 1.000 |\n| Engine B v0.3.0 / Over 2.5 | -0.000233 | [-0.000470, +0.000013] | 0.0664 | 1.000 |\n| Engine B v0.3.0 / BTTS | -0.000227 | [-0.000484, +0.000008] | 0.0644 | 1.000 |
+| Empirical Bayes / BTTS | +0.000968 | [+0.000063, +0.001875] | 0.0352 | 1.000 |
+| Zero-Inflated Poisson / Home | -0.000197 | [-0.000361, -0.000042] | 0.0088 | 0.343 |
+| Zero-Inflated Poisson / Away | -0.000133 | [-0.000264, -0.000014] | 0.0240 | 0.812 |
+| Zero-Inflated Poisson / Over 2.5 | -0.000114 | [-0.000218, -0.000009] | 0.0336 | 1.000 |
+| Zero-Inflated Poisson / BTTS | -0.000557 | [-0.001061, -0.000072] | 0.0264 | 0.845 |
+| Engine B v0.3.0 / Over 2.5 | -0.000233 | [-0.000470, +0.000013] | 0.0664 | 1.000 |
+| Engine B v0.3.0 / BTTS | -0.000227 | [-0.000484, +0.000008] | 0.0644 | 1.000 |\n| Engine B v0.3.0 / Over 2.5 | -0.000233 | [-0.000470, +0.000013] | 0.0664 | 1.000 |\n| Engine B v0.3.0 / BTTS | -0.000227 | [-0.000484, +0.000008] | 0.0644 | 1.000 |
 | Zero-Inflated Poisson / Home | -0.000197 | [-0.000361, -0.000042] | 0.0088 | 0.308 |
 | Zero-Inflated Poisson / Away | -0.000133 | [-0.000264, -0.000014] | 0.0240 | 0.719 |
 | Zero-Inflated Poisson / Over 2.5 | -0.000114 | [-0.000218, -0.000009] | 0.0336 | 0.907 |
@@ -98,7 +104,7 @@ The apparent improvements do not survive correction across 40 candidate-market c
 - **Over/Under:** Engine C, fitted NB and COM-Poisson have the best numerical Brier scores. Engine B v0.3.0 makes a very small improvement in Over/Under and BTTS proper scores, but its intervals cross zero. Their unadjusted intervals are encouraging, but multiplicity correction removes confirmation.
 - **BTTS:** Engine C, fitted NB and COM-Poisson improve the point estimate, but their intervals / adjusted tests do not establish a reliable advantage.
 - **Home win / 1X2:** Scoreline B/C and Hybrid V3 have the best point estimates for some proper scores, but paired intervals cross zero.
-- **Exact Score Top-5:** Engine C gains three Top-5 hits; fitted NB and COM-Poisson each gain four over Poisson. Engine B leaves exact-score ranking unchanged by design. Empirical Bayes gains three Top-5 hits and Zero-Inflated Poisson gains two. All paired Top-5 intervals cross zero. COM-Poisson has the best Top-1 count and MRR point estimates, but neither is confirmed. Empirical Bayes has worse Top-1 and MRR; Zero-Inflated Poisson has a small MRR gain, but its interval crosses zero.
+- **Exact Score Top-5:** Engine C gains three Top-5 hits; fitted NB and COM-Poisson each gain four over Poisson. Engine B leaves exact-score ranking unchanged by design. Empirical Bayes gains three Top-5 hits and Zero-Inflated Poisson gains two. All paired Top-5 intervals cross zero. COM-Poisson has the best Top-1 count and MRR point estimates, but neither is confirmed. Empirical Bayes has worse Top-1 and MRR; Zero-Inflated Poisson has a small MRR gain, but its interval crosses zero. Engine B's Top-5 list is unchanged because it only smooths market probabilities.
 - **Temperature:** does not change exact-score ordering and worsens Over/Under Brier.
 
 ## Decision
