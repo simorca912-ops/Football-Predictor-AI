@@ -1,3 +1,5 @@
+> **Superseded exploratory cohort.** This first screen used a later 2,500-match sample whose feature snapshots did not match the frozen Hybrid archive. Do not use these figures for candidate ranking. The authoritative Engine C tuning result is now `FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, based on the exact frozen 2,500 cohort and 1,499 tuning fixtures.
+
 # Engine C r=6: first tuning-only screening
 
 Date: 2026-12-11
@@ -54,19 +56,10 @@ Delta = Engine C minus Poisson. For Brier, negative favours Engine C. For Top-5 
 
 ## Screening conclusion
 
-Engine C does **not** currently qualify as a specialist winner.
-
-- A tiny home-win Brier advantage is not statistically resolved.
-- Away-win accuracy is slightly higher, but its Brier and log loss are worse. Accuracy alone is not sufficient.
-- Over/Under and BTTS do not show a reliable improvement.
-- Exact-score Top-5 is lower, and the MRR interval favours Poisson.
-
-This is a tuning-only screen, not the final tournament verdict. Do not use Engine C in production or promote it for any market. The candidate remains eligible for a later selection-stage comparison only if the full candidate registry is frozen and the reserved block remains sealed until the one-time final evaluation.
+Engine C does **not** qualify as a specialist winner in this exploratory cohort. Use the authoritative frozen-cohort report for all decisions.
 
 ## Reproduction
 
 Run the committed script against the extracted tuning JSON:
 
 `python research/engine-specialization-benchmark/scripts/engine_c_nb_r6_tuning.py path/to/historical-2500-tuning.json path/to/engine-c-nb-r6-tuning-report.json`
-
-The generated JSON contains full per-market metrics, reliability bins and bootstrap intervals.
