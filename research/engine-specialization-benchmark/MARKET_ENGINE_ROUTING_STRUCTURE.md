@@ -65,3 +65,8 @@ Poisson because a preference was saved.
 ## Verification workflow
 
 The research base branch now includes `research/**` as a pull-request target for the repository Verify workflow. This allows Type-check, regression tests, and build checks to run for this isolated draft PR without targeting production `main`.
+
+
+## Five-market UI contract (2026-12-11)
+
+The app presents exactly five independent market tabs: Home win, Away win, Over/Under 2.5, BTTS, and Exact Score Top-5. Over/Under 2.5 is one market tab because Under 2.5 is the exact complement of Over 2.5 for a coherent score distribution. Each tab has an independent saved engine preference. All effective production routes remain original Poisson until a candidate passes screening, one-time reserved confirmation, and prospective pre-kickoff confirmation. A market win never transfers to another market.
