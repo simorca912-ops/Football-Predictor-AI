@@ -48,7 +48,7 @@ A model is counted only after its source revision, input contract, market output
 
 - Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
 - All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
-- Eight distinct probability/scoreline challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, and temperature scaling. Scoreline A was degenerate and is not counted as a challenger.
+- Seven distinct probability/scoreline challengers were screened against the Poisson reference on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, and temperature scaling. The results table therefore contains eight models including the Poisson reference. Scoreline A was degenerate and is not counted as a challenger.
 - Three direct market GLMs and standalone Dixon-Coles were also screened and rejected.
 - Bivariate Poisson q=0 is identical to Poisson. The Poisson-NB mixture weight=1 collapses to its NB component. Neither is counted separately.
 - No challenger passed Holm correction across 28 primary market comparisons. No market is promoted.
