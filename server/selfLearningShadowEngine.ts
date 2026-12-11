@@ -423,6 +423,28 @@ export function computeExpectedCalibrationError(
     : sum, 0);
 }
 
+export function selectCompletedShadowPredictions(
+  predictions: LearningPredictionRecord[],
+  results: LearningResultRecord[]
+): Array<{ record: LearningPredictionRecord; result: LearningResultRecord }> {
+  const byId = new Map(results
+    .filter((result) => result.status === 'completed')
+    .map((result) => [result.id, result]));
+  return predictions.flatMap((record) => {
+    const result = byId.get(record.id);
+    const kickoff = dateMs(record.kickoffAt);
+    const predicted = dateMs(record.predictedAt);
+    const completedAt = result?.completedAt ? dateMs(result.completedAt) : NaN;
+    if (!result || result.kickoffAt !== record.kickoffAt ||
+        result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
+        !Number.isInteger(result.homeScore) || result.homeScore! < 0 ||
+        !Number.isInteger(result.awayScore) || result.awayScore! < 0 ||
+        !Number.isFinite(kickoff) || !Number.isFinite(predicted) || predicted >= kickoff ||
+        !Number.isFinite(completedAt) || completedAt < kickoff) return [];
+    return [{ record, result }];
+  });
+}
+
 export async function getSelfLearningShadowReport(): Promise<{
   version: string;
   predictions: number;
@@ -440,17 +462,7 @@ export async function getSelfLearningShadowReport(): Promise<{
   const history = currentShadowHistory();
   const predictions = history.predictions
     .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION);
-  const results = history.results.filter((record) => record.status === 'completed');
-  const byId = new Map(results.map((result) => [result.id, result]));
-  const completed = predictions.flatMap((record) => {
-    const result = byId.get(record.id);
-    if (!result || result.kickoffAt !== record.kickoffAt ||
-        result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
-        result.homeScore === null || result.awayScore === null ||
-        !result.completedAt || dateMs(result.completedAt) >= dateMs(record.kickoffAt) ||
-        dateMs(record.predictedAt) >= dateMs(record.kickoffAt)) return [];
-    return [{ record, result }];
-  });
+  const completed = selectCompletedShadowPredictions(predictions, history.results);
   const models: Record<string, (record: LearningPredictionRecord) => LearningMarketProbabilities> = {
     A: (record) => marketsFromPoisson(record.baselinePoisson),
     B: (record) => marketsFromPoisson(record.rawAdjustedPoisson),
