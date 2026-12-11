@@ -75,7 +75,7 @@ test('evaluates all seven markets against exact full-time score outcomes', () =>
   assert.equal(evaluation.markets.under25.outcome, false);
   assert.equal(evaluation.markets.bttsYes.outcome, true);
   assert.equal(evaluation.markets.bttsNo.outcome, false);
-  assert.ok(evaluation.brier1X2 >= 0 && evaluation.brier1X2 <= 1);
+  assert.ok(evaluation.brier1X2 >= 0 && evaluation.brier1X2 <= 2);
   assert.ok(Number.isFinite(evaluation.logLoss1X2));
 });
 
