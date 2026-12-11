@@ -1,0 +1,48 @@
+name: Engine C r6 tuning screen
+
+on:
+  push:
+    branches:
+      - research/engine-specialization-benchmark-20261211
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: engine-specialization-c-tuning
+  cancel-in-progress: true
+
+jobs:
+  engine-c-tuning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Download frozen 2500-match artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          repository: simorca912-ops/Football-Predictor-AI
+          run-id: 48175690681
+          github-token: ${{ github.token }}
+          path: artifacts
+      - name: Confirm tuning partition only
+        run: |
+          python3 - <<'PY'
+          import json
+          d=json.load(open('artifacts/historical-2500-tuning.json'))
+          assert d.get('role') == 'TUNING_ONLY', d.get('role')
+          assert len(d.get('matches', [])) == 1499, len(d.get('matches', []))
+          print('TUNING_ONLY confirmed:', len(d['matches']))
+          PY
+      - name: Run Engine C fixed-r6 screen
+        run: |
+          python3 research/engine-specialization-benchmark/scripts/engine_c_nb_r6_tuning.py artifacts/historical-2500-tuning.json artifacts/engine-c-nb-r6-tuning-report.json
+      - name: Upload reproducible screen report
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-c-nb-r6-tuning-screen
+          path: artifacts/engine-c-nb-r6-tuning-report.json
+          retention-days: 30
