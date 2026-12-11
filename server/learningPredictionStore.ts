@@ -71,6 +71,7 @@ export function isValidLearningPrediction(record: LearningPredictionRecord): boo
   const shadowValid = !shadow || Boolean(
     shadow.schemaVersion === 1 &&
     shadow.version === 'self-learning-shadow-live-v1' &&
+    (shadow.captureSource === undefined || shadow.captureSource === 'interactive' || shadow.captureSource === 'scheduled_worker') &&
     Boolean(shadow.cMarkets && shadow.dMarkets && shadow.corrections && shadow.dCalibrationHistory) &&
     shadow.kickoffAt === record.kickoffAt &&
     Number.isFinite(Date.parse(shadow.predictedAt)) &&
