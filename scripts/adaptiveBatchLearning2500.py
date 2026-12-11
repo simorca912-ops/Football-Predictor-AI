@@ -167,7 +167,26 @@ def main():
     rng=np.random.default_rng(SEED); ix=rng.integers(0,2500,size=(BOOT,2500)); ci={}
     for k in keys:
         delta=np.array([B[i][k]-A[i][k] for i in range(2500)]); samples=delta[ix].mean(1)
-        ci[k]={"B_minus_A":float(delta.mean()),"CI95":[float(np.quantile(samples,.025)),float(np.quantile(samples,.975))]}
+        ci[k]={"B_minus_A":float(delta.mean()),"fixtureBootstrapCI95":[float(np.quantile(samples,.025)),float(np.quantile(samples,.975))]}
+    # Matches on the same UTC calendar date are correlated. Add a date-cluster
+    # bootstrap so a busy matchday is resampled as one unit, not as independent fixtures.
+    date_keys=[r["matchDate"][:10] for r in rows]
+    unique_dates=list(dict.fromkeys(date_keys))
+    date_index={day:i for i,day in enumerate(unique_dates)}
+    counts=np.zeros(len(unique_dates),dtype=float)
+    day_sums={k:np.zeros(len(unique_dates),dtype=float) for k in keys}
+    for i,day in enumerate(date_keys):
+        di=date_index[day]; counts[di]+=1
+        for k in keys: day_sums[k][di]+=B[i][k]-A[i][k]
+    crng=np.random.default_rng(SEED+1)
+    cix=crng.integers(0,len(unique_dates),size=(BOOT,len(unique_dates)))
+    clustered={}
+    sampled_counts=counts[cix].sum(axis=1)
+    for k in keys:
+        samples=day_sums[k][cix].sum(axis=1)/sampled_counts
+        delta=np.array([B[i][k]-A[i][k] for i in range(2500)])
+        clustered[k]={"B_minus_A":float(delta.mean()),
+          "dateClusterBootstrapCI95":[float(np.quantile(samples,.025)),float(np.quantile(samples,.975))]}
     # ECE, ten bins; multiclass 1X2 is averaged over its three one-vs-rest probabilities.
     def ece(p,y):
         z=0.
@@ -189,8 +208,14 @@ def main():
         "minimumHistory":MIN_HISTORY,"marketGate":"per-market activation requires >0.001 improvement in both Brier and Log Loss on untouched gate slice",
         "markets":["Home Win","Draw","Away Win","Over 2.5","BTTS"],
         "candidate":"directional Poisson residual GLM + Dixon-Coles + market-specific temperature calibration"},
-      "original":av,"adaptive":bv,"pairedBootstrap":{"replicates":BOOT,"seed":SEED,"unit":"paired fixture","deltas":ci},
+      "original":av,"adaptive":bv,
+      "pairedBootstrap":{"replicates":BOOT,"seed":SEED,"unit":"paired fixture","deltas":ci},
+      "dateClusterBootstrap":{"replicates":BOOT,"seed":SEED+1,"unit":"UTC calendar date; all fixtures on each sampled date resampled together",
+        "uniqueDates":len(unique_dates),"deltas":clustered},
       "calibrationECE":cal,"batches":reports,
+      "perMatchPredictions":[{"fixtureId":r["fixtureId"],"matchDate":r["matchDate"],
+        "originalProbabilities":ap.tolist()[i],"adaptiveProbabilities":bp.tolist()[i],"actual":yy.tolist()[i]}
+        for i,r in enumerate(rows)],
       "limitations":["Historical chronological replay, not prospective live trial.",
         "Earlier research used overlapping historical fixtures; findings are exploratory.",
         "Simultaneous kickoff groups are never split, so batch sizes vary around 100."]}
