@@ -216,8 +216,37 @@ function saveLearningResultStore(state: LearningResultStoreState): void {
   fs.renameSync(tempPath, STORE_PATH);
 }
 
-function resultKey(record: Pick<LearningPredictionRecord, 'leagueSlug' | 'eventId'>): string {
-  return `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+function resultKey(
+  record: Pick<LearningPredictionRecord, 'leagueSlug' | 'eventId'>,
+  kind: 'latest' | 'final'
+): string {
+  return `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}:${kind}`;
+}
+
+async function insertImmutableFinalResult(record: LearningResultRecord): Promise<void> {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const secret = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !secret) throw new Error('Supabase credentials are not configured.');
+  const query = new URLSearchParams({ on_conflict: 'bucket,key' });
+  const response = await fetch(`${url}/rest/v1/app_data?${query.toString()}`, {
+    method: 'POST',
+    headers: {
+      apikey: secret,
+      Authorization: `Bearer ${secret}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=ignore-duplicates,return=minimal',
+    },
+    body: JSON.stringify({
+      bucket: CLOUD_BUCKET,
+      key: resultKey(record, 'final'),
+      value: record,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    throw new Error(`Supabase immutable final-result insert failed (${response.status}): ${detail}`);
+  }
 }
 
 async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
@@ -272,25 +301,31 @@ async function persistResultSequential(record: LearningResultRecord): Promise<vo
   let canonical = record;
   if (getSupabaseStorageStatus().configured) {
     try {
-      const existing = await readSupabaseValue<LearningResultRecord>(CLOUD_BUCKET, resultKey(record));
-      if (existing && isValidLearningResult(existing)) {
-        if (existing.status === 'completed') canonical = existing;
-        else if (Date.parse(existing.checkedAt) > Date.parse(record.checkedAt)) canonical = existing;
+      const finalKey = resultKey(record, 'final');
+      const finalExisting = await readSupabaseValue<LearningResultRecord>(CLOUD_BUCKET, finalKey);
+      if (finalExisting && isValidLearningResult(finalExisting) && finalExisting.status === 'completed') {
+        canonical = finalExisting;
+      } else if (record.status === 'completed') {
+        await insertImmutableFinalResult(record);
+        const inserted = await readSupabaseValue<LearningResultRecord>(CLOUD_BUCKET, finalKey);
+        if (inserted && isValidLearningResult(inserted) && inserted.status === 'completed') canonical = inserted;
+      } else {
+        const latestKey = resultKey(record, 'latest');
+        const latestExisting = await readSupabaseValue<LearningResultRecord>(CLOUD_BUCKET, latestKey);
+        if (latestExisting && isValidLearningResult(latestExisting) &&
+            Date.parse(latestExisting.checkedAt) > Date.parse(record.checkedAt)) {
+          canonical = latestExisting;
+        } else {
+          await writeSupabaseValue(CLOUD_BUCKET, latestKey, record);
+        }
       }
     } catch (error) {
-      console.error('[Learning Results] Cloud read failed; local result remains authoritative for this pass:', error);
+      console.error('[Learning Results] Cloud persistence failed; local result retained:', error);
     }
   }
   const state = loadLearningResultStore();
   const merged = mergeLearningResult(state.records, canonical);
   if (merged.changed) saveLearningResultStore({ schemaVersion: 1, records: merged.records });
-  if (getSupabaseStorageStatus().configured && canonical === record) {
-    try {
-      await writeSupabaseValue(CLOUD_BUCKET, resultKey(record), record);
-    } catch (error) {
-      console.error('[Learning Results] Cloud persistence failed; local result retained:', error);
-    }
-  }
 }
 
 let resultPersistenceQueue: Promise<void> = Promise.resolve();
