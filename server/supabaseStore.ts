@@ -110,6 +110,35 @@ export async function listSupabaseValuesByKeyPattern<T>(
   return (await response.json()) as Array<{ key: string; value: T }>;
 }
 
+/**
+ * Reads every matching app_data row in bounded PostgREST pages.
+ * The explicit truncation flag prevents callers from silently treating a partial ledger as complete.
+ */
+export async function listSupabaseValuesByKeyPatternPaged<T>(
+  bucket: string,
+  keyPattern: string,
+  pageSize = 1000,
+  maxPages = 1000
+): Promise<{ records: Array<{ key: string; value: T }>; truncated: boolean }> {
+  const safePageSize = Math.max(1, Math.min(1000, Math.floor(pageSize)));
+  const safeMaxPages = Math.max(1, Math.min(1000, Math.floor(maxPages)));
+  const records: Array<{ key: string; value: T }> = [];
+  for (let page = 0; page < safeMaxPages; page++) {
+    const query = new URLSearchParams({
+      bucket: `eq.${bucket}`,
+      key: `like.${keyPattern}`,
+      select: 'key,value',
+      limit: String(safePageSize),
+      offset: String(page * safePageSize),
+    });
+    const response = await request(`?${query.toString()}`, { method: 'GET' });
+    const rows = (await response.json()) as Array<{ key: string; value: T }>;
+    records.push(...rows);
+    if (rows.length < safePageSize) return { records, truncated: false };
+  }
+  return { records, truncated: true };
+}
+
 export async function checkSupabaseStorageConnection() {
   const status = getSupabaseStorageStatus();
   if (!status.configured) {
