@@ -59,6 +59,7 @@ export interface SelfLearningShadowPrediction {
   version: typeof SELF_LEARNING_SHADOW_VERSION;
   predictedAt: string;
   kickoffAt: string;
+  captureSource?: 'interactive' | 'scheduled_worker';
   lambdaB: { home: number; away: number };
   lambdaC: { home: number; away: number };
   corrections: {
@@ -327,6 +328,7 @@ export function buildSelfLearningShadowPrediction(input: {
   kickoffAt: string;
   predictedAt: string;
   rawAdjustedPoisson: PoissonPrediction;
+  captureSource?: 'interactive' | 'scheduled_worker';
   history: ShadowHistory;
 }): SelfLearningShadowPrediction {
   const targetKickoff = dateMs(input.kickoffAt);
@@ -382,6 +384,7 @@ export function buildSelfLearningShadowPrediction(input: {
     version: SELF_LEARNING_SHADOW_VERSION,
     predictedAt: input.predictedAt,
     kickoffAt: input.kickoffAt,
+    captureSource: input.captureSource ?? 'interactive',
     lambdaB, lambdaC,
     corrections: { home: home.parts, away: away.parts },
     cMarkets, dMarkets,
@@ -396,6 +399,7 @@ export function buildCurrentSelfLearningShadowPrediction(input: {
   kickoffAt: string;
   predictedAt: string;
   rawAdjustedPoisson: PoissonPrediction;
+  captureSource?: 'interactive' | 'scheduled_worker';
 }): SelfLearningShadowPrediction {
   return buildSelfLearningShadowPrediction({
     ...input,
@@ -464,7 +468,8 @@ export async function getSelfLearningShadowReport(): Promise<{
   await refreshSelfLearningShadowHistory();
   const history = currentShadowHistory();
   const predictions = history.predictions
-    .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION);
+    .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION &&
+      record.researchShadow.captureSource === 'scheduled_worker');
   const completed = selectCompletedShadowPredictions(predictions, history.results);
   const models: Record<string, (record: LearningPredictionRecord) => LearningMarketProbabilities> = {
     A: (record) => marketsFromPoisson(record.baselinePoisson),
