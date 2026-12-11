@@ -398,12 +398,41 @@ export function buildCurrentSelfLearningShadowPrediction(input: {
   });
 }
 
+export function computeExpectedCalibrationError(
+  values: Array<{ probabilityPct: number; outcome: boolean }>,
+  binCount = 10
+): number | null {
+  if (!values.length) return null;
+  const bins = Array.from({ length: Math.max(1, Math.floor(binCount)) }, () => ({
+    count: 0, probability: 0, observed: 0,
+  }));
+  for (const value of values) {
+    if (!Number.isFinite(value.probabilityPct) || value.probabilityPct < 0 || value.probabilityPct > 100) continue;
+    const probability = value.probabilityPct / 100;
+    const index = Math.min(bins.length - 1, Math.floor(probability * bins.length));
+    bins[index].count++;
+    bins[index].probability += probability;
+    bins[index].observed += value.outcome ? 1 : 0;
+  }
+  const validCount = bins.reduce((sum, bin) => sum + bin.count, 0);
+  if (!validCount) return null;
+  return bins.reduce((sum, bin) => bin.count
+    ? sum + (bin.count / validCount) * Math.abs(bin.probability / bin.count - bin.observed / bin.count)
+    : sum, 0);
+}
+
 export async function getSelfLearningShadowReport(): Promise<{
   version: string;
   predictions: number;
   completed: number;
   pending: number;
-  metrics: Record<string, Record<string, { count: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>>;
+  metrics: Record<string, Record<string, {
+    count: number;
+    accuracyPct: number | null;
+    brier: number | null;
+    logLoss: number | null;
+    ece: number | null;
+  }>>;
 }> {
   await refreshSelfLearningShadowHistory();
   const history = currentShadowHistory();
@@ -424,23 +453,32 @@ export async function getSelfLearningShadowReport(): Promise<{
     C: (record) => record.researchShadow!.cMarkets,
     D: (record) => record.researchShadow!.dMarkets,
   };
-  const metrics: Record<string, Record<string, { count: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>> = {};
+  const metrics: Record<string, Record<string, {
+    count: number; accuracyPct: number | null; brier: number | null;
+    logLoss: number | null; ece: number | null;
+  }>> = {};
   for (const [model, getMarkets] of Object.entries(models)) {
     const values = completed.map(({ record, result }) =>
       evaluateLearningPrediction(getMarkets(record), result.homeScore!, result.awayScore!));
     const summarize = (key: keyof LearningMarketProbabilities) => {
       const marketValues = values.map((value) => value.markets[key]);
-      if (!marketValues.length) return { count: 0, accuracyPct: null, brier: null, logLoss: null };
+      if (!marketValues.length) return {
+        count: 0, accuracyPct: null, brier: null, logLoss: null, ece: null,
+      };
       return {
         count: marketValues.length,
         accuracyPct: marketValues.filter((value) => value.hit).length / marketValues.length * 100,
         brier: marketValues.reduce((sum, value) => sum + value.brierScore, 0) / marketValues.length,
         logLoss: marketValues.reduce((sum, value) => sum + value.logLoss, 0) / marketValues.length,
+        ece: computeExpectedCalibrationError(marketValues.map((value) => ({
+          probabilityPct: value.probabilityPct, outcome: value.outcome,
+        }))),
       };
     };
     metrics[model] = {
       homeWin: summarize('homeWin'), draw: summarize('draw'), awayWin: summarize('awayWin'),
-      over25: summarize('over25'), bttsYes: summarize('bttsYes'),
+      over25: summarize('over25'), under25: summarize('under25'),
+      bttsYes: summarize('bttsYes'), bttsNo: summarize('bttsNo'),
     };
   }
   return {
