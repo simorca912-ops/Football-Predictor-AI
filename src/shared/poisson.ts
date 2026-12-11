@@ -482,6 +482,12 @@ export interface StrengthInput {
   leagueAvgConcededForVenue: number;
   congestionPenaltyFactor: number;
   venue?: 'home' | 'away';
+  /**
+   * Experimental walk-forward audit control. This is the recent-form share
+   * of the fixed 70% recent/overall component; venue remains 30%.
+   * The production default (0.40) preserves the established 40/30/30 blend.
+   */
+  recentOverallBlendWeight?: number;
 }
 
 export function computeTeamStrengths(input: StrengthInput): {
@@ -503,7 +509,12 @@ export function computeTeamStrengths(input: StrengthInput): {
     leagueAvgConcededForVenue,
     congestionPenaltyFactor,
     venue = 'home',
+    recentOverallBlendWeight = 0.40,
   } = input;
+
+  if (!Number.isFinite(recentOverallBlendWeight) || recentOverallBlendWeight < 0 || recentOverallBlendWeight > 0.70) {
+    throw new Error('Recent overall blend weight must be between 0 and 0.70.');
+  }
 
   let weightSum = 0;
   let weightedGF = 0;
@@ -599,11 +610,12 @@ export function computeTeamStrengths(input: StrengthInput): {
     seasonOverallSplit.avgGoalsFor !== null &&
     seasonOverallSplit.avgGoalsAgainst !== null
   );
+  const seasonOverallBlendWeight = 0.70 - recentOverallBlendWeight;
   const blendedGF = hasReliableSeasonOverall
-    ? 0.40 * recentAvgGF + 0.30 * venueAvgGF + 0.30 * seasonOverallSplit!.avgGoalsFor!
+    ? recentOverallBlendWeight * recentAvgGF + 0.30 * venueAvgGF + seasonOverallBlendWeight * seasonOverallSplit!.avgGoalsFor!
     : 0.55 * recentAvgGF + 0.45 * venueAvgGF;
   const blendedGA = hasReliableSeasonOverall
-    ? 0.40 * recentAvgGA + 0.30 * venueAvgGA + 0.30 * seasonOverallSplit!.avgGoalsAgainst!
+    ? recentOverallBlendWeight * recentAvgGA + 0.30 * venueAvgGA + seasonOverallBlendWeight * seasonOverallSplit!.avgGoalsAgainst!
     : 0.55 * recentAvgGA + 0.45 * venueAvgGA;
 
   // xG is a secondary signal for exact-goal expectations, not a replacement for
