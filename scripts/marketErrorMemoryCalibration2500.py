@@ -257,7 +257,7 @@ def main():
         "promotionDecision": "NO_PROMOTION_HISTORICAL_REPLAY_ONLY",
         "calibrationByBatch": calibration_log,
         "perMatchPredictions": [{"fixtureId": r["fixtureId"], "matchDate": r["matchDate"],
-          "A": r["A"], "B": r["B"], "C": r["C"], "D": predictions_d[i], "actual": r["actual"]}
+          "A": r["A"], "B": r["B"], "C": r["C"], "D": predictions_d[i].tolist(), "actual": r["actual"]}
           for i, r in enumerate(rows)],
         "limitations": ["D is an exploratory calibration layer, not a prospective result.",
           "The 2,500 historical fixtures are reused only for controlled ablation; a new sealed future cohort is required.",
