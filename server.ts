@@ -37,6 +37,7 @@ import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/type
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
+import { getLearningResultReport, syncLearningPredictionResults } from './server/learningResultEvaluation.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -428,6 +429,8 @@ function startDailyHomeBackgroundScheduler() {
   let observedDate = getMoroccoDateKey();
   let lastBacktestSyncStartedAt = 0;
   let activeBacktestSync: Promise<unknown> | null = null;
+  let lastLearningResultSyncStartedAt = 0;
+  let activeLearningResultSync: Promise<unknown> | null = null;
   void initializeDailyData(observedDate)
     .catch((error) => {
       console.error('[Daily Precompute] Startup preparation failed:', error);
@@ -469,6 +472,27 @@ function startDailyHomeBackgroundScheduler() {
         })
         .finally(() => {
           activeBacktestSync = null;
+        });
+    }
+
+    // Evaluate every captured Poisson prediction independently of the legacy backtest store.
+    // The result ledger is separate, final results are immutable, and this never changes model outputs.
+    if (
+      !activeLearningResultSync &&
+      Date.now() - lastLearningResultSyncStartedAt >= 10 * 60 * 1000
+    ) {
+      lastLearningResultSyncStartedAt = Date.now();
+      activeLearningResultSync = syncLearningPredictionResults()
+        .then((result) => {
+          console.info('[Learning Results Auto Sync] Official result evaluation', result);
+          return result;
+        })
+        .catch((error) => {
+          console.error('[Learning Results Auto Sync] Scheduled result sync failed:', error);
+          return null;
+        })
+        .finally(() => {
+          activeLearningResultSync = null;
         });
     }
 
@@ -1455,6 +1479,29 @@ async function startServer() {
       res.json({ profile, source: 'completed genuine pre-kickoff predictions', engine: 'Poisson' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحميل تقرير تعلم Poisson';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Read-only report for the independent prediction/result learning ledger.
+  app.get('/api/learning-results', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      report: getLearningResultReport(),
+      mode: 'shadow',
+      source: 'ESPN exact fixture summary',
+      note: 'تقييم مستقل لا يغير توقعات Poisson الأصلية أو نتائج التطبيق.',
+    });
+  });
+
+  // Manual recovery/sync endpoint; scheduled synchronization remains automatic.
+  app.post('/api/learning-results/sync', requireAdminApiToken, adminRateLimit, async (_req, res) => {
+    try {
+      const sync = await syncLearningPredictionResults();
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, sync, report: getLearningResultReport(), mode: 'shadow' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر مزامنة نتائج سجل التعلم';
       res.status(500).json({ error: message });
     }
   });
