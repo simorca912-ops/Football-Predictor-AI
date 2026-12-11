@@ -132,7 +132,7 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
     const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
     const existing = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
     if (!existing) {
-      const url = (process.env.SUPABASE_URL || '').trim().replace(/\\/$/, '');
+      const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
       const secret = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
       const query = new URLSearchParams({ on_conflict: 'bucket,key' });
       const response = await fetch(`${url}/rest/v1/app_data?${query.toString()}`, {
