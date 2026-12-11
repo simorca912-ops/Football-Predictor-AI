@@ -97,15 +97,22 @@ function binaryEvaluation(probabilityPct: number, outcome: boolean): LearningMar
 
 export type LearningMarketProbabilities = LearningPredictionRecord['markets'];
 
+function safeProbability(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+    ? value
+    : fallback;
+}
+
 export function marketsFromPoisson(poisson: PoissonPrediction): LearningMarketProbabilities {
+  const over25 = safeProbability(poisson.unifiedMarkets?.over25Prob, poisson.over25Prob);
   return {
-    homeWin: poisson.unifiedMarkets?.homeWinProb ?? poisson.homeWinProb,
-    draw: poisson.unifiedMarkets?.drawProb ?? poisson.drawProb,
-    awayWin: poisson.unifiedMarkets?.awayWinProb ?? poisson.awayWinProb,
-    over25: poisson.unifiedMarkets?.over25Prob ?? poisson.over25Prob,
-    under25: poisson.unifiedMarkets?.under25Prob ?? 100 - (poisson.unifiedMarkets?.over25Prob ?? poisson.over25Prob),
-    bttsYes: poisson.unifiedMarkets?.bttsYesProb ?? poisson.bttsYesProb,
-    bttsNo: poisson.unifiedMarkets?.bttsNoProb ?? poisson.bttsNoProb,
+    homeWin: safeProbability(poisson.unifiedMarkets?.homeWinProb, poisson.homeWinProb),
+    draw: safeProbability(poisson.unifiedMarkets?.drawProb, poisson.drawProb),
+    awayWin: safeProbability(poisson.unifiedMarkets?.awayWinProb, poisson.awayWinProb),
+    over25,
+    under25: safeProbability(poisson.unifiedMarkets?.under25Prob, 100 - over25),
+    bttsYes: safeProbability(poisson.unifiedMarkets?.bttsYesProb, poisson.bttsYesProb),
+    bttsNo: safeProbability(poisson.unifiedMarkets?.bttsNoProb, poisson.bttsNoProb),
   };
 }
 
@@ -444,27 +451,45 @@ export async function getLearningResultReport(): Promise<{
   predictions: number;
   completed: number;
   awaiting: number;
+  cloudLimitReached: boolean;
   byLeague: Array<{ leagueSlug: string; predictions: number; completed: number }>;
-  marketMetrics: Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
+  marketMetrics: {
+    baseline: Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
+    rawAdjusted: Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
+  };
+  modelMetrics: {
+    baseline: { count: number; accuracy1X2Pct: number | null; meanBrier1X2: number | null; meanLogLoss1X2: number | null };
+    rawAdjusted: { count: number; accuracy1X2Pct: number | null; meanBrier1X2: number | null; meanLogLoss1X2: number | null };
+  };
 }> {
   const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
   const predictions = predictionState.records;
   const results = resultState.records.filter((item) => item.status === 'completed' && item.evaluation);
   const byId = new Map(results.map((item) => [item.id, item]));
   const marketKeys: LearningMarketKey[] = ['homeWin', 'draw', 'awayWin', 'over25', 'under25', 'bttsYes', 'bttsNo'];
-  const marketMetrics = Object.fromEntries(marketKeys.map((key) => {
-    const values = results.flatMap((result) => {
-      const evaluation = result.evaluation?.rawAdjusted.markets[key];
-      return evaluation ? [evaluation] : [];
-    });
-    return [key, {
-      count: values.length,
-      hits: values.filter((item) => item.hit).length,
-      accuracyPct: values.length ? values.filter((item) => item.hit).length / values.length * 100 : null,
-      brier: values.length ? values.reduce((sum, item) => sum + item.brierScore, 0) / values.length : null,
-      logLoss: values.length ? values.reduce((sum, item) => sum + item.logLoss, 0) / values.length : null,
-    }];
-  })) as Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
+  const summarizeMarkets = (model: 'baseline' | 'rawAdjusted') =>
+    Object.fromEntries(marketKeys.map((key) => {
+      const values = results.flatMap((result) => {
+        const evaluation = result.evaluation?.[model].markets[key];
+        return evaluation ? [evaluation] : [];
+      });
+      return [key, {
+        count: values.length,
+        hits: values.filter((item) => item.hit).length,
+        accuracyPct: values.length ? values.filter((item) => item.hit).length / values.length * 100 : null,
+        brier: values.length ? values.reduce((sum, item) => sum + item.brierScore, 0) / values.length : null,
+        logLoss: values.length ? values.reduce((sum, item) => sum + item.logLoss, 0) / values.length : null,
+      }];
+    })) as Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
+  const summarizeModel = (model: 'baseline' | 'rawAdjusted') => {
+    const evaluations = results.flatMap((result) => result.evaluation ? [result.evaluation[model]] : []);
+    return {
+      count: evaluations.length,
+      accuracy1X2Pct: evaluations.length ? evaluations.filter((item) => item.hit1X2).length / evaluations.length * 100 : null,
+      meanBrier1X2: evaluations.length ? evaluations.reduce((sum, item) => sum + item.brier1X2, 0) / evaluations.length : null,
+      meanLogLoss1X2: evaluations.length ? evaluations.reduce((sum, item) => sum + item.logLoss1X2, 0) / evaluations.length : null,
+    };
+  };
   const leagueMap = new Map<string, { leagueSlug: string; predictions: number; completed: number }>();
   for (const prediction of predictions) {
     const item = leagueMap.get(prediction.leagueSlug) ?? { leagueSlug: prediction.leagueSlug, predictions: 0, completed: 0 };
@@ -476,7 +501,9 @@ export async function getLearningResultReport(): Promise<{
     predictions: predictions.length,
     completed: results.length,
     awaiting: predictions.length - results.length,
+    cloudLimitReached: predictionState.limitReached || resultState.limitReached,
     byLeague: [...leagueMap.values()].sort((a, b) => b.predictions - a.predictions),
-    marketMetrics,
+    marketMetrics: { baseline: summarizeMarkets('baseline'), rawAdjusted: summarizeMarkets('rawAdjusted') },
+    modelMetrics: { baseline: summarizeModel('baseline'), rawAdjusted: summarizeModel('rawAdjusted') },
   };
 }
