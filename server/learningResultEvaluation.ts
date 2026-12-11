@@ -403,7 +403,8 @@ async function checkPrediction(prediction: LearningPredictionRecord): Promise<Le
 
 export async function syncLearningPredictionResults(
   minimumRetryIntervalMs = 10 * 60 * 1000,
-  requireCloud = false
+  requireCloud = false,
+  captureSourceOnly?: 'scheduled_worker'
 ): Promise<LearningResultSyncSummary> {
   if (!Number.isFinite(minimumRetryIntervalMs) || minimumRetryIntervalMs < 0) {
     throw new Error('Invalid learning result retry interval.');
@@ -413,7 +414,10 @@ export async function syncLearningPredictionResults(
   const resultById = new Map(resultState.records.map((item) => [item.id, item]));
   const completedIds = new Set(resultState.records.filter((item) => item.status === 'completed').map((item) => item.id));
   const now = Date.now();
-  const targets = loaded.records.filter((record) => {
+  const relevantPredictions = captureSourceOnly
+    ? loaded.records.filter((record) => record.researchShadow?.captureSource === captureSourceOnly)
+    : loaded.records;
+  const targets = relevantPredictions.filter((record) => {
     const kickoff = Date.parse(record.kickoffAt);
     const latest = resultById.get(record.id);
     const checkedAt = latest ? Date.parse(latest.checkedAt) : NaN;
@@ -425,7 +429,7 @@ export async function syncLearningPredictionResults(
   });
 
   const summary: LearningResultSyncSummary = {
-    predictionsFound: loaded.records.length,
+    predictionsFound: relevantPredictions.length,
     checked: 0,
     newlyCompleted: 0,
     inProgress: 0,
