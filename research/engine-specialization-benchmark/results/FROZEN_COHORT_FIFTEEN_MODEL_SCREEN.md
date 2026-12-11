@@ -56,8 +56,8 @@ Lower Brier is better.
 | Fitted NB | 0.230768 | 0.199832 | 0.246190 | 0.251698 | 0.599835 |
 | COM-Poisson | 0.230778 | 0.199862 | 0.246356 | 0.251738 | 0.599875 |
 | Temperature T=1.15 | 0.230591 | 0.200378 | 0.250280 | 0.252673 | 0.600289 |
-| Empirical-Bayes scoreline | 0.229878 | 0.198640 | 0.248284 | 0.253538 | N/A |
-| Zero-Inflated Poisson | 0.230958 | 0.200024 | 0.246704 | **0.252002** | N/A |
+| Empirical-Bayes scoreline | 0.229878 | 0.198640 | 0.248284 | 0.253538 | 0.597905 |
+| Zero-Inflated Poisson | 0.230958 | 0.200024 | 0.246704 | **0.252002** | 0.600220 |
 | Context V5 Snapshot | 0.231195 | 0.200071 | 0.248314 | 0.253070 | 0.600869 |
 | Context V3-Elo Snapshot | 0.230834 | 0.199396 | 0.248438 | 0.253226 | 0.599864 |
 | Context V2 Blend Snapshot | 0.231126 | 0.200122 | 0.246912 | 0.252585 | 0.600545 |
@@ -100,7 +100,7 @@ No challenger survives the 56-comparison correction.
 
 - **Over/Under:** Engine C has the largest numerical Brier improvement; fitted NB and COM-Poisson also improve the point estimate. None has a corrected advantage.
 - **BTTS:** Engine C, fitted NB and COM-Poisson have lower point-estimate Brier, but no corrected advantage.
-- **Home/Away and 1X2:** Scoreline B/C have the best 1X2 Brier point estimates, but no confirmed superiority. Empirical Bayes is not a coherent 1X2 model.
+- **Home/Away and 1X2:** Scoreline B/C have the best 1X2 Brier point estimates, but no confirmed superiority. Empirical Bayes is a coherent joint scoreline model and has 1X2 Brier 0.597905, still slightly above Scoreline C/B.
 - **Exact Score Top-5:** Fitted NB and COM-Poisson each gain four Top-5 hits; Engine C gains three, Empirical Bayes two, Zero-Inflated Poisson two, and Context V3-Elo Snapshot two. All paired Top-5 intervals cross zero. COM-Poisson has the best Top-1 and MRR point estimates, but neither is confirmed.
 - **Engine B:** its market smoothing barely changes proper scores and leaves exact-score ranking unchanged.
 - **Context V2/V3/V5 adaptations:** no consistent specialist edge; the adaptations are not exact replays of the original full-history models.
