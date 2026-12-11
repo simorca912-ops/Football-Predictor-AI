@@ -7,11 +7,19 @@ The following early selection screens used a later 2,500-fixture sample that did
 - `results/ADDITIONAL_SPECIALIST_SELECTION_SCREEN.md`
 - `results/ENGINE_C_NB_R6_TUNING_SCREEN.md` (first tuning-only run on the later cohort)
 
+The following frozen-cohort screens are also superseded by later candidate additions:
+- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` is superseded by the nine-model screen.
+- `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md` is superseded by the ten-model screen.
+
 Use only these authoritative frozen-cohort reports for current candidate decisions:
 
 - `DATASET_STATUS.md`
 - `FEATURE_SNAPSHOT_STATUS.md`
 - `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`
-- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`
+- `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md`
+- `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`
+- `results/ZERO_INFLATED_POISSON_SCREEN.md`
+- `results/DIRECT_MARKET_GLM_SCREEN.md`
+- `results/DIXON_COLES_ONLY_SCREEN.md`
 
 The authoritative selection screen joins all 501 selection fixtures to features with zero missing snapshots, zero cutoff mismatches, and zero kickoff mismatches.
