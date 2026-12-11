@@ -123,8 +123,8 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
 
   try {
     // Restore prior outcomes before creating any new forecast so C/D only see eligible history.
-    await refreshSelfLearningShadowHistory();
-    const cloud = await loadAllPredictions();
+    await refreshSelfLearningShadowHistory(true);
+    const cloud = await loadAllPredictions(true);
     if (cloud.limitReached) throw new Error('Cloud prediction ledger is truncated; refusing to train from incomplete history.');
     const known = new Set(cloud.records.map((record) => record.leagueSlug + ':' + record.eventId));
     const now = Date.now();
@@ -168,11 +168,11 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
       }
     });
 
-    const resultSync = await syncLearningPredictionResults();
+    const resultSync = await syncLearningPredictionResults(10 * 60 * 1000, true);
     if (resultSync.cloudPredictionLimitReached) {
       throw new Error('Cloud prediction/result ledger reached its paging limit; refusing an incomplete shadow refresh.');
     }
-    await refreshSelfLearningShadowHistory();
+    await refreshSelfLearningShadowHistory(true);
     if (failures > 0) throw new Error('Shadow worker had ' + failures + ' failed captures; scheduler should retry before the cutoff.');
     return {
       acquired: true,
