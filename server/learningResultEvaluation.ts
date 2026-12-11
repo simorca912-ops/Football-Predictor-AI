@@ -105,15 +105,15 @@ function safeProbability(value: number | undefined, fallback: number): number {
 }
 
 export function marketsFromPoisson(poisson: PoissonPrediction): LearningMarketProbabilities {
-  const over25 = safeProbability(poisson.unifiedMarkets?.over25Prob, poisson.over25Prob);
+  const over25 = safeProbability(poisson.over25Prob, 50);
   return {
-    homeWin: safeProbability(poisson.unifiedMarkets?.homeWinProb, poisson.homeWinProb),
-    draw: safeProbability(poisson.unifiedMarkets?.drawProb, poisson.drawProb),
-    awayWin: safeProbability(poisson.unifiedMarkets?.awayWinProb, poisson.awayWinProb),
+    homeWin: safeProbability(poisson.homeWinProb, 33.33),
+    draw: safeProbability(poisson.drawProb, 33.33),
+    awayWin: safeProbability(poisson.awayWinProb, 33.34),
     over25,
     under25: safeProbability(poisson.unifiedMarkets?.under25Prob, 100 - over25),
-    bttsYes: safeProbability(poisson.unifiedMarkets?.bttsYesProb, poisson.bttsYesProb),
-    bttsNo: safeProbability(poisson.unifiedMarkets?.bttsNoProb, poisson.bttsNoProb),
+    bttsYes: safeProbability(poisson.bttsYesProb, 50),
+    bttsNo: safeProbability(poisson.bttsNoProb, 50),
   };
 }
 
