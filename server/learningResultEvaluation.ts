@@ -143,12 +143,9 @@ export function evaluateLearningPrediction(
 
   const predicted1X2 = (Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0]?.[0]
     ?? 'draw') as LearningModelEvaluation['predicted1X2'];
-  const brier1X2 = (
-    markets.homeWin.brierScore + markets.draw.brierScore + markets.awayWin.brierScore
-  ) / 3;
-  const logLoss1X2 = (
-    markets.homeWin.logLoss + markets.draw.logLoss + markets.awayWin.logLoss
-  ) / 3;
+  const brier1X2 =
+    markets.homeWin.brierScore + markets.draw.brierScore + markets.awayWin.brierScore;
+  const logLoss1X2 = -Math.log(clampProbability(probabilities[actual1X2] / 100));
 
   return {
     markets,
@@ -218,6 +215,37 @@ function saveLearningResultStore(state: LearningResultStoreState): void {
 
 function resultKey(record: Pick<LearningPredictionRecord, 'leagueSlug' | 'eventId'>): string {
   return `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+}
+
+async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
+  const local = loadLearningResultStore().records;
+  if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
+  try {
+    const cloud = await listSupabaseValuesByKeyPattern<LearningResultRecord>(CLOUD_BUCKET, 'v1:%');
+    const byId = new Map<string, LearningResultRecord>();
+    for (const record of [...local, ...cloud.map((item) => item.value)]) {
+      if (!record || !isValidLearningResult(record)) continue;
+      const existing = byId.get(record.id);
+      if (!existing || (record.status === 'completed' && existing.status !== 'completed') ||
+          (record.status !== 'completed' && existing.status !== 'completed' &&
+           Date.parse(record.checkedAt) > Date.parse(existing.checkedAt))) {
+        byId.set(record.id, record);
+      }
+    }
+    const records = [...byId.values()];
+    const localState = loadLearningResultStore();
+    for (const record of records) {
+      const merged = mergeLearningResult(localState.records, record);
+      if (merged.changed) {
+        localState.records = merged.records;
+      }
+    }
+    saveLearningResultStore(localState);
+    return { records, limitReached: cloud.length >= 1000 };
+  } catch (error) {
+    console.error('[Learning Results] Cloud result listing failed; local result fallback used:', error);
+    return { records: local, limitReached: false };
+  }
 }
 
 async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord[]; limitReached: boolean }> {
@@ -317,7 +345,7 @@ async function checkPrediction(prediction: LearningPredictionRecord): Promise<Le
 
 export async function syncLearningPredictionResults(): Promise<LearningResultSyncSummary> {
   const loaded = await loadAllPredictions();
-  const resultState = loadLearningResultStore();
+  const resultState = await loadAllResults();
   const completedIds = new Set(resultState.records.filter((item) => item.status === 'completed').map((item) => item.id));
   const now = Date.now();
   const targets = loaded.records.filter((record) => {
@@ -335,7 +363,7 @@ export async function syncLearningPredictionResults(): Promise<LearningResultSyn
     unknown: 0,
     alreadyCompleted: completedIds.size,
     failed: 0,
-    cloudPredictionLimitReached: loaded.limitReached,
+    cloudPredictionLimitReached: loaded.limitReached || resultState.limitReached,
   };
 
   let cursor = 0;
