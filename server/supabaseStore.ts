@@ -167,7 +167,7 @@ export async function acquireLearningShadowLease(key: string, owner: string, lea
   }
   const { url, secret, configured } = config();
   if (!configured) throw new Error('Supabase storage is not configured for the learning shadow worker lease.');
-  const response = await fetch(`${url}/rest/v1/rpc/acquire_simou_hybrid_lease`, {
+  const response = await fetch(`${url}/rest/v1/rpc/acquire_learning_shadow_lease`, {
     method: 'POST', headers: headers(secret),
     body: JSON.stringify({ p_key: key, p_owner: owner, p_lease_seconds: leaseSeconds }),
     signal: AbortSignal.timeout(10_000),
@@ -181,7 +181,7 @@ export async function acquireLearningShadowLease(key: string, owner: string, lea
 export async function releaseLearningShadowLease(key: string, owner: string): Promise<boolean> {
   const { url, secret, configured } = config();
   if (!configured) throw new Error('Supabase storage is not configured for the learning shadow worker lease.');
-  const response = await fetch(`${url}/rest/v1/rpc/release_simou_hybrid_lease`, {
+  const response = await fetch(`${url}/rest/v1/rpc/release_learning_shadow_lease`, {
     method: 'POST', headers: headers(secret),
     body: JSON.stringify({ p_key: key, p_owner: owner }),
     signal: AbortSignal.timeout(10_000),
