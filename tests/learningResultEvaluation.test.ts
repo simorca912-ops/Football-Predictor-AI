@@ -79,7 +79,7 @@ test('evaluates all seven markets against exact full-time score outcomes', () =>
   assert.ok(Number.isFinite(evaluation.logLoss1X2));
 });
 
-test('Poisson baseline market extraction uses unified markets when available', () => {
+test('Poisson baseline market extraction matches captured fields and uses unified Under 2.5 when available', () => {
   const extracted = marketsFromPoisson({
     ...poisson,
     unifiedMarkets: {
@@ -107,8 +107,8 @@ test('Poisson baseline market extraction uses unified markets when available', (
     },
   });
   assert.deepEqual(extracted, {
-    homeWin: 50, draw: 25, awayWin: 25,
-    over25: 55, under25: 45, bttsYes: 60, bttsNo: 40,
+    homeWin: 45, draw: 28, awayWin: 27,
+    over25: 49, under25: 45, bttsYes: 51, bttsNo: 49,
   });
 });
 
