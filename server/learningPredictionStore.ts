@@ -44,6 +44,7 @@ export interface LearningPredictionStoreState {
 }
 
 export function isValidLearningPrediction(record: LearningPredictionRecord): boolean {
+  if (!record || typeof record !== 'object' || !record.baselinePoisson || !record.rawAdjustedPoisson || !record.markets) return false;
   const kickoff = Date.parse(record.kickoffAt);
   const probabilities = [
     record.baselinePoisson.homeWinProb,
