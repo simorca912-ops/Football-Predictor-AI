@@ -7,20 +7,21 @@ The following early selection screens used a later 2,500-fixture sample that did
 - `results/ADDITIONAL_SPECIALIST_SELECTION_SCREEN.md`
 - `results/ENGINE_C_NB_R6_TUNING_SCREEN.md` (first tuning-only run on the later cohort)
 
-The following frozen-cohort screens are also superseded by later candidate additions:
-- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` is superseded by the nine-model screen.
-- `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md` is superseded by the ten-model screen.
-- `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md` is superseded by the eleven-model screen, which includes Engine B.
-- `results/FROZEN_COHORT_ELEVEN_MODEL_SCREEN.md` is superseded by the fifteen-model screen, which includes the four context snapshot adaptations.
-- `results/FROZEN_COHORT_ELEVEN_MODEL_SCREEN.md` is superseded by the fifteen-model screen, which includes the four context snapshot adaptations.
-- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` is an earlier alias and is superseded by the eleven-model screen.
+The following successive frozen-cohort screens are also superseded:
+- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`
+- `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md`
+- `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md`
+- `results/FROZEN_COHORT_ELEVEN_MODEL_SCREEN.md`
 
 Use only these authoritative frozen-cohort reports for current candidate decisions:
 
 - `DATASET_STATUS.md`
 - `FEATURE_SNAPSHOT_STATUS.md`
+- `CANDIDATE_REGISTRY.md`
+- `results/FROZEN_COHORT_FIFTEEN_MODEL_SCREEN.md`
+- `results/COMPETITION_CONTEXT_SNAPSHOT_ADAPTATION_SCREEN.md`
 - `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`
-- `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md`
+- `results/ENGINE_B_V0_3_0_SCREEN.md`
 - `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`
 - `results/ZERO_INFLATED_POISSON_SCREEN.md`
 - `results/DIRECT_MARKET_GLM_SCREEN.md`
