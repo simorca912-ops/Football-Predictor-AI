@@ -153,6 +153,10 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
           skipBacktestSave: true,
           knownUpcomingMatchId: fixture.id,
           knownUpcomingMatchDate: fixture.date,
+          requiredPredictionWindow: {
+            opensAt: new Date(selfLearningShadowCaptureWindow(kickoffMs).opensAt).toISOString(),
+            closesAt: new Date(selfLearningShadowCaptureWindow(kickoffMs).closesAt).toISOString(),
+          },
         });
         const local = loadLearningPredictionStore().records.find((record) =>
           record.leagueSlug === leagueSlug && record.eventId === fixture.id);
