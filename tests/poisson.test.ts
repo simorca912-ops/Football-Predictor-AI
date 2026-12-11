@@ -191,6 +191,42 @@ test('an unbeaten home season record adds only a small bounded Poisson strength 
   assert.ok(unbeaten.attackStrength / withLosses.attackStrength < 1.06);
 });
 
+test('recent-season blend audit weights vary only the experimental recent/overall split and preserve the 0.40 default', () => {
+  const recentMatches = Array.from({ length: 5 }, (_, index) => ({
+    ...makeXgStrengthMatch(index, null, null),
+    goalsFor: 2,
+    goalsAgainst: 0,
+  }));
+  const input = {
+    last5Matches: recentMatches,
+    venueMatchesLast5: [],
+    seasonVenueSplit: {
+      played: 8, wins: 3, draws: 3, losses: 2,
+      goalsFor: 8, goalsAgainst: 12,
+      avgGoalsFor: 1, avgGoalsAgainst: 1.5, cleanSheets: 2,
+    },
+    seasonOverallSplit: {
+      played: 12, wins: 4, draws: 4, losses: 4,
+      goalsFor: 10, goalsAgainst: 18,
+      avgGoalsFor: 0.83, avgGoalsAgainst: 1.5, cleanSheets: 3,
+    },
+    leagueAvgScoredForVenue: 1.4,
+    leagueAvgConcededForVenue: 1.2,
+    congestionPenaltyFactor: 1,
+    venue: 'home' as const,
+  };
+
+  const defaultBlend = computeTeamStrengths(input);
+  const explicitBaseline = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.40 });
+  const lowerRecentWeight = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.25 });
+  const higherRecentWeight = computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.50 });
+
+  assert.deepEqual(defaultBlend, explicitBaseline);
+  assert.notEqual(lowerRecentWeight.rawAttackStrength, higherRecentWeight.rawAttackStrength);
+  assert.notEqual(lowerRecentWeight.rawDefenseStrength, higherRecentWeight.rawDefenseStrength);
+  assert.throws(() => computeTeamStrengths({ ...input, recentOverallBlendWeight: 0.71 }));
+});
+
 test('season home record note distinguishes a genuine unbeaten record and small samples', () => {
   const makeSplit = (played: number, losses: number) => ({
     played, wins: played - losses, draws: 0, losses,
