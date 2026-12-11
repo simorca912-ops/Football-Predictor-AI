@@ -1,9 +1,6 @@
 name: Prospective Self-Learning Shadow Validation
 
 on:
-  push:
-    branches:
-      - research/prospective-self-learning-shadow-2500-20261211
   pull_request:
     branches:
       - feat/learning-result-evaluation-main-pr1-20261211
