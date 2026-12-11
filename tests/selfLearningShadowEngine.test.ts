@@ -143,10 +143,10 @@ test('D preserves the 1X2 probability simplex and all markets stay bounded', () 
 
 test('ECE is zero for perfectly calibrated probability bins and null for no samples', () => {
   assert.equal(computeExpectedCalibrationError([
-    { probabilityPct: 20, outcome: false },
-    { probabilityPct: 20, outcome: false },
-    { probabilityPct: 80, outcome: true },
-    { probabilityPct: 80, outcome: true },
+    { probabilityPct: 50, outcome: false },
+    { probabilityPct: 50, outcome: false },
+    { probabilityPct: 50, outcome: true },
+    { probabilityPct: 50, outcome: true },
   ]), 0);
   assert.equal(computeExpectedCalibrationError([]), null);
 });
