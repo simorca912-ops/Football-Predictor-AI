@@ -162,8 +162,9 @@ export function isValidLearningResult(record: LearningResultRecord): boolean {
   if (!['in_progress', 'awaiting_final_score', 'completed', 'unknown'].includes(record.status)) return false;
   if (!Number.isFinite(Date.parse(record.kickoffAt)) || !Number.isFinite(Date.parse(record.checkedAt))) return false;
   if (record.status === 'completed') {
-    return Number.isInteger(record.homeScore) && Number.isInteger(record.awayScore) &&
-      (record.homeScore as number) >= 0 && (record.awayScore as number) >= 0 &&
+    return typeof record.homeScore === 'number' && Number.isInteger(record.homeScore) &&
+      typeof record.awayScore === 'number' && Number.isInteger(record.awayScore) &&
+      record.homeScore >= 0 && record.awayScore >= 0 &&
       Boolean(record.completedAt && Number.isFinite(Date.parse(record.completedAt)) && record.evaluation);
   }
   return record.evaluation === null;
@@ -256,7 +257,8 @@ async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord
   try {
     const cloud = await listSupabaseValuesByKeyPattern<LearningPredictionRecord>('learning_predictions', 'v1:%');
     const byId = new Map<string, LearningPredictionRecord>();
-    for (const record of [...cloud.map((item) => item.value), ...local]) {
+    // The cloud first-write snapshot is canonical when the same fixture exists in both stores.
+    for (const record of [...local, ...cloud.map((item) => item.value)]) {
       if (record && record.id && record.eventId && record.leagueSlug) byId.set(record.id, record);
     }
     return { records: [...byId.values()], limitReached: cloud.length >= 1000 };
@@ -266,7 +268,7 @@ async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord
   }
 }
 
-async function persistResult(record: LearningResultRecord): Promise<void> {
+async function persistResultSequential(record: LearningResultRecord): Promise<void> {
   let canonical = record;
   if (getSupabaseStorageStatus().configured) {
     try {
@@ -289,6 +291,14 @@ async function persistResult(record: LearningResultRecord): Promise<void> {
       console.error('[Learning Results] Cloud persistence failed; local result retained:', error);
     }
   }
+}
+
+let resultPersistenceQueue: Promise<void> = Promise.resolve();
+
+function persistResult(record: LearningResultRecord): Promise<void> {
+  const task = resultPersistenceQueue.then(() => persistResultSequential(record));
+  resultPersistenceQueue = task.catch(() => undefined);
+  return task;
 }
 
 function makeResultRecord(
@@ -353,7 +363,8 @@ export async function syncLearningPredictionResults(): Promise<LearningResultSyn
   const targets = loaded.records.filter((record) => {
     const kickoff = Date.parse(record.kickoffAt);
     return Number.isFinite(kickoff) && kickoff <= now && !completedIds.has(record.id) &&
-      /^\d{1,12}$/.test(record.eventId) && /^\d{1,12}$/.test(record.homeTeamId) && /^\d{1,12}$/.test(record.awayTeamId);
+      /^\d{1,12}$/.test(record.eventId) && /^\d{1,12}$/.test(record.homeTeamId) && /^\d{1,12}$/.test(record.awayTeamId) &&
+      Boolean(record.baselinePoisson && record.rawAdjustedPoisson && record.markets);
   });
 
   const summary: LearningResultSyncSummary = {
@@ -394,15 +405,16 @@ export async function syncLearningPredictionResults(): Promise<LearningResultSyn
   return summary;
 }
 
-export function getLearningResultReport(): {
+export async function getLearningResultReport(): Promise<{
   predictions: number;
   completed: number;
   awaiting: number;
   byLeague: Array<{ leagueSlug: string; predictions: number; completed: number }>;
   marketMetrics: Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
 } {
-  const predictions = loadLearningPredictionStore().records;
-  const results = loadLearningResultStore().records.filter((item) => item.status === 'completed' && item.evaluation);
+  const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
+  const predictions = predictionState.records;
+  const results = resultState.records.filter((item) => item.status === 'completed' && item.evaluation);
   const byId = new Map(results.map((item) => [item.id, item]));
   const marketKeys: LearningMarketKey[] = ['homeWin', 'draw', 'awayWin', 'over25', 'under25', 'bttsYes', 'bttsNo'];
   const marketMetrics = Object.fromEntries(marketKeys.map((key) => {
