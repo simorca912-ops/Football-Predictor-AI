@@ -27,11 +27,11 @@ A model is counted only after its source revision, input contract, market output
 | X-NBF | Fitted Negative Binomial, separate home/away dispersion | Exact-score NB OOF source adapted to frozen tuning cohort | Joint scoreline distribution, all derived markets | Screened; watchlist only |
 | X-CMP | Conway-Maxwell-Poisson, separate home/away nu | `scripts/exactScoreComPoissonOof.ts` | Joint scoreline distribution, all derived markets | Screened; watchlist only |
 | X-TEMP | Exact-score temperature scaling | `scripts/exactScoreTemperatureTrainOnlyAudit.ts` | Probability calibration; ranking unchanged | Screened; no market winner |
+| X-EB | Empirical-Bayes scoreline cell shrinkage, 0-0 through 5-5 | Empirical-Bayes ranker formula adapted to frozen tuning cohort; selected k=50 | Exact-score ranking and all derived markets | Screened; watchlist only, Top-5 gain not statistically resolved |
 | X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Hybrid V3 component; standalone rho rejected |
 | X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Tested; q=0, identical to Poisson, deduplicated |
 | X-NB | Negative Binomial fixed/variable dispersion | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C / X-NBF |
 | X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Tested; weight=1, collapses to its NB component |
-| X-EB | Empirical-Bayes scoreline calibration | Exact-score research scripts | Exact-score ranking/distribution | Source/replay pending |
 | X-CONS | Scoreline probability consensus | Probability-consensus research scripts | Exact-score ranking/distribution | Not yet admitted; separate audit lineage |
 | X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Not yet admitted; exact input archive required |
 
@@ -48,12 +48,12 @@ A model is counted only after its source revision, input contract, market output
 
 - Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
 - All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
-- Seven distinct probability/scoreline challengers were screened against the Poisson reference on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, and temperature scaling. The results table therefore contains eight models including the Poisson reference. Scoreline A was degenerate and is not counted as a challenger.
+- Eight distinct challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature scaling and Empirical Bayes. The main results table therefore contains nine models including the Poisson reference.
 - Three direct market GLMs and standalone Dixon-Coles were also screened and rejected.
-- Bivariate Poisson q=0 is identical to Poisson. The Poisson-NB mixture weight=1 collapses to its NB component. Neither is counted separately.
-- No challenger passed Holm correction across 28 primary market comparisons. No market is promoted.
+- Scoreline A multiplier=1, Bivariate Poisson q=0 and the Poisson-NB mixture weight=1 are degenerate/duplicate configurations and are not counted as independent challengers.
+- No challenger passed Holm correction across 32 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
+- Authoritative results: `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
 
 ## Counting and eligibility rules
 
