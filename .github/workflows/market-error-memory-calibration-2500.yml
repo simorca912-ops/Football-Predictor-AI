@@ -1,0 +1,62 @@
+name: Market Error Memory Calibration 2500 Match Experiment
+
+on:
+  push:
+    branches:
+      - research/market-error-memory-calibration-2500-20261211
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: market-error-memory-calibration-2500
+  cancel-in-progress: true
+
+jobs:
+  market-memory-ablation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical dependency
+        run: python -m pip install --disable-pip-version-check numpy
+      - name: Download completed self-learning A/B/C report
+        uses: actions/download-artifact@v4
+        with:
+          name: self-learning-error-intelligence-2500-results
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48863589646
+          path: artifacts
+      - name: Restore report and verify cohort
+        run: |
+          mkdir -p artifacts
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('artifacts/self-learning-error-intelligence-2500-report.json')
+          d=json.loads(p.read_text())
+          assert d['status']=='SELF_LEARNING_ERROR_INTELLIGENCE_2500_COMPLETE'
+          assert d['cohort']['matches']==2500
+          assert len(d['perMatchPredictions'])==2500
+          assert len({x['fixtureId'] for x in d['perMatchPredictions']})==2500
+          print('[SOURCE_COHORT_VERIFIED] exact 2500 paired A/B/C predictions')
+          PY
+      - name: Compile, unit test and replay market-specific memory
+        run: |
+          python -m py_compile scripts/marketErrorMemoryCalibration2500.py
+          python -m pip install --disable-pip-version-check pytest
+          pytest -q tests/test_market_error_memory_calibration_2500.py
+          python scripts/marketErrorMemoryCalibration2500.py
+      - name: Upload D model, paired scores and calibration audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-error-memory-calibration-2500-results
+          path: artifacts/market-error-memory-calibration-2500-report.json
+          if-no-files-found: error
+          retention-days: 90
