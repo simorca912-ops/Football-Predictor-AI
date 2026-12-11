@@ -60,3 +60,8 @@ Poisson because a preference was saved.
    intervals, multiplicity correction, denominators, and exclusions.
 5. Build the prospective prediction ledger and begin collecting pre-kickoff
    forecasts before any production routing decision.
+
+
+## Verification workflow
+
+The research base branch now includes `research/**` as a pull-request target for the repository Verify workflow. This allows Type-check, regression tests, and build checks to run for this isolated draft PR without targeting production `main`.
