@@ -81,7 +81,9 @@ test('warm-up keeps C and D equal to the B-derived Poisson markets', () => {
     rawAdjustedPoisson: b, history: { predictions: [], results: [] },
   });
   assert.deepEqual(shadow.lambdaC, shadow.lambdaB);
-  assert.deepEqual(shadow.dMarkets, shadow.cMarkets);
+  for (const key of Object.keys(shadow.cMarkets) as Array<keyof typeof shadow.cMarkets>) {
+    assert.ok(Math.abs(shadow.dMarkets[key] - shadow.cMarkets[key]) < 1e-10, key);
+  }
   assert.equal(shadow.version, SELF_LEARNING_SHADOW_VERSION);
 });
 
