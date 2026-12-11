@@ -18,14 +18,13 @@ The existing historical-2500 workflow is a data-collection/backtest starting poi
 
 1. Home win.
 2. Away win.
-3. Over 2.5 goals.
-4. Under 2.5 goals.
-5. Both teams to score (Yes).
-6. Exact score: Top-5 ranked scorelines.
+3. Over/Under 2.5 goals (one market family; report both directions from the same coherent probability).
+4. Both teams to score (Yes).
+5. Exact score: Top-5 ranked scorelines.
 
 Draw is retained as a diagnostic component of the coherent 1X2 distribution, even though it is not a standalone target market in this benchmark.
 
-Where a model supplies a joint score distribution, derive home/draw/away, O/U 2.5 and BTTS from that same distribution. Under 2.5 must equal 1 - Over 2.5. Do not compare independently generated market probabilities as if they were coherent unless explicitly marked as a separate model output.
+Where a model supplies a joint score distribution, derive home/draw/away, O/U 2.5 and BTTS from that same distribution. Under 2.5 must equal 1 - Over 2.5. Do not double-count Over and Under as independent market hypotheses or separate engine assignments.
 
 ## Candidate inventory rules
 

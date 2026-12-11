@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { UserPreferences } from '../shared/favoritesAndPrefs.ts';
+import { MarketEngineSettings } from './MarketEngineSettings.tsx';
 import { safeFetchJson } from '../shared/safeFetchJson.ts';
 import type { GeminiConnectionCheck, GroqConnectionCheck } from '../shared/types.ts';
 
@@ -146,6 +147,8 @@ export function SettingsPage({
           تخصيص عرض المباريات والتحليل وفحص اتصال محرك Gemini والوصول إلى أدوات التقييم المحفوظة.
         </p>
       </section>
+
+      <MarketEngineSettings />
 
       {/* Gemini API Connection Diagnostics & Live Test */}
       <section
