@@ -19,7 +19,8 @@ The worker obtains an atomic 30-minute Supabase lease. Multiple overlapping invo
 1. Confirm `public.app_data` exists with `(bucket, key)` as its primary key.
 2. Apply `supabase/migrations/20261211020000_learning_shadow_worker_leases.sql` in Supabase SQL Editor.
 3. Keep `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or the supported service-role alias) only in server-side Secret Manager. Never put them in the PWA or browser environment.
-4. Verify the two new RPC lease functions with a dedicated non-production integration test before scheduling. The worker must not be enabled until the RPC migration is confirmed.
+4. Run `npm run worker:lease-check` from this branch to verify acquire, contention, owner-only release, expiry, and reclaim against the target project.
+5. The worker must not be scheduled until the RPC migration and live integration check pass.
 
 ## Cloud Run Job deployment
 
