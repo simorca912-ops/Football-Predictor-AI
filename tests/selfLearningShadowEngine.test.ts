@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { PoissonPrediction } from '../src/shared/types.ts';
 import {
   buildSelfLearningShadowPrediction,
+  selectCompletedShadowPredictions,
   marketsFromLambdas,
   computeExpectedCalibrationError,
   SELF_LEARNING_SHADOW_VERSION,
@@ -163,4 +164,18 @@ test('mismatched fixture metadata cannot enter shadow training history', () => {
     },
   });
   assert.deepEqual(shadow.lambdaC, shadow.lambdaB);
+});
+
+test('post-kickoff final results are counted in the shadow evaluation cohort', () => {
+  const item = historyItem('finished', '2026-12-18T12:00:00.000Z',
+    '2026-12-18T09:00:00.000Z', '2026-12-18T14:00:00.000Z', 2, 1, true);
+  const completed = selectCompletedShadowPredictions([item.prediction], [item.result]);
+  assert.equal(completed.length, 1);
+  assert.equal(completed[0].result.homeScore, 2);
+});
+
+test('a result timestamp before its own kickoff is rejected from evaluation', () => {
+  const item = historyItem('impossible-final', '2026-12-18T12:00:00.000Z',
+    '2026-12-18T09:00:00.000Z', '2026-12-18T11:59:00.000Z', 2, 1, true);
+  assert.equal(selectCompletedShadowPredictions([item.prediction], [item.result]).length, 0);
 });
