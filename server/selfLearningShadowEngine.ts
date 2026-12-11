@@ -318,7 +318,7 @@ function resultHistory(
         result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
         !Number.isFinite(kickoff) || kickoff >= targetKickoff ||
         !Number.isFinite(predicted) || predicted >= kickoff ||
-        !Number.isFinite(dateMs(result.completedAt!))) return [];
+        !Number.isFinite(dateMs(result.completedAt!)) || dateMs(result.completedAt!) < kickoff) return [];
     return [{ record, result }];
   });
 }
