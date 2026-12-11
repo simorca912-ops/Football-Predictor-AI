@@ -28,6 +28,7 @@ A model is counted only after its source revision, input contract, market output
 | X-CMP | Conway-Maxwell-Poisson, separate home/away nu | `scripts/exactScoreComPoissonOof.ts` | Joint scoreline distribution, all derived markets | Screened; watchlist only |
 | X-TEMP | Exact-score temperature scaling | `scripts/exactScoreTemperatureTrainOnlyAudit.ts` | Probability calibration; ranking unchanged | Screened; no market winner |
 | X-EB | Empirical-Bayes scoreline cell shrinkage, 0-0 through 5-5 | Empirical-Bayes ranker formula adapted to frozen tuning cohort; selected k=50 | Exact-score ranking and all derived markets | Screened; watchlist only, Top-5 gain not statistically resolved |
+| X-ZIP | Mean-preserving zero-inflated Poisson | Separate home/away structural-zero parameters fitted on tuning; piHome=0, piAway=0.015 | Joint scoreline distribution, all derived markets | Screened; small unadjusted gains, no corrected winner |
 | X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Hybrid V3 component; standalone rho rejected |
 | X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Tested; q=0, identical to Poisson, deduplicated |
 | X-NB | Negative Binomial fixed/variable dispersion | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C / X-NBF |
@@ -48,18 +49,19 @@ A model is counted only after its source revision, input contract, market output
 
 - Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
 - All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
-- Eight distinct challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature scaling and Empirical Bayes. The main results table therefore contains nine models including the Poisson reference.
+- Nine distinct challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature scaling, Empirical Bayes and Zero-Inflated Poisson. The main results table therefore contains ten models including the Poisson reference.
 - Three direct market GLMs and standalone Dixon-Coles were also screened and rejected.
 - Scoreline A multiplier=1, Bivariate Poisson q=0 and the Poisson-NB mixture weight=1 are degenerate/duplicate configurations and are not counted as independent challengers.
-- No challenger passed Holm correction across 32 primary market comparisons. No market is promoted.
+- No challenger passed Holm correction across 36 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
+- Authoritative results: `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/EMPIRICAL_BAYES_SCORELINE_SCREEN.md`, `results/ZERO_INFLATED_POISSON_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
 
 ## Counting and eligibility rules
 
 - E-C and X-NBF are variants of the same Negative Binomial family; report them separately only as fixed-r6 vs fitted-dispersion versions.
 - E-SH3 and X-DC are one family unless feature and parameter contracts differ materially.
 - X-B/C are specialist scoreline variants, not separate independent full-match engines.
+- X-ZIP is a separate distribution family, but its current gains are tiny and not multiplicity-robust.
 - Do not mix provider/LLM judgments with probability-generating mathematical engines without a separately defined protocol.
 - The target of 15–16 is not a quota. Do not pad the registry with aliases, duplicate implementations or parameter sweeps.
 - Each candidate must record immutable source SHA, inputs, cutoff compliance, supported markets, exact-score grid, deterministic replay, and missing-fixture count before it becomes READY.
