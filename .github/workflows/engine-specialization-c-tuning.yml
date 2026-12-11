@@ -1,6 +1,7 @@
-name: Engine C r6 tuning screen
+name: Engine specialization cohort integrity and Engine C tuning
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/engine-specialization-benchmark-20261211
@@ -10,39 +11,68 @@ permissions:
   contents: read
 
 concurrency:
-  group: engine-specialization-c-tuning
+  group: engine-specialization-frozen-cohort
   cancel-in-progress: true
 
 jobs:
-  engine-c-tuning:
+  frozen-cohort:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4
-      - name: Download frozen 2500-match artifact
+
+      - name: Download authoritative frozen 2500-match artifact
         uses: actions/download-artifact@v4
         with:
           name: historical-2500-walk-forward-audit
           repository: simorca912-ops/Football-Predictor-AI
-          run-id: 48175690681
+          run-id: 48129921101
           github-token: ${{ github.token }}
-          path: artifacts
-      - name: Confirm tuning partition only
+          path: artifacts/backtest
+
+      - name: Download exact matching feature snapshot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: simou-hybrid-2500-v3-tuning-research
+          repository: simorca912-ops/Football-Predictor-AI
+          run-id: 48175718489
+          github-token: ${{ github.token }}
+          path: artifacts/features
+
+      - name: Verify frozen cohort and exact feature joins
         run: |
           python3 - <<'PY'
           import json
-          d=json.load(open('artifacts/historical-2500-tuning.json'))
-          assert d.get('role') == 'TUNING_ONLY', d.get('role')
-          assert len(d.get('matches', [])) == 1499, len(d.get('matches', []))
-          print('TUNING_ONLY confirmed:', len(d['matches']))
+          from datetime import datetime
+          root='artifacts'
+          d=json.load(open(root+'/backtest/historical-2500-walk-forward-dataset.json'))
+          t=json.load(open(root+'/backtest/historical-2500-tuning.json'))
+          s=json.load(open(root+'/backtest/historical-2500-selection.json'))
+          f=json.load(open(root+'/features/historical-2500-feature-snapshots.json'))
+          assert len(d['matches']) == 2500
+          assert len(t['matches']) == 1499 and t['role'] == 'TUNING_ONLY'
+          assert len(s['matches']) == 501 and s['role'] == 'SELECTION_ONLY'
+          by_id={x['fixtureId']:x for x in f['snapshots']}
+          assert len(by_id) == 2500
+          assert all(r['fixtureId'] in by_id for r in s['matches'])
+          for r in s['matches']:
+              x=by_id[r['fixtureId']]
+              assert x['informationCutoff'] == r['predictedAt']
+              a=datetime.fromisoformat(x['kickoff'].replace('Z','+00:00'))
+              b=datetime.fromisoformat(r['matchDate'].replace('Z','+00:00'))
+              assert a == b
+          print('Frozen cohort verified: 2500 total, 1499 tuning, 501 selection, 500 reserved.')
+          print('Selection feature joins verified: 501/501; zero cutoff or kickoff mismatches.')
           PY
-      - name: Run Engine C fixed-r6 screen
+
+      - name: Run Engine C fixed-r6 tuning screen
         run: |
-          python3 research/engine-specialization-benchmark/scripts/engine_c_nb_r6_tuning.py artifacts/historical-2500-tuning.json artifacts/engine-c-nb-r6-tuning-report.json
-      - name: Upload reproducible screen report
+          python3 research/engine-specialization-benchmark/scripts/engine_c_nb_r6_tuning.py artifacts/backtest/historical-2500-tuning.json artifacts/engine-c-nb-r6-tuning-report.json
+
+      - name: Upload integrity and tuning report
         uses: actions/upload-artifact@v4
         with:
-          name: engine-c-nb-r6-tuning-screen
+          name: frozen-cohort-engine-specialization-integrity
           path: artifacts/engine-c-nb-r6-tuning-report.json
           retention-days: 30
