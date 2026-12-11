@@ -1,4 +1,4 @@
-# Authoritative frozen-cohort selection screen: 8 models (7 challengers)
+# Authoritative frozen-cohort selection screen: 9 models (8 challengers)
 
 Date: 2026-12-11
 
@@ -19,7 +19,7 @@ This report supersedes the earlier 478-fixture selection screens. All comparison
 
 ## Candidates
 
-This screen contains the frozen Poisson reference plus seven distinct challengers. Degenerate variants are listed separately and are not counted as challengers.
+This screen contains the frozen Poisson reference plus eight distinct challengers. Degenerate variants are listed separately and are not counted as challengers.
 
 | Candidate | Frozen definition |
 |---|---|
@@ -31,6 +31,7 @@ This screen contains the frozen Poisson reference plus seven distinct challenger
 | Fitted NB | Separate home/away NB dispersion, phiHome=0.005, phiAway=0.045; penalty 0.1 selected by chronological tuning folds |
 | COM-Poisson | Separate home/away nu, nuHome=1.00 and nuAway=0.90; means held equal to Poisson lambdas |
 | Temperature | Scoreline temperature T=1.15, selected by three chronological folds |
+| Empirical-Bayes scoreline | Shrunk 0-0 through 5-5 cell multipliers; selected k=50 on chronological tuning folds |
 
 Degenerate candidates removed from the count:
 - Scoreline A selected multiplier 1.00 and is identical to Poisson.
@@ -51,6 +52,7 @@ Lower is better for Brier. Higher is better for accuracy.
 | Fitted NB | 0.230768 | 0.199832 | 0.246190 | 0.251698 | 0.599835 |
 | COM-Poisson | 0.230778 | 0.199862 | 0.246356 | 0.251738 | 0.599875 |
 | Temperature T=1.15 | 0.230591 | 0.200378 | 0.250280 | 0.252673 | 0.600289 |
+| Empirical-Bayes scoreline | 0.229878 | 0.198640 | 0.248284 | 0.253538 | N/A |
 
 ## Exact-score results
 
@@ -64,6 +66,7 @@ Lower is better for Brier. Higher is better for accuracy.
 | Fitted NB | 53 | **244** | **48.70%** | 0.23583 | **3.00128** |
 | COM-Poisson | **57** | **244** | **48.70%** | **0.24032** | 3.00232 |
 | Temperature T=1.15 | 55 | 239 | 47.70% | 0.23839 | 3.01840 |
+| Empirical-Bayes scoreline | 54 | 242 | 48.30% | 0.23210 | 3.01005 |
 
 ## Paired bootstrap and multiple comparisons
 
@@ -79,18 +82,18 @@ For Brier, negative candidate-minus-Poisson is better. Intervals are 95% cluster
 | COM-Poisson / BTTS | -0.000819 | [-0.001611, -0.000032] | 0.0408 | 0.857 |
 | Temperature / Over 2.5 | +0.003472 | [+0.001003, +0.005894] | 0.0056 | 0.157 |
 
-The apparent improvements do not survive correction across 28 candidate-market comparisons. No challenger is statistically confirmed as a specialist winner.
+The apparent improvements do not survive correction across 32 candidate-market comparisons. No challenger is statistically confirmed as a specialist winner.
 
 ## Early specialization signals, not approvals
 
 - **Over/Under:** Engine C, fitted NB and COM-Poisson have the best numerical Brier scores. Their unadjusted intervals are encouraging, but multiplicity correction removes confirmation.
 - **BTTS:** Engine C, fitted NB and COM-Poisson improve the point estimate, but their intervals / adjusted tests do not establish a reliable advantage.
 - **Home win / 1X2:** Scoreline B/C and Hybrid V3 have the best point estimates for some proper scores, but paired intervals cross zero.
-- **Exact Score Top-5:** Engine C, fitted NB and COM-Poisson each gain five Top-5 hits over Poisson. The paired intervals cross zero. COM-Poisson has the best Top-1 count and MRR point estimates, but neither is confirmed.
+- **Exact Score Top-5:** Engine C, fitted NB and COM-Poisson each gain five Top-5 hits over Poisson. Empirical Bayes gains three Top-5 hits. All paired Top-5 intervals cross zero. COM-Poisson has the best Top-1 count and MRR point estimates, but neither is confirmed. Empirical Bayes has worse Top-1, MRR and exact-score log loss than Poisson.
 - **Temperature:** does not change exact-score ordering and worsens Over/Under Brier.
 
 ## Decision
 
-No market is assigned to a challenger. Original Poisson remains the fixed reference. Keep Engine C, Hybrid V3, fitted NB, COM-Poisson and Scoreline B/C in the research pool. Scoreline A, Bivariate q=0 and the weight-1.0 mixture are deduplicated.
+No market is assigned to a challenger. Original Poisson remains the fixed reference. Keep Engine C, Hybrid V3, fitted NB, COM-Poisson, Empirical Bayes and Scoreline B/C in the research pool. Scoreline A, Bivariate q=0 and the weight-1.0 mixture are deduplicated.
 
 Next: freeze this candidate registry and scoring code, then perform the reserved 500-match challenger evaluation once. Because the original Poisson reference was previously evaluated on the full historical cohort, a new prospective future-fixture cohort is still required for truly fresh confirmation.
