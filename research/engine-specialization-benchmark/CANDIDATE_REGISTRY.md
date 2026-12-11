@@ -27,10 +27,10 @@ A model is counted only after its source revision, input contract, market output
 | X-NBF | Fitted Negative Binomial, separate home/away dispersion | Exact-score NB OOF source adapted to frozen tuning cohort | Joint scoreline distribution, all derived markets | Screened; watchlist only |
 | X-CMP | Conway-Maxwell-Poisson, separate home/away nu | `scripts/exactScoreComPoissonOof.ts` | Joint scoreline distribution, all derived markets | Screened; watchlist only |
 | X-TEMP | Exact-score temperature scaling | `scripts/exactScoreTemperatureTrainOnlyAudit.ts` | Probability calibration; ranking unchanged | Screened; no market winner |
-| X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Deduplicate against Hybrid V3 |
+| X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Hybrid V3 component; standalone rho rejected |
 | X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Tested; q=0, identical to Poisson, deduplicated |
 | X-NB | Negative Binomial fixed/variable dispersion | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C / X-NBF |
-| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Tested; weight=1, collapses to fitted NB, not a separate mixture |
+| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Tested; weight=1, collapses to its NB component |
 | X-EB | Empirical-Bayes scoreline calibration | Exact-score research scripts | Exact-score ranking/distribution | Source/replay pending |
 | X-CONS | Scoreline probability consensus | Probability-consensus research scripts | Exact-score ranking/distribution | Not yet admitted; separate audit lineage |
 | X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Not yet admitted; exact input archive required |
@@ -42,19 +42,18 @@ A model is counted only after its source revision, input contract, market output
 | M-1X2 | Context multinomial logistic GLM | Home/draw/away | Worse 1X2 Brier, log loss and accuracy than Poisson |
 | M-OU | Context Over 2.5 logistic GLM | Over/Under | Worse Brier, log loss and accuracy than Poisson |
 | M-BTTS | Context BTTS logistic GLM | Both teams score | Worse Brier, log loss and accuracy than Poisson |
-
-These were trained on the 1,499 tuning fixtures and evaluated on all 501 selection fixtures. They are rejected from the current shortlist.
+| M-DC | Standalone Dixon-Coles rho correction | Joint scoreline distribution | Worse home and BTTS scores, worse Top-5/MRR; rejected |
 
 ## Authoritative screen
 
 - Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
 - All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
 - Eight distinct probability/scoreline challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, and temperature scaling. Scoreline A was degenerate and is not counted as a challenger.
-- Three direct market GLMs were also screened and rejected.
+- Three direct market GLMs and standalone Dixon-Coles were also screened and rejected.
 - Bivariate Poisson q=0 is identical to Poisson. The Poisson-NB mixture weight=1 collapses to its NB component. Neither is counted separately.
 - No challenger passed Holm correction across 28 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, and `results/DIRECT_MARKET_GLM_SCREEN.md`.
+- Authoritative results: `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, `results/DIRECT_MARKET_GLM_SCREEN.md`, and `results/DIXON_COLES_ONLY_SCREEN.md`.
 
 ## Counting and eligibility rules
 
