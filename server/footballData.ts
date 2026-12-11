@@ -38,6 +38,7 @@ import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './pois
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import { captureLearningPrediction } from './learningPredictionStore.ts';
+import { buildCurrentSelfLearningShadowPrediction } from './selfLearningShadowEngine.ts';
 import {
   filterBacktestRecords,
   insertHistoricalWalkForwardRecords,
@@ -3384,6 +3385,12 @@ export async function analyzeMatchPrediction(
       actualResult: null,
       baselinePoisson,
       rawAdjustedPoisson,
+      researchShadow: buildCurrentSelfLearningShadowPrediction({
+        leagueSlug: slug,
+        kickoffAt: upcomingMatchDate,
+        predictedAt: nowIso,
+        rawAdjustedPoisson,
+      }),
       markets: {
         homeWin: rawAdjustedPoisson.homeWinProb,
         draw: rawAdjustedPoisson.drawProb,

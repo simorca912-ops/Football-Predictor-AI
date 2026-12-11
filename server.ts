@@ -38,6 +38,7 @@ import { buildHistoricalPredictionResponse } from './src/shared/historicalPredic
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { getLearningResultReport, syncLearningPredictionResults } from './server/learningResultEvaluation.ts';
+import { getSelfLearningShadowReport, refreshSelfLearningShadowHistory } from './server/selfLearningShadowEngine.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -483,8 +484,9 @@ function startDailyHomeBackgroundScheduler() {
     ) {
       lastLearningResultSyncStartedAt = Date.now();
       activeLearningResultSync = syncLearningPredictionResults()
-        .then((result) => {
+        .then(async (result) => {
           console.info('[Learning Results Auto Sync] Official result evaluation', result);
+          await refreshSelfLearningShadowHistory();
           return result;
         })
         .catch((error) => {
@@ -1489,6 +1491,7 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         report: await getLearningResultReport(),
+        selfLearningShadow: await getSelfLearningShadowReport(),
         mode: 'shadow',
         source: 'ESPN exact fixture summary',
         note: 'تقييم مستقل لا يغير توقعات Poisson الأصلية أو نتائج التطبيق.',
@@ -1503,8 +1506,9 @@ async function startServer() {
   app.post('/api/learning-results/sync', requireAdminApiToken, adminRateLimit, async (_req, res) => {
     try {
       const sync = await syncLearningPredictionResults();
+      await refreshSelfLearningShadowHistory();
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, sync, report: await getLearningResultReport(), mode: 'shadow' });
+      res.json({ success: true, sync, report: await getLearningResultReport(), selfLearningShadow: await getSelfLearningShadowReport(), mode: 'shadow' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر مزامنة نتائج سجل التعلم';
       res.status(500).json({ error: message });
@@ -1714,6 +1718,15 @@ async function startServer() {
     console.info('[Backtest Store] Startup cloud restore completed', restored);
   } catch (error) {
     console.error('[Backtest Store] Startup cloud restore failed; continuing with local snapshot:', error);
+  }
+
+  // Hydrate the independent shadow ledger before accepting the first forecast request.
+  // This ensures the first live C/D prediction can learn from all cloud-backed prior fixtures.
+  try {
+    const restoredShadow = await refreshSelfLearningShadowHistory();
+    console.info('[Self-Learning Shadow] Startup history hydration completed', restoredShadow);
+  } catch (error) {
+    console.error('[Self-Learning Shadow] Startup history hydration failed; local history remains available:', error);
   }
 
   app.listen(PORT, '0.0.0.0', () => {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PoissonPrediction } from '../src/shared/types.ts';
+import type { SelfLearningShadowPrediction } from './selfLearningShadowEngine.ts';
 import { getSupabaseStorageStatus, readSupabaseValue } from './supabaseStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,6 +28,7 @@ export interface LearningPredictionRecord {
   actualResult: null;
   baselinePoisson: PoissonPrediction;
   rawAdjustedPoisson: PoissonPrediction;
+  researchShadow?: SelfLearningShadowPrediction;
   markets: {
     homeWin: number;
     draw: number;
@@ -65,6 +67,23 @@ export function isValidLearningPrediction(record: LearningPredictionRecord): boo
     record.markets.bttsYes,
     record.markets.bttsNo,
   ];
+  const shadow = record.researchShadow;
+  const shadowValid = !shadow || Boolean(
+    shadow.schemaVersion === 1 &&
+    shadow.version === 'self-learning-shadow-live-v1' &&
+    Boolean(shadow.cMarkets && shadow.dMarkets && shadow.corrections && shadow.dCalibrationHistory) &&
+    shadow.kickoffAt === record.kickoffAt &&
+    Number.isFinite(Date.parse(shadow.predictedAt)) &&
+    Date.parse(shadow.predictedAt) < kickoff &&
+    Number.isFinite(shadow.lambdaB?.home) && shadow.lambdaB.home > 0 &&
+    Number.isFinite(shadow.lambdaB?.away) && shadow.lambdaB.away > 0 &&
+    Number.isFinite(shadow.lambdaC?.home) && shadow.lambdaC.home > 0 &&
+    Number.isFinite(shadow.lambdaC?.away) && shadow.lambdaC.away > 0 &&
+    [...Object.values(shadow.cMarkets ?? {}), ...Object.values(shadow.dMarkets ?? {})]
+      .every((value) => Number.isFinite(value) && value >= 0 && value <= 100) &&
+    Math.abs(shadow.cMarkets.homeWin + shadow.cMarkets.draw + shadow.cMarkets.awayWin - 100) < 0.05 &&
+    Math.abs(shadow.dMarkets.homeWin + shadow.dMarkets.draw + shadow.dMarkets.awayWin - 100) < 0.05
+  );
   return Boolean(
     record.id &&
     record.leagueSlug &&
@@ -73,7 +92,8 @@ export function isValidLearningPrediction(record: LearningPredictionRecord): boo
     record.predictedAt &&
     Number.isFinite(Date.parse(record.predictedAt)) &&
     Date.parse(record.predictedAt) < kickoff &&
-    probabilities.every((value) => Number.isFinite(value) && value >= 0 && value <= 100)
+    probabilities.every((value) => Number.isFinite(value) && value >= 0 && value <= 100) &&
+    shadowValid
   );
 }
 
