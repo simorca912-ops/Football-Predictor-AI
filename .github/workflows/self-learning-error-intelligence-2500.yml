@@ -1,0 +1,71 @@
+name: Self-Learning Error Intelligence 2500 Match Experiment
+
+on:
+  push:
+    branches:
+      - research/self-learning-error-intelligence-2500-20261211
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: self-learning-error-intelligence-2500
+  cancel-in-progress: true
+
+jobs:
+  self-learning-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical dependency
+        run: python -m pip install --disable-pip-version-check numpy
+      - name: Download the exact reviewed 2,500-match cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48129921101
+          path: artifacts/cohort
+      - name: Download exact pre-match feature snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: simou-hybrid-2500-v2-v3-nb-dixon-coles-rho-tuning-research
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48175718489
+          path: artifacts/features
+      - name: Restore and verify immutable inputs
+        run: |
+          mkdir -p artifacts
+          cp artifacts/cohort/historical-2500-walk-forward-dataset.json artifacts/
+          cp artifacts/features/historical-2500-feature-snapshots.json artifacts/
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          d=json.loads(Path('artifacts/historical-2500-walk-forward-dataset.json').read_text())
+          f=json.loads(Path('artifacts/historical-2500-feature-snapshots.json').read_text())
+          ids=[x['fixtureId'] for x in d['matches']]
+          h=hashlib.sha256(json.dumps(ids,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+          assert len(ids)==2500 and len(set(ids))==2500 and len(f['snapshots'])==2500
+          assert h=='46580a2b639399b5fcf0eb72339e56a3cfbf199ece81c7e0afde6753118d1589'
+          assert f['metadata']['canonicalCohortSha256']==h
+          print('[FROZEN_INPUTS_OK] exact 2500 fixture cohort '+h)
+          PY
+      - name: Compile and run A/B/C self-learning replay
+        run: |
+          python -m py_compile scripts/adaptiveBatchLearning2500.py scripts/selfLearningErrorIntelligence2500.py
+          python scripts/selfLearningErrorIntelligence2500.py
+      - name: Upload full paired predictions and error memory audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-learning-error-intelligence-2500-results
+          path: artifacts/self-learning-error-intelligence-2500-report.json
+          if-no-files-found: error
+          retention-days: 90
