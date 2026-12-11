@@ -38,6 +38,7 @@ import { buildHistoricalPredictionResponse } from './src/shared/historicalPredic
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { getLearningResultReport, syncLearningPredictionResults } from './server/learningResultEvaluation.ts';
+import { getSelfLearningShadowReport } from './server/selfLearningShadowEngine.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -1489,6 +1490,7 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         report: await getLearningResultReport(),
+        selfLearningShadow: await getSelfLearningShadowReport(),
         mode: 'shadow',
         source: 'ESPN exact fixture summary',
         note: 'تقييم مستقل لا يغير توقعات Poisson الأصلية أو نتائج التطبيق.',
@@ -1504,7 +1506,7 @@ async function startServer() {
     try {
       const sync = await syncLearningPredictionResults();
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, sync, report: await getLearningResultReport(), mode: 'shadow' });
+      res.json({ success: true, sync, report: await getLearningResultReport(), selfLearningShadow: await getSelfLearningShadowReport(), mode: 'shadow' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر مزامنة نتائج سجل التعلم';
       res.status(500).json({ error: message });
