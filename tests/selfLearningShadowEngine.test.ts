@@ -150,3 +150,17 @@ test('ECE is zero for perfectly calibrated probability bins and null for no samp
   ]), 0);
   assert.equal(computeExpectedCalibrationError([]), null);
 });
+
+
+test('mismatched fixture metadata cannot enter shadow training history', () => {
+  const item = historyItem('mismatch', '2026-12-18T12:00:00.000Z',
+    '2026-12-18T09:00:00.000Z', '2026-12-18T14:00:00.000Z', 4, 0);
+  const mismatchedResult = { ...item.result, kickoffAt: '2026-12-18T13:00:00.000Z' };
+  const shadow = buildSelfLearningShadowPrediction({
+    leagueSlug: 'test-league', kickoffAt: kickoff, predictedAt,
+    rawAdjustedPoisson: poisson(), history: {
+      predictions: [item.prediction], results: [mismatchedResult],
+    },
+  });
+  assert.deepEqual(shadow.lambdaC, shadow.lambdaB);
+});
