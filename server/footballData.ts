@@ -3389,7 +3389,7 @@ export async function analyzeMatchPrediction(
         draw: rawAdjustedPoisson.drawProb,
         awayWin: rawAdjustedPoisson.awayWinProb,
         over25: rawAdjustedPoisson.over25Prob,
-        under25: rawAdjustedPoisson.unifiedMarkets?.under25Prob ?? 1 - rawAdjustedPoisson.over25Prob,
+        under25: rawAdjustedPoisson.unifiedMarkets?.under25Prob ?? 100 - rawAdjustedPoisson.over25Prob,
         bttsYes: rawAdjustedPoisson.bttsYesProb,
         bttsNo: rawAdjustedPoisson.bttsNoProb,
       },
