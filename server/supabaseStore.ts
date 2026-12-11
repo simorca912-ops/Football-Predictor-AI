@@ -128,6 +128,7 @@ export async function listSupabaseValuesByKeyPatternPaged<T>(
       bucket: `eq.${bucket}`,
       key: `like.${keyPattern}`,
       select: 'key,value',
+      order: 'key.asc',
       limit: String(safePageSize),
       offset: String(page * safePageSize),
     });
