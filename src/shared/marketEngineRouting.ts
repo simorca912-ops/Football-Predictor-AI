@@ -11,9 +11,8 @@
 export const MARKET_ENGINE_KEYS = [
   'homeWin',
   'awayWin',
+  'goals25',
   'btts',
-  'over25',
-  'under25',
   'exactScoreTop5',
 ] as const;
 
@@ -22,9 +21,8 @@ export type MarketEngineKey = (typeof MARKET_ENGINE_KEYS)[number];
 export const MARKET_ENGINE_LABELS: Record<MarketEngineKey, string> = {
   homeWin: 'فوز المحلي',
   awayWin: 'فوز الزائر',
+  goals25: 'أكثر / أقل من 2.5',
   btts: 'كلا الفريقين يسجل',
-  over25: 'أكثر من 2.5',
-  under25: 'أقل من 2.5',
   exactScoreTop5: 'أفضل 5 نتائج دقيقة',
 };
 
@@ -104,9 +102,8 @@ export type MarketEngineSelections = Record<MarketEngineKey, MarketEngineId>;
 export const DEFAULT_MARKET_ENGINE_SELECTIONS: MarketEngineSelections = {
   homeWin: 'original-poisson',
   awayWin: 'original-poisson',
+  goals25: 'original-poisson',
   btts: 'original-poisson',
-  over25: 'original-poisson',
-  under25: 'original-poisson',
   exactScoreTop5: 'original-poisson',
 };
 
