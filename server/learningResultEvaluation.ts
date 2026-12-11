@@ -5,7 +5,7 @@ import type { PoissonPrediction } from '../src/shared/types.ts';
 import { getMatchStatusByEventId } from './footballData.ts';
 import {
   getSupabaseStorageStatus,
-  listSupabaseValuesByKeyPattern,
+  listSupabaseValuesByKeyPatternPaged,
   readSupabaseValue,
   writeSupabaseValue,
 } from './supabaseStore.ts';
@@ -260,9 +260,9 @@ async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limi
   const local = loadLearningResultStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
-    const cloud = await listSupabaseValuesByKeyPattern<LearningResultRecord>(CLOUD_BUCKET, 'v1:%');
+    const cloud = await listSupabaseValuesByKeyPatternPaged<LearningResultRecord>(CLOUD_BUCKET, 'v1:%');
     const byId = new Map<string, LearningResultRecord>();
-    for (const record of [...local, ...cloud.map((item) => item.value)]) {
+    for (const record of [...local, ...cloud.records.map((item) => item.value)]) {
       if (!record || !isValidLearningResult(record)) continue;
       const existing = byId.get(record.id);
       if (!existing || (record.status === 'completed' && existing.status !== 'completed') ||
@@ -280,7 +280,7 @@ async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limi
       }
     }
     saveLearningResultStore(localState);
-    return { records, limitReached: cloud.length >= 1000 };
+    return { records, limitReached: cloud.truncated };
   } catch (error) {
     console.error('[Learning Results] Cloud result listing failed; local result fallback used:', error);
     return { records: local, limitReached: false };
@@ -291,13 +291,13 @@ async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord
   const local = loadLearningPredictionStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
-    const cloud = await listSupabaseValuesByKeyPattern<LearningPredictionRecord>('learning_predictions', 'v1:%');
+    const cloud = await listSupabaseValuesByKeyPatternPaged<LearningPredictionRecord>('learning_predictions', 'v1:%');
     const byId = new Map<string, LearningPredictionRecord>();
     // The cloud first-write snapshot is canonical when the same fixture exists in both stores.
-    for (const record of [...local, ...cloud.map((item) => item.value)]) {
+    for (const record of [...local, ...cloud.records.map((item) => item.value)]) {
       if (record && record.id && record.eventId && record.leagueSlug) byId.set(record.id, record);
     }
-    return { records: [...byId.values()], limitReached: cloud.length >= 1000 };
+    return { records: [...byId.values()], limitReached: cloud.truncated };
   } catch (error) {
     console.error('[Learning Results] Cloud prediction listing failed; local ledger fallback used:', error);
     return { records: local, limitReached: false };
