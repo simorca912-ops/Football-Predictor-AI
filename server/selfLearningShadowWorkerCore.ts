@@ -169,6 +169,9 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
     });
 
     const resultSync = await syncLearningPredictionResults();
+    if (resultSync.cloudPredictionLimitReached) {
+      throw new Error('Cloud prediction/result ledger reached its paging limit; refusing an incomplete shadow refresh.');
+    }
     await refreshSelfLearningShadowHistory();
     if (failures > 0) throw new Error('Shadow worker had ' + failures + ' failed captures; scheduler should retry before the cutoff.');
     return {
