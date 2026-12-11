@@ -1,3 +1,5 @@
+> **Superseded.** The current authoritative report is `FROZEN_COHORT_NINE_MODEL_SCREEN.md`, which includes the Empirical-Bayes candidate and corrected Holm adjustment across 32 comparisons.
+
 # Authoritative frozen-cohort selection screen: 9 models (8 challengers)
 
 Date: 2026-12-11
