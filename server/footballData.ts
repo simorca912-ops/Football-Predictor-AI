@@ -3382,7 +3382,9 @@ export async function analyzeMatchPrediction(
     }
     const learningSnapshotSaved = captureLearningPrediction({
       schemaVersion: 1,
-      id: makeBacktestRecordId(slug, upcomingMatchId),
+      id: options?.researchShadowCaptureSource === 'scheduled_worker'
+        ? makeBacktestRecordId(slug, upcomingMatchId) + ':scheduled_worker'
+        : makeBacktestRecordId(slug, upcomingMatchId),
       leagueSlug: slug,
       eventId: upcomingMatchId,
       kickoffAt: upcomingMatchDate,
