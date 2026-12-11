@@ -1,4 +1,4 @@
-# Authoritative frozen-cohort selection screen: 8 challengers
+# Authoritative frozen-cohort selection screen: 8 models (7 challengers)
 
 Date: 2026-12-11
 
@@ -18,6 +18,8 @@ This report supersedes the earlier 478-fixture selection screens. All comparison
 - Every candidate uses the same 501 fixtures. Original Poisson lambdas remain unchanged.
 
 ## Candidates
+
+This screen contains the frozen Poisson reference plus seven distinct challengers. Degenerate variants are listed separately and are not counted as challengers.
 
 | Candidate | Frozen definition |
 |---|---|
