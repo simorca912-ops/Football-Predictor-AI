@@ -4,6 +4,7 @@ import type { PoissonPrediction } from '../src/shared/types.ts';
 import {
   buildSelfLearningShadowPrediction,
   marketsFromLambdas,
+  computeExpectedCalibrationError,
   SELF_LEARNING_SHADOW_VERSION,
   type ShadowHistory,
 } from '../server/selfLearningShadowEngine.ts';
@@ -137,4 +138,15 @@ test('D preserves the 1X2 probability simplex and all markets stay bounded', () 
   assert.equal(shadow.dCalibrationHistory.oneXTwo, 160);
   assert.equal(shadow.dCalibrationHistory.over25, 160);
   assert.equal(shadow.dCalibrationHistory.btts, 160);
+});
+
+
+test('ECE is zero for perfectly calibrated probability bins and null for no samples', () => {
+  assert.equal(computeExpectedCalibrationError([
+    { probabilityPct: 20, outcome: false },
+    { probabilityPct: 20, outcome: false },
+    { probabilityPct: 80, outcome: true },
+    { probabilityPct: 80, outcome: true },
+  ]), 0);
+  assert.equal(computeExpectedCalibrationError([]), null);
 });
