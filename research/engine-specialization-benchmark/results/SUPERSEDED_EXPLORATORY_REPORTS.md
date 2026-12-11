@@ -10,6 +10,8 @@ The following early selection screens used a later 2,500-fixture sample that did
 The following frozen-cohort screens are also superseded by later candidate additions:
 - `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` is superseded by the nine-model screen.
 - `results/FROZEN_COHORT_NINE_MODEL_SCREEN.md` is superseded by the ten-model screen.
+- `results/FROZEN_COHORT_TEN_MODEL_SCREEN.md` is superseded by the eleven-model screen, which includes Engine B.
+- `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` is an earlier alias and is superseded by the eleven-model screen.
 
 Use only these authoritative frozen-cohort reports for current candidate decisions:
 
