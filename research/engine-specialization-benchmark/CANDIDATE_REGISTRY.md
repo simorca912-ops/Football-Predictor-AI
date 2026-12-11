@@ -24,29 +24,32 @@ A model is counted only after its source revision, input contract, market output
 | X-A | 1-1 cell multiplier | `scripts/exactScoreCandidatesABC933Audit.ts`, branch `audit/abc-score-candidates-20261208` | Joint scoreline distribution, all derived markets | Screened; no promotion |
 | X-B | Regularized scoreline softmax, 5 residual features | Same ABC source | Joint scoreline distribution, all derived markets | Screened; no promotion |
 | X-C | Regularized scoreline softmax, 6 residual features including 1-1 indicator | Same ABC source | Joint scoreline distribution, all derived markets | Screened; no promotion |
+| X-NBF | Fitted Negative Binomial, separate home/away dispersion | Exact-score NB OOF source adapted to 1,499 tuning rows | Joint scoreline distribution, all derived markets | Screened; watchlist only |
+| X-CMP | Conway-Maxwell-Poisson, separate home/away nu | `scripts/exactScoreComPoissonOof.ts` | Joint scoreline distribution, all derived markets | Screened; watchlist only |
+| X-TEMP | Exact-score temperature scaling | `scripts/exactScoreTemperatureTrainOnlyAudit.ts` | Probability calibration; ranking unchanged | Screened; no market winner |
 | X-DC | Dixon-Coles scoreline dependence | `src/shared/dixonColes.ts`, lambda + DC OOF scripts | Exact score and all markets via joint matrix | Deduplicate against Hybrid V3 |
-| X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
-| X-CMP | Conway-Maxwell-Poisson | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
-| X-NB | Negative Binomial scoreline | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C until proven distinct |
-| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Source/replay pending |
+| X-BIV | Bivariate Poisson | Exact-score candidate audit | Scoreline distribution | Tested; q=0, identical to Poisson, deduplicated |
+| X-NB | Negative Binomial fixed/variable dispersion | `scripts/simouNegativeBinomialResearch.py` | Scoreline distribution | Same family as E-C / X-NBF |
+| X-MIX | Poisson / Negative-Binomial mixture | Exact-score candidate audit | Scoreline distribution | Tested; weight=1, identical to X-NBF, deduplicated |
 | X-EB | Empirical-Bayes scoreline calibration | `scripts/exactScoreEmpiricalBayesCalibrationOof.ts` | Exact-score ranking/distribution | Source/replay pending |
 | X-CONS | Scoreline probability consensus | `scripts/scoreline-probability-consensus` audit | Exact-score ranking/distribution | Source/replay pending |
-| X-TEMP | Exact-score temperature scaling | Train-only and walk-forward temperature audits | Exact-score distribution | Source/replay pending |
 | X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Source/replay pending |
 
 ## Screened results
 
-- E-C tuning screen: 1,499 matches, 29 leagues. It did not establish a market advantage; exact-score MRR favoured Poisson.
-- E-C and E-SH3 selection screen: 478 common fixtures out of 501 selection rows. 23 missing feature snapshots were excluded, not imputed. All 478 cutoffs and kickoff instants matched.
-- X-A/X-B/X-C were fitted only on the 1,499 tuning fixtures and evaluated on the same 478 selection fixtures. X-A multiplier 1.10 was selected by three chronological folds; X-B/X-C used pre-specified ridge 0.5.
-- Across the six scored models, no candidate established a multiple-comparison-adjusted market advantage. The reserved 500-match evaluation partition remains unopened.
-- Detailed reports: `results/ENGINE_C_NB_R6_TUNING_SCREEN.md`, `results/SELECTION_SCREEN_ENGINE_C_AND_HYBRID_V3.md`, and `results/EXPANDED_SELECTION_SCREEN_SIX_CANDIDATES.md`.
+- E-C, E-SH3, X-A, X-B and X-C were compared on the same 478 selection fixtures.
+- X-NBF, X-CMP and X-TEMP were subsequently screened on the same 478 fixtures. X-NBF and X-CMP show promising unadjusted Brier point estimates, but none of their advantages survive Holm correction across 32 market comparisons.
+- Bivariate Poisson fitted q=0 and the Poisson-NB mixture fitted weight=1, so they are not distinct from Poisson and fitted NB respectively.
+- 23 missing feature snapshots were excluded, not imputed. All 478 joined feature cutoffs and kickoff instants matched.
+- No candidate has been promoted. The reserved 500-match evaluation partition remains unopened.
+- Detailed reports: `results/ENGINE_C_NB_R6_TUNING_SCREEN.md`, `results/SELECTION_SCREEN_ENGINE_C_AND_HYBRID_V3.md`, `results/EXPANDED_SELECTION_SCREEN_SIX_CANDIDATES.md`, and `results/ADDITIONAL_SPECIALIST_SELECTION_SCREEN.md`.
 
 ## Counting and eligibility rules
 
-- E-C and X-NB are one family unless implementation/parameter contracts differ materially.
+- E-C, X-NB and X-NBF are one Negative Binomial family unless implementation/parameter contracts differ materially.
 - E-SH3 and X-DC are one family unless feature and parameter contracts differ materially.
 - X-A/B/C are three specialist variants from one scoreline family, not three independent full-match engines.
+- X-BIV with q=0 and X-MIX with weight=1 are degenerate duplicates, not additional candidates.
 - Do not mix provider/LLM judgments with probability-generating mathematical engines without a separately defined protocol.
 - The target of 15–16 is not a quota. Do not pad the registry with aliases, duplicate implementations or parameter sweeps.
 - Each candidate must record immutable source SHA, inputs, cutoff compliance, supported markets, exact-score grid, deterministic replay, and missing-fixture count before it becomes READY.
