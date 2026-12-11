@@ -195,6 +195,52 @@ def bootstrap_delta(rows, left, right):
     return result
 
 
+
+def ece_date_cluster_bootstrap(rows, left, right):
+    """Paired UTC-date-cluster bootstrap for ECE; returns left-minus-right CIs."""
+    dates = [r["matchDate"][:10] for r in rows]
+    unique = list(dict.fromkeys(dates))
+    date_index = {d: i for i, d in enumerate(unique)}
+    groups = [[] for _ in unique]
+    for i, d in enumerate(dates):
+        groups[date_index[d]].append(i)
+    rng = np.random.default_rng(SEED + 1)
+    # Resample the same number of UTC dates with replacement.
+    draws = rng.multinomial(len(unique), [1.0 / len(unique)] * len(unique), size=BOOT)
+    date_sizes = np.asarray([len(g) for g in groups], dtype=float)
+    total = draws @ date_sizes
+    edges = np.linspace(0.0, 1.0, 11)
+
+    def resampled_ece(prob, truth):
+        prob, truth = np.asarray(prob), np.asarray(truth)
+        per_date = np.zeros((len(unique), 10, 3), dtype=float)
+        for di, indices in enumerate(groups):
+            pp, yy = prob[indices], truth[indices]
+            for bi in range(10):
+                mask = (pp >= edges[bi]) & ((pp < edges[bi + 1]) if bi < 9 else (pp <= edges[bi + 1]))
+                per_date[di, bi, 0] = mask.sum()
+                per_date[di, bi, 1] = pp[mask].sum()
+                per_date[di, bi, 2] = yy[mask].sum()
+        aggregated = np.einsum("bd,djk->bjk", draws, per_date, optimize=True)
+        n, sp, sy = aggregated[:, :, 0], aggregated[:, :, 1], aggregated[:, :, 2]
+        gap = np.divide(np.abs(sp - sy), n, out=np.zeros_like(n), where=n > 0)
+        return ((n / total[:, None]) * gap).sum(axis=1)
+
+    y = np.asarray([r["actual"] for r in rows], dtype=float)
+    l, r = np.asarray(left), np.asarray(right)
+    outputs = {}
+    for name, cols in (("1X2", (0, 1, 2)), ("Over25", (3,)), ("BTTS", (4,))):
+        deltas = []
+        for col in cols:
+            deltas.append(resampled_ece(l[:, col], y[:, col]) -
+                          resampled_ece(r[:, col], y[:, col]))
+        delta = np.mean(np.vstack(deltas), axis=0)
+        outputs[name] = {
+            "D_minus_C": float(np.mean([ece(l[:, col], y[:, col]) - ece(r[:, col], y[:, col]) for col in cols])),
+            "dateClusterBootstrapCI95": [float(np.quantile(delta, .025)), float(np.quantile(delta, .975))]
+        }
+    return outputs
+
 def main():
     source = json.loads(SOURCE.read_text())
     rows = source["perMatchPredictions"]
@@ -235,6 +281,7 @@ def main():
               "C_goal_residual_memory": score(c, truths), "D_market_error_memory": score(predictions_d, truths)}
     ci_dc = bootstrap_delta(rows, predictions_d, c)
     ci_db = bootstrap_delta(rows, predictions_d, b)
+    ece_ci = ece_date_cluster_bootstrap(rows, predictions_d, c)
     gate = {}
     for market, keys in (("1X2", ("b1", "ll1")), ("Over25", ("bO", "llO")), ("BTTS", ("bB", "llB"))):
         gate[market] = all(ci_dc[k]["dateClusterBootstrapCI95"][1] < 0 for k in keys)
@@ -253,7 +300,7 @@ def main():
             "noFeaturesAdded": True, "postMatchInputsUsedForPrediction": False
         },
         "overall": scores, "D_minus_C_dateClusterBootstrap": ci_dc,
-        "D_minus_B_dateClusterBootstrap": ci_db, "perMarketDateClusterGate": gate,
+        "D_minus_B_dateClusterBootstrap": ci_db, "D_minus_C_ECE_dateClusterBootstrap": ece_ci, "perMarketDateClusterGate": gate,
         "promotionDecision": "NO_PROMOTION_HISTORICAL_REPLAY_ONLY",
         "calibrationByBatch": calibration_log,
         "perMatchPredictions": [{"fixtureId": r["fixtureId"], "matchDate": r["matchDate"],
@@ -264,7 +311,7 @@ def main():
           "No production model or original Poisson implementation was changed."]
     }
     OUT.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    print("[MARKET_MEMORY_SUMMARY]", json.dumps({"overall": scores, "D_minus_C": ci_dc,
+    print("[MARKET_MEMORY_SUMMARY]", json.dumps({"overall": scores, "D_minus_C": ci_dc, "ECE_CI": ece_ci,
           "marketGate": gate, "decision": report["promotionDecision"]}))
 
 
