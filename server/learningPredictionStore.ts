@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PoissonPrediction } from '../src/shared/types.ts';
-import { getSupabaseStorageStatus, readSupabaseValue, writeSupabaseValue } from './supabaseStore.ts';
+import { getSupabaseStorageStatus, readSupabaseValue } from './supabaseStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,7 +72,8 @@ export function isValidLearningPrediction(record: LearningPredictionRecord): boo
     Number.isFinite(kickoff) &&
     record.predictedAt &&
     Number.isFinite(Date.parse(record.predictedAt)) &&
-    probabilities.every((value) => Number.isFinite(value) && value >= 0 && value <= 1)
+    Date.parse(record.predictedAt) < kickoff &&
+    probabilities.every((value) => Number.isFinite(value) && value >= 0 && value <= 100)
   );
 }
 
@@ -130,16 +131,42 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
   try {
     const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
     const existing = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
-    if (existing && isValidLearningPrediction(existing)) {
-      const state = loadLearningPredictionStore();
-      const merged = mergeLearningPrediction(state.records, existing);
-      if (merged.saved) saveLearningPredictionStore({ schemaVersion: 1, records: merged.records });
-      return;
+    if (!existing) {
+      const url = (process.env.SUPABASE_URL || '').trim().replace(/\\/$/, '');
+      const secret = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+      const query = new URLSearchParams({ on_conflict: 'bucket,key' });
+      const response = await fetch(`${url}/rest/v1/app_data?${query.toString()}`, {
+        method: 'POST',
+        headers: {
+          apikey: secret,
+          Authorization: `Bearer ${secret}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=ignore-duplicates,return=minimal',
+        },
+        body: JSON.stringify({
+          bucket: CLOUD_BUCKET,
+          key,
+          value: record,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 500);
+        throw new Error(`Supabase immutable insert failed (${response.status}): ${detail}`);
+      }
     }
-    await writeSupabaseValue(CLOUD_BUCKET, key, record);
+
+    // The cloud's first successful insert is canonical across concurrent app instances.
+    const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
+    if (canonical && isValidLearningPrediction(canonical)) {
+      const state = loadLearningPredictionStore();
+      const next = state.records.filter((item) => item.id !== record.id);
+      next.push(canonical);
+      saveLearningPredictionStore({ schemaVersion: 1, records: next });
+    }
   } catch (error) {
-    // The local immutable snapshot remains available; never replace cloud data after an uncertain read.
-    console.error('[Learning Ledger] Cloud snapshot persistence failed; local snapshot retained:', error);
+    // The local snapshot remains available; a failed cloud write is never replaced by an upsert.
+    console.error('[Learning Ledger] Immutable cloud snapshot persistence failed; local snapshot retained:', error);
   } finally {
     cloudWritesInFlight.delete(record.id);
   }
