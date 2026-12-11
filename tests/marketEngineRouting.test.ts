@@ -7,7 +7,7 @@ import {
   resolveProductionEngine,
 } from '../src/shared/marketEngineRouting.ts';
 
-test('all six market routes default to original Poisson', () => {
+test('all five market routes default to original Poisson', () => {
   for (const market of MARKET_ENGINE_KEYS) {
     assert.equal(DEFAULT_MARKET_ENGINE_SELECTIONS[market], 'original-poisson');
     assert.equal(resolveProductionEngine(market, DEFAULT_MARKET_ENGINE_SELECTIONS), 'original-poisson');
@@ -24,7 +24,7 @@ test('research candidates are registered but cannot enter production routing', (
 
 test('a saved research preference safely resolves to original Poisson', () => {
   assert.equal(
-    resolveProductionEngine('over25', { over25: 'engine-c-nb-r6' }),
+    resolveProductionEngine('goals25', { goals25: 'engine-c-nb-r6' }),
     'original-poisson',
   );
   assert.equal(
