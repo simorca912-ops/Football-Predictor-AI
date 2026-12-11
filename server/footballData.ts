@@ -2403,6 +2403,7 @@ export async function analyzeMatchPrediction(
     skipAiAnalysis?: boolean;
     knownUpcomingMatchId?: string;
     knownUpcomingMatchDate?: string;
+    requiredPredictionWindow?: { opensAt: string; closesAt: string };
     allowFixtureDiscovery?: boolean;
     homepageSelectedMarket?: { marketKey: NonNullable<PredictionResponse['bestBet']['selectedMarketKey']>; marketLabel: string; poissonProbPct: number } | null;
   }
@@ -3369,6 +3370,15 @@ export async function analyzeMatchPrediction(
   // Independent shadow ledger: capture every eligible fixture, including first-pass
   // homepage/market inspections that intentionally skip the legacy backtest store.
   if (upcomingMatchId && upcomingMatchDate) {
+    if (options?.requiredPredictionWindow) {
+      const opensAt = Date.parse(options.requiredPredictionWindow.opensAt);
+      const closesAt = Date.parse(options.requiredPredictionWindow.closesAt);
+      const capturedAt = Date.parse(nowIso);
+      if (![opensAt, closesAt, capturedAt].every(Number.isFinite) ||
+          opensAt > closesAt || capturedAt < opensAt || capturedAt > closesAt) {
+        throw new Error('Research shadow forecast timestamp is outside its sealed prospective capture window.');
+      }
+    }
     const learningSnapshotSaved = captureLearningPrediction({
       schemaVersion: 1,
       id: makeBacktestRecordId(slug, upcomingMatchId),
