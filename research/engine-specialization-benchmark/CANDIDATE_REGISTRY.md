@@ -14,7 +14,7 @@ A model is counted only after its source revision, input contract, market output
 |---|---|---|---|
 | E-A | Engine A | `computeTeamStrengths + calculateShrunkPoissonPrediction + Poisson matrix`; A/B research artifacts | Source candidate; exact commit/replay pending |
 | E-B | Engine B | Capped goal-difference preprocessing + shrinkage/rank/Poisson stages | Source candidate; exact commit/replay pending |
-| E-C | Engine C | Negative Binomial independent marginals, fixed r=6; source branch `research/engine-c-negative-binomial-r6-20261210` | Screened on 1,499 tuning + 501 selection fixtures; no market winner |
+| E-C | Engine C | Negative Binomial independent marginals, fixed r=6; source branch `research/engine-c-negative-binomial-r6-20261210` | Screened on frozen tuning/selection; no market winner |
 | E-SH3 | Simou Hybrid V3 | Frozen model `simou-hybrid-v3-frozen-2026-12-08`; source commit `1e65712807fbd2f367df068bbee8e42eec7ac182`; residual GLM + Dixon-Coles rho -0.035 + temperature 1.15 | Screened on all 501 selection fixtures; no market winner |
 
 ## Specialist families
@@ -35,15 +35,26 @@ A model is counted only after its source revision, input contract, market output
 | X-CONS | Scoreline probability consensus | Probability-consensus research scripts | Exact-score ranking/distribution | Not yet admitted; separate audit lineage |
 | X-LAMBDA | Team/league lambda adjustments | Team/league lambda and hierarchical-lambda audits | Scoreline distribution; all markets if full matrix retained | Not yet admitted; exact input archive required |
 
+## Rejected direct market models
+
+| ID | Candidate | Scope | Result |
+|---|---|---|---|
+| M-1X2 | Context multinomial logistic GLM | Home/draw/away | Worse 1X2 Brier, log loss and accuracy than Poisson |
+| M-OU | Context Over 2.5 logistic GLM | Over/Under | Worse Brier, log loss and accuracy than Poisson |
+| M-BTTS | Context BTTS logistic GLM | Both teams score | Worse Brier, log loss and accuracy than Poisson |
+
+These were trained on the 1,499 tuning fixtures and evaluated on all 501 selection fixtures. They are rejected from the current shortlist.
+
 ## Authoritative screen
 
-- The authoritative cohort is the frozen 2,500-match archive with exact feature snapshot alignment: 1,499 tuning, 501 selection, 500 reserved.
-- All 501 selection fixtures joined to features. All information cutoffs and kickoff instants matched. No missing rows.
-- Eight distinct challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, temperature, plus the scoreline A/B/C family audit. Scoreline A was degenerate and is not counted as a challenger.
+- Authoritative cohort: exact frozen 2,500-match archive with matching feature snapshots: 1,499 tuning, 501 selection, 500 reserved.
+- All 2,500 feature snapshots join to all 2,500 backtest fixtures. All 501 selection cutoffs and kickoff instants match exactly.
+- Eight distinct probability/scoreline challengers were screened against Poisson on the same 501 fixtures: Engine C, Hybrid V3, Scoreline B, Scoreline C, fitted NB, COM-Poisson, and temperature scaling. Scoreline A was degenerate and is not counted as a challenger.
+- Three direct market GLMs were also screened and rejected.
 - Bivariate Poisson q=0 is identical to Poisson. The Poisson-NB mixture weight=1 collapses to its NB component. Neither is counted separately.
 - No challenger passed Holm correction across 28 primary market comparisons. No market is promoted.
 - The reserved 500-match challenger evaluation partition remains unopened.
-- Authoritative results: `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md` and `DATASET_STATUS.md`.
+- Authoritative results: `results/FROZEN_COHORT_EIGHT_CANDIDATE_SCREEN.md`, `results/FROZEN_COHORT_ENGINE_C_TUNING_SCREEN.md`, and `results/DIRECT_MARKET_GLM_SCREEN.md`.
 
 ## Counting and eligibility rules
 
