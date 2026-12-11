@@ -38,7 +38,7 @@ import { buildHistoricalPredictionResponse } from './src/shared/historicalPredic
 import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { getLearningResultReport, syncLearningPredictionResults } from './server/learningResultEvaluation.ts';
-import { getSelfLearningShadowReport } from './server/selfLearningShadowEngine.ts';
+import { getSelfLearningShadowReport, refreshSelfLearningShadowHistory } from './server/selfLearningShadowEngine.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
 async function loadCloudFirst<T>(bucket: string, key: string, localRead: () => T | null): Promise<T | null> {
@@ -486,6 +486,7 @@ function startDailyHomeBackgroundScheduler() {
       activeLearningResultSync = syncLearningPredictionResults()
         .then((result) => {
           console.info('[Learning Results Auto Sync] Official result evaluation', result);
+          void refreshSelfLearningShadowHistory().catch((error) => console.error('[Self-Learning Shadow] History refresh failed:', error));
           return result;
         })
         .catch((error) => {
@@ -1505,6 +1506,7 @@ async function startServer() {
   app.post('/api/learning-results/sync', requireAdminApiToken, adminRateLimit, async (_req, res) => {
     try {
       const sync = await syncLearningPredictionResults();
+      await refreshSelfLearningShadowHistory();
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, sync, report: await getLearningResultReport(), selfLearningShadow: await getSelfLearningShadowReport(), mode: 'shadow' });
     } catch (err) {
