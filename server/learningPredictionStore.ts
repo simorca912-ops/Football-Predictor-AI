@@ -192,6 +192,21 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
   }
 }
 
+
+/** Ensure a captured forecast reached the immutable cloud ledger before a worker exits. */
+export async function ensureLearningPredictionCloudPersisted(recordId: string): Promise<LearningPredictionRecord> {
+  if (!getSupabaseStorageStatus().configured) throw new Error('Prospective collection requires configured Supabase storage.');
+  const record = loadLearningPredictionStore().records.find((item) => item.id === recordId);
+  if (!record || !isValidLearningPrediction(record)) throw new Error('Captured learning prediction is missing or invalid in the local ledger.');
+  await persistCloudFirstWrite(record);
+  const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+  const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
+  if (!canonical || !isValidLearningPrediction(canonical) || canonical.id !== record.id) {
+    throw new Error('Captured learning prediction could not be verified in the immutable Supabase ledger.');
+  }
+  return canonical;
+}
+
 /**
  * Captures the uncalibrated Poisson snapshots locally first, then persists a first-write-only
  * copy to the existing app_data table. This is independent of the legacy backtest store.
