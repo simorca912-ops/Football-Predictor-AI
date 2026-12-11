@@ -398,9 +398,15 @@ async function checkPrediction(prediction: LearningPredictionRecord): Promise<Le
   return makeResultRecord(prediction, 'unknown', status.statusText, status.homeScore, status.awayScore, status.checkedAt);
 }
 
-export async function syncLearningPredictionResults(): Promise<LearningResultSyncSummary> {
+export async function syncLearningPredictionResults(
+  minimumRetryIntervalMs = 10 * 60 * 1000
+): Promise<LearningResultSyncSummary> {
+  if (!Number.isFinite(minimumRetryIntervalMs) || minimumRetryIntervalMs < 0) {
+    throw new Error('Invalid learning result retry interval.');
+  }
   const loaded = await loadAllPredictions();
   const resultState = await loadAllResults();
+  const resultById = new Map(resultState.records.map((item) => [item.id, item]));
   const completedIds = new Set(resultState.records.filter((item) => item.status === 'completed').map((item) => item.id));
   const now = Date.now();
   const targets = loaded.records.filter((record) => {
