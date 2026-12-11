@@ -178,7 +178,9 @@ export function mergeLearningResult(
   const existing = records[index];
   // A verified final result is immutable: later stale or partial status responses cannot downgrade it.
   if (existing.status === 'completed') return { records, changed: false };
-  if (Date.parse(candidate.checkedAt) <= Date.parse(existing.checkedAt)) return { records, changed: false };
+  if (candidate.status !== 'completed' && Date.parse(candidate.checkedAt) <= Date.parse(existing.checkedAt)) {
+    return { records, changed: false };
+  }
   const next = [...records];
   next[index] = candidate;
   return { records: next, changed: true };
