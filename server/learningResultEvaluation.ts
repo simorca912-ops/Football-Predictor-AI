@@ -173,7 +173,8 @@ export function isValidLearningResult(record: LearningResultRecord): boolean {
     return typeof record.homeScore === 'number' && Number.isInteger(record.homeScore) &&
       typeof record.awayScore === 'number' && Number.isInteger(record.awayScore) &&
       record.homeScore >= 0 && record.awayScore >= 0 &&
-      Boolean(record.completedAt && Number.isFinite(Date.parse(record.completedAt)) && record.evaluation);
+      Boolean(record.completedAt && Number.isFinite(Date.parse(record.completedAt)) &&
+        Date.parse(record.completedAt) >= Date.parse(record.kickoffAt) && record.evaluation);
   }
   return record.evaluation === null;
 }
