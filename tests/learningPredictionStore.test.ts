@@ -53,7 +53,7 @@ function record(predictedAt: string): LearningPredictionRecord {
   };
 }
 
-test('learning snapshot accepts finite pre-kickoff probabilities only', () => {
+test('learning snapshot accepts finite probabilities and rejects out-of-range values', () => {
   assert.equal(isValidLearningPrediction(record('2026-12-11T10:00:00.000Z')), true);
   const invalid = record('2026-12-11T10:00:00.000Z');
   invalid.markets.over25 = 1.2;
