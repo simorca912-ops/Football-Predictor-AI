@@ -37,6 +37,7 @@ import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts
 import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
+import { captureLearningPrediction } from './learningPredictionStore.ts';
 import {
   filterBacktestRecords,
   insertHistoricalWalkForwardRecords,
@@ -3363,6 +3364,40 @@ export async function analyzeMatchPrediction(
     explicitDisclaimer:
       'تنبيه منهجي: جميع مؤشرات الجودة والموثوقية تقيس اكتمال بيانات كرة القدم (المباريات، الإصابات، التشكيلات، xG والإرهاق) دون أي اعتماد على الكوط، ولا تعني ضمان نجاح أي توقع.',
   };
+
+  // Independent shadow ledger: capture every eligible fixture, including first-pass
+  // homepage/market inspections that intentionally skip the legacy backtest store.
+  if (upcomingMatchId && upcomingMatchDate) {
+    const learningSnapshotSaved = captureLearningPrediction({
+      schemaVersion: 1,
+      id: makeBacktestRecordId(slug, upcomingMatchId),
+      leagueSlug: slug,
+      eventId: upcomingMatchId,
+      kickoffAt: upcomingMatchDate,
+      predictedAt: nowIso,
+      homeTeamId: home.team.id,
+      homeTeamName: home.team.nameAr,
+      awayTeamId: away.team.id,
+      awayTeamName: away.team.nameAr,
+      source: 'poisson_raw_pre_learning',
+      status: 'pending',
+      actualResult: null,
+      baselinePoisson,
+      rawAdjustedPoisson,
+      markets: {
+        homeWin: rawAdjustedPoisson.homeWinProb,
+        draw: rawAdjustedPoisson.drawProb,
+        awayWin: rawAdjustedPoisson.awayWinProb,
+        over25: rawAdjustedPoisson.over25Prob,
+        under25: rawAdjustedPoisson.unifiedMarkets?.under25Prob ?? 100 - rawAdjustedPoisson.over25Prob,
+        bttsYes: rawAdjustedPoisson.bttsYesProb,
+        bttsNo: rawAdjustedPoisson.bttsNoProb,
+      },
+    });
+    if (!learningSnapshotSaved.saved && !learningSnapshotSaved.alreadyTracked) {
+      console.warn('[Learning Ledger] Eligible fixture snapshot was rejected:', upcomingMatchId);
+    }
+  }
 
   let backtestSaved: BacktestSavedNotice;
   if (options?.skipBacktestSave) {
