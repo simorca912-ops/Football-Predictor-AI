@@ -411,7 +411,11 @@ export async function syncLearningPredictionResults(
   const now = Date.now();
   const targets = loaded.records.filter((record) => {
     const kickoff = Date.parse(record.kickoffAt);
-    return Number.isFinite(kickoff) && kickoff <= now && !completedIds.has(record.id) &&
+    const latest = resultById.get(record.id);
+    const checkedAt = latest ? Date.parse(latest.checkedAt) : NaN;
+    const recentlyChecked = Boolean(latest && latest.status !== 'completed' &&
+      Number.isFinite(checkedAt) && now - checkedAt < minimumRetryIntervalMs);
+    return Number.isFinite(kickoff) && kickoff <= now && !completedIds.has(record.id) && !recentlyChecked &&
       /^\d{1,12}$/.test(record.eventId) && /^\d{1,12}$/.test(record.homeTeamId) && /^\d{1,12}$/.test(record.awayTeamId) &&
       Boolean(record.baselinePoisson && record.rawAdjustedPoisson && record.markets);
   });
