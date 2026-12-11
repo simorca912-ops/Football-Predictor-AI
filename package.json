@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "worker:self-learning-shadow": "tsx server/selfLearningShadowWorker.ts"
+    "worker:self-learning-shadow": "tsx server/selfLearningShadowWorker.ts",
+    "worker:lease-check": "tsx server/selfLearningShadowLeaseIntegrationCheck.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
