@@ -126,7 +126,9 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
     await refreshSelfLearningShadowHistory(true);
     const cloud = await loadAllPredictions(true);
     if (cloud.limitReached) throw new Error('Cloud prediction ledger is truncated; refusing to train from incomplete history.');
-    const known = new Set(cloud.records.map((record) => record.leagueSlug + ':' + record.eventId));
+    const known = new Set(cloud.records
+      .filter((record) => record.researchShadow?.captureSource === 'scheduled_worker')
+      .map((record) => record.leagueSlug + ':' + record.eventId));
     const now = Date.now();
 
     const leagueScans = await mapLimit(SUPPORTED_LEAGUES, 3, async (league) => {
@@ -160,7 +162,8 @@ export async function runSelfLearningShadowWorkerOnce(): Promise<SelfLearningSha
           researchShadowCaptureSource: 'scheduled_worker',
         });
         const local = loadLearningPredictionStore().records.find((record) =>
-          record.leagueSlug === leagueSlug && record.eventId === fixture.id);
+          record.leagueSlug === leagueSlug && record.eventId === fixture.id &&
+          record.researchShadow?.captureSource === 'scheduled_worker');
         if (!local) throw new Error('Forecast analysis did not create an immutable learning snapshot.');
         await ensureLearningPredictionCloudPersisted(local.id);
         verified++;
