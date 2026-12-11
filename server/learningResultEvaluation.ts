@@ -411,7 +411,7 @@ export async function getLearningResultReport(): Promise<{
   awaiting: number;
   byLeague: Array<{ leagueSlug: string; predictions: number; completed: number }>;
   marketMetrics: Record<LearningMarketKey, { count: number; hits: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>;
-} {
+}> {
   const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
   const predictions = predictionState.records;
   const results = resultState.records.filter((item) => item.status === 'completed' && item.evaluation);
