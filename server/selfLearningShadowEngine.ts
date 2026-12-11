@@ -1,6 +1,8 @@
 import type { PoissonPrediction } from '../src/shared/types.ts';
 import {
   evaluateLearningPrediction,
+  loadAllPredictions,
+  loadAllResults,
   marketsFromPoisson,
   type LearningMarketProbabilities,
   type LearningResultRecord,
@@ -24,6 +26,28 @@ const MIN_CALIBRATION_BIN = 100;
 const MAX_BINARY_OFFSET = 0.75;
 const MAX_1X2_CLASS_OFFSET = 0.15;
 const EPS = 1e-7;
+
+let cloudHistory: ShadowHistory = { predictions: [], results: [] };
+
+export async function refreshSelfLearningShadowHistory(): Promise<{ predictions: number; results: number }> {
+  const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
+  cloudHistory = { predictions: predictionState.records, results: resultState.records };
+  return { predictions: cloudHistory.predictions.length, results: cloudHistory.results.length };
+}
+
+function currentShadowHistory(): ShadowHistory {
+  const predictions = new Map<string, LearningPredictionRecord>();
+  for (const record of [...cloudHistory.predictions, ...loadLearningPredictionStore().records]) {
+    if (!predictions.has(record.id)) predictions.set(record.id, record);
+  }
+  const results = new Map<string, LearningResultRecord>();
+  for (const record of [...cloudHistory.results, ...loadLearningResultStore().records]) {
+    const existing = results.get(record.id);
+    if (!existing || (record.status === 'completed' && existing.status !== 'completed')) results.set(record.id, record);
+  }
+  return { predictions: [...predictions.values()], results: [...results.values()] };
+}
+
 
 export const SELF_LEARNING_SHADOW_VERSION = 'self-learning-shadow-live-v1';
 
@@ -370,10 +394,7 @@ export function buildCurrentSelfLearningShadowPrediction(input: {
 }): SelfLearningShadowPrediction {
   return buildSelfLearningShadowPrediction({
     ...input,
-    history: {
-      predictions: loadLearningPredictionStore().records,
-      results: loadLearningResultStore().records,
-    },
+    history: currentShadowHistory(),
   });
 }
 
@@ -384,9 +405,11 @@ export async function getSelfLearningShadowReport(): Promise<{
   pending: number;
   metrics: Record<string, Record<string, { count: number; accuracyPct: number | null; brier: number | null; logLoss: number | null }>>;
 }> {
-  const predictions = loadLearningPredictionStore().records
+  await refreshSelfLearningShadowHistory();
+  const history = currentShadowHistory();
+  const predictions = history.predictions
     .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION);
-  const results = loadLearningResultStore().records.filter((record) => record.status === 'completed');
+  const results = history.results.filter((record) => record.status === 'completed');
   const byId = new Map(results.map((result) => [result.id, result]));
   const completed = predictions.flatMap((record) => {
     const result = byId.get(record.id);
