@@ -64,11 +64,11 @@ function candidateLambdas(
     return validLambda(row.baselinePoisson.lambdaHome, row.baselinePoisson.lambdaAway)
       ? { home: row.baselinePoisson.lambdaHome, away: row.baselinePoisson.lambdaAway } : null;
   }
-  if (candidate === 'B') {
-    return validLambda(row.rawAdjustedPoisson.lambdaHome, row.rawAdjustedPoisson.lambdaAway)
-      ? { home: row.rawAdjustedPoisson.lambdaHome, away: row.rawAdjustedPoisson.lambdaAway } : null;
-  }
   const shadow = row.researchShadow;
+  if (candidate === 'B') {
+    if (!shadow) return null;
+    return validLambda(shadow.lambdaB.home, shadow.lambdaB.away) ? shadow.lambdaB : null;
+  }
   if (!shadow || shadow.kickoffAt !== row.kickoffAt ||
       !Number.isFinite(Date.parse(shadow.predictedAt)) ||
       Date.parse(shadow.predictedAt) >= Date.parse(row.kickoffAt)) return null;
