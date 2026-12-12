@@ -1,0 +1,31 @@
+name: NBA Over Odds Source Audit
+on:
+  push:
+    branches:
+      - research/nba-basketball-ai-foundation-20261212
+    paths:
+      - "research/basketball/benchmark/audit_over_odds_source.py"
+      - ".github/workflows/nba-over-odds-audit.yml"
+permissions:
+  contents: read
+jobs:
+  audit-over-odds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install read-only dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas
+      - name: Inspect historical odds table
+        run: python research/basketball/benchmark/audit_over_odds_source.py
+      - name: Upload odds source audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-over-odds-source-audit
+          path: research/basketball/results/over_odds_source_audit.json
+          if-no-files-found: warn
+          retention-days: 30
