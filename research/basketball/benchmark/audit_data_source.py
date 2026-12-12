@@ -93,8 +93,8 @@ def main() -> None:
           COUNT(*) FILTER (WHERE pace < 60 OR pace > 130) AS pace_outside_60_130,
           COUNT(*) FILTER (WHERE off_rating < 70 OR off_rating > 160) AS off_rating_outside_70_160,
           COUNT(*) FILTER (WHERE def_rating < 70 OR def_rating > 160) AS def_rating_outside_70_160,
-          MIN(game_date) AS first_game_date,
-          MAX(game_date) AS last_game_date
+          MIN(l.game_date) AS first_game_date,
+          MAX(l.game_date) AS last_game_date
         FROM nba.team_game_logs l
         JOIN nba.games g USING (season, game_id)
         WHERE g.game_type = 'regular_season'
