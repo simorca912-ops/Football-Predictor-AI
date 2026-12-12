@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - name: Install research-only dependencies
         run: python -m pip install --disable-pip-version-check duckdb pandas
+      - name: Audit public NBA source integrity and coverage
+        run: python research/basketball/benchmark/audit_data_source.py
       - name: Run frozen walk-forward benchmark
         run: python research/basketball/benchmark/run_walkforward.py
       - name: Upload benchmark report
