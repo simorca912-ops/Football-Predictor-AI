@@ -22,6 +22,9 @@ def main() -> None:
         "home_team_id", "away_team_id", "actual_home_points",
         "actual_away_points", "actual_total_points",
         "actual_home_possessions", "actual_away_possessions", "actual_home_pace", "actual_away_pace",
+        "home_top_scorer_injury_report_present", "home_second_scorer_injury_report_present",
+        "home_top_two_injury_report_count", "away_top_scorer_injury_report_present",
+        "away_second_scorer_injury_report_present", "away_top_two_injury_report_count",
         "home_team_history_latest_game_date", "away_team_history_latest_game_date",
         "home_latest_player_history_date", "away_latest_player_history_date",
         "home_top_scorer_injury_report_time", "home_second_scorer_injury_report_time",
@@ -74,7 +77,7 @@ def main() -> None:
     failures = [
         k for k, v in checks.items()
         if (isinstance(v, int) and not isinstance(v, bool) and v > 0 and k not in ("rows", "feature_count_including_metadata_and_labels"))
-        or (k == "invalid_possession_labels" and v > 0)
+        or (k in ("invalid_possession_labels", "invalid_injury_presence_flags", "injury_report_count_mismatch") and v > 0)
         or (k == "forbidden_market_columns" and bool(v))
         or (k == "finite_labels" and not v)
     ]
