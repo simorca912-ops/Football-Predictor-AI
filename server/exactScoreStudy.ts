@@ -33,8 +33,7 @@ export type ExactScoreCandidate = 'A' | 'B' | 'C' | 'D';
 
 export interface ExactScoreLambdaArchive {
   baselinePoisson?: { lambdaHome: number; lambdaAway: number };
-  rawAdjustedPoisson?: { lambdaHome: number; lambdaAway: number };
-  researchShadow?: { lambdaC?: { home: number; away: number } };
+  researchShadow?: { lambdaB?: { home: number; away: number }; lambdaC?: { home: number; away: number } };
 }
 
 /**
@@ -49,12 +48,12 @@ export function resolveExactScoreLambdas(
   const source = candidate === 'A'
     ? archive.baselinePoisson
     : candidate === 'B'
-      ? archive.rawAdjustedPoisson
+      ? archive.researchShadow?.lambdaB
       : archive.researchShadow?.lambdaC;
-  const home = candidate === 'A' || candidate === 'B'
+  const home = candidate === 'A'
     ? (source as { lambdaHome: number; lambdaAway: number } | undefined)?.lambdaHome
     : (source as { home: number; away: number } | undefined)?.home;
-  const away = candidate === 'A' || candidate === 'B'
+  const away = candidate === 'A'
     ? (source as { lambdaHome: number; lambdaAway: number } | undefined)?.lambdaAway
     : (source as { home: number; away: number } | undefined)?.away;
   if (!Number.isFinite(home) || !Number.isFinite(away) ||
