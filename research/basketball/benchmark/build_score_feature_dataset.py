@@ -343,7 +343,8 @@ def main() -> None:
     summary = {
       "generated_at": datetime.now(timezone.utc).isoformat(),
       "source": CATALOG,
-      "rows": int(checks[0]),\n      "games_recovered_using_schedule_team_ids_when_home_flag_null": int(recovered_null_home_flags),
+      "rows": int(checks[0]),
+      "games_recovered_using_schedule_team_ids_when_home_flag_null": int(recovered_null_home_flags),
       "first_game_date": str(con.execute("SELECT MIN(game_date) FROM final_features").fetchone()[0]),
       "last_game_date": str(con.execute("SELECT MAX(game_date) FROM final_features").fetchone()[0]),
       "feature_columns": len(feature_cols),
