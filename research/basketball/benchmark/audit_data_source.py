@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Read-only integrity and coverage audit for the public NBA research catalog."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
+
+CATALOG = "https://basketball-data.billmill.org/nba/nba.duckdb"
+OUT = Path("research/basketball/results")
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def rows(con, sql: str):
+    return con.execute(sql).fetchdf().to_dict(orient="records")
+
+
+def main() -> None:
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute(f"ATTACH '{CATALOG}' AS nba (READ_ONLY);")
+
+    metadata = rows(con, """
+        SELECT dataset, source, first_season, last_season, seasons, updated
+        FROM nba.metadata
+        WHERE dataset IN ('team_game_logs', 'games')
+        ORDER BY dataset
+    """)
+    season_coverage = rows(con, """
+        SELECT g.season,
+               COUNT(DISTINCT g.game_id) AS regular_season_games,
+               COUNT(DISTINCT l.game_id) AS games_with_team_logs,
+               COUNT(*) AS team_game_rows
+        FROM nba.games g
+        LEFT JOIN nba.team_game_logs l USING (season, game_id)
+        WHERE g.game_type = 'regular_season'
+          AND g.season BETWEEN 2014 AND 2027
+        GROUP BY g.season
+        ORDER BY g.season
+    """)
+    duplicates = rows(con, """
+        SELECT COUNT(*) AS duplicate_team_game_keys
+        FROM (
+            SELECT season, game_id, team_id
+            FROM nba.team_game_logs
+            WHERE season BETWEEN 2014 AND 2027
+            GROUP BY season, game_id, team_id
+            HAVING COUNT(*) > 1
+        )
+    """)[0]
+    pair_integrity = rows(con, """
+        WITH pairs AS (
+            SELECT l.season, l.game_id,
+                   COUNT(*) AS row_count,
+                   COUNT(DISTINCT l.team_id) AS distinct_teams,
+                   COUNT(DISTINCT l.home) AS distinct_home_flags,
+                   COUNT(*) FILTER (WHERE l.home) AS home_rows,
+                   COUNT(*) FILTER (WHERE NOT l.home) AS away_rows
+            FROM nba.team_game_logs l
+            JOIN nba.games g USING (season, game_id)
+            WHERE g.game_type = 'regular_season'
+              AND l.season BETWEEN 2014 AND 2027
+              AND l.home IS NOT NULL
+            GROUP BY l.season, l.game_id
+        )
+        SELECT COUNT(*) AS total_games,
+               COUNT(*) FILTER (WHERE row_count != 2) AS not_two_rows,
+               COUNT(*) FILTER (WHERE distinct_teams != 2) AS not_two_teams,
+               COUNT(*) FILTER (WHERE distinct_home_flags != 2 OR home_rows != 1 OR away_rows != 1) AS bad_home_away_pair
+        FROM pairs
+    """)[0]
+    opponent_integrity = rows(con, """
+        SELECT COUNT(*) AS bad_opponent_links
+        FROM nba.team_game_logs h
+        JOIN nba.games g USING (season, game_id)
+        LEFT JOIN nba.team_game_logs a
+          ON a.season = h.season
+         AND a.game_id = h.game_id
+         AND a.team_id = h.opp_team_id
+         AND a.opp_team_id = h.team_id
+         AND a.home = NOT h.home
+        WHERE g.game_type = 'regular_season'
+          AND h.season BETWEEN 2014 AND 2027
+          AND h.home IS NOT NULL
+          AND a.team_id IS NULL
+    """)[0]
+    metric_ranges = rows(con, """
+        SELECT
+          COUNT(*) AS team_rows,
+          COUNT(*) FILTER (WHERE pts < 50 OR pts > 180) AS points_outside_50_180,
+          COUNT(*) FILTER (WHERE pace < 60 OR pace > 130) AS pace_outside_60_130,
+          COUNT(*) FILTER (WHERE off_rating < 70 OR off_rating > 160) AS off_rating_outside_70_160,
+          COUNT(*) FILTER (WHERE def_rating < 70 OR def_rating > 160) AS def_rating_outside_70_160,
+          MIN(game_date) AS first_game_date,
+          MAX(game_date) AS last_game_date
+        FROM nba.team_game_logs l
+        JOIN nba.games g USING (season, game_id)
+        WHERE g.game_type = 'regular_season'
+          AND l.season BETWEEN 2014 AND 2027
+          AND l.home IS NOT NULL
+    """)[0]
+
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source": CATALOG,
+        "source_note": "Third-party public catalog derived primarily from NBA Stats; this audit does not establish redistribution or commercial-use rights.",
+        "scope": {"first_season": 2014, "last_season": 2027, "game_type": "regular_season"},
+        "metadata": metadata,
+        "season_coverage": season_coverage,
+        "duplicate_keys": duplicates,
+        "team_pair_integrity": pair_integrity,
+        "opponent_integrity": opponent_integrity,
+        "metric_range_checks": metric_ranges,
+        "interpretation": "Out-of-range values are flagged for review, not automatically deleted. A passing structural audit is not an independent source reconciliation.",
+    }
+    (OUT / "data_source_audit.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    print(json.dumps(report, indent=2, default=str))
+
+    if duplicates["duplicate_team_game_keys"] != 0:
+        raise RuntimeError("Duplicate team-game keys detected.")
+    if pair_integrity["not_two_rows"] or pair_integrity["not_two_teams"] or pair_integrity["bad_home_away_pair"]:
+        raise RuntimeError("Game pair integrity checks failed.")
+    if opponent_integrity["bad_opponent_links"] != 0:
+        raise RuntimeError("Opponent team ID links failed integrity checks.")
+    if len(metadata) != 2:
+        raise RuntimeError("Required dataset metadata is missing.")
+
+
+if __name__ == "__main__":
+    main()
