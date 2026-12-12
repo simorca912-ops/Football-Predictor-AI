@@ -123,7 +123,7 @@ def main():
                 "model": model, "season": int(g["season"]), "game_date": g["game_date"],
                 "game_id": g["game_id"], "home_team_id": g["home_team_id"],
                 "away_team_id": g["away_team_id"], "projected_total": round(projection,3),
-                "market_total_line": line, "provider": provider,
+                "market_total_line": line, "edge_points": round(projection-line,3), "provider": provider,
                 "over_american_odds": g["over_american_odds"],
                 "over_decimal_odds": round(g["over_decimal_odds"],4),
                 "actual_total": actual, "win": win, "push": push,
@@ -138,6 +138,12 @@ def main():
             "1_50_to_1_80": summarize([r for r in picks if 1.50 <= r["over_decimal_odds"] < 1.80]),
             "1_80_plus": summarize([r for r in picks if r["over_decimal_odds"] >= 1.80]),
         }
+        edge_bands = {
+            "0_to_2_5": summarize([r for r in picks if 0 < r["edge_points"] <= 2.5]),
+            "2_5_to_5": summarize([r for r in picks if 2.5 < r["edge_points"] <= 5]),
+            "5_to_7_5": summarize([r for r in picks if 5 < r["edge_points"] <= 7.5]),
+            "over_7_5": summarize([r for r in picks if r["edge_points"] > 7.5]),
+        }
         by_season = {}
         for season in sorted({r["season"] for r in picks}):
             by_season[str(season)] = summarize([r for r in picks if r["season"] == season])
@@ -145,7 +151,7 @@ def main():
             "matched_games_available": len(matched_games),
             "model_supported_over_picks": len(picks),
             "support_rate_pct_of_matched": round(100*len(picks)/len(matched_games),2),
-            "cohorts": cohorts, "by_season": by_season,
+            "cohorts": cohorts, "projection_edge_bands_points": edge_bands, "by_season": by_season,
         }
 
     report = {
