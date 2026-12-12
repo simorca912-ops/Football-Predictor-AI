@@ -27,8 +27,8 @@ def main() -> None:
         catalog_tables.loc[catalog_tables["database"] == "nba", "name"].astype(str).tolist()
     )
     feature_tables = [
-        "player_game_logs", "player_season_stats", "injury_report",
-        "schedule", "player_game_status", "game_rotations", "rosters_daily"
+        "games", "team_game_logs", "player_game_logs", "player_season_stats",
+        "injury_report", "schedule", "player_game_status", "game_rotations", "rosters_daily"
     ]
     feature_table_audit = {}
     for table in feature_tables:
