@@ -156,6 +156,30 @@ def main() -> None:
           AND l.home IS NOT NULL
     """)[0]
 
+    injury_checks = {
+        "status_distribution": rows(con, """
+            SELECT COALESCE(CAST(status AS VARCHAR), '<NULL>') AS status, COUNT(*) AS rows
+            FROM nba.injury_report
+            GROUP BY 1 ORDER BY rows DESC
+        """),
+        "pregame_timestamp_join": rows(con, """
+            SELECT
+              COUNT(*) AS joined_injury_rows,
+              COUNT(*) FILTER (
+                WHERE TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP)
+              ) AS rows_reported_no_later_than_scheduled_start,
+              COUNT(DISTINCT i.game_id) AS games_with_injury_reports,
+              COUNT(DISTINCT CASE
+                WHEN TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP)
+                THEN i.game_id END
+              ) AS games_with_at_least_one_report_no_later_than_start
+            FROM nba.injury_report i
+            JOIN nba.schedule s USING (season, game_id)
+            WHERE i.report_time IS NOT NULL AND s.start_time IS NOT NULL
+        """),
+        "timestamp_comparison_warning": "Preliminary comparison only. Confirm report_time and start_time timezone semantics and inspect exact snapshots before using any report as pregame truth.",
+    }
+
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": CATALOG,
@@ -164,6 +188,7 @@ def main() -> None:
         "required_future_feature_datasets": ["player_game_logs", "injury_report", "schedule", "game_rotations", "rosters_daily"],
         "postgame_only_or_non_pregame_caution": {"player_game_status": "postgame participation/status; never use the target game status as a pregame feature", "game_rotations": "actual game rotation/stints; only earlier games may inform historical player-role features", "rosters_daily": "verify effective date and coverage before treating roster membership as historical pregame truth"},
         "feature_dataset_presence": feature_table_audit,
+        "injury_report_checks": injury_checks,
         "metadata": metadata,
         "season_coverage": season_coverage,
         "duplicate_keys": duplicates,
