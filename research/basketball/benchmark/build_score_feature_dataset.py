@@ -82,7 +82,7 @@ def main() -> None:
            h.season_pts_avg, h.season_allowed_avg, h.season_pace_avg,
            h.season_ortg_avg, h.season_drtg_avg,
            h.home_away_pts_avg_10, h.home_away_allowed_avg_10, h.prior_games_10,
-           date_diff('day', sched.prev_game_date, t.game_date) AS rest_days,
+           CASE WHEN sched.prev_game_date IS NULL THEN NULL ELSE GREATEST(date_diff('day', sched.prev_game_date, t.game_date)-1,0) END AS rest_days,
            sched.prev_game_date,
            sched.games_last_4d, sched.games_last_6d, sched.games_last_7d,
            sched.road_games_last_5, sched.previous_game_was_road
@@ -102,24 +102,18 @@ def main() -> None:
       ) AND h.team_id=t.team_id
     LEFT JOIN LATERAL (
       SELECT
-        MAX(p.game_date) AS prev_game_date,
-        COUNT(*) FILTER (WHERE p.game_date >= t.game_date - INTERVAL '4 days') AS games_last_4d,
-        COUNT(*) FILTER (WHERE p.game_date >= t.game_date - INTERVAL '6 days') AS games_last_6d,
-        COUNT(*) FILTER (WHERE p.game_date >= t.game_date - INTERVAL '7 days') AS games_last_7d,
-        COUNT(*) FILTER (WHERE p.game_date >= t.game_date - INTERVAL '5 days' AND NOT p.is_home) AS road_games_last_5,
-        MAX(CASE WHEN p.game_date=(SELECT MAX(p2.game_date) FROM nba.schedule p2
-          WHERE (p2.home_team_id=t.team_id OR p2.away_team_id=t.team_id)
-            AND p2.game_date<t.game_date AND LOWER(TRIM(p2.status))='final')
-          THEN CASE WHEN p.away_team_id=t.team_id THEN 1 ELSE 0 END END) AS previous_game_was_road
-      FROM (
-        SELECT s2.game_date, s2.home_team_id, s2.away_team_id,
-               (s2.home_team_id=t.team_id) AS is_home
-        FROM nba.schedule s2
-        WHERE (s2.home_team_id=t.team_id OR s2.away_team_id=t.team_id)
-          AND s2.game_date<t.game_date
-          AND LOWER(TRIM(s2.status))='final'
-          AND s2.game_type='regular_season'
-      ) p
+        MAX(s2.game_date) AS prev_game_date,
+        COUNT(*) FILTER (WHERE s2.game_date >= t.game_date - INTERVAL '4 days') AS games_last_4d,
+        COUNT(*) FILTER (WHERE s2.game_date >= t.game_date - INTERVAL '6 days') AS games_last_6d,
+        COUNT(*) FILTER (WHERE s2.game_date >= t.game_date - INTERVAL '7 days') AS games_last_7d,
+        COUNT(*) FILTER (WHERE s2.game_date >= t.game_date - INTERVAL '5 days'
+                           AND s2.away_team_id=t.team_id) AS road_games_last_5,
+        ARG_MAX(CASE WHEN s2.away_team_id=t.team_id THEN 1 ELSE 0 END,s2.game_date) AS previous_game_was_road
+      FROM nba.schedule s2
+      WHERE (s2.home_team_id=t.team_id OR s2.away_team_id=t.team_id)
+        AND s2.game_date<t.game_date
+        AND LOWER(TRIM(s2.status))='final'
+        AND s2.game_type='regular_season'
     ) sched ON TRUE
     """)
 
