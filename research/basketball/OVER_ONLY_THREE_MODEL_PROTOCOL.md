@@ -12,7 +12,7 @@ Compare three research candidates on full-game NBA total points (home + away) us
 
 - A: existing rolling-points score forecast.
 - B: existing pace/efficiency score forecast.
-- C: current Elo candidate is moneyline-only and cannot honestly be scored as a total-points model. A separate C-Total research extension must be specified and labeled as a new candidate; it must not be represented as the existing Elo model.
+- C: current Elo candidate remains moneyline-only. C-Total is a separate research-only rolling recent-game-total baseline, not the existing Elo model. It is labeled separately and does not change Elo.
 - All candidates must issue forecasts before each game's tip-off using only prior games. Same-day results remain unavailable until all games on that date have predictions.
 - Compare only identical game IDs and dates across candidates.
 
@@ -20,11 +20,11 @@ Compare three research candidates on full-game NBA total points (home + away) us
 
 A model must publish a numeric projected game total and a selected Over line before results are read. The line must be a valid predeclared half-point line. Do not choose or move the line after seeing the result.
 
-For the initial diagnostic, report each model's forecast error and Over hit-rate across a fixed grid of totals (200.5 through 250.5 in 5-point increments). This grid is descriptive and does not claim that the model independently selected a betting line. A later selection test must freeze a line-selection rule on training data only, then apply it unchanged to temporal holdout.
+For the odds-linked test, A/B/C-Total publish an expected full-game total without odds. After forecasts are frozen, compare that projection with the exact historical closing main total: a model supports Over only when its projected total is strictly greater than that line. Grade the Over at that same line and its paired Over price. This does not claim that the model selected an alternate line. Also retain forecast error and a fixed-grid diagnostic (200.5 through 250.5 in 5-point increments) as a separate score-only analysis.
 
 ## Odds matching
 
-Only match a model's predeclared Over line to a genuine pregame bookmaker quote for the same game, market, period, side, and line. Preserve:
+Only match a model-supported Over to the exact historical closing main total and its paired Over price for the same game, market, period and source. Preserve:
 - source and bookmaker;
 - quote timestamp and timezone;
 - line and decimal odds;
@@ -32,7 +32,7 @@ Only match a model's predeclared Over line to a genuine pregame bookmaker quote 
 - game ID and scheduled tip-off;
 - exact matching method and any missingness.
 
-A closing quote is not automatically proof that it was available at the model's prediction timestamp. Keep timestamp-verified quotes separate from closing-only quotes. Never substitute a nearby line silently. Do not infer odds from scores or other lines.
+A closing quote is not automatically proof that it was available at the model's prediction timestamp. Keep timestamp-verified quotes separate from closing-only quotes. The current public catalog's betting_lines table has main opening/closing totals and Over prices only for recent seasons; historical alternate totals are not included in this view. Never substitute a nearby line silently. Do not infer odds from scores or other lines.
 
 ## Odds cohorts
 
