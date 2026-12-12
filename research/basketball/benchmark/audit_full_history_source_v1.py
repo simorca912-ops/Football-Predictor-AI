@@ -84,6 +84,28 @@ def main() -> None:
            OR h.team_id IS NULL OR a.team_id IS NULL
         ORDER BY g.game_date,g.game_id
     """)
+    anomalous_team_log_details = records(con, """
+        WITH missing AS (
+          SELECT g.season,g.game_id
+          FROM nba.games g
+          LEFT JOIN nba.schedule s
+            ON s.season=g.season AND s.game_id=g.game_id
+          LEFT JOIN nba.team_game_logs h
+            ON h.season=g.season AND h.game_id=g.game_id
+           AND h.team_id=s.home_team_id AND h.home
+          LEFT JOIN nba.team_game_logs a
+            ON a.season=g.season AND a.game_id=g.game_id
+           AND a.team_id=s.away_team_id AND NOT a.home
+          WHERE g.game_type='regular_season'
+          GROUP BY g.season,g.game_id,s.game_id,h.team_id,a.team_id
+          HAVING s.game_id IS NULL OR h.team_id IS NULL OR a.team_id IS NULL
+        )
+        SELECT m.season,m.game_id,l.team_id,l.opp_team_id,l.home,l.pts,l.game_date
+        FROM missing m
+        LEFT JOIN nba.team_game_logs l
+          ON l.season=m.season AND l.game_id=m.game_id
+        ORDER BY m.season,m.game_id,l.team_id
+    """)
     duplicates = records(con, """
         SELECT COUNT(*) AS duplicate_team_game_keys
         FROM (
@@ -174,7 +196,7 @@ def main() -> None:
         "scope": scope,
         "per_season_coverage": per_season,
         "missing_team_log_games": missing_team_log_games,
-        "missing_team_log_game_details": missing_team_log_game_details,
+        "missing_team_log_game_details": missing_team_log_game_details,\n        "anomalous_team_log_details": anomalous_team_log_details,
         "duplicate_keys": duplicates,
         "team_pair_integrity": pairs,
         "opponent_link_integrity": opponent_links,
