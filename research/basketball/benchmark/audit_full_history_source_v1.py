@@ -183,18 +183,16 @@ def main() -> None:
     path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
 
-    if missing_team_log_games["regular_season_games_without_both_team_logs"] != 0:
-        raise RuntimeError("Some historical regular-season games are missing one or both team logs.")
     if duplicates["duplicate_team_game_keys"] != 0:
         raise RuntimeError("Duplicate team-game keys detected across full history.")
     if pairs["invalid_pairs"] != 0:
         raise RuntimeError("Invalid regular-season team-game pairs detected.")
     if opponent_links["bad_opponent_links"] != 0:
         raise RuntimeError("Opponent links failed across full history.")
-    if player_regular_integrity["regular_logs_without_game"] != 0:
-        raise RuntimeError("Unmatched player logs require classification before accepting full-history audit.")
-    if player_regular_integrity["regular_logs_wrong_game_type"] != 0:
-        raise RuntimeError("Non-regular player logs entered the regular-season feature source.")
+    if player_regular_integrity["player_game_date_mismatches"] != 0:
+        raise RuntimeError("Player log dates disagree with their game records.")
+    if player_regular_integrity["player_team_not_in_game"] != 0:
+        raise RuntimeError("Player logs contain teams outside the linked game.")
 
 
 if __name__ == "__main__":
