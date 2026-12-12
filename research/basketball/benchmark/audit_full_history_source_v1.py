@@ -137,11 +137,13 @@ def main() -> None:
         "purpose": "Extend structural integrity checks to the entire historical regular-season range, including seasons used only as model training history.",
         "scope": scope,
         "per_season_coverage": per_season,
-        "missing_team_log_games": missing_team_log_games,\n        "duplicate_keys": duplicates,
+        "missing_team_log_games": missing_team_log_games,
+        "duplicate_keys": duplicates,
         "team_pair_integrity": pairs,
         "opponent_link_integrity": opponent_links,
         "player_log_game_type_mapping": player_mapping,
-        "player_regular_season_integrity": player_regular_integrity,\n        "unmatched_player_logs": unmatched_player_logs,
+        "player_regular_season_integrity": player_regular_integrity,
+        "unmatched_player_logs": unmatched_player_logs,
         "team_metric_ranges": team_ranges,
         "guardrails": [
             "No source rows are modified.",
@@ -154,7 +156,9 @@ def main() -> None:
     path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
 
-    if missing_team_log_games["regular_season_games_without_both_team_logs"] != 0:\n        raise RuntimeError("Some historical regular-season games are missing one or both team logs.")\n    if duplicates["duplicate_team_game_keys"] != 0:
+    if missing_team_log_games["regular_season_games_without_both_team_logs"] != 0:
+        raise RuntimeError("Some historical regular-season games are missing one or both team logs.")
+    if duplicates["duplicate_team_game_keys"] != 0:
         raise RuntimeError("Duplicate team-game keys detected across full history.")
     if pairs["invalid_pairs"] != 0:
         raise RuntimeError("Invalid regular-season team-game pairs detected.")
