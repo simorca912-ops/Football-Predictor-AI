@@ -126,6 +126,36 @@ def summarize(actual, predicted):
     }
 
 
+def interval_summary(part, lower_col, upper_col, actual_col):
+    rows = part.dropna(subset=[lower_col, upper_col])
+    if rows.empty:
+        return {"coverage": None, "mean_width": None, "median_width": None, "games": 0}
+    widths = rows[upper_col].to_numpy(dtype=float) - rows[lower_col].to_numpy(dtype=float)
+    covered = ((rows[actual_col] >= rows[lower_col]) & (rows[actual_col] <= rows[upper_col])).to_numpy()
+    return {"coverage": float(np.mean(covered)), "mean_width": float(np.mean(widths)),
+            "median_width": float(np.median(widths)), "games": int(len(rows))}
+
+def paired_mae_bootstrap(left, right, actual_col, pred_col, seed, reps=250):
+    merged = left[["season", "game_id", actual_col, pred_col]].merge(
+        right[["season", "game_id", actual_col, pred_col]], on=["season", "game_id"],
+        suffixes=("_left", "_right"), validate="one_to_one")
+    if len(merged) < 2:
+        return {"games": int(len(merged)), "difference_left_minus_right": None, "ci95": None, "probability_left_better": None}
+    actual = merged[actual_col + "_left"].to_numpy(dtype=float)
+    le = np.abs(actual - merged[pred_col + "_left"].to_numpy(dtype=float))
+    re = np.abs(actual - merged[pred_col + "_right"].to_numpy(dtype=float))
+    diffs = le - re
+    rng = np.random.default_rng(seed)
+    boot = np.empty(reps, dtype=float)
+    n = len(diffs)
+    for start in range(0, reps, 25):
+        count = min(25, reps - start)
+        idx = rng.integers(0, n, size=(count, n))
+        boot[start:start + count] = diffs[idx].mean(axis=1)
+    return {"games": int(n), "difference_left_minus_right": float(diffs.mean()),
+            "ci95": [float(np.quantile(boot, .025)), float(np.quantile(boot, .975))],
+            "probability_left_better": float(np.mean(boot < 0))}
+
 def main():
     if not DATA.exists():
         raise FileNotFoundError(f"Feature dataset missing: {DATA}")
@@ -163,8 +193,10 @@ def main():
             checkpoint = CHECKPOINT_DIR / (model_id + "__" + str(season) + ".csv")
             if checkpoint.exists():
                 cached = pd.read_csv(checkpoint)
-                required = {"model", "season", "game_id", "pred_home_points", "pred_away_points", "actual_home_points", "actual_away_points", "actual_total_points"}
-                if not required.issubset(cached.columns) or not cached["model"].eq(model_id).all() or not cached["season"].eq(season).all():
+                required = {"model", "season", "game_id", "pred_home_points", "pred_away_points", "actual_home_points", "actual_away_points", "actual_total_points", "dataset_sha256"}
+                if (not required.issubset(cached.columns) or not cached["model"].eq(model_id).all()
+                        or not cached["season"].eq(season).all()
+                        or not cached["dataset_sha256"].eq(dataset_sha256).all()):
                     raise RuntimeError("Invalid checkpoint identity/schema: " + str(checkpoint))
                 model_history.extend(cached.to_dict("records"))
                 continue
@@ -213,6 +245,8 @@ def main():
                     "prior_oos_calibration_games": int(len(prior_total_resid)),
                 }
                 fold_rows.append(item)
+            for checkpoint_row in fold_rows:
+                checkpoint_row["dataset_sha256"] = dataset_sha256
             checkpoint_tmp = checkpoint.with_suffix(".csv.tmp")
             pd.DataFrame(fold_rows).to_csv(checkpoint_tmp, index=False)
             os.replace(checkpoint_tmp, checkpoint)
@@ -246,24 +280,45 @@ def main():
         total["mae_95pct_bootstrap_ci"] = bootstrap_mae_ci(
             part.actual_total_points, part.pred_total_points, SEED + len(metrics)
         )
-        interval_rows = part.dropna(subset=["total_lower90", "total_upper90"])
-        interval_coverage = (
-            float(((interval_rows.actual_total_points >= interval_rows.total_lower90) &
-                   (interval_rows.actual_total_points <= interval_rows.total_upper90)).mean())
-            if len(interval_rows) else None
-        )
+        hi = interval_summary(part, "home_lower90", "home_upper90", "actual_home_points")
+        ai = interval_summary(part, "away_lower90", "away_upper90", "actual_away_points")
+        ti = interval_summary(part, "total_lower90", "total_upper90", "actual_total_points")
+        season_metrics = []
+        for season, season_part in part.groupby("season"):
+            season_metrics.append({
+                "season": int(season), "partial_season": bool(int(season) == 2027),
+                "games": int(len(season_part)),
+                "home_points": summarize(season_part.actual_home_points, season_part.pred_home_points),
+                "away_points": summarize(season_part.actual_away_points, season_part.pred_away_points),
+                "total_points": summarize(season_part.actual_total_points, season_part.pred_total_points),
+            })
         metrics.append({
-            "model": model_id,
-            "games": int(len(part)),
+            "model": model_id, "games": int(len(part)),
             "seasons": sorted(int(x) for x in part.season.unique()),
             "home_points": home, "away_points": away, "total_points": total,
-            "total_interval_90_coverage": interval_coverage,
-            "interval_games": int(len(interval_rows)),
+            "home_interval_90": hi, "away_interval_90": ai, "total_interval_90": ti,
+            "total_interval_90_coverage": ti["coverage"], "interval_games": ti["games"],
+            "per_season": season_metrics,
         })
 
     metrics.sort(key=lambda x: x["total_points"]["mae"])
+    paired_comparisons = []
+    frames = {m: paired[paired["model"] == m].sort_values(["season", "game_date", "game_id"])
+              for m in successful_models}
+    for i, left_id in enumerate(successful_models):
+        for j, right_id in enumerate(successful_models[i + 1:], start=i + 1):
+            lf, rf = frames[left_id], frames[right_id]
+            seed = SEED + i * 10000 + j * 10
+            paired_comparisons.append({
+                "left_model": left_id, "right_model": right_id,
+                "home_mae": paired_mae_bootstrap(lf, rf, "actual_home_points", "pred_home_points", seed),
+                "away_mae": paired_mae_bootstrap(lf, rf, "actual_away_points", "pred_away_points", seed + 1),
+                "total_mae": paired_mae_bootstrap(lf, rf, "actual_total_points", "pred_total_points", seed + 2),
+            })
+
     result = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "paired_model_comparisons": paired_comparisons,
         "dataset_sha256": dataset_sha256,
         "code_commit": os.environ.get("GITHUB_SHA", "local"),
         "checkpoint_count": len(list(CHECKPOINT_DIR.glob("*.csv"))),
