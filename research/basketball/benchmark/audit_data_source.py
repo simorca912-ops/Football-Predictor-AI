@@ -22,6 +22,25 @@ def main() -> None:
     con.execute("INSTALL httpfs; LOAD httpfs;")
     con.execute(f"ATTACH '{CATALOG}' AS nba (READ_ONLY);")
 
+    catalog_tables = con.execute("SHOW ALL TABLES").fetchdf()
+    available_tables = set(
+        catalog_tables.loc[catalog_tables["database"] == "nba", "name"].astype(str).tolist()
+    )
+    feature_tables = [
+        "player_game_logs", "player_season_stats", "injury_report",
+        "schedule", "player_game_status", "game_rotations", "rosters_daily"
+    ]
+    feature_table_audit = {}
+    for table in feature_tables:
+        if table in available_tables:
+            try:
+                count = con.execute(f"SELECT COUNT(*) FROM nba.{table}").fetchone()[0]
+                feature_table_audit[table] = {"available": True, "rows": int(count)}
+            except Exception as exc:
+                feature_table_audit[table] = {"available": True, "query_error": str(exc)}
+        else:
+            feature_table_audit[table] = {"available": False, "rows": 0}
+
     metadata = rows(con, """
         SELECT dataset, source, first_season, last_season, seasons, updated
         FROM nba.metadata
@@ -108,7 +127,7 @@ def main() -> None:
         "source_note": "Third-party public catalog derived primarily from NBA Stats; this audit does not establish redistribution or commercial-use rights.",
         "scope": {"first_season": 2014, "last_season": 2027, "game_type": "regular_season"},
         "required_future_feature_datasets": ["player_game_logs", "injury_report", "schedule", "player_game_status", "rosters_daily"],
-        "feature_dataset_presence": {name: any(item["dataset"] == name for item in metadata) for name in ["player_game_logs", "injury_report", "schedule", "player_game_status", "rosters_daily"]},
+        "feature_dataset_presence": feature_table_audit,
         "metadata": metadata,
         "season_coverage": season_coverage,
         "duplicate_keys": duplicates,
