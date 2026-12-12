@@ -45,6 +45,18 @@ def main() -> None:
         WHERE g.game_type='regular_season'
         GROUP BY g.season ORDER BY g.season
     """)
+    missing_team_log_games = records(con, """
+        SELECT COUNT(*) AS regular_season_games_without_both_team_logs
+        FROM nba.games g
+        LEFT JOIN nba.team_game_logs h
+          ON h.season=g.season AND h.game_id=g.game_id
+         AND h.team_id=g.home_team_id AND h.home
+        LEFT JOIN nba.team_game_logs a
+          ON a.season=g.season AND a.game_id=g.game_id
+         AND a.team_id=g.away_team_id AND NOT a.home
+        WHERE g.game_type='regular_season'
+          AND (h.team_id IS NULL OR a.team_id IS NULL)
+    """)[0]
     duplicates = records(con, """
         SELECT COUNT(*) AS duplicate_team_game_keys
         FROM (
@@ -125,7 +137,7 @@ def main() -> None:
         "purpose": "Extend structural integrity checks to the entire historical regular-season range, including seasons used only as model training history.",
         "scope": scope,
         "per_season_coverage": per_season,
-        "duplicate_keys": duplicates,
+        "missing_team_log_games": missing_team_log_games,\n        "duplicate_keys": duplicates,
         "team_pair_integrity": pairs,
         "opponent_link_integrity": opponent_links,
         "player_log_game_type_mapping": player_mapping,
@@ -142,7 +154,7 @@ def main() -> None:
     path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
 
-    if duplicates["duplicate_team_game_keys"] != 0:
+    if missing_team_log_games["regular_season_games_without_both_team_logs"] != 0:\n        raise RuntimeError("Some historical regular-season games are missing one or both team logs.")\n    if duplicates["duplicate_team_game_keys"] != 0:
         raise RuntimeError("Duplicate team-game keys detected across full history.")
     if pairs["invalid_pairs"] != 0:
         raise RuntimeError("Invalid regular-season team-game pairs detected.")
