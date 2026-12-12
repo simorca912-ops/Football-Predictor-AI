@@ -74,10 +74,10 @@ def main() -> None:
           ON s.season=g.season AND s.game_id=g.game_id
         LEFT JOIN nba.team_game_logs h
           ON h.season=g.season AND h.game_id=g.game_id
-         AND h.team_id=s.home_team_id AND h.home
+         AND h.team_id=s.home_team_id
         LEFT JOIN nba.team_game_logs a
           ON a.season=g.season AND a.game_id=g.game_id
-         AND a.team_id=s.away_team_id AND NOT a.home
+         AND a.team_id=s.away_team_id
         LEFT JOIN nba.team_game_logs l
           ON l.season=g.season AND l.game_id=g.game_id
         WHERE g.game_type='regular_season'
@@ -94,10 +94,10 @@ def main() -> None:
             ON s.season=g.season AND s.game_id=g.game_id
           LEFT JOIN nba.team_game_logs h
             ON h.season=g.season AND h.game_id=g.game_id
-           AND h.team_id=s.home_team_id AND h.home
+           AND h.team_id=s.home_team_id
           LEFT JOIN nba.team_game_logs a
             ON a.season=g.season AND a.game_id=g.game_id
-           AND a.team_id=s.away_team_id AND NOT a.home
+           AND a.team_id=s.away_team_id
           WHERE g.game_type='regular_season'
           GROUP BY g.season,g.game_id,s.game_id,h.team_id,a.team_id
           HAVING s.game_id IS NULL OR h.team_id IS NULL OR a.team_id IS NULL
@@ -157,9 +157,10 @@ def main() -> None:
           COUNT(*) FILTER (WHERE g.game_type='regular_season') AS regular_player_rows,
           COUNT(*) FILTER (WHERE g.game_type='regular_season' AND p.game_date<>g.game_date) AS player_game_date_mismatches,
           COUNT(*) FILTER (WHERE g.game_type='regular_season'
-            AND p.team_id NOT IN (g.home_team_id,g.away_team_id)) AS player_team_not_in_game
+            AND p.team_id NOT IN (s.home_team_id,s.away_team_id)) AS player_team_not_in_game
         FROM nba.player_game_logs p
-        JOIN nba.games g USING (season,game_id)
+        JOIN nba.games g ON g.season=p.season AND g.game_id=p.game_id
+        JOIN nba.schedule s ON s.season=p.season AND s.game_id=p.game_id
         WHERE g.game_type='regular_season'
     """)[0]
     unmatched_player_logs = records(con, """
