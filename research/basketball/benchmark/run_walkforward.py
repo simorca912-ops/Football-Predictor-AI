@@ -138,12 +138,11 @@ def main() -> None:
             a_away_pts = (mean([float(x["pts"]) for x in a10]) + mean([float(x["opp_pts"]) for x in h10])) / 2 - home_adv / 2
 
             # Candidate B: matchup pace and efficiency, using prior games only.
-            league_off = mean(season_league_off[season]) if season_league_off[season] else 110.0
             pace = (mean([float(x["pace"]) for x in h10]) + mean([float(x["pace"]) for x in a10])) / 2
             home_off = (mean([float(x["off_rating"]) for x in h10]) + mean([float(x["def_rating"]) for x in a10])) / 2
             away_off = (mean([float(x["off_rating"]) for x in a10]) + mean([float(x["def_rating"]) for x in h10])) / 2
-            b_home_pts = pace * home_off / 100
-            b_away_pts = pace * away_off / 100
+            b_home_pts = pace * home_off / 100 + home_adv / 2
+            b_away_pts = pace * away_off / 100 - home_adv / 2
 
             actual_home = int(h["pts"])
             actual_away = int(a["pts"])
