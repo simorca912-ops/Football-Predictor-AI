@@ -25,7 +25,7 @@ def main() -> None:
     metadata = rows(con, """
         SELECT dataset, source, first_season, last_season, seasons, updated
         FROM nba.metadata
-        WHERE dataset IN ('team_game_logs', 'games')
+        WHERE dataset IN ('team_game_logs', 'games', 'player_game_logs', 'injury_report', 'schedule', 'player_game_status', 'rosters_daily')
         ORDER BY dataset
     """)
     season_coverage = rows(con, """
@@ -107,6 +107,8 @@ def main() -> None:
         "source": CATALOG,
         "source_note": "Third-party public catalog derived primarily from NBA Stats; this audit does not establish redistribution or commercial-use rights.",
         "scope": {"first_season": 2014, "last_season": 2027, "game_type": "regular_season"},
+        "required_future_feature_datasets": ["player_game_logs", "injury_report", "schedule", "player_game_status", "rosters_daily"],
+        "feature_dataset_presence": {name: any(item["dataset"] == name for item in metadata) for name in ["player_game_logs", "injury_report", "schedule", "player_game_status", "rosters_daily"]},
         "metadata": metadata,
         "season_coverage": season_coverage,
         "duplicate_keys": duplicates,
