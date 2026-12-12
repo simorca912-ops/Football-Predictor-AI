@@ -168,11 +168,25 @@ def main() -> None:
               COUNT(*) FILTER (
                 WHERE TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP)
               ) AS rows_reported_no_later_than_scheduled_start,
+              COUNT(*) FILTER (
+                WHERE TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '60 minutes'
+              ) AS rows_available_at_t_minus_60m,
+              COUNT(*) FILTER (
+                WHERE TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '6 hours'
+              ) AS rows_available_at_t_minus_6h,
               COUNT(DISTINCT i.game_id) AS games_with_injury_reports,
               COUNT(DISTINCT CASE
                 WHEN TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP)
                 THEN i.game_id END
-              ) AS games_with_at_least_one_report_no_later_than_start
+              ) AS games_with_at_least_one_report_no_later_than_start,
+              COUNT(DISTINCT CASE
+                WHEN TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '60 minutes'
+                THEN i.game_id END
+              ) AS games_with_reports_at_t_minus_60m,
+              COUNT(DISTINCT CASE
+                WHEN TRY_CAST(i.report_time AS TIMESTAMP) <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '6 hours'
+                THEN i.game_id END
+              ) AS games_with_reports_at_t_minus_6h
             FROM nba.injury_report i
             JOIN nba.schedule s USING (season, game_id)
             WHERE i.report_time IS NOT NULL AND s.start_time IS NOT NULL
