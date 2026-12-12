@@ -71,6 +71,16 @@ def best_direct_weight(history, actual_col, direct_col, decomp_col):
     loss=[np.mean(np.abs(a-(w*d+(1-w)*p))) for w in weights]
     return float(weights[int(np.argmin(loss))])
 
+def best_total_direct_weight(history):
+    if len(history)<300: return 0.5
+    a=np.asarray([r["actual_total_points"] for r in history],float)
+    d=np.asarray([r["direct_home"]+r["direct_away"] for r in history],float)
+    p=np.asarray([r["independent_home"]+r["independent_away"] for r in history],float)
+    weights=np.linspace(0,1,101)
+    loss=[np.mean(np.abs(a-(w*d+(1-w)*p))) for w in weights]
+    return float(weights[int(np.argmin(loss))])
+
+
 def holm(pvals):
     p=np.asarray(pvals,float); n=len(p); order=np.argsort(p); adj=np.empty(n); running=0.0
     for rank,idx in enumerate(order):
@@ -144,24 +154,46 @@ def main():
             for side,label in (("home","actual_home_points"),("away","actual_away_points")):
                 m=make_model(learner,feature_cols,SEED)
                 m.fit(Xtr,train[label].to_numpy(float)); direct[side]=m.predict(Xte)
-            pace_target=(train.actual_home_possessions.to_numpy(float)+train.actual_away_possessions.to_numpy(float))/2
+
+            # Shared-pace decomposition: one predicted possessions value for both teams.
+            shared_pace_target=(train.actual_home_possessions.to_numpy(float)+train.actual_away_possessions.to_numpy(float))/2
             home_eff=train.actual_home_points.to_numpy(float)/train.actual_home_possessions.to_numpy(float)
             away_eff=train.actual_away_points.to_numpy(float)/train.actual_away_possessions.to_numpy(float)
-            pace_m=make_model(learner,feature_cols,SEED)
-            home_m=make_model(learner,feature_cols,SEED)
-            away_m=make_model(learner,feature_cols,SEED)
-            pace_m.fit(Xtr,pace_target); home_m.fit(Xtr,home_eff); away_m.fit(Xtr,away_eff)
-            pace_hat=pace_m.predict(Xte)
-            decomp={"home":pace_hat*home_m.predict(Xte),"away":pace_hat*away_m.predict(Xte)}
-            hist=history[learner]; weights={}
+            shared_pace_m=make_model(learner,feature_cols,SEED)
+            shared_home_eff_m=make_model(learner,feature_cols,SEED)
+            shared_away_eff_m=make_model(learner,feature_cols,SEED)
+            shared_pace_m.fit(Xtr,shared_pace_target)
+            shared_home_eff_m.fit(Xtr,home_eff); shared_away_eff_m.fit(Xtr,away_eff)
+            shared_pace_hat=shared_pace_m.predict(Xte)
+            shared_decomp={"home":shared_pace_hat*shared_home_eff_m.predict(Xte),
+                           "away":shared_pace_hat*shared_away_eff_m.predict(Xte)}
+
+            # Independent-pace decomposition: predict home and away possessions separately.
+            home_pace_m=make_model(learner,feature_cols,SEED)
+            away_pace_m=make_model(learner,feature_cols,SEED)
+            home_eff_m=make_model(learner,feature_cols,SEED)
+            away_eff_m=make_model(learner,feature_cols,SEED)
+            home_pace_m.fit(Xtr,train.actual_home_possessions.to_numpy(float))
+            away_pace_m.fit(Xtr,train.actual_away_possessions.to_numpy(float))
+            home_eff_m.fit(Xtr,home_eff); away_eff_m.fit(Xtr,away_eff)
+            independent_decomp={
+                "home":home_pace_m.predict(Xte)*home_eff_m.predict(Xte),
+                "away":away_pace_m.predict(Xte)*away_eff_m.predict(Xte)
+            }
+
+            hist=history[learner]; side_weights={}
             for side in ("home","away"):
-                weights[side]=best_direct_weight(hist,f"actual_{side}_points",
-                    f"direct_{side}",f"decomp_{side}")
+                side_weights[side]=best_direct_weight(hist,f"actual_{side}_points",
+                    f"direct_{side}",f"independent_{side}")
+            total_weight=best_total_direct_weight(hist)
             predictions={
                 f"{learner}_direct":direct,
-                f"{learner}_pace_efficiency":decomp,
-                f"{learner}_static_blend":{s:.5*direct[s]+.5*decomp[s] for s in ("home","away")},
-                f"{learner}_adaptive_blend":{s:weights[s]*direct[s]+(1-weights[s])*decomp[s] for s in ("home","away")}
+                f"{learner}_shared_pace_efficiency":shared_decomp,
+                f"{learner}_independent_pace_efficiency":independent_decomp,
+                f"{learner}_shared_static_blend":{s:.5*direct[s]+.5*shared_decomp[s] for s in ("home","away")},
+                f"{learner}_independent_static_blend":{s:.5*direct[s]+.5*independent_decomp[s] for s in ("home","away")},
+                f"{learner}_independent_adaptive_side_blend":{s:side_weights[s]*direct[s]+(1-side_weights[s])*independent_decomp[s] for s in ("home","away")},
+                f"{learner}_independent_adaptive_total_blend":{s:total_weight*direct[s]+(1-total_weight)*independent_decomp[s] for s in ("home","away")}
             }
             for model_id,pair in predictions.items():
                 part=pd.DataFrame({"model":model_id,"learner":learner,"season":int(season),
@@ -174,11 +206,15 @@ def main():
             for j in range(len(test)):
                 hist.append({"actual_home_points":float(actual_targets["home"][j]),
                     "actual_away_points":float(actual_targets["away"][j]),
-                    "direct_home":float(direct["home"][j]),"decomp_home":float(decomp["home"][j]),
-                    "direct_away":float(direct["away"][j]),"decomp_away":float(decomp["away"][j])})
+                    "actual_total_points":float(test.actual_total_points.iloc[j]),
+                    "direct_home":float(direct["home"][j]),"direct_away":float(direct["away"][j]),
+                    "shared_home":float(shared_decomp["home"][j]),"shared_away":float(shared_decomp["away"][j]),
+                    "independent_home":float(independent_decomp["home"][j]),
+                    "independent_away":float(independent_decomp["away"][j])})
             season_note["learners"][learner]={"prior_oos_games":len(hist)-len(test),
-                "adaptive_direct_weight_home":weights["home"],
-                "adaptive_direct_weight_away":weights["away"]}
+                "adaptive_side_direct_weight_home":side_weights["home"],
+                "adaptive_side_direct_weight_away":side_weights["away"],
+                "adaptive_total_direct_weight_shared":total_weight}
         season_notes.append(season_note)
     pred=pd.DataFrame(rows)
     if pred.empty: raise RuntimeError("No OOS predictions generated")
@@ -201,17 +237,17 @@ def main():
             "away_mae":float(np.mean(np.abs(part.actual_away_points-part.pred_away_points))),
             "total_mae":float(np.mean(np.abs(part.actual_total_points-part.pred_total_points)))}
     meta={"generated_at":datetime.now(timezone.utc).isoformat(),
-        "status":"research_only_walkforward_learner_architecture_adaptive_blend",
+        "status":"research_only_independent_pace_and_total_optimized_blend",
         "dataset_sha256":hashlib.sha256(DATA.read_bytes()).hexdigest(),
         "code_commit":os.environ.get("GITHUB_SHA","local"),"data_rows":int(len(df)),
         "feature_count":len(feature_cols),"excluded_outcome_columns":sorted(outcome_columns),
         "models":summaries,"season_metrics":season_metrics,
         "common_games_per_model":int(complete.groupby("model").size().min()),
         "complete_season_period":"2018-2026","partial_season_2027_separate":True,
-        "training_budget":"350 boosting iterations/trees per fitted component; same feature matrix, folds, targets and 3 learner families. Family-specific regularization/depth retained.",
-        "adaptive_blend_policy":"For each learner, choose direct-vs-pace-efficiency weight on 0.01 grid by MAE from prior seasons' out-of-sample predictions only; 50/50 until at least 300 prior OOS games.",
+        "training_budget":"350 boosting iterations/trees per fitted component; same feature matrix, folds, targets and 3 learner families. Family-specific regularization/depth retained.", folds, targets and 3 learner families. Family-specific regularization/depth retained.",
+        "adaptive_blend_policy":"Independent-pace blends use separate home/away MAE-optimized weights or one shared weight optimized on total-points MAE; selected on prior-season OOS predictions only, 50/50 until 300 prior OOS games.", choose direct-vs-pace-efficiency weight on 0.01 grid by MAE from prior seasons' out-of-sample predictions only; 50/50 until at least 300 prior OOS games.",
         "market_or_odds_features_used":False,
-        "pace_efficiency_definition":"predict mean possessions and each side's points per possession independently; multiply to produce side scores.",
+        "pace_efficiency_definition":"Compare shared mean possessions against separately predicted home and away possessions; multiply each side pace by its own points per possession.",
         "season_blend_notes":season_notes,
         "limitations":["Different learner families have different inductive biases; equal iteration count is not identical effective capacity.",
             "Player role and injury inputs remain dependent on historical source coverage.",
