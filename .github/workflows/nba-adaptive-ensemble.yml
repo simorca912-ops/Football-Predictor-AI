@@ -1,8 +1,8 @@
-name: NBA Adaptive Ensemble Research
+name: NBA Independent Pace and Blend Research
 on:
   push:
     branches:
-      - research/nba-adaptive-ensemble-no-leak-20261212
+      - research/nba-independent-pace-blend-20261212
     paths:
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
@@ -39,7 +39,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nba-adaptive-ensemble-results
+          name: nba-independent-pace-blend-results
           path: |
             research/basketball/results/nba_score_features_v1_summary.json
             research/basketball/results/nba_score_features_v1_audit.json
