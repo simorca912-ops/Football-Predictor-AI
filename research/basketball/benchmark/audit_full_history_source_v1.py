@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Full-history read-only integrity audit for every season used by NBA V2."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
+
+CATALOG = "https://basketball-data.billmill.org/nba/nba.duckdb"
+OUT = Path("research/basketball/results")
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def records(con: duckdb.DuckDBPyConnection, sql: str):
+    return con.execute(sql).fetchdf().to_dict(orient="records")
+
+
+def main() -> None:
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute(f"ATTACH '{CATALOG}' AS nba (READ_ONLY);")
+
+    scope = records(con, """
+        SELECT MIN(season) AS first_season, MAX(season) AS last_season,
+               MIN(game_date) AS first_game_date, MAX(game_date) AS last_game_date,
+               COUNT(*) AS games_rows,
+               COUNT(*) FILTER (WHERE game_type='regular_season') AS regular_season_rows
+        FROM nba.games
+    """)[0]
+    per_season = records(con, """
+        SELECT g.season,
+               COUNT(DISTINCT g.game_id) AS regular_season_games,
+               COUNT(DISTINCT CASE WHEN h.team_id IS NOT NULL AND a.team_id IS NOT NULL THEN g.game_id END) AS games_with_both_team_logs,
+               COUNT(DISTINCT CASE WHEN p.game_id IS NOT NULL THEN g.game_id END) AS games_with_player_logs,
+               COUNT(DISTINCT CASE WHEN i.game_id IS NOT NULL THEN g.game_id END) AS games_with_injury_reports
+        FROM nba.games g
+        LEFT JOIN nba.team_game_logs h
+          ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=g.home_team_id AND h.home
+        LEFT JOIN nba.team_game_logs a
+          ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=g.away_team_id AND NOT a.home
+        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.player_game_logs) p USING (season,game_id)
+        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.injury_report) i USING (season,game_id)
+        WHERE g.game_type='regular_season'
+        GROUP BY g.season ORDER BY g.season
+    """)
+    duplicates = records(con, """
+        SELECT COUNT(*) AS duplicate_team_game_keys
+        FROM (
+          SELECT season,game_id,team_id FROM nba.team_game_logs
+          GROUP BY season,game_id,team_id HAVING COUNT(*)>1
+        )
+    """)[0]
+    pairs = records(con, """
+        WITH q AS (
+          SELECT l.season,l.game_id,COUNT(*) AS n,
+                 COUNT(DISTINCT l.team_id) AS teams,
+                 COUNT(*) FILTER (WHERE l.home) AS home_n,
+                 COUNT(*) FILTER (WHERE NOT l.home) AS away_n
+          FROM nba.team_game_logs l
+          JOIN nba.games g USING (season,game_id)
+          WHERE g.game_type='regular_season' AND l.home IS NOT NULL
+          GROUP BY l.season,l.game_id
+        )
+        SELECT COUNT(*) AS logged_games,
+               COUNT(*) FILTER (WHERE n<>2 OR teams<>2 OR home_n<>1 OR away_n<>1) AS invalid_pairs
+        FROM q
+    """)[0]
+    opponent_links = records(con, """
+        SELECT COUNT(*) AS bad_opponent_links
+        FROM nba.team_game_logs h
+        JOIN nba.games g USING (season,game_id)
+        LEFT JOIN nba.team_game_logs a
+          ON a.season=h.season AND a.game_id=h.game_id
+         AND a.team_id=h.opp_team_id AND a.opp_team_id=h.team_id
+         AND a.home=NOT h.home
+        WHERE g.game_type='regular_season' AND h.home IS NOT NULL
+          AND a.team_id IS NULL
+    """)[0]
+    player_mapping = records(con, """
+        SELECT COALESCE(g.game_type,'<NO_GAMES_ROW>') AS game_type,
+               COUNT(*) AS player_log_rows,
+               COUNT(DISTINCT p.game_id) AS distinct_game_ids,
+               MIN(p.game_date) AS first_game_date,
+               MAX(p.game_date) AS last_game_date
+        FROM nba.player_game_logs p
+        LEFT JOIN nba.games g USING (season,game_id)
+        GROUP BY 1 ORDER BY 1
+    """)
+    player_regular_integrity = records(con, """
+        SELECT COUNT(*) AS regular_player_rows,
+               COUNT(*) FILTER (WHERE g.game_id IS NULL) AS regular_logs_without_game,
+               COUNT(*) FILTER (WHERE g.game_type<>'regular_season') AS regular_logs_wrong_game_type,
+               COUNT(*) FILTER (WHERE p.game_date>=g.game_date) AS player_log_not_before_game_date
+        FROM nba.player_game_logs p
+        LEFT JOIN nba.games g USING (season,game_id)
+        WHERE g.game_type='regular_season' OR g.game_id IS NULL
+    """)[0]
+    team_ranges = records(con, """
+        SELECT COUNT(*) AS regular_team_rows,
+               COUNT(*) FILTER (WHERE l.pts<50 OR l.pts>180) AS points_outside_50_180,
+               COUNT(*) FILTER (WHERE l.pace<60 OR l.pace>130) AS pace_outside_60_130,
+               MIN(l.game_date) AS first_game_date,
+               MAX(l.game_date) AS last_game_date
+        FROM nba.team_game_logs l
+        JOIN nba.games g USING (season,game_id)
+        WHERE g.game_type='regular_season'
+    """)[0]
+
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source": CATALOG,
+        "read_only": True,
+        "purpose": "Extend structural integrity checks to the entire historical regular-season range, including seasons used only as model training history.",
+        "scope": scope,
+        "per_season_coverage": per_season,
+        "duplicate_keys": duplicates,
+        "team_pair_integrity": pairs,
+        "opponent_link_integrity": opponent_links,
+        "player_log_game_type_mapping": player_mapping,
+        "player_regular_season_integrity": player_regular_integrity,
+        "team_metric_ranges": team_ranges,
+        "guardrails": [
+            "No source rows are modified.",
+            "Preseason, playoffs, play-in, and all-star games are not silently relabelled as regular season.",
+            "Unmatched player logs are reported by game_type and date, not assumed to be preseason.",
+            "Missing injury reports remain unknown, never Available."
+        ],
+    }
+    path = OUT / "nba_full_history_source_audit_v1.json"
+    path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    print(json.dumps(report, indent=2, default=str))
+
+    if duplicates["duplicate_team_game_keys"] != 0:
+        raise RuntimeError("Duplicate team-game keys detected across full history.")
+    if pairs["invalid_pairs"] != 0:
+        raise RuntimeError("Invalid regular-season team-game pairs detected.")
+    if opponent_links["bad_opponent_links"] != 0:
+        raise RuntimeError("Opponent links failed across full history.")
+    if player_regular_integrity["regular_logs_without_game"] != 0:
+        raise RuntimeError("Unmatched player logs require classification before accepting full-history audit.")
+    if player_regular_integrity["regular_logs_wrong_game_type"] != 0:
+        raise RuntimeError("Non-regular player logs entered the regular-season feature source.")
+
+
+if __name__ == "__main__":
+    main()
