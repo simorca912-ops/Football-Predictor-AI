@@ -35,7 +35,42 @@ def main() -> None:
         if table in available_tables:
             try:
                 count = con.execute(f"SELECT COUNT(*) FROM nba.{table}").fetchone()[0]
-                feature_table_audit[table] = {"available": True, "rows": int(count)}
+                description = con.execute(f"DESCRIBE SELECT * FROM nba.{table}").fetchdf()
+                column_names = description["column_name"].astype(str).tolist()
+                table_audit = {
+                    "available": True,
+                    "rows": int(count),
+                    "columns": column_names,
+                }
+                temporal_columns = [
+                    name for name in column_names
+                    if any(token in name.lower() for token in ("date", "time", "timestamp"))
+                ]
+                temporal_coverage = {}
+                for column in temporal_columns:
+                    quoted = '"' + column.replace('"', '""') + '"'
+                    bounds = con.execute(
+                        f"SELECT CAST(MIN(TRY_CAST({quoted} AS TIMESTAMP)) AS VARCHAR), "
+                        f"CAST(MAX(TRY_CAST({quoted} AS TIMESTAMP)) AS VARCHAR), "
+                        f"COUNT(TRY_CAST({quoted} AS TIMESTAMP)) FROM nba.{table}"
+                    ).fetchone()
+                    temporal_coverage[column] = {
+                        "min": bounds[0], "max": bounds[1], "parseable_rows": int(bounds[2])
+                    }
+                if temporal_coverage:
+                    table_audit["temporal_coverage"] = temporal_coverage
+                season_column = next(
+                    (name for name in column_names if name.lower() in ("season", "season_year", "season_id")),
+                    None,
+                )
+                if season_column:
+                    quoted = '"' + season_column.replace('"', '""') + '"'
+                    table_audit["season_coverage"] = rows(
+                        con,
+                        f"SELECT CAST({quoted} AS VARCHAR) AS season, COUNT(*) AS rows "
+                        f"FROM nba.{table} GROUP BY 1 ORDER BY 1"
+                    )
+                feature_table_audit[table] = table_audit
             except Exception as exc:
                 feature_table_audit[table] = {"available": True, "query_error": str(exc)}
         else:
@@ -126,7 +161,8 @@ def main() -> None:
         "source": CATALOG,
         "source_note": "Third-party public catalog derived primarily from NBA Stats; this audit does not establish redistribution or commercial-use rights.",
         "scope": {"first_season": 2014, "last_season": 2027, "game_type": "regular_season"},
-        "required_future_feature_datasets": ["player_game_logs", "injury_report", "schedule", "player_game_status", "rosters_daily"],
+        "required_future_feature_datasets": ["player_game_logs", "injury_report", "schedule", "game_rotations", "rosters_daily"],
+        "postgame_only_or_non_pregame_caution": {"player_game_status": "postgame participation/status; never use the target game status as a pregame feature", "game_rotations": "actual game rotation/stints; only earlier games may inform historical player-role features", "rosters_daily": "verify effective date and coverage before treating roster membership as historical pregame truth"},
         "feature_dataset_presence": feature_table_audit,
         "metadata": metadata,
         "season_coverage": season_coverage,
