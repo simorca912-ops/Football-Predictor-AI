@@ -39,7 +39,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nba-adaptive-ensemble-\${{ github.run_id }}
+          name: nba-adaptive-ensemble-results
           path: |
             research/basketball/results/nba_score_features_v1_summary.json
             research/basketball/results/nba_score_features_v1_audit.json
