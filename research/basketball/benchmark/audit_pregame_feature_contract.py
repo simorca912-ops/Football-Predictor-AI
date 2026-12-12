@@ -52,6 +52,25 @@ def main() -> None:
             WHERE s.game_id IS NULL) AS injury_rows_without_schedule
     """)[0]
 
+    unmatched_player_logs = {
+        "by_season": records(con, """
+            SELECT p.season, COUNT(*) AS rows,
+                   MIN(p.game_date) AS first_game_date,
+                   MAX(p.game_date) AS last_game_date
+            FROM nba.player_game_logs p
+            LEFT JOIN nba.schedule s USING (season, game_id)
+            WHERE s.game_id IS NULL
+            GROUP BY p.season ORDER BY p.season
+        """),
+        "sample_rows": records(con, """
+            SELECT p.season, p.game_id, p.game_date, p.team_id, p.player_id, p.home
+            FROM nba.player_game_logs p
+            LEFT JOIN nba.schedule s USING (season, game_id)
+            WHERE s.game_id IS NULL
+            ORDER BY p.game_date DESC LIMIT 20
+        """),
+    }
+
     player_coverage = records(con, """
         SELECT
           COUNT(*) AS rows,
@@ -120,6 +139,7 @@ def main() -> None:
         "schemas": schemas,
         "key_integrity": key_checks,
         "player_feature_non_null_coverage": player_coverage,
+        "unmatched_player_logs": unmatched_player_logs,
         "injury_snapshot_cutoffs": injury_cutoffs,
         "rules": {
             "same_date_freeze": "All games on a date must be predicted before any same-date game results are added to history.",
