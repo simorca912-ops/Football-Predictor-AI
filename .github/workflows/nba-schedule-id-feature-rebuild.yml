@@ -1,0 +1,49 @@
+name: NBA Schedule-ID Feature Rebuild
+
+on:
+  push:
+    branches:
+      - research/nba-feature-source-robustness-20261212
+    paths:
+      - research/basketball/benchmark/build_score_feature_dataset.py
+      - research/basketball/benchmark/audit_score_feature_dataset.py
+      - .github/workflows/nba-schedule-id-feature-rebuild.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-schedule-id-feature-rebuild-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install read-only dataset dependencies
+        run: python -m pip install duckdb pandas pyarrow
+      - name: Validate source and dataset scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_score_feature_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_score_feature_dataset.py
+      - name: Build features using schedule team IDs
+        run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Independently audit rebuilt feature dataset
+        run: python research/basketball/benchmark/audit_score_feature_dataset.py
+      - name: Upload rebuilt dataset and audits
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-schedule-id-feature-rebuild-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1.parquet
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+          if-no-files-found: warn
+          retention-days: 30
