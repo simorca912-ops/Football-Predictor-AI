@@ -145,8 +145,11 @@ def main() -> None:
         raise RuntimeError("Game pair integrity checks failed.")
     if opponent_integrity["bad_opponent_links"] != 0:
         raise RuntimeError("Opponent team ID links failed integrity checks.")
-    if len(metadata) != 2:
-        raise RuntimeError("Required dataset metadata is missing.")
+    metadata_datasets = {str(item.get("dataset")) for item in metadata}
+    required_metadata = {"games", "team_game_logs"}
+    if not required_metadata.issubset(metadata_datasets):
+        missing = sorted(required_metadata - metadata_datasets)
+        raise RuntimeError(f"Required core dataset metadata is missing: {missing}")
 
 
 if __name__ == "__main__":
