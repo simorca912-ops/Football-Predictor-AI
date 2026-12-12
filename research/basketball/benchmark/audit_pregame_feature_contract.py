@@ -31,7 +31,8 @@ def main() -> None:
     con.execute(f"ATTACH '{CATALOG}' AS nba (READ_ONLY);")
 
     schemas = {name: schema(con, name) for name in (
-        "schedule", "player_game_logs", "injury_report", "game_rotations", "rosters_daily"
+        "games", "team_game_logs", "schedule", "player_game_logs",
+        "injury_report", "game_rotations", "rosters_daily"
     )}
 
     key_checks = records(con, """
