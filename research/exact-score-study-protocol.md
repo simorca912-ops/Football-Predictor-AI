@@ -10,7 +10,7 @@ Compare exact-score probability distributions, not just the most likely score. T
 - **D / Market-calibration candidate:** current D calibration changes only 1X2, Over 2.5 and BTTS market probabilities. It does not change scoreline lambdas. D therefore uses the same `lambdaC` as C and is mathematically identical for exact-score scoring. Do not report C and D as independent exact-score wins.
 - **E / Future scoreline-calibration research candidate:** not implemented. Explore only after the unmodified A-D scoreline comparison and data audit are complete.
 
-The research resolver accepts only these explicitly archived lambda fields. Missing/invalid values fail closed. Market probabilities are never inverted to estimate lambdas.
+The research resolver accepts only these explicitly archived lambda fields. Missing/invalid values fail closed. Market probabilities are never inverted to estimate lambdas. Every shadow candidate snapshot, including B, must match the fixture kickoff and have its own prediction timestamp strictly before kickoff.
 
 ## Historical archive audit (completed 2026-12-12)
 The completed 2,500-fixture A/B/C report artifact was inspected directly. It contains 2,500 unique fixture rows with fields `fixtureId`, `matchDate`, `A`, `B`, `C`, and `actual`. Each candidate field is a five-element market-probability vector (1X2, Over 2.5, BTTS), and `actual` is the corresponding outcome vector. It does **not** contain `lambdaHome`, `lambdaAway`, scoreline probability grids, or full scoreline distributions.
@@ -26,11 +26,11 @@ This is the independent-Poisson scoreline distribution implied by archived lambd
 
 ## Primary metrics
 1. Multiclass Brier score: sum squared error over every scoreline cell plus overflow.
-2. Exact-score log loss: negative log probability assigned to the observed scoreline.
+2. Categorical log loss over the represented score grid plus overflow bucket. When the observed score falls in overflow, this is the loss for the aggregated overflow event, not the probability of that particular exact scoreline. Report overflow-observed frequency and probability mass separately; do not describe overflow cases as literal exact-score likelihoods.
 3. Top-1, Top-3 and Top-5 exact-score hit rates as secondary descriptive metrics only.
-4. Report overflow-observed frequency and probability mass. If overflow is non-negligible, expand the grid or report the limitation.
+4. If overflow is non-negligible, expand the grid or report the limitation.
 
-Do not convert Brier or log loss into a win percentage. Lower Brier and log loss are better.
+Do not convert Brier or log loss into a win percentage. Lower Brier and log loss are better. Any later claim about literal exact-score log loss must use a grid that explicitly contains every observed scoreline in the evaluation cohort.
 
 ## Evaluation design
 - Use only immutable predictions timestamped before kickoff and their subsequently verified final scores.
@@ -46,7 +46,7 @@ Do not convert Brier or log loss into a win percentage. Lower Brier and log loss
 E must not be trained or activated until A-D exact-score distributions and scoring are independently verified; there is enough chronological data for separate training, validation and untouched test periods; a simple shrinkage baseline is included; E beats the strongest relevant baseline on both Brier and log loss on the untouched holdout with date-block confidence intervals and repeated-period stability; and no production code path imports E. Any later activation requires explicit review and separate approval.
 
 ## Paired comparator
-`server/exactScoreBenchmark.ts` compares A/B/C/D on exactly the same fixture set. It requires matching prediction/result IDs, event IDs, league IDs and kickoff timestamps; a prediction timestamp strictly before kickoff; a completed result timestamp at or after kickoff; and all candidate lambdas. Any fixture failing one of these checks is excluded for every candidate. It reports mean exact-score Brier/log loss and Top-1/3/5 plus overflow frequency. D is explicitly constrained to equal C until a separate D scoreline model exists. This comparator does not train E, bootstrap confidence intervals, or claim statistical significance; those belong to later evaluation stages with sufficient prospective data.
+`server/exactScoreBenchmark.ts` compares A/B/C/D on exactly the same fixture set. It requires matching prediction/result IDs, event IDs, league IDs and kickoff timestamps; a prediction timestamp strictly before kickoff; every shadow snapshot to match the kickoff and have its own pre-kickoff timestamp; a completed result timestamp at or after kickoff; and all candidate lambdas. Any fixture failing one of these checks is excluded for every candidate. It reports mean Brier, categorical log loss over grid plus overflow, Top-1/3/5 and overflow frequency. D is explicitly constrained to equal C until a separate D scoreline model exists. This comparator does not train E, bootstrap confidence intervals, or claim statistical significance; those belong to later evaluation stages with sufficient prospective data.
 
 ## CI routing
 The shared shadow-validation workflow now includes the PR base branch used by this study, so this PR can receive the standard lint, regression, production-build and isolated-worker checks.
