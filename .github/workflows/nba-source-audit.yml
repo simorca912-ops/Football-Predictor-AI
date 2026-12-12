@@ -1,5 +1,9 @@
 name: NBA Research Data Source Audit
 
+concurrency:
+  group: nba-research-source-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
