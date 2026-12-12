@@ -11,20 +11,22 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install read-only audit dependencies
-        run: python -m pip install --disable-pip-version-check duckdb pandas
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost lightgbm catboost
       - name: Audit source coverage and integrity
         run: python research/basketball/benchmark/audit_data_source.py
       - name: Audit pregame player and injury feature contract
         run: python research/basketball/benchmark/audit_pregame_feature_contract.py
       - name: Build chronological score feature dataset
         run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Train and compare the research model zoo
+        run: python research/basketball/benchmark/train_model_zoo.py
       - name: Upload source audit report
         if: always()
         uses: actions/upload-artifact@v4
