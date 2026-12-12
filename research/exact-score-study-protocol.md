@@ -3,12 +3,21 @@
 ## Objective
 Compare exact-score probability distributions, not just the most likely score. The original Poisson engine remains the immutable reference. All candidates remain shadow-only.
 
-## Candidate definitions
-- **A / Original Poisson:** use archived pre-kickoff baseline lambdas.
-- **B / Adjusted Poisson:** use archived pre-kickoff adjusted lambdas.
-- **C / Residual-learning candidate:** use archived pre-kickoff C lambdas.
-- **D / Market-calibration candidate:** current D calibration changes only 1X2, Over 2.5 and BTTS market probabilities. It does not change the scoreline distribution. D's exact-score distribution is therefore mathematically identical to C's in this version. Do not report C and D as independent exact-score wins.
+## Candidate definitions and archive mapping
+- **A / Original Poisson:** use `baselinePoisson.lambdaHome/lambdaAway` from the immutable pre-kickoff prediction record.
+- **B / Adjusted Poisson:** use `rawAdjustedPoisson.lambdaHome/lambdaAway` from that same record.
+- **C / Residual-learning candidate:** use `researchShadow.lambdaC.home/away`.
+- **D / Market-calibration candidate:** current D calibration changes only 1X2, Over 2.5 and BTTS market probabilities. It does not change scoreline lambdas. D therefore uses the same `lambdaC` as C and is mathematically identical for exact-score scoring. Do not report C and D as independent exact-score wins.
 - **E / Future scoreline-calibration research candidate:** not implemented. Explore only after the unmodified A-D scoreline comparison and data audit are complete.
+
+The research resolver accepts only these explicitly archived lambda fields. Missing/invalid values fail closed. Market probabilities are never inverted to estimate lambdas.
+
+## Historical archive audit (completed 2026-12-12)
+The completed 2,500-fixture A/B/C report artifact was inspected directly. It contains 2,500 unique fixture rows with fields `fixtureId`, `matchDate`, `A`, `B`, `C`, and `actual`. Each candidate field is a five-element market-probability vector (1X2, Over 2.5, BTTS), and `actual` is the corresponding outcome vector. It does **not** contain `lambdaHome`, `lambdaAway`, scoreline probability grids, or full scoreline distributions.
+
+**Decision:** this historical 2,500-match artifact cannot support an honest exact-score A/B/C comparison. Do not infer lambdas from its market vectors, because those vectors do not uniquely determine the underlying scoreline distribution. No exact-score result or winner is claimed from this cohort.
+
+The prospective ledger schema does preserve the required lambda fields for A, B and C, but PRs #124/#125 remain unmerged and undeployed. No prospective records have been verified yet. Therefore a real exact-score comparison must wait until the isolated prospective capture is deployed and enough valid, paired, completed fixtures have accumulated.
 
 ## Distribution construction
 For each candidate, construct P(H=h,A=a) = Poisson(h; lambdaHome) * Poisson(a; lambdaAway). Use an adaptive goal grid and retain omitted tail as an explicit overflow category. Never silently renormalize a truncated grid to 100%.
@@ -26,7 +35,7 @@ Do not convert Brier or log loss into a win percentage. Lower Brier and log loss
 ## Evaluation design
 - Use only immutable predictions timestamped before kickoff and their subsequently verified final scores.
 - Enforce fixture identity, kickoff equality, and completedAt after kickoff.
-- Use chronological walk-forward evaluation. At each prediction timestamp, training data must be strictly earlier and completed before that kickoff.
+- Chronological walk-forward evaluation; at each prediction timestamp, training data must be strictly earlier and completed before that kickoff.
 - Keep a final untouched temporal holdout. No hyperparameter selection on that holdout.
 - Compare candidates on exactly the same fixtures.
 - Bootstrap by date blocks, not individual rows, to account for match-day dependence.
@@ -37,4 +46,4 @@ Do not convert Brier or log loss into a win percentage. Lower Brier and log loss
 E must not be trained or activated until A-D exact-score distributions and scoring are independently verified; there is enough chronological data for separate training, validation and untouched test periods; a simple shrinkage baseline is included; E beats the strongest relevant baseline on both Brier and log loss on the untouched holdout with date-block confidence intervals and repeated-period stability; and no production code path imports E. Any later activation requires explicit review and separate approval.
 
 ## Current scope
-The code in server/exactScoreStudy.ts is a research-only scoring foundation. It is not imported by production prediction code. This protocol and tests do not claim that an exact-score benchmark has been run or that any engine has won.
+The code in `server/exactScoreStudy.ts` is a research-only scoring foundation and is not imported by production prediction code. The historical audit is a data-availability finding, not an exact-score model result.
