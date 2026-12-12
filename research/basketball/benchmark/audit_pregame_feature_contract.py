@@ -35,6 +35,13 @@ def main() -> None:
         "injury_report", "game_rotations", "rosters_daily"
     )}
 
+    schedule_status_distribution = records(con, """
+        SELECT game_type, status, status_text, COUNT(*) AS rows
+        FROM nba.schedule
+        GROUP BY game_type, status, status_text
+        ORDER BY game_type, status, status_text
+    """)
+
     key_checks = records(con, """
         SELECT
           (SELECT COUNT(*) FROM (
@@ -138,6 +145,7 @@ def main() -> None:
         "source": CATALOG,
         "read_only": True,
         "schemas": schemas,
+        "schedule_status_distribution": schedule_status_distribution,
         "key_integrity": key_checks,
         "player_feature_non_null_coverage": player_coverage,
         "unmatched_player_logs": unmatched_player_logs,
