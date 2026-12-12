@@ -165,30 +165,24 @@ def main() -> None:
        AND p.game_date>=t.game_date-INTERVAL '365 days'
     ), eligible AS (
       SELECT * FROM asof_players WHERE latest_prior_row=1
-    ), ranked AS (
+    ), scored AS (
       SELECT *,
         (0.30 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_pg_10,pts_season,0)) +
          0.15 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_per36_10,0)) +
          0.20 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(usg_10,usg_season,0)) +
          0.10 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(ts_10,ts_season,0)) +
          0.10 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(ast_10,0)) +
-         0.15 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(min_pg_5,min_pg_10,min_season,0))) AS role_score,
-        ROW_NUMBER() OVER (
-          PARTITION BY target_season,target_game_id,team_id
-          ORDER BY
-            (0.30 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_pg_10,pts_season,0)) +
-             0.15 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_per36_10,0)) +
-             0.20 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(usg_10,usg_season,0)) +
-             0.10 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(ts_10,ts_season,0)) +
-             0.10 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(ast_10,0)) +
-             0.15 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(min_pg_5,min_pg_10,min_season,0))) DESC
-        ) AS scorer_rank
+         0.15 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(min_pg_5,min_pg_10,min_season,0))) AS role_score
       FROM eligible
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (
+        PARTITION BY target_season,target_game_id,team_id ORDER BY role_score DESC, player_id
+      ) AS scorer_rank
+      FROM scored
     )
     SELECT * FROM ranked WHERE scorer_rank<=2
     """)
-
-    con.execute("""
+    
     CREATE OR REPLACE TEMP TABLE injury_snapshot AS
     SELECT season, game_id, player_id, team_id, status, reason, detail
     FROM (
