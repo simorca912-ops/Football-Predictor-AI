@@ -157,7 +157,7 @@ def main() -> None:
     CREATE OR REPLACE TEMP TABLE player_candidates AS
     WITH asof_players AS (
       SELECT t.season AS target_season, t.game_id AS target_game_id, t.game_date AS target_date,
-             t.team_id, p.player_id, p.pts_pg_5, p.pts_pg_10, p.min_pg_5, p.min_pg_10,
+             t.team_id, p.player_id, p.game_date AS player_history_date, p.pts_pg_5, p.pts_pg_10, p.min_pg_5, p.min_pg_10,
              p.pts_per36_10, p.usg_10, p.ts_10, p.efg_10, p.ast_10, p.fta_10,
              p.pts_season, p.min_season, p.usg_season, p.ts_season, p.prior_player_games,
              ROW_NUMBER() OVER (
@@ -210,7 +210,7 @@ def main() -> None:
     con.execute("""
     CREATE OR REPLACE TEMP TABLE scorer_summary AS
     SELECT p.target_season AS season,p.target_game_id AS game_id,p.team_id,
-      MAX(p.target_date) AS latest_player_history_date,
+      MAX(p.player_history_date) AS latest_player_history_date,
       MAX(CASE WHEN p.scorer_rank=1 THEN p.player_id END) AS top_scorer_id,
       MAX(CASE WHEN p.scorer_rank=2 THEN p.player_id END) AS second_scorer_id,
       MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.pts_pg_10,p.pts_season) END) AS top_scorer_pts_pg,
