@@ -95,7 +95,7 @@ def main() -> None:
        AND ((x.home AND x.team_id=g.home_team_id) OR (NOT x.home AND x.team_id=g.away_team_id))
     ) t
     LEFT JOIN team_history h
-      ON h.season=t.season AND h.game_id=(
+      ON h.game_id=(
         SELECT ph.game_id FROM team_history ph
         WHERE ph.team_id=t.team_id AND ph.game_date<t.game_date
         ORDER BY ph.game_date DESC, ph.game_id DESC LIMIT 1
@@ -183,6 +183,7 @@ def main() -> None:
     SELECT * FROM ranked WHERE scorer_rank<=2
     """)
     
+    con.execute("""
     CREATE OR REPLACE TEMP TABLE injury_snapshot AS
     SELECT season, game_id, player_id, team_id, status, reason, detail
     FROM (
