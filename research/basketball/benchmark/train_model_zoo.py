@@ -25,7 +25,7 @@ DATA = ROOT / "nba_score_features_v1.parquet"
 PRED_OUT = ROOT / "nba_model_zoo_walkforward_predictions.csv"
 METRICS_OUT = ROOT / "nba_model_zoo_metrics.json"
 FIRST_TEST_SEASON = 2018
-LAST_TEST_SEASON = 2026
+LAST_TEST_SEASON = 2027
 SEED = 20261212
 
 
