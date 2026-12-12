@@ -29,6 +29,42 @@ export interface ExactScoreMetrics {
   overflowObserved: boolean;
 }
 
+export type ExactScoreCandidate = 'A' | 'B' | 'C' | 'D';
+
+export interface ExactScoreLambdaArchive {
+  baselinePoisson?: { lambdaHome: number; lambdaAway: number };
+  rawAdjustedPoisson?: { lambdaHome: number; lambdaAway: number };
+  researchShadow?: { lambdaC?: { home: number; away: number } };
+}
+
+/**
+ * Resolve only the lambdas explicitly archived for a candidate.
+ * D currently shares C's scoreline distribution because D calibrates markets only.
+ * Missing values fail closed; market probabilities are never inverted to guess lambdas.
+ */
+export function resolveExactScoreLambdas(
+  archive: ExactScoreLambdaArchive,
+  candidate: ExactScoreCandidate,
+): { home: number; away: number } {
+  const source = candidate === 'A'
+    ? archive.baselinePoisson
+    : candidate === 'B'
+      ? archive.rawAdjustedPoisson
+      : archive.researchShadow?.lambdaC;
+  const home = candidate === 'A' || candidate === 'B'
+    ? (source as { lambdaHome: number; lambdaAway: number } | undefined)?.lambdaHome
+    : (source as { home: number; away: number } | undefined)?.home;
+  const away = candidate === 'A' || candidate === 'B'
+    ? (source as { lambdaHome: number; lambdaAway: number } | undefined)?.lambdaAway
+    : (source as { home: number; away: number } | undefined)?.away;
+  if (!Number.isFinite(home) || !Number.isFinite(away) ||
+      (home as number) <= 0 || (away as number) <= 0 ||
+      (home as number) > 50 || (away as number) > 50) {
+    throw new Error(`Missing or invalid archived exact-score lambdas for candidate ${candidate}.`);
+  }
+  return { home: home as number, away: away as number };
+}
+
 function poissonProbabilities(lambda: number, tailTolerance: number): number[] {
   if (!Number.isFinite(lambda) || lambda < 0 || lambda > 50) {
     throw new Error('Expected goals must be finite and between 0 and 50.');
