@@ -50,7 +50,7 @@ def main() -> None:
             (pd.to_datetime(df.home_latest_player_history_date, utc=True) >= game_date) |
             (pd.to_datetime(df.away_latest_player_history_date, utc=True) >= game_date)
         ).fillna(False).sum()),
-        "missing_labels": int(df[["actual_home_points", "actual_away_points", "actual_total_points"]].isna().any(axis=1).sum()),
+        "missing_labels": int(df[["actual_home_points", "actual_away_points", "actual_total_points", "actual_home_pace", "actual_away_pace", "actual_home_possessions", "actual_away_possessions"]].isna().any(axis=1).sum()),
         "inconsistent_total_labels": int((
             df.actual_total_points != df.actual_home_points + df.actual_away_points
         ).sum()),
@@ -69,7 +69,9 @@ def main() -> None:
     forbidden_tokens = ("odds", "implied", "bookmaker", "sportsbook", "market_line")
     forbidden_columns = [c for c in df.columns if any(t in c.lower() for t in forbidden_tokens)]
     checks["forbidden_market_columns"] = forbidden_columns
-    checks["finite_labels"] = bool(np.isfinite(df[["actual_home_points", "actual_away_points", "actual_total_points"]].to_numpy(dtype=float)).all())
+    checks["finite_labels"] = bool(np.isfinite(df[["actual_home_points", "actual_away_points", "actual_total_points", "actual_home_pace", "actual_away_pace", "actual_home_possessions", "actual_away_possessions"]].to_numpy(dtype=float)).all())
+    checks["invalid_possession_labels"] = int(((df.actual_home_possessions <= 0) | (df.actual_away_possessions <= 0)).sum())
+    checks["invalid_pace_labels"] = int(((df.actual_home_pace <= 0) | (df.actual_away_pace <= 0)).sum())
     checks["feature_count_including_metadata_and_labels"] = int(len(df.columns))
     checks["first_game_date"] = str(game_date.min())
     checks["last_game_date"] = str(game_date.max())
@@ -77,7 +79,7 @@ def main() -> None:
     failures = [
         k for k, v in checks.items()
         if (isinstance(v, int) and not isinstance(v, bool) and v > 0 and k not in ("rows", "feature_count_including_metadata_and_labels"))
-        or (k in ("invalid_possession_labels", "invalid_injury_presence_flags", "injury_report_count_mismatch") and v > 0)
+        or (k in ("invalid_possession_labels", "invalid_pace_labels", "invalid_injury_presence_flags", "injury_report_count_mismatch") and v > 0)
         or (k == "forbidden_market_columns" and bool(v))
         or (k == "finite_labels" and not v)
     ]
