@@ -97,11 +97,37 @@ No model may see postgame starters, actual minutes, final injury status, or same
 7. Register candidate/version/config before evaluation.
 8. Run the same walk-forward folds and paired game cohort as every other candidate.
 
+
+## Second discovery pass: additional full-game score projects
+
+A second GitHub search and README inspection surfaced four more potentially relevant full-game score projects. These are newly discovered candidates, not yet admitted engines. Their source files, licenses, target definitions, and historical leakage controls must be audited before reuse.
+
+| ID | Public project | Observed approach from README | Initial disposition |
+|---|---|---|---|
+| G04 | https://github.com/ian-ryu5/NBA-Points-Prediction-Model- | Gradient Boosting; separate home/away points; rolling 5/10 team features; Gaussian score uncertainty; chronological holdout | Very high-priority candidate because it directly targets team scores and uncertainty; independently verify rolling feature construction and data timestamps |
+| G05 | https://github.com/latifatcii/NBA-Match-Result-and-Score-Prediction | 11 models for quarter scores, halftime/final scores and match-result probabilities; scikit-learn and XGBoost | High-priority source inspection; isolate full-game and quarter-score regression heads; ignore winner classification for ranking |
+| G06 | https://github.com/KevinHeist/NBAPredictionModel | Deep neural network, linear regression and random forest; schedule construction and prior team statistics | Candidate architecture reference; inspect temporal joins, scrape dates, and actual target outputs |
+| G07 | https://github.com/Matija-Sreckovic/NBA-Prediction-Models-with-Random-Forest-XGBoost-and-Neural-Network | Random Forest, XGBoost and neural network; team Elo, ORtg/DRtg, player ratings and season features | Useful multi-family comparison; reported headline accuracy is winner classification and uses non-walk-forward/random CV in parts, so rebuild score targets and strict chronological folds |
+
+Additional repositories deliberately not admitted as reusable code at this stage:
+- https://github.com/RohanPankaj/NBA-Prediction: README explicitly claims ownership of project contents and directs readers to its own license. Treat as reference-only unless its license clearly permits the intended reuse.
+- https://github.com/1ByteAtATime/NBA_Prediction_Beating_the_Over_Under_Total: excluded because its stated purpose is betting-line/Over-Under prediction, which conflicts with the no-odds rule.
+- https://github.com/abudnick8/prop-edge: excluded from this project because it is a prop/market-oriented system, not a clean score-only candidate.
+
+## Updated discovery count
+
+- 15 unique potentially useful public projects across the two discovery passes (subject to duplicate reconciliation and source/license screening).
+- 7 direct full-game score projects (G01-G07).
+- 8 unique player-scoring/contextual supporting repositories, plus player modules already included in G02.
+- 14 model families/structural baselines for clean in-house implementations.
+
+The count is intentionally an intake count, not the number of independent models that will ultimately compete. Several repositories may contain similar algorithms or fail licensing, leakage, data-availability, or reproducibility checks. A repository can contribute a method without its original code being copied.
+
 ## Initial count
 
-- 11 unique potentially useful public projects found in this discovery pass (12 table entries because one repository contributes both game and player components).
-- 3 direct full-game score-model candidates.
-- 8 unique player-scoring / contextual / supporting repositories, plus the player component of G02.
+- 15 unique potentially useful public projects across two discovery passes (subject to duplicate reconciliation).
+- 7 direct full-game score projects (G01-G07).
+- 8 unique player-scoring / contextual supporting repositories, plus player modules already included in G02.
 - 14 model families or structural baselines proposed for our own controlled implementation.
 
 These counts are discovery counts, not the final number of independent engines. After source, license, data, and leakage audits, some will be rejected, some will be references only, and some model families may be combined into separate independently trained candidates.
