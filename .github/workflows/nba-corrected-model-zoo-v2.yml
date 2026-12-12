@@ -1,0 +1,63 @@
+name: NBA Corrected Data Model Zoo V2
+
+on:
+  push:
+    branches:
+      - research/nba-feature-source-robustness-20261212
+    paths:
+      - research/basketball/benchmark/build_score_feature_dataset.py
+      - research/basketball/benchmark/audit_score_feature_dataset.py
+      - research/basketball/benchmark/train_model_zoo_v2.py
+      - research/basketball/benchmark/analyze_date_cluster_inference.py
+      - .github/workflows/nba-corrected-model-zoo-v2.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-corrected-model-zoo-v2
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost lightgbm catboost
+      - name: Validate research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_score_feature_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_score_feature_dataset.py
+          python -m py_compile research/basketball/benchmark/train_model_zoo_v2.py
+          python -m py_compile research/basketball/benchmark/analyze_date_cluster_inference.py
+      - name: Audit source coverage and integrity
+        run: python research/basketball/benchmark/audit_data_source.py
+      - name: Audit pregame feature contract
+        run: python research/basketball/benchmark/audit_pregame_feature_contract.py
+      - name: Build corrected chronological score feature dataset
+        run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Independently audit corrected feature dataset
+        run: python research/basketball/benchmark/audit_score_feature_dataset.py
+      - name: Train V2 model zoo on corrected dataset
+        run: python research/basketball/benchmark/train_model_zoo_v2.py
+      - name: Run paired date-cluster inference and Holm correction
+        run: python research/basketball/benchmark/analyze_date_cluster_inference.py
+      - name: Upload corrected benchmark, predictions, and inference
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-corrected-data-model-zoo-v2-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_model_zoo_metrics_v2.json
+            research/basketball/results/nba_model_zoo_walkforward_predictions_v2.csv
+            research/basketball/results/nba_model_zoo_v2_checkpoints/
+            research/basketball/results/nba_model_zoo_clustered_inference_v1.json
+          if-no-files-found: warn
+          retention-days: 30
