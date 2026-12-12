@@ -12,7 +12,7 @@ import duckdb
 CATALOG = "https://basketball-data.billmill.org/nba/nba.duckdb"
 OUT = Path("research/basketball/results")
 PREDICTIONS = OUT / "game_predictions.csv"
-MODELS = ("A", "B", "C")
+MODELS = ("A", "B", "C-Total")
 OUT.mkdir(parents=True, exist_ok=True)
 
 def decimal_odds(american):
@@ -108,7 +108,8 @@ def main():
     for model in MODELS:
         picks = []
         for g in matched_games:
-            projection = float(g[f"{model}_total_pts"])
+            total_field = "C_total_pts" if model == "C-Total" else f"{model}_total_pts"
+            projection = float(g[total_field])
             line = g["market_total_line"]
             # A candidate supports Over only if its independently generated total projection
             # is strictly above the pregame market's exact main total line.
@@ -150,6 +151,7 @@ def main():
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "benchmark": "NBA Over-only model-support vs exact historical closing main total",
+        "candidate_labels": {"A": "Rolling points-for/against", "B": "Pace plus offensive/defensive efficiency", "C-Total": "Separate rolling recent-game-total baseline; not Elo C"},
         "source": CATALOG, "provider_selected_by_coverage": provider,
         "prediction_rows": len(predictions), "matched_games_with_line_and_price": len(matched_games),
         "unmatched_prediction_games": unmatched,
