@@ -41,8 +41,8 @@ Inference: resample whole game dates with at least 2,000 repetitions; apply Holm
 ## Current data-quality cautions
 
 - Injury reports are sparse in older seasons. Existing top-scorer injury-status coverage is only about 6.8% of all feature rows; this is not evidence that the player was Available.
-- The source audit identified 11 regular-season game records whose games metadata lacks home/away team IDs even though schedule contains them. The team-log join must be checked against canonical schedule and raw logs before describing these as missing games.
-- One 1999 regular-season team score is 49 points. Keep it unless independently proven corrupt; a low score is not itself an error.
+- Full-history audit resolved the 11 apparent omissions: all 11 have two valid team logs and schedule team IDs, but the home flag is NULL on both team-log rows (22 NULL flags total). There are zero missing team-log pairs and zero home-flag disagreements when team roles are derived from schedule IDs. A separate research-only rebuild now contains 35,901 games instead of 35,890; its independent pregame/label audit passed. The original V2 run remains on the older 35,890-game dataset, so its eventual results must not be mixed with the rebuilt dataset.
+- The 1999 Chicago Bulls score of 49 against Miami is confirmed by the official NBA box score. It is a genuine historical result and must remain in the dataset.
 - Confirm source timezone semantics for start_time and report_time before relying on the T-60m cutoff.
 
 ## Non-goals
