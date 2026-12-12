@@ -49,9 +49,11 @@ test('candidate lambdas map to their actual archived sources and D remains C-ide
   assert.deepEqual(resolveExactScoreLambdas(archive, 'B'), { home: 1.5, away: 0.8 });
   assert.deepEqual(resolveExactScoreLambdas(archive, 'C'), { home: 1.6, away: 0.7 });
   assert.deepEqual(resolveExactScoreLambdas(archive, 'D'), { home: 1.6, away: 0.7 });
+  const c = resolveExactScoreLambdas(archive, 'C');
+  const d = resolveExactScoreLambdas(archive, 'D');
   assert.deepEqual(
-    buildExactScoreDistribution(...Object.values(resolveExactScoreLambdas(archive, 'C'))),
-    buildExactScoreDistribution(...Object.values(resolveExactScoreLambdas(archive, 'D'))),
+    buildExactScoreDistribution(c.home, c.away),
+    buildExactScoreDistribution(d.home, d.away),
   );
 });
 
