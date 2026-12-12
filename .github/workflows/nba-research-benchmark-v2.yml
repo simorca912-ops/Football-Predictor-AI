@@ -24,6 +24,15 @@ jobs:
           python-version: '3.12'
       - name: Install research dependencies
         run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost lightgbm catboost
+      - name: Validate Python syntax
+        run: python -m py_compile research/basketball/benchmark/train_model_zoo_v2.py
+      - name: Restore resumable model-season checkpoints
+        uses: actions/cache@v4
+        with:
+          path: research/basketball/results/nba_model_zoo_v2_checkpoints
+          key: nba-model-zoo-v2-${{ github.run_id }}
+          restore-keys: |
+            nba-model-zoo-v2-
       - name: Audit source coverage and integrity
         run: python research/basketball/benchmark/audit_data_source.py
       - name: Audit pregame feature contract
