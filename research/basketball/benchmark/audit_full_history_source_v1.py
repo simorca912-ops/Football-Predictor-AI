@@ -39,9 +39,9 @@ def main() -> None:
         LEFT JOIN nba.schedule s
           ON s.season=g.season AND s.game_id=g.game_id
         LEFT JOIN nba.team_game_logs h
-          ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=s.home_team_id AND h.home
+          ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=s.home_team_id
         LEFT JOIN nba.team_game_logs a
-          ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=s.away_team_id AND NOT a.home
+          ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=s.away_team_id
         LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.player_game_logs) p
           ON p.season=g.season AND p.game_id=g.game_id
         LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.injury_report) i
@@ -52,14 +52,16 @@ def main() -> None:
     missing_team_log_games = records(con, """
         SELECT COUNT(*) AS regular_season_games_without_both_team_logs
         FROM nba.games g
+        LEFT JOIN nba.schedule s
+          ON s.season=g.season AND s.game_id=g.game_id
         LEFT JOIN nba.team_game_logs h
           ON h.season=g.season AND h.game_id=g.game_id
-         AND h.team_id=g.home_team_id AND h.home
+         AND h.team_id=s.home_team_id
         LEFT JOIN nba.team_game_logs a
           ON a.season=g.season AND a.game_id=g.game_id
-         AND a.team_id=g.away_team_id AND NOT a.home
+         AND a.team_id=s.away_team_id
         WHERE g.game_type='regular_season'
-          AND (h.team_id IS NULL OR a.team_id IS NULL)
+          AND (s.game_id IS NULL OR h.team_id IS NULL OR a.team_id IS NULL)
     """)[0]
     missing_team_log_game_details = records(con, """
         SELECT g.season,g.game_id,g.game_date,g.game_type,
@@ -117,11 +119,12 @@ def main() -> None:
         WITH q AS (
           SELECT l.season,l.game_id,COUNT(*) AS n,
                  COUNT(DISTINCT l.team_id) AS teams,
-                 COUNT(*) FILTER (WHERE l.home) AS home_n,
-                 COUNT(*) FILTER (WHERE NOT l.home) AS away_n
+                 COUNT(*) FILTER (WHERE l.team_id=s.home_team_id) AS home_n,
+                 COUNT(*) FILTER (WHERE l.team_id=s.away_team_id) AS away_n
           FROM nba.team_game_logs l
           JOIN nba.games g USING (season,game_id)
-          WHERE g.game_type='regular_season' AND l.home IS NOT NULL
+          JOIN nba.schedule s ON s.season=l.season AND s.game_id=l.game_id
+          WHERE g.game_type='regular_season'
           GROUP BY l.season,l.game_id
         )
         SELECT COUNT(*) AS logged_games,
@@ -168,6 +171,19 @@ def main() -> None:
         LEFT JOIN nba.games g USING (season,game_id)
         WHERE g.game_id IS NULL
     """)[0]
+    home_flag_quality = records(con, """
+        SELECT COUNT(*) AS regular_team_rows,
+               COUNT(*) FILTER (WHERE l.home IS NULL) AS null_home_flags,
+               COUNT(*) FILTER (
+                 WHERE l.home IS NOT NULL AND
+                   ((l.team_id=s.home_team_id AND NOT l.home) OR
+                    (l.team_id=s.away_team_id AND l.home))
+               ) AS home_flag_disagreements
+        FROM nba.team_game_logs l
+        JOIN nba.games g ON g.season=l.season AND g.game_id=l.game_id
+        JOIN nba.schedule s ON s.season=l.season AND s.game_id=l.game_id
+        WHERE g.game_type='regular_season'
+    """)[0]
     team_ranges = records(con, """
         SELECT COUNT(*) AS regular_team_rows,
                COUNT(*) FILTER (WHERE l.pts<50 OR l.pts>180) AS points_outside_50_180,
@@ -200,6 +216,7 @@ def main() -> None:
         "anomalous_team_log_details": anomalous_team_log_details,
         "duplicate_keys": duplicates,
         "team_pair_integrity": pairs,
+        "home_flag_quality": home_flag_quality,
         "opponent_link_integrity": opponent_links,
         "player_log_game_type_mapping": player_mapping,
         "player_regular_season_integrity": player_regular_integrity,
