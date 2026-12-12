@@ -40,8 +40,10 @@ def main() -> None:
           ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=g.home_team_id AND h.home
         LEFT JOIN nba.team_game_logs a
           ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=g.away_team_id AND NOT a.home
-        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.player_game_logs) p USING (season,game_id)
-        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.injury_report) i USING (season,game_id)
+        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.player_game_logs) p
+          ON p.season=g.season AND p.game_id=g.game_id
+        LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.injury_report) i
+          ON i.season=g.season AND i.game_id=g.game_id
         WHERE g.game_type='regular_season'
         GROUP BY g.season ORDER BY g.season
     """)
