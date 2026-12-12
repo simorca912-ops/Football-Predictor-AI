@@ -1,3 +1,4 @@
+# Corrected-data V2 execution: this trainer is intentionally identical to the first-pass V2 model zoo.
 #!/usr/bin/env python3
 """Expanding-window score-model zoo; every candidate gets the same pregame rows/features."""
 from __future__ import annotations
