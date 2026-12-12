@@ -1,0 +1,48 @@
+name: NBA Matchup Intelligence Research
+on:
+  push:
+    branches:
+      - research/nba-matchup-intelligence-20261212
+    paths:
+      - research/basketball/benchmark/run_matchup_intelligence.py
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - .github/workflows/nba-matchup-intelligence.yml
+permissions:
+  contents: read
+concurrency:
+  group: nba-matchup-intelligence
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install open-source research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/run_matchup_intelligence.py
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+      - name: Build corrected pregame dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Independently audit source and cutoff integrity
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Run matchup intelligence experiment
+        run: python research/basketball/benchmark/run_matchup_intelligence.py
+      - name: Upload predictions and statistical report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-matchup-intelligence-results
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_matchup_intelligence_predictions.csv
+            research/basketball/results/nba_matchup_intelligence_metrics.json
+          if-no-files-found: warn
+          retention-days: 30
