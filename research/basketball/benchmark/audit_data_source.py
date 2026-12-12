@@ -41,6 +41,10 @@ def main() -> None:
                     "available": True,
                     "rows": int(count),
                     "columns": column_names,
+                    "column_types": {
+                        str(row["column_name"]): str(row["column_type"])
+                        for _, row in description.iterrows()
+                    },
                 }
                 temporal_columns = [
                     name for name in column_names
