@@ -108,37 +108,40 @@ def summarize(rows: list[dict], model: str) -> dict:
 
 
 def paired_bootstrap(predictions: list[dict], repetitions: int = 2000) -> dict:
-    """Paired game-level bootstrap for B minus A; deterministic seed."""
+    """Paired game-level bootstrap for all candidate probability comparisons."""
     rng = random.Random(20261212)
     n = len(predictions)
-    per_game = []
-    for r in predictions:
-        y = int(r["home_win"])
-        pa = min(1 - 1e-12, max(1e-12, float(r["A_p_home"])))
-        pb = min(1 - 1e-12, max(1e-12, float(r["B_p_home"])))
-        la = -(y * math.log(pa) + (1 - y) * math.log(1 - pa))
-        lb = -(y * math.log(pb) + (1 - y) * math.log(1 - pb))
-        err_a = (abs(r["A_home_pts"] - r["actual_home_pts"]) + abs(r["A_away_pts"] - r["actual_away_pts"])) / 2
-        err_b = (abs(r["B_home_pts"] - r["actual_home_pts"]) + abs(r["B_away_pts"] - r["actual_away_pts"])) / 2
-        per_game.append({
-            "brier": (pb - y) ** 2 - (pa - y) ** 2,
-            "log_loss": lb - la,
-            "score_mae": err_b - err_a,
-        })
-    deltas = {}
-    for metric in ("brier", "log_loss", "score_mae"):
-        observed = [x[metric] for x in per_game]
-        samples = []
-        for _ in range(repetitions):
-            samples.append(mean([observed[rng.randrange(n)] for _ in range(n)]))
-        samples.sort()
-        deltas[metric] = {
-            "mean_B_minus_A": round(mean(observed), 7),
-            "ci95_low": round(samples[int(0.025 * repetitions)], 7),
-            "ci95_high": round(samples[min(repetitions - 1, int(0.975 * repetitions))], 7),
-            "interpretation": "negative favors B; positive favors A",
-        }
-    return {"method": "paired game bootstrap", "repetitions": repetitions, "seed": 20261212, "deltas": deltas}
+    comparisons = {}
+    for left, right in (("A", "B"), ("A", "C"), ("B", "C")):
+        per_game = {"brier": [], "log_loss": []}
+        if left in ("A", "B") and right in ("A", "B"):
+            per_game["score_mae"] = []
+        for r in predictions:
+            y = int(r["home_win"])
+            pl = min(1 - 1e-12, max(1e-12, float(r[f"{left}_p_home"])))
+            pr = min(1 - 1e-12, max(1e-12, float(r[f"{right}_p_home"])))
+            ll = -(y * math.log(pl) + (1 - y) * math.log(1 - pl))
+            lr = -(y * math.log(pr) + (1 - y) * math.log(1 - pr))
+            per_game["brier"].append((pr - y) ** 2 - (pl - y) ** 2)
+            per_game["log_loss"].append(lr - ll)
+            if "score_mae" in per_game:
+                err_l = (abs(r[f"{left}_home_pts"] - r["actual_home_pts"]) + abs(r[f"{left}_away_pts"] - r["actual_away_pts"])) / 2
+                err_r = (abs(r[f"{right}_home_pts"] - r["actual_home_pts"]) + abs(r[f"{right}_away_pts"] - r["actual_away_pts"])) / 2
+                per_game["score_mae"].append(err_r - err_l)
+        metric_results = {}
+        for metric, observed in per_game.items():
+            samples = []
+            for _ in range(repetitions):
+                samples.append(mean([observed[rng.randrange(n)] for _ in range(n)]))
+            samples.sort()
+            metric_results[metric] = {
+                f"mean_{right}_minus_{left}": round(mean(observed), 7),
+                "ci95_low": round(samples[int(0.025 * repetitions)], 7),
+                "ci95_high": round(samples[min(repetitions - 1, int(0.975 * repetitions))], 7),
+                "interpretation": f"negative favors {right}; positive favors {left}",
+            }
+        comparisons[f"{left}_vs_{right}"] = metric_results
+    return {"method": "paired game bootstrap", "repetitions": repetitions, "seed": 20261212, "comparisons": comparisons}
 
 
 def main() -> None:
