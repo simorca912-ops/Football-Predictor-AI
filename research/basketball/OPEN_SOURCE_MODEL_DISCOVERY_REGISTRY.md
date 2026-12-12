@@ -38,6 +38,23 @@ These do not qualify as full-game models by themselves. They may enter a separat
 | P08 | https://github.com/liamkinnally/nba-scoring-model | Gradient Boosting player scoring with rolling/team/rest/opponent features | Exclude until all odds-derived feature paths are removed and license/data provenance are verified |
 | P09 | https://github.com/damionrashford/nba-predict | XGBoost + Ridge blend for margin, player-stat models and broad engineered features | Adapt only clean score-regression ideas; inspect every feature for odds leakage before use |
 
+
+## Preliminary license and source-file screen for G01-G07
+
+This is a first-pass repository screen, not a legal opinion or complete code audit:
+
+| Candidate | License file check | Current reuse rule |
+|---|---|---|
+| G01 akhaliq0/NBA-Prediction-Model | MIT LICENSE located and read | Code may be adapted subject to retaining copyright/license notice; still inspect source and data terms |
+| G02 aryanr22/nba-predictor | No LICENSE file found at repository root | Do not copy code; clean-room reimplementation only unless owner supplies permission/license |
+| G03 allendrjs/NBA | No LICENSE file found at repository root | Do not copy code; clean-room reimplementation only unless owner supplies permission/license |
+| G04 ian-ryu5/NBA-Points-Prediction-Model- | Root listing shows README, dataset and PDF; no LICENSE visible | Do not copy code or dataset; use README methodology only as a lead and reproduce independently |
+| G05 latifatcii/NBA-Match-Result-and-Score-Prediction | MIT LICENSE located and read | Code may be adapted subject to retaining copyright/license notice; still inspect source and data terms |
+| G06 KevinHeist/NBAPredictionModel | No LICENSE file found at repository root | Do not copy code; clean-room reimplementation only unless owner supplies permission/license |
+| G07 Matija-Sreckovic/NBA-Prediction-Models-with-Random-Forest-XGBoost-and-Neural-Network | No LICENSE file found at repository root | Do not copy code; clean-room reimplementation only unless owner supplies permission/license |
+
+No external source code or external dataset has been copied into this project. Candidate methods will be reimplemented against our own free NBA catalog unless a suitable license is confirmed.
+
 ### Additional model-family discovery
 
 The following algorithm families should be implemented as clean, comparable candidates in our own feature pipeline, even if no single external repository is adopted:
