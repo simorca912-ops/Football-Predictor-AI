@@ -20,7 +20,9 @@ For every eligible game, save immutable pre-tipoff:
 - model version and feature snapshot/as-of timestamp;
 - actual home points, away points and total in separate postgame fields.
 
-A, B and C each produce all three point outputs. No model may borrow another model's prediction.
+A, B and C each produce all three point outputs. No model may borrow another model's prediction. The primary objective is accurate team points and combined total points, not home/away winner classification. Win/loss accuracy is secondary and must not determine the model winner.
+
+Each model must also provide a predictive distribution or calibrated uncertainty interval for home points, away points and combined total, plus probabilities for predeclared total-points ranges. These ranges are fixed before evaluation and are not bookmaker lines. This supports over/under-style analysis without odds, market totals or implied probabilities.
 
 ## Shared information boundary
 
@@ -74,6 +76,32 @@ A confirmed absence can affect the team projection in proportion to the player's
 
 Starting lineup status is a meaningful feature only when the lineup snapshot timestamp precedes the forecast timestamp. Do not use actual starters from the completed box score as historical pregame truth.
 
+## Primary scorers and offensive dependency
+
+For each team, identify its leading and second-leading offensive contributors using only information available before tip-off. Do not rank players only by raw season points. Build a role/impact profile from a shrinkage blend of:
+- points per game and points per 36 minutes;
+- usage percentage and estimated offensive possessions;
+- minutes, starts and recent rotation role;
+- true shooting / effective field-goal efficiency and free-throw generation;
+- assists and creation responsibility;
+- player offensive rating and on/off team offensive impact where sample size is adequate;
+- recent form over 5/10 games, regressed toward season and prior-season baseline;
+- expected minutes/availability status known at the prediction cutoff.
+
+For each of the top two contributors, retain rank, role, expected minutes, scoring contribution, usage/creation share, availability confidence and replacement depth. Also measure the combined top-two share of team scoring and usage. This describes how dependent the team is on its main scorers.
+
+If a leading scorer or second scorer is confirmed OUT before the forecast cutoff, estimate the impact on team points from expected missing minutes and lost offensive role, then estimate how much can be redistributed to available teammates and replacement players. Account for overlapping usage: do not subtract the player's average points directly, do not count the same vacated possessions twice, and do not assume every replacement scores at the same efficiency. If both leading scorers are absent, model the joint scenario rather than adding two isolated penalties.
+
+For QUESTIONABLE / DOUBTFUL / PROBABLE players, retain uncertainty. Use availability scenarios or probability-weighted projections only if the status probability can be estimated from historical timestamped reports. Otherwise mark the uncertainty and widen the predictive interval rather than inventing certainty.
+
+Add explicit ablations: (a) no player features; (b) top scorer availability/role; (c) top two scorer availability/role; (d) full rotation depth and replacement features. Report the change in home, away and total points errors, plus calibration of predictive intervals/ranges. Evaluate separately when a top scorer is absent, when two top scorers are absent, and when all main scorers are available. Do not select a feature just because it improves a small subgroup.
+
+## Goal-focused output and evaluation
+
+The benchmark is designed around scoring totals. For each game, preserve separate projections for both teams and their sum. The primary model ranking uses combined-total MAE/RMSE and both team-points MAE/RMSE, with uncertainty intervals. Also report signed bias and the frequency/size of under- and over-projection.
+
+For predeclared total-points ranges, evaluate probabilistic calibration using Brier score, log loss where defined, reliability tables and coverage of prediction intervals. Do not create thresholds after seeing test results. No betting odds, market lines, or bookmaker-derived thresholds may be used. Home/away winner accuracy remains a secondary diagnostic only.
+
 ## Game importance
 
 Do not use subjective labels such as "must win" unless represented by pregame-observable context. Candidate contextual variables may include playoff vs regular season, elimination/series game, standings position and days remaining, all as-of data. Test their incremental value in ablation; omit them if they do not improve out-of-sample score prediction.
@@ -101,7 +129,8 @@ Run in stages:
 3. Add travel and time-zone features if reliable.
 4. Add timestamped injury and availability snapshots.
 5. Add confirmed starting-lineup and rotation features.
-6. Add game-context variables only if they pass ablation.
+6. Add primary scorer / top-two availability and role features, with separate one-player and two-player absence ablations.
+7. Add game-context variables only if they pass ablation.
 
 For every stage, retain the same evaluation games wherever possible and report the incremental change. If adding a feature reduces coverage, report both common-sample and full-coverage results.
 
