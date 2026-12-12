@@ -1,4 +1,5 @@
 name: NBA Research Walk-Forward Benchmark
+# Research-only workflow: no production application or database writes.
 
 on:
   push:
