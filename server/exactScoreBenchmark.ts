@@ -56,6 +56,17 @@ function validLambda(home: number, away: number): boolean {
     home > 0 && away > 0 && home <= 50 && away <= 50;
 }
 
+function validShadowSnapshot(row: ExactScorePredictionRow): boolean {
+  const shadow = row.researchShadow;
+  const kickoff = Date.parse(row.kickoffAt);
+  const shadowPrediction = shadow ? Date.parse(shadow.predictedAt) : NaN;
+  return Boolean(shadow &&
+    shadow.kickoffAt === row.kickoffAt &&
+    Number.isFinite(kickoff) &&
+    Number.isFinite(shadowPrediction) &&
+    shadowPrediction < kickoff);
+}
+
 function candidateLambdas(
   row: ExactScorePredictionRow,
   candidate: ExactScoreCandidate,
@@ -65,14 +76,8 @@ function candidateLambdas(
       ? { home: row.baselinePoisson.lambdaHome, away: row.baselinePoisson.lambdaAway } : null;
   }
   const shadow = row.researchShadow;
-  if (candidate === 'B') {
-    if (!shadow) return null;
-    return validLambda(shadow.lambdaB.home, shadow.lambdaB.away) ? shadow.lambdaB : null;
-  }
-  if (!shadow || shadow.kickoffAt !== row.kickoffAt ||
-      !Number.isFinite(Date.parse(shadow.predictedAt)) ||
-      Date.parse(shadow.predictedAt) >= Date.parse(row.kickoffAt)) return null;
-  const lambda = shadow.lambdaC;
+  if (!validShadowSnapshot(row) || !shadow) return null;
+  const lambda = candidate === 'B' ? shadow.lambdaB : shadow.lambdaC;
   return validLambda(lambda.home, lambda.away) ? lambda : null;
 }
 
