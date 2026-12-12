@@ -17,6 +17,10 @@ CATALOG = "https://basketball-data.billmill.org/nba/nba.duckdb"
 MIN_PRIOR = 3
 ROLLING_N = 10
 LOGISTIC_SCALE = 12.5
+ELO_BASE = 1500.0
+ELO_HOME_ADV = 100.0
+ELO_K = 20.0
+ELO_DIVISOR = 400.0
 FIRST_EVAL_SEASON = 2021
 LAST_SOURCE_SEASON = 2027
 OUT = Path("research/basketball/results")
@@ -30,6 +34,32 @@ def logistic(x: float) -> float:
 
 def mean(values: list[float]) -> float:
     return sum(values) / len(values)
+
+
+def summarize_probability(rows: list[dict], model: str) -> dict:
+    if not rows:
+        return {"model": model, "n": 0}
+    eps = 1e-12
+    outcomes = [r["home_win"] for r in rows]
+    probs = [min(1 - eps, max(eps, r[f"{model}_p_home"])) for r in rows]
+    brier = mean([(p - y) ** 2 for p, y in zip(probs, outcomes)])
+    logloss = mean([-(y * math.log(p) + (1 - y) * math.log(1 - p)) for p, y in zip(probs, outcomes)])
+    ece = 0.0
+    for lo in range(10):
+        members = [(p, y) for p, y in zip(probs, outcomes) if lo / 10 <= p < (lo + 1) / 10]
+        if lo == 9:
+            members = [(p, y) for p, y in zip(probs, outcomes) if lo / 10 <= p <= 1.0]
+        if members:
+            ece += (len(members) / len(rows)) * abs(mean([p for p, _ in members]) - mean([y for _, y in members]))
+    return {
+        "model": model,
+        "n": len(rows),
+        "home_win_rate_pct": round(100 * mean(outcomes), 2),
+        "brier": round(brier, 6),
+        "log_loss": round(logloss, 6),
+        "ece_10_bins": round(ece, 6),
+        "home_win_accuracy_pct": round(100 * mean([int((p >= 0.5) == bool(y)) for p, y in zip(probs, outcomes)]), 2),
+    }
 
 
 def summarize(rows: list[dict], model: str) -> dict:
@@ -142,6 +172,8 @@ def main() -> None:
         games_by_date[(int(row["season"]), row["game_date"])].append(row)
 
     team_history: dict[tuple[int, str], list[dict]] = defaultdict(list)
+    elo_ratings: dict[tuple[int, str], float] = defaultdict(lambda: ELO_BASE)
+    elo_games: dict[tuple[int, str], int] = defaultdict(int)
     season_league_off: dict[int, list[float]] = defaultdict(list)
     season_home_margins: dict[int, list[float]] = defaultdict(list)
     predictions: list[dict] = []
@@ -155,6 +187,7 @@ def main() -> None:
 
         # Predict every game on the date before adding any results from that date.
         day_updates: list[tuple[dict, dict]] = []
+        day_elo_updates: list[tuple[tuple[int, str], tuple[int, str], float, float]] = []
         for game_id, pair in by_game.items():
             if len(pair) != 2:
                 excluded["not_two_team_rows"] += 1
@@ -170,6 +203,10 @@ def main() -> None:
                 continue
             hk, ak = (season, str(h["team_id"])), (season, str(a["team_id"]))
             hh, ah = team_history[hk], team_history[ak]
+            elo_diff = elo_ratings[hk] - elo_ratings[ak] + ELO_HOME_ADV
+            elo_expected = logistic(elo_diff * math.log(10) / ELO_DIVISOR)
+            elo_actual = 1.0 if float(h["pts"]) > float(a["pts"]) else 0.0
+            day_elo_updates.append((hk, ak, elo_expected, elo_actual))
             if len(hh) < MIN_PRIOR or len(ah) < MIN_PRIOR:
                 excluded["insufficient_prior"] += 1
                 day_updates.append((h, a))
@@ -199,10 +236,20 @@ def main() -> None:
                 "A_p_home": logistic((a_home_pts - a_away_pts) / LOGISTIC_SCALE),
                 "B_home_pts": b_home_pts, "B_away_pts": b_away_pts,
                 "B_p_home": logistic((b_home_pts - b_away_pts) / LOGISTIC_SCALE),
+                "C_p_home": elo_expected,
             }
             if season >= FIRST_EVAL_SEASON:
                 predictions.append(rec)
             day_updates.append((h, a))
+
+        # Update Elo only after all games on this date have been predicted.
+        # Every same-day Elo update uses ratings frozen at the start of that date.
+        for hk, ak, expected, actual in day_elo_updates:
+            delta = ELO_K * (actual - expected)
+            elo_ratings[hk] += delta
+            elo_ratings[ak] -= delta
+            elo_games[hk] += 1
+            elo_games[ak] += 1
 
         # Update histories only after all games on this date have been predicted.
         for h, a in day_updates:
@@ -224,6 +271,7 @@ def main() -> None:
     summaries = []
     for model in ("A", "B"):
         summaries.append(summarize(predictions, model))
+    elo_summary = summarize_probability(predictions, "C")
     by_season = []
     for season in sorted({r["season"] for r in predictions}):
         subset = [r for r in predictions if r["season"] == season]
@@ -231,6 +279,7 @@ def main() -> None:
             "season": season,
             "A": summarize(subset, "A"),
             "B": summarize(subset, "B"),
+            "C": summarize_probability(subset, "C"),
         })
 
     report = {
@@ -251,16 +300,20 @@ def main() -> None:
             "minimum_prior_games_per_team": MIN_PRIOR,
             "rolling_window": ROLLING_N,
             "probability_logistic_scale_points": LOGISTIC_SCALE,
+            "elo_start_rating": ELO_BASE,
+            "elo_home_advantage_points": ELO_HOME_ADV,
+            "elo_k_factor": ELO_K,
+            "elo_rating_divisor": ELO_DIVISOR,
             "same_date_results_excluded_until_all_predictions_complete": True,
             "season_histories_reset": True,
         },
         "source_rows": int(len(source_rows)),
         "evaluated_games": len(predictions),
         "excluded": excluded,
-        "overall": {"A": summaries[0], "B": summaries[1]},
+        "overall": {"A": summaries[0], "B": summaries[1], "C": elo_summary},
         "paired_bootstrap": paired_bootstrap(predictions),
         "by_season": by_season,
-        "selection_rule": "No winner declared from a single aggregate metric. Review Brier, log loss, score errors, season consistency and sample size together.",
+        "selection_rule": "No winner declared from a single aggregate metric. Review Brier, log loss, calibration, score errors, season consistency and sample size together.",
     }
     (OUT / "benchmark_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     with (OUT / "game_predictions.csv").open("w", newline="", encoding="utf-8") as f:
