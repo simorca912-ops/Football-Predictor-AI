@@ -99,9 +99,9 @@ No model may see postgame starters, actual minutes, final injury status, or same
 
 ## Initial count
 
-- 12 potentially useful public projects found in this discovery pass.
+- 11 unique potentially useful public projects found in this discovery pass (12 table entries because one repository contributes both game and player components).
 - 3 direct full-game score-model candidates.
-- 9 player-scoring / contextual / supporting projects, with overlap noted for G02.
+- 8 unique player-scoring / contextual / supporting repositories, plus the player component of G02.
 - 14 model families or structural baselines proposed for our own controlled implementation.
 
 These counts are discovery counts, not the final number of independent engines. After source, license, data, and leakage audits, some will be rejected, some will be references only, and some model families may be combined into separate independently trained candidates.
