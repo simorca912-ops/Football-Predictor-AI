@@ -66,21 +66,32 @@ def main():
     if intervals.empty:
         raise RuntimeError("No calibrated intervals were generated.")
     intervals.to_csv(OUT_CSV,index=False)
-    summary = {}
-    for (model,target), part in intervals.groupby(["model","target"]):
-        summary.setdefault(model,{})[target] = {
-            "games": int(len(part)),
-            "coverage90_pct": float(100*part.covered90.mean()),
-            "mean_width_points": float(part.interval_width.mean()),
-            "mean_interval_score90": float(part.interval_score90.mean()),
-            "first_eval_season": int(part.season.min()),
-            "last_eval_season": int(part.season.max()),
-        }
+    def summarize(frame):
+        summary = {}
+        for (model, target), part in frame.groupby(["model", "target"]):
+            summary.setdefault(model, {})[target] = {
+                "games": int(len(part)),
+                "coverage90_pct": float(100 * part.covered90.mean()),
+                "mean_width_points": float(part.interval_width.mean()),
+                "mean_interval_score90": float(part.interval_score90.mean()),
+                "first_eval_season": int(part.season.min()),
+                "last_eval_season": int(part.season.max()),
+            }
+        return summary
+
+    complete = intervals[intervals.season.between(FIRST_EVAL_SEASON, 2026)].copy()
+    partial = intervals[intervals.season == 2027].copy()
+    summary = summarize(intervals)
+    complete_summary = summarize(complete)
+    partial_summary = summarize(partial)
     result = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "status": "research_only_prior_oos_residual_intervals",
         "nominal_coverage_pct": 90,
         "evaluation_period": f"{FIRST_EVAL_SEASON}-2026 complete seasons",
+        "complete_season_metrics": complete_summary,
+        "partial_2027_metrics": partial_summary,
+        "all_available_seasons_metrics": summary,
         "calibration_policy": "For each test season, empirical 5th and 95th residual quantiles are estimated only from earlier seasons' out-of-sample predictions for the same model.",
         "models": summary,
         "limitations": [
