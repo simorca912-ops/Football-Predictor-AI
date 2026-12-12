@@ -102,8 +102,14 @@ export function compareExactScoreCandidates(
   let pairedFixtureCount = 0;
   let excludedPredictionCount = 0;
   const usedResultIds = new Set<string>();
+  const seenPredictionIds = new Set<string>();
 
   for (const prediction of predictions) {
+    if (seenPredictionIds.has(prediction.id)) {
+      excludedPredictionCount++;
+      continue;
+    }
+    seenPredictionIds.add(prediction.id);
     const kickoff = Date.parse(prediction.kickoffAt);
     const predictedAt = Date.parse(prediction.predictedAt);
     const result = resultById.get(prediction.id);
