@@ -23,6 +23,8 @@ jobs:
         run: python research/basketball/benchmark/audit_data_source.py
       - name: Audit pregame player and injury feature contract
         run: python research/basketball/benchmark/audit_pregame_feature_contract.py
+      - name: Build chronological score feature dataset
+        run: python research/basketball/benchmark/build_score_feature_dataset.py
       - name: Upload source audit report
         if: always()
         uses: actions/upload-artifact@v4
