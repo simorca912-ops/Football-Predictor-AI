@@ -79,8 +79,8 @@ def main() -> None:
            t.opp_team_id, t.home, t.actual_points,
            h.pts_avg_5, h.pts_avg_10, h.allowed_avg_10, h.pace_avg_10,
            h.ortg_avg_10, h.drtg_avg_10, h.net_avg_10,
-           h.season_pts_avg, h.season_allowed_avg, h.season_pace_avg,
-           h.season_ortg_avg, h.season_drtg_avg,
+           hs.season_pts_avg, hs.season_allowed_avg, hs.season_pace_avg,
+           hs.season_ortg_avg, hs.season_drtg_avg,
            h.home_away_pts_avg_10, h.home_away_allowed_avg_10, h.prior_games_10,
            CASE WHEN sched.prev_game_date IS NULL THEN NULL ELSE GREATEST(date_diff('day', sched.prev_game_date, t.game_date)-1,0) END AS rest_days,
            sched.prev_game_date,
@@ -100,6 +100,11 @@ def main() -> None:
         WHERE ph.team_id=t.team_id AND ph.game_date<t.game_date
         ORDER BY ph.game_date DESC, ph.game_id DESC LIMIT 1
       ) AND h.team_id=t.team_id
+    LEFT JOIN team_history hs
+      ON hs.season=t.season AND hs.team_id=t.team_id
+     AND hs.game_id=(SELECT ph.game_id FROM team_history ph
+       WHERE ph.team_id=t.team_id AND ph.season=t.season AND ph.game_date<t.game_date
+       ORDER BY ph.game_date DESC,ph.game_id DESC LIMIT 1)
     LEFT JOIN LATERAL (
       SELECT
         MAX(s2.game_date) AS prev_game_date,
@@ -287,9 +292,8 @@ def main() -> None:
       SELECT COUNT(*) AS rows,
         COUNT(*) FILTER (WHERE home_team_id=away_team_id) AS same_team_games,
         COUNT(*) FILTER (WHERE start_time IS NULL OR feature_cutoff_utc>=start_time) AS invalid_cutoff,
-        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL) AS missing_labels,
-        COUNT(*) FILTER (WHERE home_pts_avg_10 IS NOT NULL AND home_prior_guard IS NOT NULL) AS unused_guard
-      FROM (SELECT *, NULL::INTEGER AS home_prior_guard FROM final_features)
+        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL) AS missing_labels
+      FROM final_features
     """).fetchone()
     if checks[1] or checks[2] or checks[3]:
         raise RuntimeError(f"Feature dataset integrity check failed: {checks}")
