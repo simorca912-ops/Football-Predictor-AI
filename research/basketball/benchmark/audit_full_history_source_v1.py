@@ -89,13 +89,23 @@ def main() -> None:
         GROUP BY 1 ORDER BY 1
     """)
     player_regular_integrity = records(con, """
-        SELECT COUNT(*) AS regular_player_rows,
-               COUNT(*) FILTER (WHERE g.game_id IS NULL) AS regular_logs_without_game,
-               COUNT(*) FILTER (WHERE g.game_type<>'regular_season') AS regular_logs_wrong_game_type,
-               COUNT(*) FILTER (WHERE p.game_date>=g.game_date) AS player_log_not_before_game_date
+        SELECT
+          COUNT(*) FILTER (WHERE g.game_type='regular_season') AS regular_player_rows,
+          COUNT(*) FILTER (WHERE g.game_type='regular_season' AND p.game_date<>g.game_date) AS player_game_date_mismatches,
+          COUNT(*) FILTER (WHERE g.game_type='regular_season'
+            AND p.team_id NOT IN (g.home_team_id,g.away_team_id)) AS player_team_not_in_game
+        FROM nba.player_game_logs p
+        JOIN nba.games g USING (season,game_id)
+        WHERE g.game_type='regular_season'
+    """)[0]
+    unmatched_player_logs = records(con, """
+        SELECT COUNT(*) AS unmatched_player_rows,
+               COUNT(DISTINCT p.game_id) AS unmatched_game_ids,
+               MIN(p.game_date) AS first_game_date,
+               MAX(p.game_date) AS last_game_date
         FROM nba.player_game_logs p
         LEFT JOIN nba.games g USING (season,game_id)
-        WHERE g.game_type='regular_season' OR g.game_id IS NULL
+        WHERE g.game_id IS NULL
     """)[0]
     team_ranges = records(con, """
         SELECT COUNT(*) AS regular_team_rows,
@@ -119,7 +129,7 @@ def main() -> None:
         "team_pair_integrity": pairs,
         "opponent_link_integrity": opponent_links,
         "player_log_game_type_mapping": player_mapping,
-        "player_regular_season_integrity": player_regular_integrity,
+        "player_regular_season_integrity": player_regular_integrity,\n        "unmatched_player_logs": unmatched_player_logs,
         "team_metric_ranges": team_ranges,
         "guardrails": [
             "No source rows are modified.",
