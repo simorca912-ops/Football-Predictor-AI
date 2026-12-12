@@ -54,7 +54,9 @@ def paired_boot(frame,left,right,target,reps=5000):
     rng=np.random.default_rng(SEED+len(left)+len(target)); boots=np.empty(reps)
     for k in range(reps):
         ixr=rng.integers(0,len(unique),len(unique)); boots[k]=sums[ixr].sum()/counts[ixr].sum()
-    p=(1+min(np.sum(boots<=0),np.sum(boots>=0)))/(reps+1)
+    # Two-sided centered paired-cluster bootstrap test; percentile CI remains uncentered.
+    centered=boots-d.mean()
+    p=min(1.0,2.0*(1+min(np.sum(centered<=-abs(d.mean())),np.sum(centered>=abs(d.mean()))))/(reps+1))
     return {"candidate":left,"baseline":right,"target":target,
       "candidate_minus_baseline_mae":float(d.mean()),
       "ci95_low":float(np.quantile(boots,.025)),"ci95_high":float(np.quantile(boots,.975)),"p_raw":float(p)}
@@ -158,12 +160,22 @@ def main():
         ids=[i for i,x in enumerate(comparisons) if x["target"]==target]
         adj=holm([comparisons[i]["p_raw"] for i in ids])
         for i,p in zip(ids,adj): comparisons[i]["p_holm_across_12_candidates"]=p
+    holdout_comparisons=[]
+    for learner in LEARNERS:
+        for method in ("ridge_gated","histgb_gated"):
+            for target in ("home","away","total"):
+                holdout_comparisons.append(paired_boot(hold,f"{learner}_{method}",f"{learner}_base",target))
+    for target in ("home","away","total"):
+        ids=[i for i,x in enumerate(holdout_comparisons) if x["target"]==target]
+        adj=holm([holdout_comparisons[i]["p_raw"] for i in ids])
+        for i,p in zip(ids,adj): holdout_comparisons[i]["p_holm_across_12_candidates"]=p
     result={"protocol":"expanding-window walk-forward; meta residual learner trained on prior OOS base residuals; gate scale selected only from prior-season OOS correction predictions; same-date outcomes excluded; no odds or market inputs",
       "comparison_seasons":[2019,2020,2021,2022,2023,2024,2025,2026],"games_per_model":int(ev.groupby("model").size().iloc[0]),
       "feature_count":len(feature_cols),"minimum_prior_meta_games":MIN_META_GAMES,"minimum_prior_gate_games":MIN_GATE_GAMES,
       "gate_grid":GRID.tolist(),"gate_activation_min_historical_mae_gain_points":0.01,
       "walkforward_summaries":summarize(ev),"final_2026_holdout":summarize(hold),
-      "paired_date_cluster_bootstrap_5000":comparisons,"gate_decisions":gate_log}
+      "paired_date_cluster_bootstrap_5000":comparisons,
+      "final_2026_paired_date_cluster_bootstrap_5000":holdout_comparisons,"gate_decisions":gate_log}
     METRICS.write_text(json.dumps(result,indent=2)); print(json.dumps(result,indent=2))
 
 if __name__=="__main__": main()
