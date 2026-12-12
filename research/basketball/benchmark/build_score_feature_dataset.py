@@ -163,7 +163,11 @@ def main() -> None:
              ROW_NUMBER() OVER (
                PARTITION BY t.season,t.game_id,t.team_id,p.player_id
                ORDER BY p.game_date DESC,p.game_id DESC
-             ) AS latest_prior_row
+             ) AS latest_prior_row,
+             ROW_NUMBER() OVER (
+               PARTITION BY t.season,t.game_id,p.player_id
+               ORDER BY p.game_date DESC,p.game_id DESC
+             ) AS latest_player_team_row
       FROM team_target_features t
       JOIN player_history p
         ON p.team_id=t.team_id
@@ -173,7 +177,7 @@ def main() -> None:
       SELECT *,
         SUM(COALESCE(pts_pg_10,pts_season,0)) OVER (PARTITION BY target_season,target_game_id,team_id) AS team_recent_points_sum,
         SUM(COALESCE(usg_10,usg_season,0)) OVER (PARTITION BY target_season,target_game_id,team_id) AS team_recent_usage_sum
-      FROM asof_players WHERE latest_prior_row=1
+      FROM asof_players WHERE latest_prior_row=1 AND latest_player_team_row=1
     ), scored AS (
       SELECT *,
         (0.30 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_pg_10,pts_season,0)) +
