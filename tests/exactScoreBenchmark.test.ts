@@ -60,3 +60,11 @@ test('comparator refuses to compare candidates when archived shadow lambdas are 
   assert.equal(report.excludedPredictionCount, 1);
   assert.equal(report.candidates.A.sampleCount, 0);
 });
+
+test('duplicate prediction snapshots cannot inflate the paired sample count', () => {
+  const duplicate = { ...prediction, predictedAt: '2026-12-10T09:00:00.000Z' };
+  const report = compareExactScoreCandidates([prediction, duplicate], [result]);
+  assert.equal(report.pairedFixtureCount, 1);
+  assert.equal(report.excludedPredictionCount, 1);
+  assert.equal(report.candidates.A.sampleCount, 1);
+});
