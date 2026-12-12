@@ -34,9 +34,7 @@ jobs:
       - name: Independently audit source and cutoff integrity
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - name: Run total and signed-margin experiment
-        run: |
-          cd research/basketball/benchmark
-          python run_total_margin_decomposition.py
+        run: python research/basketball/benchmark/run_total_margin_decomposition.py
       - name: Upload predictions and statistical report
         if: always()
         uses: actions/upload-artifact@v4
