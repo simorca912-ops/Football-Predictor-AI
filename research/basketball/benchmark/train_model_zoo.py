@@ -135,6 +135,10 @@ def main():
         "game_id", "game_date", "start_time", "feature_cutoff_utc",
         "home_top_scorer_id", "home_second_scorer_id",
         "away_top_scorer_id", "away_second_scorer_id",
+        "home_team_history_latest_game_date", "away_team_history_latest_game_date",
+        "home_latest_player_history_date", "away_latest_player_history_date",
+        "home_top_scorer_injury_report_time", "home_second_scorer_injury_report_time",
+        "away_top_scorer_injury_report_time", "away_second_scorer_injury_report_time",
     ])
     feature_cols = [c for c in df.columns if c not in excluded]
     categorical_cols = [
