@@ -147,9 +147,24 @@ For every external repository:
 7. Statistical review: paired bootstrap, per-season stability, calibration and error slices.
 8. Promotion decision: research-only recommendation; no production integration without separate approval.
 
+## Verified data-readiness findings (2026-12-12)
+
+GitHub Actions run 48921791709 completed successfully after extending the read-only audit to inspect schemas and temporal coverage.
+
+- `player_game_logs`: 849,227 rows, 1996-11-01 through 2026-12-10. Includes minutes, points, FGM/FGA, 3P/FT, rebounds, assists, turnovers, plus/minus, offensive/defensive ratings, usage, true-shooting, effective-FG, pace and possessions. Strong foundation for historical top-scorer and role features.
+- `player_season_stats`: 21,160 rows. Includes season player usage, TS%, eFG%, points, minutes, assists, ORtg/DRtg and related metrics. Season aggregates must not be used as if known at the start of that season; compute as-of values from prior game logs.
+- `injury_report`: 371,580 rows, 2018-12-17 through 2026-12-12; columns include season, report_time, game_id, game_date, team_id, player_id, status, reason and detail. Status counts: Out 277,457; Questionable 46,955; Available 22,406; Probable 17,450; Doubtful 7,312. Preliminary join to schedule found 371,580/371,580 report rows timestamped no later than scheduled start across 10,143 games. Timezone semantics and a stricter forecast cutoff still need validation.
+- `schedule`: 41,448 rows, 1996-11-01 through 2027-04-11; includes game date, scheduled start, game type, playoff/series context, teams, neutral-site flag and arena city/state. Supports rest and schedule congestion. Reliable venue coordinates are not yet present in this table, so travel distance/time-zone effects stay disabled until verified.
+- `game_rotations`: 2,381,965 rows across historical seasons. Contains player stints and actual in/out times. It is postgame realized rotation data, not a pregame lineup feed; only earlier games may be used to estimate historical role/workload.
+- `player_game_status`: 1,027,618 rows. Treat as postgame participation/status, never as the target game's pregame injury status.
+- `rosters_daily`: 19,426 rows, but current coverage is only 2026-11-05 through 2026-12-11 (season 2027). Useful for recent/current checks, not a historical roster source for earlier seasons.
+- Core team logs cover 16,013 regular-season games in the 2014-2027 audit window and 32,026 team rows. Duplicate team-game keys = 0; malformed home/away pairs = 0; bad opponent links = 0. Six OffRtg and six DefRtg range flags remain for inspection, not automatic deletion.
+
+The structural audit passed. This does not yet certify feature leakage safety, injury timestamp timezone interpretation, roster completeness, or licensing/redistribution rights.
+
 ## Current state
 
 - Discovery registry contains 15 potentially useful public projects: 7 full-game score projects and 8 player-scoring/context projects.
 - 24 algorithmic/structural candidate families are listed for independent implementation.
-- Data readiness audit is in progress on GitHub Actions.
-- No expanded model benchmark has been run yet because player/injury/schedule feature availability and historical timestamps must be verified first.
+- Read-only data audit passed; player, schedule, injury and rotation tables are confirmed present with the coverage above.
+- No expanded score-model benchmark has been run. Next is a strict as-of feature audit and canonical feature-table build, then leakage tests, then candidate training.
