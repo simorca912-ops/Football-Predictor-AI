@@ -194,9 +194,9 @@ def main() -> None:
     
     con.execute("""
     CREATE OR REPLACE TEMP TABLE injury_snapshot AS
-    SELECT season, game_id, player_id, team_id, status, reason, detail
+    SELECT season, game_id, player_id, team_id, status, reason, detail, report_time
     FROM (
-      SELECT i.season,i.game_id,i.player_id,i.team_id,i.status,i.reason,i.detail,
+      SELECT i.season,i.game_id,i.player_id,i.team_id,i.status,i.reason,i.detail,i.report_time,
              ROW_NUMBER() OVER (
                PARTITION BY i.season,i.game_id,i.player_id
                ORDER BY i.report_time DESC
@@ -222,7 +222,9 @@ def main() -> None:
       (MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.pts_pg_10,p.pts_season) END)+MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.pts_pg_10,p.pts_season) END))/NULLIF(MAX(p.team_recent_points_sum),0) AS top_two_scoring_share,
       (MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.usg_10,p.usg_season) END)+MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.usg_10,p.usg_season) END))/NULLIF(MAX(p.team_recent_usage_sum),0) AS top_two_usage_share,
       MAX(CASE WHEN p.scorer_rank=1 THEN i.status END) AS top_scorer_injury_status,
+      MAX(CASE WHEN p.scorer_rank=1 THEN i.report_time END) AS top_scorer_injury_report_time,
       MAX(CASE WHEN p.scorer_rank=2 THEN i.status END) AS second_scorer_injury_status,
+      MAX(CASE WHEN p.scorer_rank=2 THEN i.report_time END) AS second_scorer_injury_report_time,
       COUNT(*) AS identified_top_two_count
     FROM player_candidates p
     LEFT JOIN injury_snapshot i
@@ -268,7 +270,9 @@ def main() -> None:
       sh.top_scorer_usage AS home_top_scorer_usage,sh.second_scorer_usage AS home_second_scorer_usage,
       sh.top_two_scoring_share AS home_top_two_scoring_share,sh.top_two_usage_share AS home_top_two_usage_share,
       sh.top_scorer_injury_status AS home_top_scorer_injury_status,
+      sh.top_scorer_injury_report_time AS home_top_scorer_injury_report_time,
       sh.second_scorer_injury_status AS home_second_scorer_injury_status,
+      sh.second_scorer_injury_report_time AS home_second_scorer_injury_report_time,
       sh.identified_top_two_count AS home_identified_top_two_count,
       sa.latest_player_history_date AS away_latest_player_history_date,
       sa.top_scorer_id AS away_top_scorer_id,sa.second_scorer_id AS away_second_scorer_id,
@@ -278,7 +282,9 @@ def main() -> None:
       sa.top_scorer_usage AS away_top_scorer_usage,sa.second_scorer_usage AS away_second_scorer_usage,
       sa.top_two_scoring_share AS away_top_two_scoring_share,sa.top_two_usage_share AS away_top_two_usage_share,
       sa.top_scorer_injury_status AS away_top_scorer_injury_status,
+      sa.top_scorer_injury_report_time AS away_top_scorer_injury_report_time,
       sa.second_scorer_injury_status AS away_second_scorer_injury_status,
+      sa.second_scorer_injury_report_time AS away_second_scorer_injury_report_time,
       sa.identified_top_two_count AS away_identified_top_two_count,
       g.start_time-INTERVAL '60 minutes' AS feature_cutoff_utc,
       g.actual_home_points,g.actual_away_points,g.actual_total_points
