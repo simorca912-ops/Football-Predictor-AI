@@ -59,6 +59,21 @@ def main() -> None:
         WHERE g.game_type='regular_season'
           AND (h.team_id IS NULL OR a.team_id IS NULL)
     """)[0]
+    missing_team_log_game_details = records(con, """
+        SELECT g.season,g.game_id,g.game_date,g.game_type,
+               g.home_team_id,g.away_team_id,
+               h.team_id AS home_log_team_id,a.team_id AS away_log_team_id
+        FROM nba.games g
+        LEFT JOIN nba.team_game_logs h
+          ON h.season=g.season AND h.game_id=g.game_id
+         AND h.team_id=g.home_team_id AND h.home
+        LEFT JOIN nba.team_game_logs a
+          ON a.season=g.season AND a.game_id=g.game_id
+         AND a.team_id=g.away_team_id AND NOT a.home
+        WHERE g.game_type='regular_season'
+          AND (h.team_id IS NULL OR a.team_id IS NULL)
+        ORDER BY g.game_date,g.game_id
+    """)
     duplicates = records(con, """
         SELECT COUNT(*) AS duplicate_team_game_keys
         FROM (
@@ -132,6 +147,14 @@ def main() -> None:
         WHERE g.game_type='regular_season'
     """)[0]
 
+    point_outlier_details = records(con, """
+        SELECT l.season,l.game_id,l.game_date,l.team_id,l.opp_team_id,
+               l.home,l.pts,g.game_type
+        FROM nba.team_game_logs l
+        JOIN nba.games g ON g.season=l.season AND g.game_id=l.game_id
+        WHERE g.game_type='regular_season' AND (l.pts<50 OR l.pts>180)
+        ORDER BY l.game_date,l.game_id,l.team_id
+    """)
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": CATALOG,
@@ -139,14 +162,14 @@ def main() -> None:
         "purpose": "Extend structural integrity checks to the entire historical regular-season range, including seasons used only as model training history.",
         "scope": scope,
         "per_season_coverage": per_season,
-        "missing_team_log_games": missing_team_log_games,
+        "missing_team_log_games": missing_team_log_games,\n        "missing_team_log_game_details": missing_team_log_game_details,
         "duplicate_keys": duplicates,
         "team_pair_integrity": pairs,
         "opponent_link_integrity": opponent_links,
         "player_log_game_type_mapping": player_mapping,
         "player_regular_season_integrity": player_regular_integrity,
         "unmatched_player_logs": unmatched_player_logs,
-        "team_metric_ranges": team_ranges,
+        "team_metric_ranges": team_ranges,\n        "point_outlier_details": point_outlier_details,
         "guardrails": [
             "No source rows are modified.",
             "Preseason, playoffs, play-in, and all-star games are not silently relabelled as regular season.",
