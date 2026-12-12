@@ -18,11 +18,14 @@ OBJECTIVES={
  "xgboost":{"rmse":{"model__objective":"reg:squarederror"},"pseudo_huber":{"model__objective":"reg:pseudohubererror"}},
  "catboost":{"rmse":{"model__loss_function":"RMSE"},"mae":{"model__loss_function":"MAE"},"huber":{"model__loss_function":"Huber:delta=5.0"}},
 }
-def fit_model(learner,cols,x,y,params=None):
+def fit_model(learner,cols,x_train,y_train,x_pred,params=None):
  m=make_model(learner,cols,SEED)
  if params: m.set_params(**params)
- m.fit(x,y)
- return m.predict(x)
+ m.fit(x_train,y_train)
+ pred=np.asarray(m.predict(x_pred),dtype=float).reshape(-1)
+ if len(pred)!=len(x_pred):
+  raise RuntimeError(f"Prediction length mismatch for {learner}: {len(pred)} != {len(x_pred)}")
+ return pred
 
 def metrics(part):
  e=np.abs(part.actual_total-part.pred_total)
@@ -80,19 +83,19 @@ def main():
   xb,xtb=train[base_cols],test[base_cols]; xa,xta=train[aug_cols],test[aug_cols]
   ah=test.actual_home_points.to_numpy(float); aa=test.actual_away_points.to_numpy(float); at=test.actual_total_points.to_numpy(float)
   for learner in LEARNERS:
-   dh=fit_model(learner,base_cols,xb,train.actual_home_points.to_numpy(float))
-   da=fit_model(learner,base_cols,xb,train.actual_away_points.to_numpy(float))
-   hp=fit_model(learner,aug_cols,xa,train.actual_home_possessions.to_numpy(float))
-   ap=fit_model(learner,aug_cols,xa,train.actual_away_possessions.to_numpy(float))
-   he=fit_model(learner,aug_cols,xa,(train.actual_home_points/train.actual_home_possessions).to_numpy(float))
-   ae=fit_model(learner,aug_cols,xa,(train.actual_away_points/train.actual_away_possessions).to_numpy(float))
+   dh=fit_model(learner,base_cols,xb,train.actual_home_points.to_numpy(float),xtb)
+   da=fit_model(learner,base_cols,xb,train.actual_away_points.to_numpy(float),xtb)
+   hp=fit_model(learner,aug_cols,xa,train.actual_home_possessions.to_numpy(float),xta)
+   ap=fit_model(learner,aug_cols,xa,train.actual_away_possessions.to_numpy(float),xta)
+   he=fit_model(learner,aug_cols,xa,(train.actual_home_points/train.actual_home_possessions).to_numpy(float),xta)
+   ae=fit_model(learner,aug_cols,xa,(train.actual_away_points/train.actual_away_possessions).to_numpy(float),xta)
    side_h=.5*dh+.5*hp*he; side_a=.5*da+.5*ap*ae; side_total=side_h+side_a
    base_name=f"{learner}_side_sum_baseline"
    outputs.append(pd.DataFrame({"model":base_name,"learner":learner,"objective":"baseline",
     "season":int(season),"game_id":test.game_id.astype(str).to_numpy(),"game_date":test.game_date.astype(str).to_numpy(),
     "actual_home":ah,"actual_away":aa,"actual_total":at,"pred_home":side_h,"pred_away":side_a,"pred_total":side_total}))
    for obj,params in OBJECTIVES[learner].items():
-    pred_total=fit_model(learner,aug_cols,xa,train.actual_total_points.to_numpy(float),params)
+    pred_total=fit_model(learner,aug_cols,xa,train.actual_total_points.to_numpy(float),xta,params)
     adj=(pred_total-side_total)/2
     outputs.append(pd.DataFrame({"model":f"{learner}_{obj}_total_objective","learner":learner,"objective":obj,
      "season":int(season),"game_id":test.game_id.astype(str).to_numpy(),"game_date":test.game_date.astype(str).to_numpy(),
