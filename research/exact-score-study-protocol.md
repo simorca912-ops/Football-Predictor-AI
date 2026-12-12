@@ -5,7 +5,7 @@ Compare exact-score probability distributions, not just the most likely score. T
 
 ## Candidate definitions and archive mapping
 - **A / Original Poisson:** use `baselinePoisson.lambdaHome/lambdaAway` from the immutable pre-kickoff prediction record.
-- **B / Adjusted Poisson:** use `rawAdjustedPoisson.lambdaHome/lambdaAway` from that same record.
+- **B / Adjusted Poisson:** use `researchShadow.lambdaB.home/away`, the exact adjusted-lambda snapshot captured by the shadow engine.
 - **C / Residual-learning candidate:** use `researchShadow.lambdaC.home/away`.
 - **D / Market-calibration candidate:** current D calibration changes only 1X2, Over 2.5 and BTTS market probabilities. It does not change scoreline lambdas. D therefore uses the same `lambdaC` as C and is mathematically identical for exact-score scoring. Do not report C and D as independent exact-score wins.
 - **E / Future scoreline-calibration research candidate:** not implemented. Explore only after the unmodified A-D scoreline comparison and data audit are complete.
