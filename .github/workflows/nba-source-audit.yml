@@ -25,6 +25,8 @@ jobs:
         run: python research/basketball/benchmark/audit_pregame_feature_contract.py
       - name: Build chronological score feature dataset
         run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Independently audit pregame feature dataset
+        run: python research/basketball/benchmark/audit_score_feature_dataset.py
       - name: Train and compare the research model zoo
         run: python research/basketball/benchmark/train_model_zoo.py
       - name: Upload source audit report
