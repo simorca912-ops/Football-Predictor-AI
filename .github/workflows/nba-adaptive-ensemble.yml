@@ -2,7 +2,7 @@ name: NBA Adaptive Ensemble Research
 on:
   push:
     branches:
-      - research/nba-adaptive-ensemble-20261212
+      - research/nba-adaptive-ensemble-no-leak-20261212
     paths:
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
