@@ -42,8 +42,7 @@ test('an observed score beyond the grid is scored against explicit overflow mass
 test('candidate lambdas map to their actual archived sources and D remains C-identical', () => {
   const archive = {
     baselinePoisson: { lambdaHome: 1.4, lambdaAway: 0.9 },
-    rawAdjustedPoisson: { lambdaHome: 1.5, lambdaAway: 0.8 },
-    researchShadow: { lambdaC: { home: 1.6, away: 0.7 } },
+    researchShadow: { lambdaB: { home: 1.5, away: 0.8 }, lambdaC: { home: 1.6, away: 0.7 } },
   };
   assert.deepEqual(resolveExactScoreLambdas(archive, 'A'), { home: 1.4, away: 0.9 });
   assert.deepEqual(resolveExactScoreLambdas(archive, 'B'), { home: 1.5, away: 0.8 });
