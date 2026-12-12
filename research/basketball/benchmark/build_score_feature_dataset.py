@@ -29,10 +29,10 @@ def main() -> None:
     FROM nba.schedule s
     JOIN nba.team_game_logs h
       ON h.season=s.season AND h.game_id=s.game_id
-     AND h.team_id=s.home_team_id AND h.home
+     AND h.team_id=s.home_team_id
     JOIN nba.team_game_logs a
       ON a.season=s.season AND a.game_id=s.game_id
-     AND a.team_id=s.away_team_id AND NOT a.home
+     AND a.team_id=s.away_team_id
     WHERE LOWER(TRIM(s.status))='final'
       AND s.game_type='regular_season'
       AND s.game_date IS NOT NULL
@@ -43,7 +43,9 @@ def main() -> None:
     # target's team log is never part of its own feature row.
     con.execute("""
     CREATE OR REPLACE TEMP TABLE team_history AS
-    SELECT l.season, l.game_id, l.team_id, l.opp_team_id, l.game_date, l.home,
+    SELECT l.season, l.game_id, l.team_id, l.opp_team_id, l.game_date,
+           CASE WHEN l.team_id=s.home_team_id THEN TRUE
+                WHEN l.team_id=s.away_team_id THEN FALSE END AS home,
            l.pts, o.pts AS opp_pts, l.pace, l.off_rating, l.def_rating,
            l.net_rating, l.ts_pct, l.efg_pct, l.poss,
            AVG(l.pts) OVER w5 AS pts_avg_5,
@@ -63,6 +65,9 @@ def main() -> None:
            COUNT(*) OVER w10 AS prior_games_10
     FROM nba.team_game_logs l
     JOIN nba.games g USING (season, game_id)
+    JOIN nba.schedule s
+      ON s.season=l.season AND s.game_id=l.game_id
+     AND l.team_id IN (s.home_team_id,s.away_team_id)
     JOIN nba.team_game_logs o
       ON o.season=l.season AND o.game_id=l.game_id AND o.team_id=l.opp_team_id
     WHERE g.game_type='regular_season' AND l.pts IS NOT NULL AND o.pts IS NOT NULL
@@ -70,7 +75,10 @@ def main() -> None:
       w5 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 4 PRECEDING AND CURRENT ROW),
       w10 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW),
       ws AS (PARTITION BY l.team_id, l.season ORDER BY l.game_date, l.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
-      wh AS (PARTITION BY l.team_id, l.home ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)
+      wh AS (PARTITION BY l.team_id,
+        CASE WHEN l.team_id=(SELECT s.home_team_id FROM nba.schedule s WHERE s.season=l.season AND s.game_id=l.game_id)
+             THEN TRUE ELSE FALSE END
+        ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)
     """)
 
     con.execute("""
@@ -89,11 +97,13 @@ def main() -> None:
            sched.road_games_last_5, sched.previous_game_was_road
     FROM (
       SELECT g.season, g.game_id, g.game_date, g.start_time,
-             x.team_id, x.opp_team_id, x.home, x.pts AS actual_points
+             x.team_id, x.opp_team_id,
+             CASE WHEN x.team_id=g.home_team_id THEN TRUE ELSE FALSE END AS home,
+             x.pts AS actual_points
       FROM target_games g
       JOIN nba.team_game_logs x
         ON x.season=g.season AND x.game_id=g.game_id
-       AND ((x.home AND x.team_id=g.home_team_id) OR (NOT x.home AND x.team_id=g.away_team_id))
+       AND x.team_id IN (g.home_team_id,g.away_team_id)
     ) t
     LEFT JOIN team_history h
       ON h.game_id=(
@@ -294,9 +304,9 @@ def main() -> None:
       g.actual_home_points,g.actual_away_points,g.actual_total_points
     FROM target_games g
     LEFT JOIN team_target_features h
-      ON h.season=g.season AND h.game_id=g.game_id AND h.home
+      ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=g.home_team_id
     LEFT JOIN team_target_features a
-      ON a.season=g.season AND a.game_id=g.game_id AND NOT a.home
+      ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=g.away_team_id
     LEFT JOIN scorer_summary sh
       ON sh.season=g.season AND sh.game_id=g.game_id AND sh.team_id=g.home_team_id
     LEFT JOIN scorer_summary sa
