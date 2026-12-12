@@ -330,10 +330,20 @@ def main() -> None:
     if forbidden:
         raise RuntimeError(f"Forbidden market fields found: {forbidden}")
 
+    recovered_null_home_flags = con.execute("""
+      SELECT COUNT(DISTINCT g.game_id)
+      FROM target_games g
+      JOIN nba.team_game_logs h
+        ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=g.home_team_id
+      JOIN nba.team_game_logs a
+        ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=g.away_team_id
+      WHERE h.home IS NULL OR a.home IS NULL
+    """).fetchone()[0]
+
     summary = {
       "generated_at": datetime.now(timezone.utc).isoformat(),
       "source": CATALOG,
-      "rows": int(checks[0]),
+      "rows": int(checks[0]),\n      "games_recovered_using_schedule_team_ids_when_home_flag_null": int(recovered_null_home_flags),
       "first_game_date": str(con.execute("SELECT MIN(game_date) FROM final_features").fetchone()[0]),
       "last_game_date": str(con.execute("SELECT MAX(game_date) FROM final_features").fetchone()[0]),
       "feature_columns": len(feature_cols),
