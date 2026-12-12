@@ -1,0 +1,50 @@
+name: NBA Adaptive Ensemble Research
+on:
+  push:
+    branches:
+      - research/nba-adaptive-ensemble-20261212
+    paths:
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - research/basketball/benchmark/run_adaptive_ensemble.py
+      - .github/workflows/nba-adaptive-ensemble.yml
+permissions:
+  contents: read
+concurrency:
+  group: nba-adaptive-ensemble-research
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install open-source research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+      - name: Build corrected pregame dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Independently audit source and cutoff integrity
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Run same-fold multi-learner adaptive benchmark
+        run: python research/basketball/benchmark/run_adaptive_ensemble.py
+      - name: Upload predictions and statistical reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-adaptive-ensemble-\${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_adaptive_ensemble_predictions.csv
+            research/basketball/results/nba_adaptive_ensemble_metrics.json
+            research/basketball/results/nba_adaptive_ensemble_inference.json
+          if-no-files-found: warn
+          retention-days: 30
