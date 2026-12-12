@@ -76,12 +76,12 @@ def main() -> None:
               SELECT i.season, i.game_id, i.player_id, i.team_id, i.status,
                      ROW_NUMBER() OVER (
                        PARTITION BY i.season, i.game_id, i.player_id
-                       ORDER BY TRY_CAST(i.report_time AS TIMESTAMP) DESC
+                       ORDER BY TRY_CAST(i.report_time AS TIMESTAMPTZ) DESC
                      ) AS rn
               FROM nba.injury_report i
               JOIN nba.schedule s USING (season, game_id)
-              WHERE TRY_CAST(i.report_time AS TIMESTAMP)
-                    <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '{interval}'
+              WHERE TRY_CAST(i.report_time AS TIMESTAMPTZ)
+                    <= TRY_CAST(s.start_time AS TIMESTAMPTZ) - INTERVAL '{interval}'
             ),
             latest AS (SELECT * FROM eligible WHERE rn = 1),
             game_teams AS (
@@ -101,12 +101,12 @@ def main() -> None:
               SELECT i.season, i.game_id, i.player_id, i.status,
                      ROW_NUMBER() OVER (
                        PARTITION BY i.season, i.game_id, i.player_id
-                       ORDER BY TRY_CAST(i.report_time AS TIMESTAMP) DESC
+                       ORDER BY TRY_CAST(i.report_time AS TIMESTAMPTZ) DESC
                      ) AS rn
               FROM nba.injury_report i
               JOIN nba.schedule s USING (season, game_id)
-              WHERE TRY_CAST(i.report_time AS TIMESTAMP)
-                    <= TRY_CAST(s.start_time AS TIMESTAMP) - INTERVAL '{interval}'
+              WHERE TRY_CAST(i.report_time AS TIMESTAMPTZ)
+                    <= TRY_CAST(s.start_time AS TIMESTAMPTZ) - INTERVAL '{interval}'
             )
             SELECT COALESCE(CAST(status AS VARCHAR), '<NULL>') AS status, COUNT(*) AS rows
             FROM eligible WHERE rn = 1 GROUP BY 1 ORDER BY rows DESC
