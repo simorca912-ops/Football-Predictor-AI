@@ -228,6 +228,10 @@ def main() -> None:
             b_home_pts = pace * home_off / 100 + home_adv / 2
             b_away_pts = pace * away_off / 100 - home_adv / 2
 
+            # Candidate C-Total: a separate total-only rolling baseline.
+            # This is NOT the existing Elo moneyline candidate C.
+            c_total = mean([float(x["game_total"]) for x in h10] + [float(x["game_total"]) for x in a10])
+
             actual_home = int(h["pts"])
             actual_away = int(a["pts"])
             rec = {
@@ -239,6 +243,9 @@ def main() -> None:
                 "A_p_home": logistic((a_home_pts - a_away_pts) / LOGISTIC_SCALE),
                 "B_home_pts": b_home_pts, "B_away_pts": b_away_pts,
                 "B_p_home": logistic((b_home_pts - b_away_pts) / LOGISTIC_SCALE),
+                "A_total_pts": a_home_pts + a_away_pts,
+                "B_total_pts": b_home_pts + b_away_pts,
+                "C_total_pts": c_total,
                 "C_p_home": elo_expected,
             }
             if season >= FIRST_EVAL_SEASON:
@@ -265,6 +272,7 @@ def main() -> None:
                     "off_rating": float(own["off_rating"]),
                     "def_rating": float(own["def_rating"]),
                     "pace": float(own["pace"]),
+                    "game_total": h_pts + a_pts,
                 })
                 season_league_off[season].append(float(own["off_rating"]))
             season_home_margins[season].append(h_pts - a_pts)
