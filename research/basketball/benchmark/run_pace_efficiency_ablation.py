@@ -43,10 +43,13 @@ def make_pipe(num_cols, cat_cols, seed):
 def feature_groups(df):
     all_cols = [c for c in df.columns if c not in set(LABELS + META_COLS)]
     player_tokens = ("top_scorer", "second_scorer", "top_two", "identified_top_two_count")
-    injury_tokens = ("injury_status",)
+    injury_tokens = ("injury_status", "injury_report_present", "injury_report_count")
+    report_tokens = ("injury_report_present", "injury_report_count")
     team_only = [c for c in all_cols if not any(t in c for t in player_tokens)]
-    player_no_injury = [c for c in all_cols if not any(t in c for t in injury_tokens)]
-    return {"team_only": team_only, "players_no_injury": player_no_injury, "players_plus_injury": all_cols}
+    players_no_injury = [c for c in all_cols if not any(t in c for t in injury_tokens)]
+    players_status_only = [c for c in all_cols if not any(t in c for t in report_tokens)]
+    return {"team_only": team_only, "players_no_injury": players_no_injury,
+            "players_status_only": players_status_only, "players_plus_injury": all_cols}
 
 def feature_types(cols):
     categorical = [c for c in cols if c in ("home_team_id", "away_team_id", "game_type",
@@ -84,7 +87,7 @@ def main():
         for group_name, cols in groups.items():
             num_cols, cat_cols = feature_types(cols)
             X_train, X_test = train[cols], test[cols]
-            prefix = {"team_only":"team_only", "players_no_injury":"players", "players_plus_injury":"full"}[group_name]
+            prefix = {"team_only":"team_only", "players_no_injury":"players", "players_status_only":"status", "players_plus_injury":"full"}[group_name]
             # Direct architecture: fit home and away score targets independently.
             direct = {}
             for target, out_name in (("actual_home_points","home"),("actual_away_points","away")):
