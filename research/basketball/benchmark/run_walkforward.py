@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Free-first NBA walk-forward benchmark. No odds or sportsbook data are queried."""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import os
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import duckdb
+
+CATALOG = "https://basketball-data.billmill.org/nba/nba.duckdb"
+MIN_PRIOR = 3
+ROLLING_N = 10
+LOGISTIC_SCALE = 12.5
+FIRST_EVAL_SEASON = 2021
+LAST_SOURCE_SEASON = 2027
+OUT = Path("research/basketball/results")
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def logistic(x: float) -> float:
+    z = max(-30.0, min(30.0, x))
+    return 1.0 / (1.0 + math.exp(-z))
+
+
+def mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+
+def summarize(rows: list[dict], model: str) -> dict:
+    if not rows:
+        return {"model": model, "n": 0}
+    eps = 1e-12
+    outcomes = [r["home_win"] for r in rows]
+    probs = [min(1 - eps, max(eps, r[f"{model}_p_home"])) for r in rows]
+    brier = mean([(p - y) ** 2 for p, y in zip(probs, outcomes)])
+    logloss = mean([-(y * math.log(p) + (1 - y) * math.log(1 - p)) for p, y in zip(probs, outcomes)])
+    score_errors = []
+    total_errors = []
+    margin_errors = []
+    for r in rows:
+        score_errors.extend([
+            r[f"{model}_home_pts"] - r["actual_home_pts"],
+            r[f"{model}_away_pts"] - r["actual_away_pts"],
+        ])
+        total_errors.append(
+            r[f"{model}_home_pts"] + r[f"{model}_away_pts"] - r["actual_home_pts"] - r["actual_away_pts"]
+        )
+        margin_errors.append(
+            r[f"{model}_home_pts"] - r[f"{model}_away_pts"] - r["actual_home_pts"] + r["actual_away_pts"]
+        )
+    return {
+        "model": model,
+        "n": len(rows),
+        "home_win_rate_pct": round(100 * mean(outcomes), 2),
+        "brier": round(brier, 6),
+        "log_loss": round(logloss, 6),
+        "home_win_accuracy_pct": round(100 * mean([int((p >= 0.5) == bool(y)) for p, y in zip(probs, outcomes)]), 2),
+        "score_mae": round(mean([abs(x) for x in score_errors]), 3),
+        "score_rmse": round(math.sqrt(mean([x * x for x in score_errors])), 3),
+        "total_points_mae": round(mean([abs(x) for x in total_errors]), 3),
+        "margin_mae": round(mean([abs(x) for x in margin_errors]), 3),
+    }
+
+
+def main() -> None:
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute(f"ATTACH '{CATALOG}' AS nba (READ_ONLY);")
+    query = f"""
+        SELECT l.season, l.game_id, CAST(l.game_date AS VARCHAR) AS game_date,
+               l.team_id, l.opp_team_id, l.home, l.pts,
+               l.off_rating, l.def_rating, l.pace,
+               g.neutral_site
+        FROM nba.team_game_logs AS l
+        JOIN nba.games AS g USING (season, game_id)
+        WHERE g.game_type = 'regular_season'
+          AND l.season BETWEEN 2014 AND {LAST_SOURCE_SEASON}
+          AND l.home IS NOT NULL
+          AND g.neutral_site = FALSE
+          AND l.pts IS NOT NULL
+          AND l.off_rating IS NOT NULL
+          AND l.def_rating IS NOT NULL
+          AND l.pace IS NOT NULL
+        ORDER BY l.season, l.game_date, l.game_id, l.team_id
+    """
+    source_rows = con.execute(query).fetchdf()
+    if source_rows.empty:
+        raise RuntimeError("No eligible rows returned from the public NBA data catalog.")
+    source_rows["game_date"] = source_rows["game_date"].astype(str)
+
+    games_by_date: dict[tuple[int, str], list[dict]] = defaultdict(list)
+    for row in source_rows.to_dict(orient="records"):
+        games_by_date[(int(row["season"]), row["game_date"])].append(row)
+
+    team_history: dict[tuple[int, str], list[dict]] = defaultdict(list)
+    season_league_off: dict[int, list[float]] = defaultdict(list)
+    season_home_margins: dict[int, list[float]] = defaultdict(list)
+    predictions: list[dict] = []
+    excluded = {"not_two_team_rows": 0, "not_one_home_one_away": 0, "insufficient_prior": 0, "invalid_metrics": 0}
+    grouped = sorted(games_by_date.items(), key=lambda item: (item[0][0], item[0][1]))
+
+    for (season, game_date), day_rows in grouped:
+        by_game: dict[str, list[dict]] = defaultdict(list)
+        for row in day_rows:
+            by_game[str(row["game_id"])].append(row)
+
+        # Predict every game on the date before adding any results from that date.
+        day_updates: list[tuple[dict, dict]] = []
+        for game_id, pair in by_game.items():
+            if len(pair) != 2:
+                excluded["not_two_team_rows"] += 1
+                continue
+            home_rows = [r for r in pair if bool(r["home"])]
+            away_rows = [r for r in pair if not bool(r["home"])]
+            if len(home_rows) != 1 or len(away_rows) != 1:
+                excluded["not_one_home_one_away"] += 1
+                continue
+            h, a = home_rows[0], away_rows[0]
+            if str(h["opp_team_id"]) != str(a["team_id"]) or str(a["opp_team_id"]) != str(h["team_id"]):
+                excluded["invalid_metrics"] += 1
+                continue
+            hk, ak = (season, str(h["team_id"])), (season, str(a["team_id"]))
+            hh, ah = team_history[hk], team_history[ak]
+            if len(hh) < MIN_PRIOR or len(ah) < MIN_PRIOR:
+                excluded["insufficient_prior"] += 1
+                day_updates.append((h, a))
+                continue
+
+            h10, a10 = hh[-ROLLING_N:], ah[-ROLLING_N:]
+            # Candidate A: recent points for/against with an as-of home-court margin.
+            home_adv = mean(season_home_margins[season]) if season_home_margins[season] else 0.0
+            a_home_pts = (mean([float(x["pts"]) for x in h10]) + mean([float(x["opp_pts"]) for x in a10])) / 2 + home_adv / 2
+            a_away_pts = (mean([float(x["pts"]) for x in a10]) + mean([float(x["opp_pts"]) for x in h10])) / 2 - home_adv / 2
+
+            # Candidate B: matchup pace and efficiency, using prior games only.
+            league_off = mean(season_league_off[season]) if season_league_off[season] else 110.0
+            pace = (mean([float(x["pace"]) for x in h10]) + mean([float(x["pace"]) for x in a10])) / 2
+            home_off = (mean([float(x["off_rating"]) for x in h10]) + mean([float(x["def_rating"]) for x in a10])) / 2
+            away_off = (mean([float(x["off_rating"]) for x in a10]) + mean([float(x["def_rating"]) for x in h10])) / 2
+            b_home_pts = pace * home_off / 100
+            b_away_pts = pace * away_off / 100
+
+            actual_home = int(h["pts"])
+            actual_away = int(a["pts"])
+            rec = {
+                "season": season, "game_date": game_date, "game_id": game_id,
+                "home_team_id": str(h["team_id"]), "away_team_id": str(a["team_id"]),
+                "actual_home_pts": actual_home, "actual_away_pts": actual_away,
+                "home_win": int(actual_home > actual_away),
+                "A_home_pts": a_home_pts, "A_away_pts": a_away_pts,
+                "A_p_home": logistic((a_home_pts - a_away_pts) / LOGISTIC_SCALE),
+                "B_home_pts": b_home_pts, "B_away_pts": b_away_pts,
+                "B_p_home": logistic((b_home_pts - b_away_pts) / LOGISTIC_SCALE),
+            }
+            if season >= FIRST_EVAL_SEASON:
+                predictions.append(rec)
+            day_updates.append((h, a))
+
+        # Update histories only after all games on this date have been predicted.
+        for h, a in day_updates:
+            season = int(h["season"])
+            h_pts, a_pts = float(h["pts"]), float(a["pts"])
+            for own, opp in ((h, a), (a, h)):
+                key = (season, str(own["team_id"]))
+                team_history[key].append({
+                    "pts": float(own["pts"]), "opp_pts": float(opp["pts"]),
+                    "off_rating": float(own["off_rating"]),
+                    "def_rating": float(own["def_rating"]),
+                    "pace": float(own["pace"]),
+                })
+                season_league_off[season].append(float(own["off_rating"]))
+            season_home_margins[season].append(h_pts - a_pts)
+
+    if len(predictions) < 500:
+        raise RuntimeError(f"Insufficient benchmark sample: only {len(predictions)} eligible games.")
+    summaries = []
+    for model in ("A", "B"):
+        summaries.append(summarize(predictions, model))
+    by_season = []
+    for season in sorted({r["season"] for r in predictions}):
+        subset = [r for r in predictions if r["season"] == season]
+        by_season.append({
+            "season": season,
+            "A": summarize(subset, "A"),
+            "B": summarize(subset, "B"),
+        })
+
+    report = {
+        "project": "Simo Kora Basketball AI",
+        "benchmark": "NBA regular-season team-level walk-forward",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source": CATALOG,
+        "source_note": "Third-party public DuckDB catalog derived from NBA Stats; research use only pending terms review.",
+        "query_scope": {
+            "first_source_season": 2014,
+            "last_source_season": LAST_SOURCE_SEASON,
+            "first_evaluation_season": FIRST_EVAL_SEASON,
+            "game_type": "regular_season",
+            "neutral_site": "excluded",
+            "odds_used": False,
+        },
+        "frozen_parameters": {
+            "minimum_prior_games_per_team": MIN_PRIOR,
+            "rolling_window": ROLLING_N,
+            "probability_logistic_scale_points": LOGISTIC_SCALE,
+            "same_date_results_excluded_until_all_predictions_complete": True,
+            "season_histories_reset": True,
+        },
+        "source_rows": int(len(source_rows)),
+        "evaluated_games": len(predictions),
+        "excluded": excluded,
+        "overall": {"A": summaries[0], "B": summaries[1]},
+        "by_season": by_season,
+        "selection_rule": "No winner declared from a single aggregate metric. Review Brier, log loss, score errors, season consistency and sample size together.",
+    }
+    (OUT / "benchmark_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    with (OUT / "game_predictions.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(predictions[0].keys()))
+        writer.writeheader()
+        writer.writerows(predictions)
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
