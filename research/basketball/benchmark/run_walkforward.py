@@ -6,6 +6,7 @@ import csv
 import json
 import math
 import os
+import random
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,18 +54,61 @@ def summarize(rows: list[dict], model: str) -> dict:
         margin_errors.append(
             r[f"{model}_home_pts"] - r[f"{model}_away_pts"] - r["actual_home_pts"] + r["actual_away_pts"]
         )
+    # Ten-bin expected calibration error; bins are fixed before scoring.
+    ece = 0.0
+    for lo in range(10):
+        members = [(p, y) for p, y in zip(probs, outcomes) if lo / 10 <= p < (lo + 1) / 10]
+        if lo == 9:
+            members = [(p, y) for p, y in zip(probs, outcomes) if lo / 10 <= p <= 1.0]
+        if members:
+            ece += (len(members) / len(rows)) * abs(mean([p for p, _ in members]) - mean([y for _, y in members]))
     return {
         "model": model,
         "n": len(rows),
         "home_win_rate_pct": round(100 * mean(outcomes), 2),
         "brier": round(brier, 6),
         "log_loss": round(logloss, 6),
+        "ece_10_bins": round(ece, 6),
         "home_win_accuracy_pct": round(100 * mean([int((p >= 0.5) == bool(y)) for p, y in zip(probs, outcomes)]), 2),
         "score_mae": round(mean([abs(x) for x in score_errors]), 3),
         "score_rmse": round(math.sqrt(mean([x * x for x in score_errors])), 3),
         "total_points_mae": round(mean([abs(x) for x in total_errors]), 3),
         "margin_mae": round(mean([abs(x) for x in margin_errors]), 3),
     }
+
+
+def paired_bootstrap(predictions: list[dict], repetitions: int = 2000) -> dict:
+    """Paired game-level bootstrap for B minus A; deterministic seed."""
+    rng = random.Random(20261212)
+    n = len(predictions)
+    per_game = []
+    for r in predictions:
+        y = int(r["home_win"])
+        pa = min(1 - 1e-12, max(1e-12, float(r["A_p_home"])))
+        pb = min(1 - 1e-12, max(1e-12, float(r["B_p_home"])))
+        la = -(y * math.log(pa) + (1 - y) * math.log(1 - pa))
+        lb = -(y * math.log(pb) + (1 - y) * math.log(1 - pb))
+        err_a = (abs(r["A_home_pts"] - r["actual_home_pts"]) + abs(r["A_away_pts"] - r["actual_away_pts"])) / 2
+        err_b = (abs(r["B_home_pts"] - r["actual_home_pts"]) + abs(r["B_away_pts"] - r["actual_away_pts"])) / 2
+        per_game.append({
+            "brier": (pb - y) ** 2 - (pa - y) ** 2,
+            "log_loss": lb - la,
+            "score_mae": err_b - err_a,
+        })
+    deltas = {}
+    for metric in ("brier", "log_loss", "score_mae"):
+        observed = [x[metric] for x in per_game]
+        samples = []
+        for _ in range(repetitions):
+            samples.append(mean([observed[rng.randrange(n)] for _ in range(n)]))
+        samples.sort()
+        deltas[metric] = {
+            "mean_B_minus_A": round(mean(observed), 7),
+            "ci95_low": round(samples[int(0.025 * repetitions)], 7),
+            "ci95_high": round(samples[min(repetitions - 1, int(0.975 * repetitions))], 7),
+            "interpretation": "negative favors B; positive favors A",
+        }
+    return {"method": "paired game bootstrap", "repetitions": repetitions, "seed": 20261212, "deltas": deltas}
 
 
 def main() -> None:
@@ -214,6 +258,7 @@ def main() -> None:
         "evaluated_games": len(predictions),
         "excluded": excluded,
         "overall": {"A": summaries[0], "B": summaries[1]},
+        "paired_bootstrap": paired_bootstrap(predictions),
         "by_season": by_season,
         "selection_rule": "No winner declared from a single aggregate metric. Review Brier, log loss, score errors, season consistency and sample size together.",
     }
