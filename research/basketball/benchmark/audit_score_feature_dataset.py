@@ -72,7 +72,7 @@ def main() -> None:
 
     failures = [
         k for k, v in checks.items()
-        if (isinstance(v, int) and v > 0 and k not in ("rows", "feature_count_including_metadata_and_labels"))
+        if (isinstance(v, int) and not isinstance(v, bool) and v > 0 and k not in ("rows", "feature_count_including_metadata_and_labels"))
         or (k == "forbidden_market_columns" and bool(v))
         or (k == "finite_labels" and not v)
     ]
