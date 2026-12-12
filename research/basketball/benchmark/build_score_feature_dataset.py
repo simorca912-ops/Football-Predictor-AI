@@ -75,9 +75,7 @@ def main() -> None:
       w5 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 4 PRECEDING AND CURRENT ROW),
       w10 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW),
       ws AS (PARTITION BY l.team_id, l.season ORDER BY l.game_date, l.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
-      wh AS (PARTITION BY l.team_id,
-        CASE WHEN l.team_id=(SELECT s.home_team_id FROM nba.schedule s WHERE s.season=l.season AND s.game_id=l.game_id)
-             THEN TRUE ELSE FALSE END
+      wh AS (PARTITION BY l.team_id, (l.team_id=s.home_team_id)
         ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)
     """)
 
