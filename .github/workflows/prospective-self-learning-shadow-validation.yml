@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - feat/learning-result-evaluation-main-pr1-20261211
+      - research/prospective-self-learning-shadow-2500-20261211
+      - research/prospective-self-learning-shadow-worker-20261211
   workflow_dispatch:
 
 permissions:
@@ -30,3 +32,5 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Build isolated worker container
+        run: docker build -f Dockerfile.self-learning-shadow-worker -t simou-self-learning-shadow-worker:ci .

@@ -173,7 +173,8 @@ export function isValidLearningResult(record: LearningResultRecord): boolean {
     return typeof record.homeScore === 'number' && Number.isInteger(record.homeScore) &&
       typeof record.awayScore === 'number' && Number.isInteger(record.awayScore) &&
       record.homeScore >= 0 && record.awayScore >= 0 &&
-      Boolean(record.completedAt && Number.isFinite(Date.parse(record.completedAt)) && record.evaluation);
+      Boolean(record.completedAt && Number.isFinite(Date.parse(record.completedAt)) &&
+        Date.parse(record.completedAt) >= Date.parse(record.kickoffAt) && record.evaluation);
   }
   return record.evaluation === null;
 }
@@ -257,7 +258,7 @@ async function insertImmutableFinalResult(record: LearningResultRecord): Promise
   }
 }
 
-export async function loadAllResults(): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
+export async function loadAllResults(requireCloud = false): Promise<{ records: LearningResultRecord[]; limitReached: boolean }> {
   const local = loadLearningResultStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
@@ -283,12 +284,13 @@ export async function loadAllResults(): Promise<{ records: LearningResultRecord[
     saveLearningResultStore(localState);
     return { records, limitReached: cloud.truncated };
   } catch (error) {
+    if (requireCloud) throw new Error('Required cloud result ledger could not be loaded: ' + (error instanceof Error ? error.message : String(error)));
     console.error('[Learning Results] Cloud result listing failed; local result fallback used:', error);
     return { records: local, limitReached: false };
   }
 }
 
-export async function loadAllPredictions(): Promise<{ records: LearningPredictionRecord[]; limitReached: boolean }> {
+export async function loadAllPredictions(requireCloud = false): Promise<{ records: LearningPredictionRecord[]; limitReached: boolean }> {
   const local = loadLearningPredictionStore().records;
   if (!getSupabaseStorageStatus().configured) return { records: local, limitReached: false };
   try {
@@ -300,6 +302,7 @@ export async function loadAllPredictions(): Promise<{ records: LearningPredictio
     }
     return { records: [...byId.values()], limitReached: cloud.truncated };
   } catch (error) {
+    if (requireCloud) throw new Error('Required cloud prediction ledger could not be loaded: ' + (error instanceof Error ? error.message : String(error)));
     console.error('[Learning Results] Cloud prediction listing failed; local ledger fallback used:', error);
     return { records: local, limitReached: false };
   }
@@ -398,20 +401,35 @@ async function checkPrediction(prediction: LearningPredictionRecord): Promise<Le
   return makeResultRecord(prediction, 'unknown', status.statusText, status.homeScore, status.awayScore, status.checkedAt);
 }
 
-export async function syncLearningPredictionResults(): Promise<LearningResultSyncSummary> {
-  const loaded = await loadAllPredictions();
-  const resultState = await loadAllResults();
+export async function syncLearningPredictionResults(
+  minimumRetryIntervalMs = 10 * 60 * 1000,
+  requireCloud = false,
+  captureSourceOnly?: 'scheduled_worker'
+): Promise<LearningResultSyncSummary> {
+  if (!Number.isFinite(minimumRetryIntervalMs) || minimumRetryIntervalMs < 0) {
+    throw new Error('Invalid learning result retry interval.');
+  }
+  const loaded = await loadAllPredictions(requireCloud);
+  const resultState = await loadAllResults(requireCloud);
+  const resultById = new Map(resultState.records.map((item) => [item.id, item]));
   const completedIds = new Set(resultState.records.filter((item) => item.status === 'completed').map((item) => item.id));
   const now = Date.now();
-  const targets = loaded.records.filter((record) => {
+  const relevantPredictions = captureSourceOnly
+    ? loaded.records.filter((record) => record.researchShadow?.captureSource === captureSourceOnly)
+    : loaded.records;
+  const targets = relevantPredictions.filter((record) => {
     const kickoff = Date.parse(record.kickoffAt);
-    return Number.isFinite(kickoff) && kickoff <= now && !completedIds.has(record.id) &&
+    const latest = resultById.get(record.id);
+    const checkedAt = latest ? Date.parse(latest.checkedAt) : NaN;
+    const recentlyChecked = Boolean(latest && latest.status !== 'completed' &&
+      Number.isFinite(checkedAt) && now - checkedAt < minimumRetryIntervalMs);
+    return Number.isFinite(kickoff) && kickoff <= now && !completedIds.has(record.id) && !recentlyChecked &&
       /^\d{1,12}$/.test(record.eventId) && /^\d{1,12}$/.test(record.homeTeamId) && /^\d{1,12}$/.test(record.awayTeamId) &&
       Boolean(record.baselinePoisson && record.rawAdjustedPoisson && record.markets);
   });
 
   const summary: LearningResultSyncSummary = {
-    predictionsFound: loaded.records.length,
+    predictionsFound: relevantPredictions.length,
     checked: 0,
     newlyCompleted: 0,
     inProgress: 0,

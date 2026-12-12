@@ -1,0 +1,30 @@
+# Example only. Build this exact research branch into a dedicated worker image.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: simou-self-learning-shadow-worker
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: REPLACE_WITH_WORKER_SERVICE_ACCOUNT
+          maxRetries: 0
+          timeoutSeconds: 1200
+          containers:
+            - image: REPLACE_WITH_IMAGE_URI
+              command: ["npm"]
+              args: ["run", "worker:self-learning-shadow"]
+              env:
+                - name: SUPABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: SUPABASE_URL
+                      key: latest
+                - name: SUPABASE_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: SUPABASE_SECRET_KEY
+                      key: latest

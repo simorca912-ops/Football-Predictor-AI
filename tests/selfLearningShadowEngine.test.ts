@@ -179,3 +179,26 @@ test('a result timestamp before its own kickoff is rejected from evaluation', ()
     '2026-12-18T09:00:00.000Z', '2026-12-18T11:59:00.000Z', 2, 1, true);
   assert.equal(selectCompletedShadowPredictions([item.prediction], [item.result]).length, 0);
 });
+
+test('scheduled worker captures carry a distinct prospective cohort marker', () => {
+  const b = poisson();
+  const shadow = buildSelfLearningShadowPrediction({
+    leagueSlug: 'test-league', kickoffAt: kickoff, predictedAt,
+    rawAdjustedPoisson: b, captureSource: 'scheduled_worker',
+    history: { predictions: [], results: [] },
+  });
+  assert.equal(shadow.captureSource, 'scheduled_worker');
+});
+
+test('pre-kickoff result timestamps cannot train future shadow predictions', () => {
+  const item = historyItem('impossible-before-kickoff', '2026-12-18T12:00:00.000Z',
+    '2026-12-18T09:00:00.000Z', '2026-12-18T11:59:00.000Z', 5, 0);
+  const shadow = buildSelfLearningShadowPrediction({
+    leagueSlug: 'test-league', kickoffAt: kickoff, predictedAt,
+    rawAdjustedPoisson: poisson(), history: {
+      predictions: [item.prediction], results: [item.result],
+    },
+  });
+  assert.deepEqual(shadow.lambdaC, shadow.lambdaB);
+  assert.deepEqual(shadow.dCalibrationHistory, { oneXTwo: 0, over25: 0, btts: 0 });
+});

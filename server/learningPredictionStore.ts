@@ -12,6 +12,11 @@ const STORE_PATH = path.resolve(
 );
 const CLOUD_BUCKET = 'learning_predictions';
 
+function cloudPredictionKey(record: LearningPredictionRecord): string {
+  const cohortPrefix = record.researchShadow?.captureSource === 'scheduled_worker' ? 'scheduled_worker:' : '';
+  return `v1:${cohortPrefix}${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+}
+
 export interface LearningPredictionRecord {
   schemaVersion: 1;
   id: string;
@@ -71,6 +76,7 @@ export function isValidLearningPrediction(record: LearningPredictionRecord): boo
   const shadowValid = !shadow || Boolean(
     shadow.schemaVersion === 1 &&
     shadow.version === 'self-learning-shadow-live-v1' &&
+    (shadow.captureSource === undefined || shadow.captureSource === 'interactive' || shadow.captureSource === 'scheduled_worker') &&
     Boolean(shadow.cMarkets && shadow.dMarkets && shadow.corrections && shadow.dCalibrationHistory) &&
     shadow.kickoffAt === record.kickoffAt &&
     Number.isFinite(Date.parse(shadow.predictedAt)) &&
@@ -149,7 +155,7 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
   if (!getSupabaseStorageStatus().configured || cloudWritesInFlight.has(record.id)) return;
   cloudWritesInFlight.add(record.id);
   try {
-    const key = `v1:${encodeURIComponent(record.leagueSlug)}:${encodeURIComponent(record.eventId)}`;
+    const key = cloudPredictionKey(record);
     const existing = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
     if (!existing) {
       const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
@@ -190,6 +196,22 @@ async function persistCloudFirstWrite(record: LearningPredictionRecord): Promise
   } finally {
     cloudWritesInFlight.delete(record.id);
   }
+}
+
+
+/** Ensure a captured forecast reached the immutable cloud ledger before a worker exits. */
+export async function ensureLearningPredictionCloudPersisted(recordId: string): Promise<LearningPredictionRecord> {
+  if (!getSupabaseStorageStatus().configured) throw new Error('Prospective collection requires configured Supabase storage.');
+  const record = loadLearningPredictionStore().records.find((item) => item.id === recordId);
+  if (!record || !isValidLearningPrediction(record)) throw new Error('Captured learning prediction is missing or invalid in the local ledger.');
+  await persistCloudFirstWrite(record);
+  const key = cloudPredictionKey(record);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const canonical = await readSupabaseValue<LearningPredictionRecord>(CLOUD_BUCKET, key);
+    if (canonical && isValidLearningPrediction(canonical) && canonical.id === record.id) return canonical;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error('Captured learning prediction could not be verified in the immutable Supabase ledger after 20 seconds.');
 }
 
 /**

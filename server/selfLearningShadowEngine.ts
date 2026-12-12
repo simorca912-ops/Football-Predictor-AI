@@ -28,14 +28,20 @@ const MAX_1X2_CLASS_OFFSET = 0.15;
 const EPS = 1e-7;
 
 let cloudHistory: ShadowHistory = { predictions: [], results: [] };
+let cloudOnlyHistory = false;
 
-export async function refreshSelfLearningShadowHistory(): Promise<{ predictions: number; results: number }> {
-  const [predictionState, resultState] = await Promise.all([loadAllPredictions(), loadAllResults()]);
+export async function refreshSelfLearningShadowHistory(requireCloud = false): Promise<{ predictions: number; results: number }> {
+  const [predictionState, resultState] = await Promise.all([loadAllPredictions(requireCloud), loadAllResults(requireCloud)]);
+  if (predictionState.limitReached || resultState.limitReached) {
+    throw new Error('Cloud learning ledger is truncated; refusing to train shadow models from incomplete history.');
+  }
   cloudHistory = { predictions: predictionState.records, results: resultState.records };
+  cloudOnlyHistory = requireCloud;
   return { predictions: cloudHistory.predictions.length, results: cloudHistory.results.length };
 }
 
 function currentShadowHistory(): ShadowHistory {
+  if (cloudOnlyHistory) return cloudHistory;
   const predictions = new Map<string, LearningPredictionRecord>();
   for (const record of [...cloudHistory.predictions, ...loadLearningPredictionStore().records]) {
     if (!predictions.has(record.id)) predictions.set(record.id, record);
@@ -56,6 +62,7 @@ export interface SelfLearningShadowPrediction {
   version: typeof SELF_LEARNING_SHADOW_VERSION;
   predictedAt: string;
   kickoffAt: string;
+  captureSource?: 'interactive' | 'scheduled_worker';
   lambdaB: { home: number; away: number };
   lambdaC: { home: number; away: number };
   corrections: {
@@ -314,7 +321,7 @@ function resultHistory(
         result.leagueSlug !== record.leagueSlug || result.eventId !== record.eventId ||
         !Number.isFinite(kickoff) || kickoff >= targetKickoff ||
         !Number.isFinite(predicted) || predicted >= kickoff ||
-        !Number.isFinite(dateMs(result.completedAt!))) return [];
+        !Number.isFinite(dateMs(result.completedAt!)) || dateMs(result.completedAt!) < kickoff) return [];
     return [{ record, result }];
   });
 }
@@ -324,6 +331,7 @@ export function buildSelfLearningShadowPrediction(input: {
   kickoffAt: string;
   predictedAt: string;
   rawAdjustedPoisson: PoissonPrediction;
+  captureSource?: 'interactive' | 'scheduled_worker';
   history: ShadowHistory;
 }): SelfLearningShadowPrediction {
   const targetKickoff = dateMs(input.kickoffAt);
@@ -379,6 +387,7 @@ export function buildSelfLearningShadowPrediction(input: {
     version: SELF_LEARNING_SHADOW_VERSION,
     predictedAt: input.predictedAt,
     kickoffAt: input.kickoffAt,
+    captureSource: input.captureSource ?? 'interactive',
     lambdaB, lambdaC,
     corrections: { home: home.parts, away: away.parts },
     cMarkets, dMarkets,
@@ -393,6 +402,7 @@ export function buildCurrentSelfLearningShadowPrediction(input: {
   kickoffAt: string;
   predictedAt: string;
   rawAdjustedPoisson: PoissonPrediction;
+  captureSource?: 'interactive' | 'scheduled_worker';
 }): SelfLearningShadowPrediction {
   return buildSelfLearningShadowPrediction({
     ...input,
@@ -461,7 +471,8 @@ export async function getSelfLearningShadowReport(): Promise<{
   await refreshSelfLearningShadowHistory();
   const history = currentShadowHistory();
   const predictions = history.predictions
-    .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION);
+    .filter((record) => record.researchShadow?.version === SELF_LEARNING_SHADOW_VERSION &&
+      record.researchShadow.captureSource === 'scheduled_worker');
   const completed = selectCompletedShadowPredictions(predictions, history.results);
   const models: Record<string, (record: LearningPredictionRecord) => LearningMarketProbabilities> = {
     A: (record) => marketsFromPoisson(record.baselinePoisson),
