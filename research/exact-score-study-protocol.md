@@ -45,5 +45,8 @@ Do not convert Brier or log loss into a win percentage. Lower Brier and log loss
 ## Candidate E gate
 E must not be trained or activated until A-D exact-score distributions and scoring are independently verified; there is enough chronological data for separate training, validation and untouched test periods; a simple shrinkage baseline is included; E beats the strongest relevant baseline on both Brier and log loss on the untouched holdout with date-block confidence intervals and repeated-period stability; and no production code path imports E. Any later activation requires explicit review and separate approval.
 
+## Paired comparator
+`server/exactScoreBenchmark.ts` compares A/B/C/D on exactly the same fixture set. It requires matching prediction/result IDs, event IDs, league IDs and kickoff timestamps; a prediction timestamp strictly before kickoff; a completed result timestamp at or after kickoff; and all candidate lambdas. Any fixture failing one of these checks is excluded for every candidate. It reports mean exact-score Brier/log loss and Top-1/3/5 plus overflow frequency. D is explicitly constrained to equal C until a separate D scoreline model exists. This comparator does not train E, bootstrap confidence intervals, or claim statistical significance; those belong to later evaluation stages with sufficient prospective data.
+
 ## Current scope
-The code in `server/exactScoreStudy.ts` is a research-only scoring foundation and is not imported by production prediction code. The historical audit is a data-availability finding, not an exact-score model result.
+The code in `server/exactScoreStudy.ts` and `server/exactScoreBenchmark.ts` is research-only and is not imported by production prediction code. The historical audit is a data-availability finding, not an exact-score model result.
