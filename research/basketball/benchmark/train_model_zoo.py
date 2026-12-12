@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor, HistGradientBoostingRegressor, RandomForestRegressor, RandomForestRegressor, AdaBoostRegressor
+from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor, HistGradientBoostingRegressor, RandomForestRegressor, AdaBoostRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, PoissonRegressor, Ridge, TweedieRegressor
 from sklearn.neural_network import MLPRegressor
@@ -203,7 +203,9 @@ def main():
     # The final comparison cohort is the exact intersection of games predicted
     # by every non-failed candidate. This prevents models being compared on
     # different seasons or subsets.
-    successful_models = sorted(pred["model"].unique().tolist())
+    failed_model_ids = {item["model"] for item in failures}
+    successful_models = sorted(m for m in pred["model"].unique().tolist() if m not in failed_model_ids)
+    pred = pred[pred["model"].isin(successful_models)].copy()
     common = pred.groupby(["season", "game_id"])["model"].nunique()
     common_keys = set(common[common == len(successful_models)].index.tolist())
     pred["common_cohort"] = [
