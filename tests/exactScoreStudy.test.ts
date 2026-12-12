@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildExactScoreDistribution,
   evaluateExactScoreDistribution,
+  resolveExactScoreLambdas,
 } from '../server/exactScoreStudy.ts';
 
 test('exact-score grid preserves total probability with an explicit overflow bucket', () => {
@@ -36,6 +37,31 @@ test('an observed score beyond the grid is scored against explicit overflow mass
   assert.equal(metrics.overflowObserved, true);
   assert.equal(metrics.top1, false);
   assert.ok(Number.isFinite(metrics.logLoss));
+});
+
+test('candidate lambdas map to their actual archived sources and D remains C-identical', () => {
+  const archive = {
+    baselinePoisson: { lambdaHome: 1.4, lambdaAway: 0.9 },
+    rawAdjustedPoisson: { lambdaHome: 1.5, lambdaAway: 0.8 },
+    researchShadow: { lambdaC: { home: 1.6, away: 0.7 } },
+  };
+  assert.deepEqual(resolveExactScoreLambdas(archive, 'A'), { home: 1.4, away: 0.9 });
+  assert.deepEqual(resolveExactScoreLambdas(archive, 'B'), { home: 1.5, away: 0.8 });
+  assert.deepEqual(resolveExactScoreLambdas(archive, 'C'), { home: 1.6, away: 0.7 });
+  assert.deepEqual(resolveExactScoreLambdas(archive, 'D'), { home: 1.6, away: 0.7 });
+  assert.deepEqual(
+    buildExactScoreDistribution(...Object.values(resolveExactScoreLambdas(archive, 'C'))),
+    buildExactScoreDistribution(...Object.values(resolveExactScoreLambdas(archive, 'D'))),
+  );
+});
+
+test('missing candidate lambdas fail closed instead of inferring from market probabilities', () => {
+  assert.throws(() => resolveExactScoreLambdas({
+    baselinePoisson: { lambdaHome: 1.2, lambdaAway: 1.1 },
+  }, 'C'), /Missing or invalid archived exact-score lambdas/);
+  assert.throws(() => resolveExactScoreLambdas({
+    baselinePoisson: { lambdaHome: 1.2, lambdaAway: 1.1 },
+  }, 'D'), /Missing or invalid archived exact-score lambdas/);
 });
 
 test('invalid expected goals and actual scores are rejected', () => {
