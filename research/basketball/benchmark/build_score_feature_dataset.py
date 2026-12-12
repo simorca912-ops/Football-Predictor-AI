@@ -67,16 +67,17 @@ def main() -> None:
       ON o.season=l.season AND o.game_id=l.game_id AND o.team_id=l.opp_team_id
     WHERE g.game_type='regular_season' AND l.pts IS NOT NULL AND o.pts IS NOT NULL
     WINDOW
-      w5 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING),
-      w10 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
-      ws AS (PARTITION BY l.team_id, l.season ORDER BY l.game_date, l.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),
-      wh AS (PARTITION BY l.team_id, l.home ORDER BY l.game_date, l.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING)
+      w5 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 4 PRECEDING AND CURRENT ROW),
+      w10 AS (PARTITION BY l.team_id ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW),
+      ws AS (PARTITION BY l.team_id, l.season ORDER BY l.game_date, l.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+      wh AS (PARTITION BY l.team_id, l.home ORDER BY l.game_date, l.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW)
     """)
 
     con.execute("""
     CREATE OR REPLACE TEMP TABLE team_target_features AS
     SELECT t.season, t.game_id, t.game_date, t.start_time, t.team_id,
            t.opp_team_id, t.home, t.actual_points,
+           h.game_date AS team_history_latest_game_date,
            h.pts_avg_5, h.pts_avg_10, h.allowed_avg_10, h.pace_avg_10,
            h.ortg_avg_10, h.drtg_avg_10, h.net_avg_10,
            hs.season_pts_avg, hs.season_allowed_avg, hs.season_pace_avg,
@@ -147,9 +148,9 @@ def main() -> None:
     JOIN nba.games g USING (season, game_id)
     WHERE g.game_type='regular_season' AND p.min>0
     WINDOW
-      w5 AS (PARTITION BY p.player_id,p.team_id ORDER BY p.game_date,p.game_id ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING),
-      w10 AS (PARTITION BY p.player_id,p.team_id ORDER BY p.game_date,p.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
-      ws AS (PARTITION BY p.player_id,p.team_id,p.season ORDER BY p.game_date,p.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+      w5 AS (PARTITION BY p.player_id,p.team_id ORDER BY p.game_date,p.game_id ROWS BETWEEN 4 PRECEDING AND CURRENT ROW),
+      w10 AS (PARTITION BY p.player_id,p.team_id ORDER BY p.game_date,p.game_id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW),
+      ws AS (PARTITION BY p.player_id,p.team_id,p.season ORDER BY p.game_date,p.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
     """)
 
     con.execute("""
@@ -209,6 +210,7 @@ def main() -> None:
     con.execute("""
     CREATE OR REPLACE TEMP TABLE scorer_summary AS
     SELECT p.target_season AS season,p.target_game_id AS game_id,p.team_id,
+      MAX(p.target_date) AS latest_player_history_date,
       MAX(CASE WHEN p.scorer_rank=1 THEN p.player_id END) AS top_scorer_id,
       MAX(CASE WHEN p.scorer_rank=2 THEN p.player_id END) AS second_scorer_id,
       MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.pts_pg_10,p.pts_season) END) AS top_scorer_pts_pg,
@@ -242,6 +244,7 @@ def main() -> None:
       h.season_ortg_avg AS home_season_ortg_avg,h.season_drtg_avg AS home_season_drtg_avg,
       h.home_away_pts_avg_10 AS home_home_pts_avg_10,
       h.home_away_allowed_avg_10 AS home_home_allowed_avg_10,
+      h.team_history_latest_game_date AS home_team_history_latest_game_date,
       h.rest_days AS home_rest_days,h.games_last_4d AS home_games_last_4d,
       h.games_last_6d AS home_games_last_6d,h.games_last_7d AS home_games_last_7d,
       h.road_games_last_5 AS home_road_games_last_5,h.previous_game_was_road AS home_previous_game_was_road,
@@ -253,9 +256,11 @@ def main() -> None:
       a.season_ortg_avg AS away_season_ortg_avg,a.season_drtg_avg AS away_season_drtg_avg,
       a.home_away_pts_avg_10 AS away_away_pts_avg_10,
       a.home_away_allowed_avg_10 AS away_away_allowed_avg_10,
+      a.team_history_latest_game_date AS away_team_history_latest_game_date,
       a.rest_days AS away_rest_days,a.games_last_4d AS away_games_last_4d,
       a.games_last_6d AS away_games_last_6d,a.games_last_7d AS away_games_last_7d,
       a.road_games_last_5 AS away_road_games_last_5,a.previous_game_was_road AS away_previous_game_was_road,
+      sh.latest_player_history_date AS home_latest_player_history_date,
       sh.top_scorer_id AS home_top_scorer_id,sh.second_scorer_id AS home_second_scorer_id,
       sh.top_scorer_pts_pg AS home_top_scorer_pts_pg,sh.second_scorer_pts_pg AS home_second_scorer_pts_pg,
       sh.top_scorer_expected_minutes AS home_top_scorer_expected_minutes,
@@ -265,6 +270,7 @@ def main() -> None:
       sh.top_scorer_injury_status AS home_top_scorer_injury_status,
       sh.second_scorer_injury_status AS home_second_scorer_injury_status,
       sh.identified_top_two_count AS home_identified_top_two_count,
+      sa.latest_player_history_date AS away_latest_player_history_date,
       sa.top_scorer_id AS away_top_scorer_id,sa.second_scorer_id AS away_second_scorer_id,
       sa.top_scorer_pts_pg AS away_top_scorer_pts_pg,sa.second_scorer_pts_pg AS away_second_scorer_pts_pg,
       sa.top_scorer_expected_minutes AS away_top_scorer_expected_minutes,
@@ -292,10 +298,12 @@ def main() -> None:
       SELECT COUNT(*) AS rows,
         COUNT(*) FILTER (WHERE home_team_id=away_team_id) AS same_team_games,
         COUNT(*) FILTER (WHERE start_time IS NULL OR feature_cutoff_utc>=start_time) AS invalid_cutoff,
-        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL) AS missing_labels
+        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL) AS missing_labels,
+        COUNT(*) FILTER (WHERE home_team_history_latest_game_date>=game_date OR away_team_history_latest_game_date>=game_date) AS future_team_history,
+        COUNT(*) FILTER (WHERE home_latest_player_history_date>=game_date OR away_latest_player_history_date>=game_date) AS future_player_history
       FROM final_features
     """).fetchone()
-    if checks[1] or checks[2] or checks[3]:
+    if checks[1] or checks[2] or checks[3] or checks[4] or checks[5]:
         raise RuntimeError(f"Feature dataset integrity check failed: {checks}")
 
     con.execute(f"COPY final_features TO '{(OUT / 'nba_score_features_v1.parquet').as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)")
