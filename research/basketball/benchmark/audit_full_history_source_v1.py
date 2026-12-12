@@ -36,10 +36,12 @@ def main() -> None:
                COUNT(DISTINCT CASE WHEN p.game_id IS NOT NULL THEN g.game_id END) AS games_with_player_logs,
                COUNT(DISTINCT CASE WHEN i.game_id IS NOT NULL THEN g.game_id END) AS games_with_injury_reports
         FROM nba.games g
+        LEFT JOIN nba.schedule s
+          ON s.season=g.season AND s.game_id=g.game_id
         LEFT JOIN nba.team_game_logs h
-          ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=g.home_team_id AND h.home
+          ON h.season=g.season AND h.game_id=g.game_id AND h.team_id=s.home_team_id AND h.home
         LEFT JOIN nba.team_game_logs a
-          ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=g.away_team_id AND NOT a.home
+          ON a.season=g.season AND a.game_id=g.game_id AND a.team_id=s.away_team_id AND NOT a.home
         LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.player_game_logs) p
           ON p.season=g.season AND p.game_id=g.game_id
         LEFT JOIN (SELECT DISTINCT season,game_id FROM nba.injury_report) i
@@ -61,17 +63,25 @@ def main() -> None:
     """)[0]
     missing_team_log_game_details = records(con, """
         SELECT g.season,g.game_id,g.game_date,g.game_type,
-               g.home_team_id,g.away_team_id,
-               h.team_id AS home_log_team_id,a.team_id AS away_log_team_id
+               g.home_team_id AS games_home_team_id,g.away_team_id AS games_away_team_id,
+               s.home_team_id AS schedule_home_team_id,s.away_team_id AS schedule_away_team_id,
+               h.team_id AS home_log_team_id,a.team_id AS away_log_team_id,
+               COUNT(DISTINCT l.team_id) AS any_team_log_teams
         FROM nba.games g
+        LEFT JOIN nba.schedule s
+          ON s.season=g.season AND s.game_id=g.game_id
         LEFT JOIN nba.team_game_logs h
           ON h.season=g.season AND h.game_id=g.game_id
-         AND h.team_id=g.home_team_id AND h.home
+         AND h.team_id=s.home_team_id AND h.home
         LEFT JOIN nba.team_game_logs a
           ON a.season=g.season AND a.game_id=g.game_id
-         AND a.team_id=g.away_team_id AND NOT a.home
+         AND a.team_id=s.away_team_id AND NOT a.home
+        LEFT JOIN nba.team_game_logs l
+          ON l.season=g.season AND l.game_id=g.game_id
         WHERE g.game_type='regular_season'
-          AND (h.team_id IS NULL OR a.team_id IS NULL)
+        GROUP BY ALL
+        HAVING s.game_id IS NULL OR s.home_team_id IS NULL OR s.away_team_id IS NULL
+           OR h.team_id IS NULL OR a.team_id IS NULL
         ORDER BY g.game_date,g.game_id
     """)
     duplicates = records(con, """
@@ -159,7 +169,8 @@ def main() -> None:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": CATALOG,
         "read_only": True,
-        "purpose": "Extend structural integrity checks to the entire historical regular-season range, including seasons used only as model training history.",
+        "purpose": "Extend structural integrity checks to the entire historical regular-season range. Schedule is the canonical source for home/away team IDs because games metadata can be incomplete.",
+        "team_pair_join_basis": "nba.schedule home_team_id/away_team_id, not nullable nba.games team ID fields.",
         "scope": scope,
         "per_season_coverage": per_season,
         "missing_team_log_games": missing_team_log_games,
