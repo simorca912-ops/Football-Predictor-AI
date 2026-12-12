@@ -1,0 +1,44 @@
+name: NBA Research Benchmark V2
+
+concurrency:
+  group: nba-research-benchmark-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  push:
+    branches:
+      - research/nba-benchmark-v2-checkpoints-20261212
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost lightgbm catboost
+      - name: Audit source coverage and integrity
+        run: python research/basketball/benchmark/audit_data_source.py
+      - name: Audit pregame feature contract
+        run: python research/basketball/benchmark/audit_pregame_feature_contract.py
+      - name: Build chronological score feature dataset
+        run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Independently audit feature dataset
+        run: python research/basketball/benchmark/audit_score_feature_dataset.py
+      - name: Train resumable model zoo V2
+        run: python research/basketball/benchmark/train_model_zoo_v2.py
+      - name: Upload V2 checkpoints and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-model-zoo-v2-checkpoints-and-report
+          path: research/basketball/results/
+          if-no-files-found: warn
+          retention-days: 30
