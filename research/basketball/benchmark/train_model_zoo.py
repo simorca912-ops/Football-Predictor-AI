@@ -12,7 +12,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor, HistGradientBoostingRegressor, RandomForestRegressor, AdaBoostRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import ElasticNet, PoissonRegressor, Ridge, TweedieRegressor
+from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, PoissonRegressor, Ridge, TweedieRegressor
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -48,7 +48,9 @@ def candidate_factories():
             n_estimators=300, learning_rate=0.04, max_depth=4,
             subsample=0.8, min_samples_leaf=10, loss="huber", random_state=SEED
         ),
-        "linear_regression_mean": lambda: DummyRegressor(strategy="mean"),
+        "ordinary_least_squares": lambda: LinearRegression(),
+        "league_mean_dummy": lambda: DummyRegressor(strategy="mean"),
+        "lasso_regression": lambda: Lasso(alpha=0.02, max_iter=4000),
         "elastic_net": lambda: ElasticNet(alpha=0.02, l1_ratio=0.15, max_iter=4000),
         "poisson_glm": lambda: PoissonRegressor(alpha=1.0, max_iter=500),
         "tweedie_regression": lambda: TweedieRegressor(power=1.5, alpha=1.0, max_iter=500),
