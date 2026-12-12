@@ -19,11 +19,11 @@ Research only. No odds or production changes.
 
 ## Injury-report timing audit
 
-The first timestamp comparison found 371,580/371,580 injury rows with report_time no later than the schedule start_time across 10,143 games. At fixed cutoffs:
-- T-60 minutes: 310,664 report rows and at least one report in 9,940 games.
-- T-6 hours: 184,547 report rows and at least one report in 9,044 games.
+The timestamp columns are both `TIMESTAMP WITH TIME ZONE`; the audit now compares them as `TIMESTAMPTZ`. All 371,580 injury rows join to a scheduled game and are no later than the scheduled start across 10,143 games. After selecting the latest status per player/game at each cutoff:
+- T-60 minutes: 90,520 latest player-game statuses, 9,940 games with any report, and 9,238 games with reports for both teams.
+- T-6 hours: 69,824 latest player-game statuses, 9,044 games with any report, and 6,394 games with reports for both teams.
 
-These are coverage counts, not proof that every player on every roster has a status report. The time-zone interpretation still needs exact source verification. Missing report rows must remain unknown, not be converted to Available.
+Latest T-60 status counts: Out 68,281; Questionable 10,067; Available 6,654; Probable 3,982; Doubtful 1,536. These are coverage counts, not proof that every player on every roster has a status report. Missing report rows must remain unknown, not be converted to Available.
 
 ## Proposed primary and sensitivity cutoffs
 
@@ -69,6 +69,8 @@ The T-60 minute cutoff is provisionally selected because preliminary coverage is
 4. Current-roster cohort: only the recent 2027-season dates covered by rosters_daily.
 
 All candidate comparisons must use the same game IDs within a cohort. Results from different cohorts must never be mixed as if directly paired.
+
+The strict key audit found zero duplicate schedule game keys and zero duplicate player-game keys. It found 3,061 player logs without schedule matches: 30 rows from 2016-10-03 and 3,031 rows from 2019-09-30 through 2020-07-28. These are concentrated in preseason/exhibition and 2020 bubble-scrimmage periods; exclude unmatched rows from official regular-season feature histories unless separately reconciled. All injury rows match a schedule game.
 
 ## Next technical gates
 
