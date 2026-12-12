@@ -164,7 +164,10 @@ def main() -> None:
        AND p.game_date<t.game_date
        AND p.game_date>=t.game_date-INTERVAL '365 days'
     ), eligible AS (
-      SELECT * FROM asof_players WHERE latest_prior_row=1
+      SELECT *,
+        SUM(COALESCE(pts_pg_10,pts_season,0)) OVER (PARTITION BY target_season,target_game_id,team_id) AS team_recent_points_sum,
+        SUM(COALESCE(usg_10,usg_season,0)) OVER (PARTITION BY target_season,target_game_id,team_id) AS team_recent_usage_sum
+      FROM asof_players WHERE latest_prior_row=1
     ), scored AS (
       SELECT *,
         (0.30 * PERCENT_RANK() OVER (PARTITION BY target_season,target_game_id,team_id ORDER BY COALESCE(pts_pg_10,pts_season,0)) +
@@ -209,6 +212,8 @@ def main() -> None:
       MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.min_pg_5,p.min_pg_10,p.min_season) END) AS second_scorer_expected_minutes,
       MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.usg_10,p.usg_season) END) AS top_scorer_usage,
       MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.usg_10,p.usg_season) END) AS second_scorer_usage,
+      (MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.pts_pg_10,p.pts_season) END)+MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.pts_pg_10,p.pts_season) END))/NULLIF(MAX(p.team_recent_points_sum),0) AS top_two_scoring_share,
+      (MAX(CASE WHEN p.scorer_rank=1 THEN COALESCE(p.usg_10,p.usg_season) END)+MAX(CASE WHEN p.scorer_rank=2 THEN COALESCE(p.usg_10,p.usg_season) END))/NULLIF(MAX(p.team_recent_usage_sum),0) AS top_two_usage_share,
       MAX(CASE WHEN p.scorer_rank=1 THEN i.status END) AS top_scorer_injury_status,
       MAX(CASE WHEN p.scorer_rank=2 THEN i.status END) AS second_scorer_injury_status,
       COUNT(*) AS identified_top_two_count
