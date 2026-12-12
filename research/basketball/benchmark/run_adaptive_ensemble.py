@@ -20,7 +20,8 @@ INFERENCE = ROOT / "nba_adaptive_ensemble_inference.json"
 SEED = 20261212
 FIRST_TEST_SEASON, LAST_TEST_SEASON = 2018, 2027
 LABELS = ["actual_home_points", "actual_away_points", "actual_total_points",
-          "actual_home_possessions", "actual_away_possessions"]
+          "actual_home_possessions", "actual_away_possessions",
+          "actual_home_pace", "actual_away_pace"]
 META = ["game_id","game_date","start_time","feature_cutoff_utc",
         "home_top_scorer_id","home_second_scorer_id","away_top_scorer_id","away_second_scorer_id",
         "home_team_history_latest_game_date","away_team_history_latest_game_date",
@@ -122,6 +123,10 @@ def main():
         raise RuntimeError("Non-positive possessions")
     feature_cols=[c for c in df.columns if c not in set(LABELS+META+["season"])]
     if not feature_cols: raise RuntimeError("No pregame feature columns")
+    outcome_columns = [c for c in df.columns if c.startswith("actual_")]
+    leaked_outcomes = sorted(set(feature_cols).intersection(outcome_columns))
+    if leaked_outcomes:
+        raise RuntimeError(f"Outcome leakage in model features: {leaked_outcomes}")
     forbidden=[c for c in feature_cols if any(t in c.lower() for t in ("odds","spread","over_under","moneyline","implied_prob","bookmaker"))]
     if forbidden: raise RuntimeError(f"Forbidden market features detected: {forbidden}")
     df=df.replace([np.inf,-np.inf],np.nan)
@@ -199,7 +204,8 @@ def main():
         "status":"research_only_walkforward_learner_architecture_adaptive_blend",
         "dataset_sha256":hashlib.sha256(DATA.read_bytes()).hexdigest(),
         "code_commit":os.environ.get("GITHUB_SHA","local"),"data_rows":int(len(df)),
-        "feature_count":len(feature_cols),"models":summaries,"season_metrics":season_metrics,
+        "feature_count":len(feature_cols),"excluded_outcome_columns":sorted(outcome_columns),
+        "models":summaries,"season_metrics":season_metrics,
         "common_games_per_model":int(complete.groupby("model").size().min()),
         "complete_season_period":"2018-2026","partial_season_2027_separate":True,
         "training_budget":"350 boosting iterations/trees per fitted component; same feature matrix, folds, targets and 3 learner families. Family-specific regularization/depth retained.",
