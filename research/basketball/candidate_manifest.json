@@ -1,0 +1,67 @@
+{
+  "manifest_version": 1,
+  "status": "research_intake_only",
+  "branch": "research/nba-basketball-ai-foundation-20261212",
+  "objective": "Pregame home points, away points, total points and predictive uncertainty",
+  "forbidden_inputs": ["odds", "bookmaker_lines", "implied_probabilities", "market_derived_features", "postgame_target_game_player_status", "postgame_target_game_minutes"],
+  "internal_baselines": [
+    {"id":"A","name":"recent_form_score_projection","status":"needs_score_first_rebuild"},
+    {"id":"B","name":"pace_efficiency_score_projection","status":"needs_score_first_rebuild"},
+    {"id":"C","name":"opponent_adjusted_rating_score_projection","status":"needs_score_first_rebuild"}
+  ],
+  "external_full_game_projects": [
+    {"id":"G01","repository":"akhaliq0/NBA-Prediction-Model","url":"https://github.com/akhaliq0/NBA-Prediction-Model","documented_methods":["linear_regression","ridge","lasso","random_forest","xgboost","lightgbm"],"license":"MIT_confirmed","status":"source_audit_pending"},
+    {"id":"G02","repository":"aryanr22/nba-predictor","url":"https://github.com/aryanr22/nba-predictor","documented_methods":["xgboost_home_points","xgboost_away_points","xgboost_total_points","player_models","lineup_minutes_resolver"],"license":"no_root_license_found","status":"clean_room_only_pending_audit"},
+    {"id":"G03","repository":"allendrjs/NBA","url":"https://github.com/allendrjs/NBA","documented_methods":["random_forest_score_regression","winner_classifier"],"license":"no_root_license_found","status":"clean_room_only_pending_audit"},
+    {"id":"G04","repository":"ian-ryu5/NBA-Points-Prediction-Model-","url":"https://github.com/ian-ryu5/NBA-Points-Prediction-Model-","documented_methods":["gradient_boosting_home_points","gradient_boosting_away_points","gaussian_uncertainty"],"license":"no_license_visible_in_root_listing","status":"clean_room_only_high_priority"},
+    {"id":"G05","repository":"latifatcii/NBA-Match-Result-and-Score-Prediction","url":"https://github.com/latifatcii/NBA-Match-Result-and-Score-Prediction","documented_methods":["multiple_score_regressors","quarter_score_heads","final_score_head"],"license":"MIT_confirmed","status":"source_audit_pending"},
+    {"id":"G06","repository":"KevinHeist/NBAPredictionModel","url":"https://github.com/KevinHeist/NBAPredictionModel","documented_methods":["deep_neural_network","linear_regression","random_forest"],"license":"no_root_license_found","status":"clean_room_only_pending_audit"},
+    {"id":"G07","repository":"Matija-Sreckovic/NBA-Prediction-Models-with-Random-Forest-XGBoost-and-Neural-Network","url":"https://github.com/Matija-Sreckovic/NBA-Prediction-Models-with-Random-Forest-XGBoost-and-Neural-Network","documented_methods":["random_forest","xgboost","neural_network","elo_and_player_features"],"license":"no_root_license_found","status":"clean_room_only_pending_audit"}
+  ],
+  "player_scoring_projects": [
+    {"id":"P01","repository":"mattdspecht/NBA-Contextual-Modeling","url":"https://github.com/mattdspecht/NBA-Contextual-Modeling"},
+    {"id":"P02","repository":"frequentone/nba-player-points-predictor","url":"https://github.com/frequentone/nba-player-points-predictor"},
+    {"id":"P03","repository":"EricXYang/nba-predictor","url":"https://github.com/EricXYang/nba-predictor"},
+    {"id":"P04","repository":"JoshXPart/nba-points-predictor","url":"https://github.com/JoshXPart/nba-points-predictor"},
+    {"id":"P05","repository":"stanleychenusa/nba_pts_pred_model","url":"https://github.com/stanleychenusa/nba_pts_pred_model"},
+    {"id":"P06","repository":"cbratkovics/nba-stat-predictor","url":"https://github.com/cbratkovics/nba-stat-predictor"},
+    {"id":"P07","repository":"liamkinnally/nba-scoring-model","url":"https://github.com/liamkinnally/nba-scoring-model","status":"odds_dependency_audit_required"},
+    {"id":"P08","repository":"damionrashford/nba-predict","url":"https://github.com/damionrashford/nba-predict","status":"feature_and_odds_audit_required"}
+  ],
+  "in_house_model_families": [
+    "season_mean_home_away_baseline",
+    "recent_form_weighted_regression",
+    "ridge",
+    "elastic_net",
+    "poisson_glm",
+    "tweedie_regression",
+    "random_forest",
+    "extra_trees",
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "generalized_additive_model",
+    "quantile_regression",
+    "heteroscedastic_distributional_regression",
+    "multi_output_regression",
+    "separate_home_away_regressors",
+    "hierarchical_shrinkage_model",
+    "pace_efficiency_structural_model",
+    "mlp",
+    "temporal_sequence_model",
+    "player_to_team_aggregation",
+    "chronological_stacking"
+  ],
+  "fairness_requirements": {
+    "same_feature_snapshot": true,
+    "same_game_ids": true,
+    "same_pregame_cutoff": true,
+    "same_temporal_folds": true,
+    "equal_tuning_budget": true,
+    "untouched_temporal_holdout": true,
+    "paired_game_bootstrap": true,
+    "no_cross_model_prediction_borrowing_for_base_models": true
+  }
+}
