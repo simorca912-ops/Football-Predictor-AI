@@ -52,6 +52,29 @@ test('comparator rejects mismatched fixture identity and post-kickoff prediction
   assert.equal(report.excludedPredictionCount, 2);
 });
 
+test('comparator rejects a late or kickoff-mismatched shadow snapshot for every candidate', () => {
+  const lateShadow = {
+    ...prediction,
+    researchShadow: {
+      ...prediction.researchShadow,
+      predictedAt: '2026-12-10T18:01:00.000Z',
+    },
+  };
+  const wrongKickoffShadow = {
+    ...prediction,
+    researchShadow: {
+      ...prediction.researchShadow,
+      kickoffAt: '2026-12-10T19:00:00.000Z',
+    },
+  };
+  const report = compareExactScoreCandidates(
+    [lateShadow, wrongKickoffShadow],
+    [result, { ...result, id: 'fixture-1' }],
+  );
+  assert.equal(report.pairedFixtureCount, 0);
+  assert.equal(report.excludedPredictionCount, 2);
+});
+
 test('comparator refuses to compare candidates when archived shadow lambdas are missing', () => {
   const withoutShadow = { ...prediction, id: 'fixture-3', eventId: 'event-3', researchShadow: undefined };
   const noShadowResult = { ...result, id: 'fixture-3', eventId: 'event-3' };
