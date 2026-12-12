@@ -1,0 +1,58 @@
+name: NBA Pace Efficiency and Player Ablation Research
+
+on:
+  push:
+    branches:
+      - research/nba-pace-efficiency-ablation-20261212
+    paths:
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - research/basketball/benchmark/analyze_pace_efficiency.py
+      - .github/workflows/nba-pace-efficiency-ablation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-pace-efficiency-ablation
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
+          python -m py_compile research/basketball/benchmark/analyze_pace_efficiency.py
+      - name: Build corrected pregame dataset with possession labels
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Independently audit score and possession labels
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Run walk-forward pace-efficiency and player ablation models
+        run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - name: Run paired date-cluster inference with Holm correction
+        run: python research/basketball/benchmark/analyze_pace_efficiency.py
+      - name: Upload research predictions and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-pace-efficiency-ablation-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_pace_efficiency_metrics.json
+            research/basketball/results/nba_pace_efficiency_predictions.csv
+            research/basketball/results/nba_pace_efficiency_clustered_inference.json
+          if-no-files-found: warn
+          retention-days: 30
