@@ -48,5 +48,8 @@ E must not be trained or activated until A-D exact-score distributions and scori
 ## Paired comparator
 `server/exactScoreBenchmark.ts` compares A/B/C/D on exactly the same fixture set. It requires matching prediction/result IDs, event IDs, league IDs and kickoff timestamps; a prediction timestamp strictly before kickoff; a completed result timestamp at or after kickoff; and all candidate lambdas. Any fixture failing one of these checks is excluded for every candidate. It reports mean exact-score Brier/log loss and Top-1/3/5 plus overflow frequency. D is explicitly constrained to equal C until a separate D scoreline model exists. This comparator does not train E, bootstrap confidence intervals, or claim statistical significance; those belong to later evaluation stages with sufficient prospective data.
 
+## CI routing
+The shared shadow-validation workflow now includes the PR base branch used by this study, so this PR can receive the standard lint, regression, production-build and isolated-worker checks.
+
 ## Current scope
 The code in `server/exactScoreStudy.ts` and `server/exactScoreBenchmark.ts` is research-only and is not imported by production prediction code. The historical audit is a data-availability finding, not an exact-score model result.
