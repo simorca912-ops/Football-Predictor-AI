@@ -47,7 +47,7 @@ jobs:
         run: python research/basketball/benchmark/build_strength_matchup_features.py
       - name: Run identical-fold baseline versus strength-enhanced ablation
         run: python research/basketball/benchmark/run_strength_matchup_ablation.py
-      - name: Run walk-forward total threshold classification
+      - name: Run walk-forward total thresholds and prediction intervals
         run: python research/basketball/benchmark/run_total_threshold_classifier.py
       - name: Upload strength matchup research outputs
         if: always()
@@ -60,5 +60,6 @@ jobs:
             research/basketball/results/nba_strength_matchup_predictions.csv
             research/basketball/results/nba_total_threshold_classifier_metrics.json
             research/basketball/results/nba_total_threshold_classifier_predictions.csv
+            research/basketball/results/nba_total_prediction_intervals.csv
           if-no-files-found: warn
           retention-days: 30
