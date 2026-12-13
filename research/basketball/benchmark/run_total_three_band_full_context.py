@@ -57,9 +57,13 @@ def types(cols):
   "away_top_scorer_injury_status","away_second_scorer_injury_status")]
  return [c for c in cols if c not in cats],cats
 
+LOW_BAND_MAX=int(os.environ.get("NBA_LOW_MAX","200"))
+MEDIUM_BAND_MAX=int(os.environ.get("NBA_MEDIUM_MAX","225"))
+if LOW_BAND_MAX >= MEDIUM_BAND_MAX: raise ValueError("NBA_LOW_MAX must be below NBA_MEDIUM_MAX")
+
 def band(v):
- if v<=180: return "low"
- if v<240: return "medium"
+ if v<=LOW_BAND_MAX: return "low"
+ if v<=MEDIUM_BAND_MAX: return "medium"
  return "high"
 
 def score_block(y,proba,classes):
@@ -115,7 +119,7 @@ def main():
   "status":"research_only_full_team_context_walk_forward_three_band_and_extreme_detection",
   "code_commit":os.environ.get("GITHUB_SHA","local"),
   "dataset_sha256":hashlib.sha256(DATA.read_bytes()).hexdigest(),
-  "test_seasons":list(TEST_SEASONS),"three_band_definition":{"low":"total <= 180","medium":"181 <= total < 240","high":"total >= 240"},
+  "test_seasons":list(TEST_SEASONS),"three_band_definition":{"low":f"total <= {LOW_BAND_MAX}","medium":f"{LOW_BAND_MAX+1} <= total <= {MEDIUM_BAND_MAX}","high":f"total >= {MEDIUM_BAND_MAX+1}"},
   "extreme_definitions":{"very_low":"total <= 170","very_high":"total >= 250"},
   "feature_counts":{"baseline":len(baseline),"full_team_context":len(features),"context_added":len(full_context)},
   "season_results":{},"pooled_oos":{},"market_or_odds_features_used":False,
