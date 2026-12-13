@@ -135,7 +135,8 @@ def main():
    sums=aligned.sum(axis=1); aligned=np.divide(aligned,sums[:,None],out=np.full_like(aligned,1/3),where=sums[:,None]>0)
    part=pd.DataFrame({"model":model_name,"season":int(season),"game_id":te.game_id.astype(str).to_numpy(),
     "game_date":te.game_date.astype(str).to_numpy(),"actual_total_points":te.actual_total_points.to_numpy(float),
-    "actual_band":te.band.to_numpy(),"p_low":aligned[:,0],"p_medium":aligned[:,1],"p_high":aligned[:,2],\n    "p_very_low":p_very_low,"p_very_high":p_very_high})
+    "actual_band":te.band.to_numpy(),"p_low":aligned[:,0],"p_medium":aligned[:,1],"p_high":aligned[:,2],
+    "p_very_low":p_very_low,"p_very_high":p_very_high})
    part["predicted_band"]=np.asarray(BANDS)[np.argmax(aligned,axis=1)]
    part["actual_very_low"]=(part.actual_total_points<=LOW_EXTREME).astype(int)
    part["actual_very_high"]=(part.actual_total_points>=HIGH_EXTREME).astype(int)
