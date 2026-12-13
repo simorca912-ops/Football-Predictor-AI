@@ -7,6 +7,7 @@ inputs. Does not alter the production app or any prediction engine.
 from __future__ import annotations
 
 import json
+from itertools import combinations
 from pathlib import Path
 import sys
 
@@ -467,6 +468,104 @@ def paired_game_walkforward(data: pd.DataFrame, feature_cols: list[str]) -> dict
     return report
 
 
+
+NINE_GAME_SERIES_OUT = ROOT / "nba_nine_game_series_evaluation.json"
+NINE_GAME_SERIES_PICKS_OUT = ROOT / "nba_nine_game_series_picks.csv"
+
+
+def evaluate_nine_game_series(paired_predictions: pd.DataFrame) -> dict:
+    """Evaluate selecting four games from each chronological nine-game slate.
+
+    Games are grouped by actual NBA game date. Dates with fewer than nine
+    out-of-sample games are excluded; dates with more than nine are split into
+    consecutive nine-game series. Random-four risk is computed exactly over
+    all C(9,4)=126 combinations, so no independence assumption is needed.
+    """
+    if paired_predictions.empty:
+        return {"status": "no_paired_predictions"}
+    outputs = []
+    target_reports = {}
+    for target in ("any_over_20", "any_over_30"):
+        frame = paired_predictions[paired_predictions.target.eq(target)].copy()
+        if frame.empty:
+            target_reports[target] = {"status": "no_predictions"}
+            continue
+        frame["game_date"] = pd.to_datetime(frame.game_date, errors="coerce")
+        frame = frame.dropna(subset=["game_date"]).sort_values(
+            ["game_date", "game_id"]
+        )
+        series_rows = []
+        for date, day in frame.groupby(frame.game_date.dt.date, sort=True):
+            day = day.sort_values("game_id").reset_index(drop=True)
+            # Every tested unit contains exactly nine games, matching the user's
+            # usual daily slate. A short remainder is not padded or fabricated.
+            for batch_idx, start in enumerate(range(0, len(day) - 8, 9), start=1):
+                slate = day.iloc[start:start + 9].copy()
+                if len(slate) != 9:
+                    continue
+                probs = slate.risk_probability.to_numpy(float)
+                actual = slate.actual.astype(int).to_numpy()
+                low_idx = np.argsort(probs)[:4]
+                high_idx = np.argsort(-probs)[:4]
+                combos = list(combinations(range(9), 4))
+                random_slip_rate = float(np.mean([
+                    int(actual[list(combo)].any()) for combo in combos
+                ]))
+                low_slip = int(actual[low_idx].any())
+                high_slip = int(actual[high_idx].any())
+                row = {
+                    "target": target,
+                    "series_date": str(date),
+                    "series_batch": batch_idx,
+                    "games_in_series": 9,
+                    "selected_games": ",".join(slate.iloc[low_idx].game_id.astype(str)),
+                    "selected_mean_risk_probability_pct": 100 * float(probs[low_idx].mean()),
+                    "selected_four_any_error": low_slip,
+                    "random_four_exact_any_error_probability_pct": 100 * random_slip_rate,
+                    "highest_risk_four_any_error": high_slip,
+                    "all_nine_any_error": int(actual.any()),
+                }
+                series_rows.append(row)
+        if not series_rows:
+            target_reports[target] = {
+                "status": "insufficient_full_nine_game_dates",
+                "available_oos_games": int(len(frame)),
+            }
+            continue
+        result = pd.DataFrame(series_rows)
+        outputs.append(result)
+        target_reports[target] = {
+            "status": "evaluated",
+            "nine_game_series": int(len(result)),
+            "games_evaluated": int(len(result) * 9),
+            "four_lowest_risk_slip_error_rate_pct": 100 * float(result.selected_four_any_error.mean()),
+            "four_random_slip_error_rate_pct": float(result.random_four_exact_any_error_probability_pct.mean()),
+            "four_highest_risk_slip_error_rate_pct": 100 * float(result.highest_risk_four_any_error.mean()),
+            "all_nine_slip_error_rate_pct": 100 * float(result.all_nine_any_error.mean()),
+            "mean_selected_four_risk_probability_pct": float(result.selected_mean_risk_probability_pct.mean()),
+            "method": "Actual date-grouped nine-game series; exact average over all 126 four-game combinations for random baseline; no independence assumption.",
+        }
+    if outputs:
+        pd.concat(outputs, ignore_index=True).to_csv(NINE_GAME_SERIES_PICKS_OUT, index=False)
+    report = {
+        "status": "research_only",
+        "series_size": 9,
+        "selected_per_series": 4,
+        "grouping": "Actual game date; split dates with more than nine OOS games into consecutive groups of nine; exclude dates with fewer than nine.",
+        "targets": target_reports,
+        "limitations": [
+            "This evaluates historical selection quality, not a guarantee for future slates.",
+            "Only full nine-game out-of-sample series are included.",
+            "The random-four baseline is calculated exactly from all 126 combinations per series.",
+            "No independence assumption is made between games.",
+            "No production app or prediction engine is modified."
+        ],
+    }
+    NINE_GAME_SERIES_OUT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return report
+
+
 def main() -> None:
     if not PRED.exists() or not DATA.exists():
         raise FileNotFoundError("Run the team-by-team scoring benchmark before this diagnostic.")
@@ -611,6 +710,11 @@ def main() -> None:
 
     risk20 = classifier_walkforward(data, model_inputs, "label_error_over_20", "team score error >20 points")
     paired_game_report = paired_game_walkforward(data, model_inputs)
+    if PAIRED_GAME_PRED_OUT.exists():
+        paired_predictions = pd.read_csv(PAIRED_GAME_PRED_OUT)
+        nine_game_series_report = evaluate_nine_game_series(paired_predictions)
+    else:
+        nine_game_series_report = {"status": "paired_predictions_not_available"}
     hit10 = classifier_walkforward(data, model_inputs, "label_within_10", "team score error <=10 points")
 
     report = {
@@ -630,6 +734,7 @@ def main() -> None:
         "error_risk_classifier": risk20,
         "success_within_10_classifier": hit10,
         "paired_game_joint_risk": paired_game_report,
+        "nine_game_series_evaluation": nine_game_series_report,
         "interpretation_guardrails": [
             "Feature profiles are descriptive associations, not causal explanations.",
             "Classifier scores are out-of-season walk-forward only and are not assumed useful unless they beat prevalence and remain stable.",
@@ -639,7 +744,8 @@ def main() -> None:
         ],
         "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT), str(ERROR_BAND_PREDICTIONS_OUT),
                       str(BALANCED_ERROR_BAND_PREDICTIONS_OUT), str(PAIRED_GAME_OUT),
-                      str(PAIRED_GAME_PRED_OUT)]
+                      str(PAIRED_GAME_PRED_OUT), str(NINE_GAME_SERIES_OUT),
+                      str(NINE_GAME_SERIES_PICKS_OUT)]
     }
     CLASSIFIER_OUT.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
