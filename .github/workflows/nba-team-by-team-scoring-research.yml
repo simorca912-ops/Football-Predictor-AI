@@ -33,12 +33,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
           python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
           python -m py_compile research/basketball/benchmark/run_team_by_team_scoring.py
+          python -m py_compile research/basketball/benchmark/analyze_error_profiles.py
       - name: Build pregame-only team and opponent feature dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit dataset integrity and leakage
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - name: Run walk-forward team-by-team scoring benchmark
         run: python research/basketball/benchmark/run_team_by_team_scoring.py
+      - name: Analyze success and high-error profiles
+        run: python research/basketball/benchmark/analyze_error_profiles.py
       - name: Upload isolated experiment results
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,5 +52,9 @@ jobs:
             research/basketball/results/nba_score_features_v1_audit.json
             research/basketball/results/nba_team_by_team_metrics.json
             research/basketball/results/nba_team_by_team_predictions.csv
+            research/basketball/results/nba_error_profile_bands.csv
+            research/basketball/results/nba_error_profile_features.csv
+            research/basketball/results/nba_error_profile_games.csv
+            research/basketball/results/nba_error_profile_classifier.json
           if-no-files-found: warn
           retention-days: 30
