@@ -1,0 +1,54 @@
+name: NBA Walkforward Residual Correction Research
+on:
+  push:
+    branches:
+      - research/nba-walkforward-residual-correction-20261213
+    paths:
+      - research/basketball/benchmark/run_residual_correction.py
+      - research/basketball/benchmark/run_direct_total_head.py
+      - research/basketball/benchmark/run_adaptive_ensemble.py
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - .github/workflows/nba-residual-correction.yml
+permissions:
+  contents: read
+concurrency:
+  group: nba-residual-correction
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install open-source research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+          python -m py_compile research/basketball/benchmark/run_direct_total_head.py
+          python -m py_compile research/basketball/benchmark/run_residual_correction.py
+      - name: Build corrected pregame dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Independently audit source and cutoff integrity
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Run base direct-total walk-forward benchmark
+        run: python research/basketball/benchmark/run_direct_total_head.py
+      - name: Run walk-forward residual correction benchmark
+        run: python research/basketball/benchmark/run_residual_correction.py
+      - name: Upload predictions and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-residual-correction-results
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_direct_total_metrics.json
+            research/basketball/results/nba_residual_correction_predictions.csv
+            research/basketball/results/nba_residual_correction_metrics.json
+          if-no-files-found: warn
+          retention-days: 30
