@@ -82,7 +82,10 @@ def main():
     CREATE OR REPLACE TEMP TABLE tier_history AS
     SELECT t.*,
       h.ortg_5,h.ortg_10,h.drtg_5,h.drtg_10,h.pace_5,h.pace_10,
-      h.ortg_season,h.drtg_season,h.pace_season,h.prior_games_10,
+      h.ortg_season,h.drtg_season,h.pace_season,
+      h.points_for_5,h.points_for_10,h.points_allowed_5,h.points_allowed_10,
+      h.points_for_season,h.points_allowed_season,h.max_points_season,h.min_points_season,
+      h.max_allowed_season,h.min_allowed_season,h.prior_games_10,
       AVG(CASE WHEN opp_offense_tier='strong' THEN t.pts END) OVER w10 pts_vs_strong_off_10,
       AVG(CASE WHEN opp_offense_tier='strong' THEN t.opp_pts END) OVER w10 allowed_vs_strong_off_10,
       AVG(CASE WHEN opp_offense_tier='weak' THEN t.pts END) OVER w10 pts_vs_weak_off_10,
