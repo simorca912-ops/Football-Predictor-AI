@@ -60,12 +60,12 @@ def main():
     if forbidden: raise RuntimeError(f"Forbidden features: {forbidden}")
     merged=base.merge(df[["season","game_id","game_date"]+cols],on=["season","game_id","game_date"],how="inner",validate="one_to_one")
     if len(merged)!=len(base): raise RuntimeError("Feature/prediction join lost or duplicated rows")
-    merged=merged[merged.season.between(2018,2026)].copy()
+    merged=merged[merged.season.between(2018,2027)].copy()
     if merged.duplicated(["season","game_id"]).any(): raise RuntimeError("Duplicate game key")
     merged["residual"]=merged.actual_total_points-merged.pred_total_points
     models=["hgb_absolute","hgb_squared","extra_trees","random_forest"]
     rows=[]
-    for season in range(2018,2027):
+    for season in range(2018,2028):
       train=merged[merged.season<season]
       test=merged[merged.season==season]
       if test.empty: continue
@@ -84,14 +84,17 @@ def main():
             "corrected_center":float(r.pred_total_points+correction[ix])})
     out=pd.DataFrame(rows)
     out.to_csv(OUT,index=False)
-    report={"status":"research_only_prior_oos_residual_learning","generated_at":datetime.now(timezone.utc).isoformat(),"games":int(out.game_id.nunique()),"rows":int(len(out)),"range_width_points":10,"training_rule":"For each test season, train only on residuals from earlier seasons' OOS baseline predictions; all features are pregame-only.","market_features_used":False,"all_games":{},"per_season":{}}
-    base_unique=merged[["season","game_id","game_date","actual_total_points","pred_total_points"]].drop_duplicates()
+    report={"status":"research_only_prior_oos_residual_learning","generated_at":datetime.now(timezone.utc).isoformat(),"games":int(out.game_id.nunique()),"rows":int(len(out)),"range_width_points":10,"primary_seasons":"2018-2026 complete seasons","separate_latest_holdout":"2027 partial season, excluded from primary aggregate","training_rule":"For each test season, train only on residuals from earlier seasons' OOS baseline predictions; all features are pregame-only.","market_features_used":False,"all_games":{},"per_season":{}}
+    base_unique=merged[merged.season.between(2018,2026)][["season","game_id","game_date","actual_total_points","pred_total_points"]].drop_duplicates()
     report["all_games"]["baseline"]=metric(base_unique.actual_total_points.to_numpy(),base_unique.pred_total_points.to_numpy())
     for kind,part in out.groupby("model"):
-      report["all_games"][kind]=metric(part.actual_total_points.to_numpy(),part.corrected_center.to_numpy())
+      primary=part[part.season.between(2018,2026)]
+      report["all_games"][kind]=metric(primary.actual_total_points.to_numpy(),primary.corrected_center.to_numpy())
       report["per_season"][kind]={}
       for s,q in part.groupby("season"):
         report["per_season"][kind][str(int(s))]=metric(q.actual_total_points.to_numpy(),q.corrected_center.to_numpy())
+      holdout=part[part.season.eq(2027)]
+      if len(holdout): report.setdefault("holdout_2027_partial",{})[kind]=metric(holdout.actual_total_points.to_numpy(),holdout.corrected_center.to_numpy())
     REPORT.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
 
