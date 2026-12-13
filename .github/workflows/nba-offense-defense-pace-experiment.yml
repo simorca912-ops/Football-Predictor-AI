@@ -68,3 +68,5 @@ jobs:
             research/basketball/results/nba_total_three_band_predictions.csv
           if-no-files-found: warn
           retention-days: 30
+
+# Validation rerun after newline correction
