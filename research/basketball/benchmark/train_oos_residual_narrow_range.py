@@ -52,6 +52,8 @@ def main():
     base=pred[pred.model.eq("oos_blend_full") & pred.common_cohort.astype(bool)].copy()
     base["game_id"]=base.game_id.astype(str)
     df["game_id"]=df.game_id.astype(str)
+    base["game_date"]=pd.to_datetime(base.game_date,utc=True).dt.strftime("%Y-%m-%d")
+    df["game_date"]=pd.to_datetime(df.game_date,utc=True).dt.strftime("%Y-%m-%d")
     cols=[c for c in df.columns if c not in set(LABELS+META+["season"])]
     # Guard against forbidden market columns, including synonyms.
     forbidden=[c for c in cols if any(t in c.lower() for t in ("odds","implied","bookmaker","sportsbook","spread","total_line","moneyline","market"))]
