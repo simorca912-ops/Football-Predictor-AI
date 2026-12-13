@@ -42,7 +42,7 @@ def pipe(cols):
       ("num",SimpleImputer(strategy="median",add_indicator=True),nums),
       ("cat",Pipeline([("imp",SimpleImputer(strategy="constant",fill_value="__MISSING__")),("oh",OneHotEncoder(handle_unknown="ignore",sparse_output=False))]),cats)
     ],remainder="drop",sparse_threshold=0.0)
-    model=HistGradientBoostingClassifier(max_iter=150,learning_rate=.04,max_leaf_nodes=15,l2_regularization=10,min_samples_leaf=65,random_state=20261213)
+    model=HistGradientBoostingClassifier(max_iter=150,learning_rate=.04,max_leaf_nodes=15,l2_regularization=10,min_samples_leaf=65,early_stopping=False,random_state=20261213)
     return Pipeline([("prep",prep),("model",model)])
 
 def correction_from_probs(probs):
