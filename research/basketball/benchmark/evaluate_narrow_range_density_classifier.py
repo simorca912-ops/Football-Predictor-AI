@@ -57,7 +57,7 @@ def correction_from_probs(probs):
         overlap[-1]=1.0 if hi>=60 else max(0.0,min(1.0,(60-lo)/2.5))
         scores.append(probs@overlap)
     scores=np.asarray(scores)
-    return choices[np.argmax(scores,axis=1)], np.max(scores,axis=1)
+    return choices[np.argmax(scores,axis=0)], np.max(scores,axis=0)
 
 def metric(y,c):
     e=y-c
