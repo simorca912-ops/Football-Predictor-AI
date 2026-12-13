@@ -253,13 +253,24 @@ def main() -> None:
         season_log.append({"season": int(season), "train_team_games": int(len(train)),
                            "test_team_games": int(len(test_idx)), "status": "walkforward_fit"})
 
-    # Keep common games with ML predictions for fair model comparison.
-    eval_rows = rows[rows.pred_ml_direct.notna()].copy()
-    if eval_rows.empty:
+    # Evaluate every model on the exact same complete prediction cohort.
+    eval_rows_all = rows[rows.pred_ml_direct.notna()].copy()
+    if eval_rows_all.empty:
         raise RuntimeError("No walk-forward ML predictions were produced.")
-    eval_rows["side"] = np.where(eval_rows.is_home.eq(1), "home", "away")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
               "pred_h2h_context", "pred_ml_direct"]
+    prediction_coverage = {
+        m: {
+            "available_team_rows": int(eval_rows_all[m].notna().sum()),
+            "total_team_rows": int(len(eval_rows_all)),
+            "coverage_pct": 100 * float(eval_rows_all[m].notna().mean())
+        } for m in models
+    }
+    eval_rows = eval_rows_all.dropna(subset=models).copy()
+    if eval_rows.empty:
+        raise RuntimeError("No common complete-prediction cohort across all models.")
+    eval_rows["side"] = np.where(eval_rows.is_home.eq(1), "home", "away")
+
     results = {}
     per_side = {}
     for model_col in models:
@@ -323,8 +334,8 @@ def main() -> None:
     observed_mae = primary_results["pred_ml_direct"]["all_team_rows"]["mae_points"] - primary_results[best_simple]["all_team_rows"]["mae_points"]
     observed_hit = primary_results["pred_ml_direct"]["all_team_rows"]["within_10_points_pct"] - primary_results[best_simple]["all_team_rows"]["within_10_points_pct"]
 
-    rows_out = eval_rows[["season", "game_id", "game_date", "team_id", "opponent_id",
-                         "is_home", "actual_points"] + models].copy()
+    rows_out = eval_rows_all[["season", "game_id", "game_date", "team_id", "opponent_id",
+                              "is_home", "actual_points"] + models].copy()
     rows_out.to_csv(OUT, index=False)
     report = {
         "status": "research_only_team_by_team_scoring",
@@ -332,6 +343,10 @@ def main() -> None:
         "source_rows": int(len(source)),
         "team_game_rows": int(len(rows)),
         "walkforward_team_game_rows": int(len(eval_rows)),
+        "walkforward_team_game_rows_before_common_cohort_filter": int(len(eval_rows_all)),
+        "common_complete_prediction_cohort_team_rows": int(len(eval_rows)),
+        "common_complete_prediction_cohort_games": int(eval_rows[["season", "game_id"]].drop_duplicates().shape[0]),
+        "prediction_coverage_by_model": prediction_coverage,
         "primary_period": f"{PRIMARY_FIRST}-{PRIMARY_LAST} complete seasons",
         "primary_team_game_rows": int(len(primary)),
         "primary_games": int(primary[["season", "game_id"]].drop_duplicates().shape[0]),
@@ -349,6 +364,7 @@ def main() -> None:
             "pred_ml_direct": "Direct HistGradientBoosting regression trained on one row per team-game, with opponent defense and pregame context."
         },
         "primary_results": primary_results,
+        "comparison_rule": "All five models are compared on the exact same team-game rows with finite predictions from every model; missing predictions are excluded consistently and coverage is reported separately.",
         "holdout_2027_partial_results": holdout_results,
         "per_season_results": per_side,
         "ml_vs_best_simple": {
