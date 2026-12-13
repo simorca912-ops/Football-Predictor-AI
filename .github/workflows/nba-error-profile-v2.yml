@@ -1,4 +1,4 @@
-name: NBA Scoring Error Profile Diagnostics v2
+name: NBA Scoring Error Profile Diagnostics v2 retry
 
 on:
   push:
