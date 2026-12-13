@@ -187,7 +187,12 @@ def joint_metrics(part: pd.DataFrame, pred_col: str) -> dict:
     q["hit10"] = (q.actual_points - q[pred_col]).abs() <= 10
     q["hit15"] = (q.actual_points - q[pred_col]).abs() <= 15
     g = q.groupby(["season", "game_id"], as_index=False).agg(
+        team_rows=("is_home", "size"),
         both_within_10=("hit10", "all"), both_within_15=("hit15", "all"))
+    g = g[g.team_rows == 2].copy()
+    if g.empty:
+        return {"games": 0, "both_teams_within_10_points_pct": None,
+                "both_teams_within_15_points_pct": None}
     return {
         "games": int(len(g)),
         "both_teams_within_10_points_pct": 100 * float(g.both_within_10.mean()),
