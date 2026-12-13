@@ -123,13 +123,23 @@ def make_classifier(feature_cols: list[str]) -> Pipeline:
     cats = [c for c in feature_cols if c in scoring.CATEGORICAL or c in
             ("top_injury_status", "second_injury_status")]
     nums = [c for c in feature_cols if c not in cats]
-    prep = ColumnTransformer([
-        ("num", SimpleImputer(strategy="median", add_indicator=True), nums),
-        ("cat", Pipeline([
-            ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
-            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-        ]), cats),
-    ], remainder="drop", sparse_threshold=0.0)
+    transformers = []
+    if nums:
+        transformers.append(
+            ("num", SimpleImputer(strategy="median", add_indicator=True), nums)
+        )
+    if cats:
+        transformers.append((
+            "cat", Pipeline([
+                ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
+                ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+            ]), cats
+        ))
+    if not transformers:
+        raise ValueError("No pregame feature columns available for the error classifier.")
+    prep = ColumnTransformer(
+        transformers, remainder="drop", sparse_threshold=0.0
+    )
     model = HistGradientBoostingClassifier(
         max_iter=160, learning_rate=0.035, max_leaf_nodes=12,
         l2_regularization=10.0, min_samples_leaf=50,
