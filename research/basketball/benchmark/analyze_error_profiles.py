@@ -126,12 +126,12 @@ def make_classifier(feature_cols: list[str]) -> Pipeline:
     transformers = []
     if nums:
         transformers.append(
-            ("num", SimpleImputer(strategy="median", add_indicator=True), nums)
+            ("num", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True), nums)
         )
     if cats:
         transformers.append((
             "cat", Pipeline([
-                ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
+                ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__", keep_empty_features=True)),
                 ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
             ]), cats
         ))
