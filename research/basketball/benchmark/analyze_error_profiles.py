@@ -501,10 +501,48 @@ def main() -> None:
     data = pred.merge(base[join + feature_cols], on=join, how="left", validate="one_to_one")
     # season was string-normalized for the join; restore numeric type for temporal splits.
     data["season"] = pd.to_numeric(data["season"], errors="raise").astype(int)
+
+    # Historical model-error memory: each value uses only earlier completed games
+    # for that team, never the current game's actual score. This tests whether a
+    # team's recent score-prediction reliability is a useful pregame signal.
+    data["abs_error"] = (data.actual_points - data.pred_ml_direct).abs()
+    data = data.sort_values(["game_date", "game_id", "team_id"]).copy()
+    grouped_error = data.groupby("team_id", sort=False)["abs_error"]
+    history_cols = []
+    for window in (5, 10):
+        mean_col = f"team_prior_abs_error_mean_{window}"
+        data[mean_col] = grouped_error.transform(
+            lambda values, w=window: values.shift(1).rolling(w, min_periods=max(3, w // 2)).mean()
+        )
+        history_cols.append(mean_col)
+    data["team_prior_abs_error_std_10"] = grouped_error.transform(
+        lambda values: values.shift(1).rolling(10, min_periods=5).std()
+    )
+    data["team_prior_error_over_20_rate_10"] = grouped_error.transform(
+        lambda values: (values.shift(1) > 20).rolling(10, min_periods=5).mean()
+    )
+    data["team_prior_error_over_30_rate_10"] = grouped_error.transform(
+        lambda values: (values.shift(1) > 30).rolling(10, min_periods=5).mean()
+    )
+    history_cols += [
+        "team_prior_abs_error_std_10",
+        "team_prior_error_over_20_rate_10",
+        "team_prior_error_over_30_rate_10",
+    ]
+    # Attach the opponent's lagged reliability profile from its row in the same
+    # game. Since each row's history is shifted, this is also strictly pregame.
+    opponent_history = data[["season", "game_id", "team_id"] + history_cols].rename(
+        columns={"team_id": "opponent_id", **{c: f"opponent_{c}" for c in history_cols}}
+    )
+    data = data.merge(
+        opponent_history, on=["season", "game_id", "opponent_id"],
+        how="left", validate="one_to_one"
+    )
+    history_cols += [f"opponent_{c}" for c in history_cols.copy()]
+
     data = data[data.season.between(2019, 2026)].copy()
     if data.empty:
         raise RuntimeError("No primary-period out-of-fold prediction rows to profile.")
-    data["abs_error"] = (data.actual_points - data.pred_ml_direct).abs()
     data["error_band"] = data.abs_error.map(error_band)
     data["error_over_20"] = (data.abs_error > 20).astype(int)
     data["error_over_30"] = (data.abs_error > 30).astype(int)
@@ -551,7 +589,8 @@ def main() -> None:
     model_inputs += [c for c in ("is_home", "pred_ml_direct", "pred_own_recent",
                                   "pred_attack_defense", "pred_home_away_split",
                                   "pred_h2h_context") if c in data.columns]
-    model_inputs = list(dict.fromkeys(model_inputs))
+    model_inputs += history_cols
+    model_inputs = list(dict.fromkeys(c for c in model_inputs if c in data.columns))
     model_inputs = [c for c in model_inputs if c != "actual_points"]
     data["label_error_over_20"] = data.error_over_20.astype(int)
     data["label_within_10"] = data.within_10.astype(int)
