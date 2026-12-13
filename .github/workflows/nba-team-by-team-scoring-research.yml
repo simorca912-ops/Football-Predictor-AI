@@ -61,5 +61,7 @@ jobs:
             research/basketball/results/nba_error_band_predictions_balanced.csv
             research/basketball/results/nba_paired_game_risk.json
             research/basketball/results/nba_paired_game_risk_predictions.csv
+            research/basketball/results/nba_nine_game_series_evaluation.json
+            research/basketball/results/nba_nine_game_series_picks.csv
           if-no-files-found: warn
           retention-days: 30
