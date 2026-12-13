@@ -1,0 +1,59 @@
+name: NBA Narrow 10-Point Range Research 2026-12-13
+
+on:
+  push:
+    branches:
+      - research/nba-narrow-10-point-range-20261213
+    paths:
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - research/basketball/benchmark/evaluate_narrow_10_point_range.py
+      - .github/workflows/nba-narrow-10-point-range-20261213.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-narrow-10-point-range-20261213
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
+          python -m py_compile research/basketball/benchmark/evaluate_narrow_10_point_range.py
+      - name: Build corrected pregame dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Independently audit pregame labels
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Generate strict walk-forward OOS predictions
+        run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - name: Evaluate fixed-width 10-point ranges and prior-OOS selection
+        run: python research/basketball/benchmark/evaluate_narrow_10_point_range.py
+      - name: Upload narrow-range research outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-narrow-10-point-range-20261213-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_pace_efficiency_metrics.json
+            research/basketball/results/nba_pace_efficiency_predictions.csv
+            research/basketball/results/nba_narrow_10_point_range_metrics.json
+            research/basketball/results/nba_narrow_10_point_range_predictions.csv
+          if-no-files-found: warn
+          retention-days: 30
