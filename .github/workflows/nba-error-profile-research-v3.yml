@@ -1,0 +1,61 @@
+name: NBA Error Profile Research 2026-12-13
+
+on:
+  push:
+    branches:
+      - research/nba-team-by-team-scoring-20261213
+    paths:
+      - research/basketball/benchmark/analyze_error_profiles.py
+      - research/basketball/benchmark/run_team_by_team_scoring.py
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - .github/workflows/nba-error-profile-research-v3.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-error-profile-research-v3
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn
+      - name: Compile research scripts
+        run: |
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_team_by_team_scoring.py
+          python -m py_compile research/basketball/benchmark/analyze_error_profiles.py
+      - name: Build pregame-only feature dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Audit dataset integrity and leakage
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Generate frozen walk-forward predictions
+        run: python research/basketball/benchmark/run_team_by_team_scoring.py
+      - name: Analyze error profiles and early-warning signals
+        run: python research/basketball/benchmark/analyze_error_profiles.py
+      - name: Upload research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-error-profile-v3-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_team_by_team_metrics.json
+            research/basketball/results/nba_team_by_team_predictions.csv
+            research/basketball/results/nba_error_profile_bands.csv
+            research/basketball/results/nba_error_profile_features.csv
+            research/basketball/results/nba_error_profile_games.csv
+            research/basketball/results/nba_error_profile_classifier.json
+          if-no-files-found: warn
+          retention-days: 30
