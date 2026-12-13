@@ -261,6 +261,7 @@ def main() -> None:
         "h2h_pts_for_avg_5", "h2h_pts_for_avg_all", "h2h_meetings_prior",
     ]
     rows["pred_ml_direct"] = np.nan
+    rows["pred_ml_residual_calibrated"] = np.nan
     rows["pred_ml_absolute_error"] = np.nan
     rows["pred_ml_poisson"] = np.nan
     rows["pred_ml_quantile45"] = np.nan
@@ -286,6 +287,28 @@ def main() -> None:
         test_x = rows.loc[test_idx, feature_cols]
         direct_pred = model.predict(test_x)
         rows.loc[test_idx, "pred_ml_direct"] = direct_pred
+
+        # Conservative walk-forward residual calibration. Learn score-band bias
+        # only from prior seasons' out-of-fold direct predictions, never fitted
+        # residuals. Require support, shrink strongly, and cap correction.
+        residual_history = train[train.pred_ml_direct.notna()].copy()
+        if len(residual_history) >= 500:
+            residual_history["score_bin"] = (np.floor(residual_history.pred_ml_direct / 5) * 5).astype(int)
+            residual_history["oof_residual"] = residual_history.actual_points - residual_history.pred_ml_direct
+            calibration = residual_history.groupby("score_bin").oof_residual.agg(["mean", "count"])
+            test_bins = (np.floor(direct_pred / 5) * 5).astype(int)
+            corrections = []
+            for score_bin in test_bins:
+                if score_bin in calibration.index and calibration.loc[score_bin, "count"] >= 60:
+                    n_bin = float(calibration.loc[score_bin, "count"])
+                    shrink = n_bin / (n_bin + 200.0)
+                    correction = float(calibration.loc[score_bin, "mean"]) * shrink
+                    corrections.append(float(np.clip(correction, -2.5, 2.5)))
+                else:
+                    corrections.append(0.0)
+            rows.loc[test_idx, "pred_ml_residual_calibrated"] = direct_pred + np.asarray(corrections)
+        else:
+            rows.loc[test_idx, "pred_ml_residual_calibrated"] = direct_pred
 
         # Alternative loss functions, trained on the same past-only cohort.
         # Absolute error targets median-like robustness; Poisson deviance is
@@ -381,7 +404,7 @@ def main() -> None:
         raise RuntimeError("No walk-forward ML predictions were produced.")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
               "pred_h2h_context", "pred_ml_direct", "pred_ml_absolute_error",
-              "pred_ml_poisson", "pred_ml_quantile45", "pred_ml_quantile55",
+              "pred_ml_poisson", "pred_ml_residual_calibrated", "pred_ml_quantile45", "pred_ml_quantile55",
               "pred_ml_quantile_blend", "pred_ml_regime_mixture",
               "pred_ml_tail_risk_soft", "pred_ml_tail_risk_gate15", "pred_ml_tail_risk_gate25"]
     prediction_coverage = {
@@ -534,6 +557,7 @@ def main() -> None:
             "pred_ml_direct": "Direct HistGradientBoosting squared-error regression trained on one row per team-game, with opponent defense and pregame context.",
             "pred_ml_absolute_error": "Same walk-forward features and estimator family, trained with absolute-error loss.",
             "pred_ml_poisson": "Same walk-forward features and estimator family, trained with Poisson deviance loss for nonnegative team points.",
+            "pred_ml_residual_calibrated": "Direct prediction adjusted by a capped, shrinkage-weighted score-band residual mean learned only from earlier seasons out-of-fold predictions.",
             "pred_ml_quantile45": "Walk-forward HistGradientBoosting quantile regression at the 45th conditional percentile.",
             "pred_ml_quantile55": "Walk-forward HistGradientBoosting quantile regression at the 55th conditional percentile.",
             "pred_ml_quantile_blend": "Mean of the 45th and 55th conditional quantile predictions; tested as a robust central estimate.",
