@@ -143,8 +143,8 @@ def classifier_walkforward(frame: pd.DataFrame, feature_cols: list[str],
     scored = []
     seasons = sorted(int(s) for s in frame.season.dropna().unique())
     for season in seasons:
-        train = frame[frame.season < season].dropna(subset=feature_cols + [label_col])
-        test = frame[frame.season == season].dropna(subset=feature_cols + [label_col]).copy()
+        train = frame[frame.season < season].dropna(subset=[label_col])
+        test = frame[frame.season == season].dropna(subset=[label_col]).copy()
         if len(test) == 0:
             continue
         positives = int(train[label_col].sum()) if len(train) else 0
@@ -253,8 +253,14 @@ def main() -> None:
         at_least_one_error_over_30=("error_over_30", "any"),
         max_team_error_points=("abs_error", "max"),
         mean_team_error_points=("abs_error", "mean"),
-        home_score_error=("abs_error", lambda s: float(s.iloc[0]) if len(s) else None),
     )
+    side_errors = data[["season", "game_id", "is_home", "abs_error"]].copy()
+    home_errors = side_errors[side_errors.is_home.eq(1)][["season", "game_id", "abs_error"]].rename(
+        columns={"abs_error": "home_error_points"})
+    away_errors = side_errors[side_errors.is_home.eq(0)][["season", "game_id", "abs_error"]].rename(
+        columns={"abs_error": "away_error_points"})
+    games = games.merge(home_errors, on=["season", "game_id"], how="left", validate="one_to_one")
+    games = games.merge(away_errors, on=["season", "game_id"], how="left", validate="one_to_one")
     games = games[games.team_rows == 2].copy()
     games["game_error_class"] = np.select(
         [games.both_teams_within_10, games.both_teams_error_over_20,
