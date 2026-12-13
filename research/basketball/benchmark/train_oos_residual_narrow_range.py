@@ -50,8 +50,8 @@ def main():
     df=pd.read_parquet(DATA).sort_values(["season","game_date","game_id"]).reset_index(drop=True)
     pred=pd.read_csv(PREDS)
     base=pred[pred.model.eq("oos_blend_full") & pred.common_cohort.astype(bool)].copy()
-    base["game_id"]=base.game_id.astype(str)
-    df["game_id"]=df.game_id.astype(str)
+    base["game_id"]=base.game_id.astype(str).str.replace(r"\\.0$","",regex=True).str.zfill(10)
+    df["game_id"]=df.game_id.astype(str).str.replace(r"\\.0$","",regex=True).str.zfill(10)
     base["game_date"]=pd.to_datetime(base.game_date,utc=True).dt.strftime("%Y-%m-%d")
     df["game_date"]=pd.to_datetime(df.game_date,utc=True).dt.strftime("%Y-%m-%d")
     cols=[c for c in df.columns if c not in set(LABELS+META+["season"])]
