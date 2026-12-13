@@ -96,3 +96,5 @@ def main():
     print(json.dumps(report,indent=2))
 
 if __name__=="__main__": main()
+
+# Research workflow trigger revision: residual model benchmark only.
