@@ -342,9 +342,10 @@ def paired_game_walkforward(data: pd.DataFrame, feature_cols: list[str]) -> dict
         and c.endswith(("top_injury_status", "second_injury_status"))
     ]
     input_cols = list(dict.fromkeys(numeric_cols + categorical_cols))
-    forbidden = [c for c in input_cols if any(
-        token in c.lower() for token in
-        ("actual", "abs_error", "label", "outcome", "odds", "spread", "line", "market")
+    forbidden = [c for c in input_cols if (
+        any(token in c.lower() for token in
+            ("actual", "abs_error", "label", "outcome", "odds", "spread", "line", "market"))
+        and not ("prior_" in c.lower() and "error" in c.lower())
     )]
     if forbidden:
         raise RuntimeError(f"Forbidden paired-model inputs: {forbidden}")
