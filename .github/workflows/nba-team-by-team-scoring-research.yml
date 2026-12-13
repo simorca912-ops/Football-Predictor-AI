@@ -51,9 +51,9 @@ jobs:
         run: python research/basketball/benchmark/analyze_error_profiles.py
       - name: Run nested walk-forward team error-history selection
         run: python research/basketball/benchmark/evaluate_nested_team_error_history.py
-      - name: Experiment series: compare team-only, player, injury and pace-efficiency features
+      - name: "Experiment series: compare team-only, player, injury and pace-efficiency features"
         run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
-      - name: Experiment: direct total head versus sum of team score predictions
+      - name: "Experiment: direct total head versus sum of team score predictions"
         run: python research/basketball/benchmark/run_direct_total_head.py
       - name: Paired date-cluster inference with Holm correction
         run: python research/basketball/benchmark/analyze_pace_efficiency.py
