@@ -12,6 +12,7 @@ on:
       - research/basketball/benchmark/build_strength_matchup_features.py
       - research/basketball/benchmark/build_offense_defense_pace_features.py
       - research/basketball/benchmark/run_offense_defense_pace_ablation.py
+      - research/basketball/benchmark/run_total_three_band_classifier.py
       - .github/workflows/nba-offense-defense-pace-experiment.yml
 
 permissions:
@@ -40,12 +41,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/build_strength_matchup_features.py
           python -m py_compile research/basketball/benchmark/build_offense_defense_pace_features.py
           python -m py_compile research/basketball/benchmark/run_offense_defense_pace_ablation.py
+          python -m py_compile research/basketball/benchmark/run_total_three_band_classifier.py
       - name: Build leakage-safe original pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Audit original dataset
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - name: Build overall strength and opponent-tier features
         run: python research/basketball/benchmark/build_strength_matchup_features.py
+      - name: Run three-band and extreme-total walk-forward classifier
+        run: python research/basketball/benchmark/run_total_three_band_classifier.py
       - name: Build independent offense defense and pace features
         run: python research/basketball/benchmark/build_offense_defense_pace_features.py
       - name: Run paired walk-forward ratings ablation
@@ -59,5 +63,7 @@ jobs:
             research/basketball/results/nba_score_features_ratings_v3_audit.json
             research/basketball/results/nba_offense_defense_pace_metrics.json
             research/basketball/results/nba_offense_defense_pace_predictions.csv
+            research/basketball/results/nba_total_three_band_metrics.json
+            research/basketball/results/nba_total_three_band_predictions.csv
           if-no-files-found: warn
           retention-days: 30
