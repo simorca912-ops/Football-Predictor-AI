@@ -32,9 +32,12 @@ FULL_CONTEXT_TOKENS=("league_rank_pregame","pregame_win_pct","pregame_point_diff
  "pregame_net_rating_10","league_strength_percentile","points_vs_strong","allowed_vs_strong",
  "points_vs_weak","allowed_vs_weak","prior_games_vs_strong","prior_games_vs_weak",
  "points_for_5","points_for_10","points_allowed_5","points_allowed_10",
- "points_vs_middle","allowed_vs_middle","prior_games_vs_middle",
- "season_points_for","season_points_allowed","max_points_for","min_points_for",
- "max_points_allowed","min_points_allowed")
+ "points_for_season","points_allowed_season","max_points_season","min_points_season",
+ "max_allowed_season","min_allowed_season","ortg_5","ortg_10","drtg_5","drtg_10",
+ "pace_5","pace_10","ortg_season","drtg_season","pace_season",
+ "offense_percentile","defense_percentile","pace_percentile","pts_vs_","allowed_vs_",
+ "games_vs_","home_offense_vs_away_defense_gap","away_offense_vs_home_defense_gap",
+ "expected_matchup_pace","pace_mismatch")
 BANDS=("low","medium","high")
 LOW_EXTREME=170
 HIGH_EXTREME=250
