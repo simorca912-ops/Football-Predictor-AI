@@ -37,6 +37,10 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_team_by_team_scoring.py
           python -m py_compile research/basketball/benchmark/analyze_error_profiles.py
           python -m py_compile research/basketball/benchmark/evaluate_nested_team_error_history.py
+          python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
+          python -m py_compile research/basketball/benchmark/run_direct_total_head.py
+          python -m py_compile research/basketball/benchmark/analyze_pace_efficiency.py
+          python -m py_compile research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
       - name: Build pregame-only team and opponent feature dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit dataset integrity and leakage
@@ -47,6 +51,14 @@ jobs:
         run: python research/basketball/benchmark/analyze_error_profiles.py
       - name: Run nested walk-forward team error-history selection
         run: python research/basketball/benchmark/evaluate_nested_team_error_history.py
+      - name: Experiment series: compare team-only, player, injury and pace-efficiency features
+        run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - name: Experiment: direct total head versus sum of team score predictions
+        run: python research/basketball/benchmark/run_direct_total_head.py
+      - name: Paired date-cluster inference with Holm correction
+        run: python research/basketball/benchmark/analyze_pace_efficiency.py
+      - name: Calibrate team and total prediction intervals from prior OOS residuals
+        run: python research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
       - name: Upload isolated experiment results
         if: always()
         uses: actions/upload-artifact@v4
@@ -68,6 +80,13 @@ jobs:
             research/basketball/results/nba_nine_game_series_evaluation.json
             research/basketball/results/nba_nine_game_series_picks.csv
             research/basketball/results/nba_nested_history_evaluation.json
+            research/basketball/results/nba_pace_efficiency_metrics.json
+            research/basketball/results/nba_pace_efficiency_predictions.csv
+            research/basketball/results/nba_direct_total_metrics.json
+            research/basketball/results/nba_direct_total_predictions.csv
+            research/basketball/results/nba_pace_efficiency_clustered_inference.json
+            research/basketball/results/nba_pace_efficiency_interval_metrics.json
+            research/basketball/results/nba_pace_efficiency_intervals.csv
           if-no-files-found: warn
           retention-days: 30
 
