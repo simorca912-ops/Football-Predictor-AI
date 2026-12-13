@@ -144,8 +144,8 @@ def main():
   for model_name,part in season_rows:
    p=part[["p_low","p_medium","p_high"]].to_numpy()
    block=score_block(part.actual_band.to_numpy(),p,BANDS)
-   low=tail_metrics(part.actual_very_low.to_numpy(),part.p_low.to_numpy())
-   high=tail_metrics(part.actual_very_high.to_numpy(),part.p_high.to_numpy())
+   low=tail_metrics(part.actual_very_low.to_numpy(),part.p_very_low.to_numpy())
+   high=tail_metrics(part.actual_very_high.to_numpy(),part.p_very_high.to_numpy())
    # High/low extreme recall among games actually beyond stricter cutoffs, independent of broad band.
    low_mask=part.actual_total_points<=LOW_EXTREME; high_mask=part.actual_total_points>=HIGH_EXTREME
    block["very_low_detection"]={"threshold":LOW_EXTREME,"extreme_games":int(low_mask.sum()),
