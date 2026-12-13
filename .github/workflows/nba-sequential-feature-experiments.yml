@@ -43,9 +43,9 @@ jobs:
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Audit labels, timestamps and leakage
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
-      - name: Experiment 1 to 4: team baseline, pace-efficiency, player and injury ablations
+      - name: "Experiment 1 to 4: team baseline, pace-efficiency, player and injury ablations"
         run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
-      - name: Experiment 5: direct total versus sum of team predictions
+      - name: "Experiment 5: direct total versus sum of team predictions"
         run: python research/basketball/benchmark/run_direct_total_head.py
       - name: Evaluate paired date-cluster inference and Holm correction
         run: python research/basketball/benchmark/analyze_pace_efficiency.py
