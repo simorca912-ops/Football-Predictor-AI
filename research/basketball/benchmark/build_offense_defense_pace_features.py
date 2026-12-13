@@ -74,7 +74,9 @@ def main():
     """)
     con.execute("""
     CREATE OR REPLACE TEMP TABLE tier_history AS
-    SELECT *,
+    SELECT t.*,
+      h.ortg_5,h.ortg_10,h.drtg_5,h.drtg_10,h.pace_5,h.pace_10,
+      h.ortg_season,h.drtg_season,h.pace_season,h.prior_games_10,
       AVG(CASE WHEN opp_offense_tier='strong' THEN pts END) OVER w10 pts_vs_strong_off_10,
       AVG(CASE WHEN opp_offense_tier='strong' THEN opp_pts END) OVER w10 allowed_vs_strong_off_10,
       AVG(CASE WHEN opp_offense_tier='weak' THEN pts END) OVER w10 pts_vs_weak_off_10,
@@ -87,7 +89,8 @@ def main():
       COUNT(*) FILTER(WHERE opp_offense_tier='weak') OVER ws games_vs_weak_off,
       COUNT(*) FILTER(WHERE opp_defense_tier='strong') OVER ws games_vs_strong_def,
       COUNT(*) FILTER(WHERE opp_defense_tier='weak') OVER ws games_vs_weak_def
-    FROM opponent_tiers
+    FROM opponent_tiers t
+    JOIN hist h ON h.season=t.season AND h.game_id=t.game_id AND h.team_id=t.team_id
     WINDOW w10 AS(PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
       ws AS(PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
     """)
