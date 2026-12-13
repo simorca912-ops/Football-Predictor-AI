@@ -211,10 +211,12 @@ def classifier_walkforward(frame: pd.DataFrame, feature_cols: list[str],
 
 ERROR_BANDS = ["00-05", "05-10", "10-15", "15-20", "20-30", "30+"]
 ERROR_BAND_PREDICTIONS_OUT = ROOT / "nba_error_band_predictions.csv"
+BALANCED_ERROR_BAND_PREDICTIONS_OUT = ROOT / "nba_error_band_predictions_balanced.csv"
 
 
 def multiclass_error_band_walkforward(frame: pd.DataFrame,
-                                      feature_cols: list[str]) -> tuple[dict, pd.DataFrame]:
+                                      feature_cols: list[str],
+                                      class_balanced: bool = False) -> tuple[dict, pd.DataFrame]:
     """Predict the absolute team-score error band using pregame-only inputs."""
     label_to_id = {name: idx for idx, name in enumerate(ERROR_BANDS)}
     data = frame.copy()
@@ -230,7 +232,16 @@ def multiclass_error_band_walkforward(frame: pd.DataFrame,
             continue
         y_train = train.error_band_id.astype(int)
         model = make_classifier(feature_cols)
-        model.fit(train[feature_cols], y_train)
+        if class_balanced:
+            counts = y_train.value_counts().reindex(range(len(ERROR_BANDS)), fill_value=0)
+            class_weights = {
+                class_id: len(y_train) / (len(ERROR_BANDS) * count)
+                for class_id, count in counts.items() if count > 0
+            }
+            sample_weights = y_train.map(class_weights).to_numpy(float)
+            model.fit(train[feature_cols], y_train, model__sample_weight=sample_weights)
+        else:
+            model.fit(train[feature_cols], y_train)
         raw = model.predict_proba(test[feature_cols])
         probs = np.zeros((len(test), len(ERROR_BANDS)), dtype=float)
         for col_idx, class_id in enumerate(model.named_steps["model"].classes_):
@@ -371,6 +382,12 @@ def main() -> None:
     if not error_band_predictions.empty:
         error_band_predictions.to_csv(ERROR_BAND_PREDICTIONS_OUT, index=False)
 
+    balanced_error_band_report, balanced_error_band_predictions = multiclass_error_band_walkforward(
+        data, model_inputs, class_balanced=True
+    )
+    if not balanced_error_band_predictions.empty:
+        balanced_error_band_predictions.to_csv(BALANCED_ERROR_BAND_PREDICTIONS_OUT, index=False)
+
     risk20 = classifier_walkforward(data, model_inputs, "label_error_over_20", "team score error >20 points")
     hit10 = classifier_walkforward(data, model_inputs, "label_within_10", "team score error <=10 points")
 
@@ -387,6 +404,7 @@ def main() -> None:
         "error_over_30_pct": 100 * float(data.error_over_30.mean()),
         "within_10_pct": 100 * float(data.within_10.mean()),
         "error_band_classifier": error_band_report,
+        "error_band_classifier_class_balanced": balanced_error_band_report,
         "error_risk_classifier": risk20,
         "success_within_10_classifier": hit10,
         "interpretation_guardrails": [
@@ -396,7 +414,8 @@ def main() -> None:
             "No odds, spreads, totals lines, moneylines, bookmaker data or postgame features are used.",
             "No production app or prediction engine is modified."
         ],
-        "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT), str(ERROR_BAND_PREDICTIONS_OUT)]
+        "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT), str(ERROR_BAND_PREDICTIONS_OUT),
+                      str(BALANCED_ERROR_BAND_PREDICTIONS_OUT)]
     }
     CLASSIFIER_OUT.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
