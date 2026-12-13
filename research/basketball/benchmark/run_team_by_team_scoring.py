@@ -148,7 +148,7 @@ def add_simple_predictions(rows: pd.DataFrame) -> pd.DataFrame:
     return r
 
 
-def make_model(feature_cols: list[str]) -> Pipeline:
+def make_model(feature_cols: list[str], loss: str = "squared_error") -> Pipeline:
     cats = [c for c in feature_cols if c in CATEGORICAL or c in ("top_injury_status", "second_injury_status")]
     nums = [c for c in feature_cols if c not in cats]
     prep = ColumnTransformer([
@@ -159,7 +159,7 @@ def make_model(feature_cols: list[str]) -> Pipeline:
         ]), cats),
     ], remainder="drop", sparse_threshold=0.0)
     model = HistGradientBoostingRegressor(
-        max_iter=220, learning_rate=0.04, max_leaf_nodes=15,
+        loss=loss, max_iter=220, learning_rate=0.04, max_leaf_nodes=15,
         l2_regularization=5.0, min_samples_leaf=40,
         early_stopping=False, random_state=SEED,
     )
@@ -261,6 +261,8 @@ def main() -> None:
         "h2h_pts_for_avg_5", "h2h_pts_for_avg_all", "h2h_meetings_prior",
     ]
     rows["pred_ml_direct"] = np.nan
+    rows["pred_ml_absolute_error"] = np.nan
+    rows["pred_ml_poisson"] = np.nan
     rows["pred_ml_regime_mixture"] = np.nan
     rows["risk_error20_probability"] = np.nan
     rows["pred_ml_tail_risk_soft"] = np.nan
@@ -281,6 +283,14 @@ def main() -> None:
         test_x = rows.loc[test_idx, feature_cols]
         direct_pred = model.predict(test_x)
         rows.loc[test_idx, "pred_ml_direct"] = direct_pred
+
+        # Alternative loss functions, trained on the same past-only cohort.
+        # Absolute error targets median-like robustness; Poisson deviance is
+        # tested as a count-model objective for nonnegative team points.
+        for variant, loss_name in (("absolute_error", "absolute_error"), ("poisson", "poisson")):
+            loss_model = make_model(feature_cols, loss=loss_name)
+            loss_model.fit(train[feature_cols], train.actual_points)
+            rows.loc[test_idx, f"pred_ml_{variant}"] = loss_model.predict(test_x)
 
         # Regime-mixture candidate: first estimate low/normal/high scoring
         # probabilities from past seasons only, then blend regime-specific
@@ -353,7 +363,8 @@ def main() -> None:
     if eval_rows_all.empty:
         raise RuntimeError("No walk-forward ML predictions were produced.")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
-              "pred_h2h_context", "pred_ml_direct", "pred_ml_regime_mixture",
+              "pred_h2h_context", "pred_ml_direct", "pred_ml_absolute_error",
+              "pred_ml_poisson", "pred_ml_regime_mixture",
               "pred_ml_tail_risk_soft", "pred_ml_tail_risk_gate15", "pred_ml_tail_risk_gate25"]
     prediction_coverage = {
         m: {
@@ -502,7 +513,9 @@ def main() -> None:
             "pred_attack_defense": "50% own recent/season attack estimate + 50% opponent recent/season points allowed.",
             "pred_home_away_split": "Home/away split scoring blend + opponent points allowed.",
             "pred_h2h_context": "Attack-defense estimate with 15% prior head-to-head scoring blend only after at least 3 prior meetings.",
-            "pred_ml_direct": "Direct HistGradientBoosting regression trained on one row per team-game, with opponent defense and pregame context.",
+            "pred_ml_direct": "Direct HistGradientBoosting squared-error regression trained on one row per team-game, with opponent defense and pregame context.",
+            "pred_ml_absolute_error": "Same walk-forward features and estimator family, trained with absolute-error loss.",
+            "pred_ml_poisson": "Same walk-forward features and estimator family, trained with Poisson deviance loss for nonnegative team points.",
             "pred_ml_regime_mixture": "Walk-forward mixture of low (<90), normal (90-129), and high (>=130) team-score regimes; a pregame classifier estimates regime probabilities and regime-specific regressors estimate points.",
             "pred_ml_tail_risk_soft": "Direct ML prediction blended toward the pregame H2H/attack-defense fallback in proportion to a classifier trained only on prior-season out-of-fold errors >20 points.",
             "pred_ml_tail_risk_gate15": "Use H2H/attack-defense fallback only when the prior-season out-of-fold >20-point error-risk classifier predicts at least 15% risk; otherwise use direct ML.",
