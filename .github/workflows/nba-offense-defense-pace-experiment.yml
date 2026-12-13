@@ -14,6 +14,7 @@ on:
       - research/basketball/benchmark/build_offense_defense_pace_features.py
       - research/basketball/benchmark/run_offense_defense_pace_ablation.py
       - research/basketball/benchmark/run_total_three_band_classifier.py
+      - research/basketball/benchmark/run_total_three_band_full_context.py
       - .github/workflows/nba-offense-defense-pace-experiment.yml
 
 permissions:
@@ -43,6 +44,7 @@ jobs:
           python -m py_compile research/basketball/benchmark/build_offense_defense_pace_features.py
           python -m py_compile research/basketball/benchmark/run_offense_defense_pace_ablation.py
           python -m py_compile research/basketball/benchmark/run_total_three_band_classifier.py
+          python -m py_compile research/basketball/benchmark/run_total_three_band_full_context.py
       - name: Build leakage-safe original pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Audit original dataset
@@ -53,6 +55,8 @@ jobs:
         run: python research/basketball/benchmark/run_total_three_band_classifier.py
       - name: Build independent offense defense and pace features
         run: python research/basketball/benchmark/build_offense_defense_pace_features.py
+      - name: Run full team-context three-band and extreme-total walk-forward classifier
+        run: python research/basketball/benchmark/run_total_three_band_full_context.py
       - name: Run paired walk-forward ratings ablation
         run: python research/basketball/benchmark/run_offense_defense_pace_ablation.py
       - name: Upload research outputs
@@ -66,6 +70,8 @@ jobs:
             research/basketball/results/nba_offense_defense_pace_predictions.csv
             research/basketball/results/nba_total_three_band_metrics.json
             research/basketball/results/nba_total_three_band_predictions.csv
+            research/basketball/results/nba_total_three_band_full_context_metrics.json
+            research/basketball/results/nba_total_three_band_full_context_predictions.csv
           if-no-files-found: warn
           retention-days: 30
 
