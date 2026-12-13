@@ -51,9 +51,9 @@ jobs:
         run: python research/basketball/benchmark/run_team_by_team_scoring.py
       - name: Analyze error profiles and early-warning signals
         run: python research/basketball/benchmark/analyze_error_profiles.py
-      - name: Experiment series: team-only, player, injury and pace-efficiency ablations
+      - name: "Experiment series: team-only, player, injury and pace-efficiency ablations"
         run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
-      - name: Experiment: direct total versus sum of team score predictions
+      - name: "Experiment: direct total versus sum of team score predictions"
         run: python research/basketball/benchmark/run_direct_total_head.py
       - name: Paired date-cluster inference and Holm correction
         run: python research/basketball/benchmark/analyze_pace_efficiency.py
