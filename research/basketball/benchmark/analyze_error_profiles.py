@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+from sklearn.metrics import (average_precision_score, brier_score_loss, roc_auc_score,\n                             balanced_accuracy_score, f1_score, confusion_matrix, log_loss)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -207,6 +207,77 @@ def classifier_walkforward(frame: pd.DataFrame, feature_cols: list[str],
     }
 
 
+
+ERROR_BANDS = ["00-05", "05-10", "10-15", "15-20", "20-30", "30+"]
+ERROR_BAND_PREDICTIONS_OUT = ROOT / "nba_error_band_predictions.csv"
+
+
+def multiclass_error_band_walkforward(frame: pd.DataFrame,
+                                      feature_cols: list[str]) -> tuple[dict, pd.DataFrame]:
+    """Predict the absolute team-score error band using pregame-only inputs."""
+    label_to_id = {name: idx for idx, name in enumerate(ERROR_BANDS)}
+    data = frame.copy()
+    data["error_band_id"] = data.error_band.map(label_to_id)
+    if data.error_band_id.isna().any():
+        raise RuntimeError("Unknown or missing error-band labels.")
+    scored: list[pd.DataFrame] = []
+    seasons = sorted(int(v) for v in data.season.dropna().unique())
+    for season in seasons:
+        train = data[data.season < season].dropna(subset=["error_band_id"]).copy()
+        test = data[data.season == season].dropna(subset=["error_band_id"]).copy()
+        if len(train) < 500 or len(test) == 0 or train.error_band_id.nunique() < 2:
+            continue
+        y_train = train.error_band_id.astype(int)
+        model = make_classifier(feature_cols)
+        model.fit(train[feature_cols], y_train)
+        raw = model.predict_proba(test[feature_cols])
+        probs = np.zeros((len(test), len(ERROR_BANDS)), dtype=float)
+        for col_idx, class_id in enumerate(model.named_steps["model"].classes_):
+            probs[:, int(class_id)] = raw[:, col_idx]
+        out = test[["season", "game_id", "team_id", "error_band", "error_band_id"]].copy()
+        out["predicted_error_band"] = np.asarray(ERROR_BANDS)[probs.argmax(axis=1)]
+        for idx, band in enumerate(ERROR_BANDS):
+            out[f"prob_{band.replace('-', '_').replace('+', 'plus')}_pct"] = 100 * probs[:, idx]
+        out["season"] = season
+        scored.append(out)
+    if not scored:
+        return {"status": "insufficient_walkforward_training_data"}, pd.DataFrame()
+    pred = pd.concat(scored, ignore_index=True)
+    y = pred.error_band_id.to_numpy(int)
+    predicted = np.asarray([label_to_id[v] for v in pred.predicted_error_band])
+    prob_cols = [f"prob_{b.replace('-', '_').replace('+', 'plus')}_pct" for b in ERROR_BANDS]
+    p = pred[prob_cols].to_numpy(float) / 100.0
+    cm = confusion_matrix(y, predicted, labels=np.arange(len(ERROR_BANDS)))
+    per_band = {}
+    for idx, band in enumerate(ERROR_BANDS):
+        mask = y == idx
+        predicted_mask = predicted == idx
+        per_band[band] = {
+            "actual_rows": int(mask.sum()),
+            "actual_share_pct": 100 * float(mask.mean()),
+            "recall_pct": 100 * float(np.mean(predicted[mask] == idx)) if mask.any() else None,
+            "precision_pct": 100 * float(np.mean(y[predicted_mask] == idx)) if predicted_mask.any() else None,
+            "predicted_rows": int(predicted_mask.sum()),
+        }
+    baseline = np.bincount(y, minlength=len(ERROR_BANDS)).astype(float)
+    baseline /= baseline.sum()
+    return {
+        "status": "walkforward_evaluated",
+        "oos_team_games": int(len(pred)),
+        "seasons_tested": sorted(int(v) for v in pred.season.unique()),
+        "accuracy_pct": 100 * float(np.mean(y == predicted)),
+        "balanced_accuracy_pct": 100 * float(balanced_accuracy_score(y, predicted)),
+        "macro_f1_pct": 100 * float(f1_score(y, predicted, labels=np.arange(len(ERROR_BANDS)), average="macro", zero_division=0)),
+        "within_one_error_band_pct": 100 * float(np.mean(np.abs(y - predicted) <= 1)),
+        "mean_absolute_band_distance": float(np.mean(np.abs(y - predicted))),
+        "multiclass_log_loss": float(log_loss(y, p, labels=np.arange(len(ERROR_BANDS)))),
+        "multiclass_brier": float(np.mean(np.sum((p - np.eye(len(ERROR_BANDS))[y]) ** 2, axis=1))),
+        "majority_class_baseline_accuracy_pct": 100 * float(np.max(np.bincount(y, minlength=len(ERROR_BANDS))) / len(y)),
+        "per_band": per_band,
+        "confusion_matrix_actual_rows_predicted_columns": cm.tolist(),
+        "guardrail": "All predictions are out-of-season; error bands are labels only, never input features."
+    }, pred
+
 def main() -> None:
     if not PRED.exists() or not DATA.exists():
         raise FileNotFoundError("Run the team-by-team scoring benchmark before this diagnostic.")
@@ -295,6 +366,10 @@ def main() -> None:
     model_inputs = [c for c in model_inputs if c != "actual_points"]
     data["label_error_over_20"] = data.error_over_20.astype(int)
     data["label_within_10"] = data.within_10.astype(int)
+    error_band_report, error_band_predictions = multiclass_error_band_walkforward(data, model_inputs)
+    if not error_band_predictions.empty:
+        error_band_predictions.to_csv(ERROR_BAND_PREDICTIONS_OUT, index=False)
+
     risk20 = classifier_walkforward(data, model_inputs, "label_error_over_20", "team score error >20 points")
     hit10 = classifier_walkforward(data, model_inputs, "label_within_10", "team score error <=10 points")
 
@@ -310,6 +385,7 @@ def main() -> None:
         "error_over_20_pct": 100 * float(data.error_over_20.mean()),
         "error_over_30_pct": 100 * float(data.error_over_30.mean()),
         "within_10_pct": 100 * float(data.within_10.mean()),
+        "error_band_classifier": error_band_report,
         "error_risk_classifier": risk20,
         "success_within_10_classifier": hit10,
         "interpretation_guardrails": [
@@ -319,7 +395,7 @@ def main() -> None:
             "No odds, spreads, totals lines, moneylines, bookmaker data or postgame features are used.",
             "No production app or prediction engine is modified."
         ],
-        "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT)]
+        "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT), str(ERROR_BAND_PREDICTIONS_OUT)]
     }
     CLASSIFIER_OUT.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
