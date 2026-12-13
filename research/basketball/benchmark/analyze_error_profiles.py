@@ -229,6 +229,8 @@ def main() -> None:
     ]
     feature_cols = list(dict.fromkeys(c for c in feature_cols if c in base.columns))
     data = pred.merge(base[join + feature_cols], on=join, how="left", validate="one_to_one")
+    # season was string-normalized for the join; restore numeric type for temporal splits.
+    data["season"] = pd.to_numeric(data["season"], errors="raise").astype(int)
     data = data[data.season.between(2019, 2026)].copy()
     if data.empty:
         raise RuntimeError("No primary-period out-of-fold prediction rows to profile.")
