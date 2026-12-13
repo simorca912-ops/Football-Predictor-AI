@@ -501,6 +501,11 @@ def main() -> None:
     data = pred.merge(base[join + feature_cols], on=join, how="left", validate="one_to_one")
     # season was string-normalized for the join; restore numeric type for temporal splits.
     data["season"] = pd.to_numeric(data["season"], errors="raise").astype(int)
+    # Normalize both sides of the team/opponent self-join to the same key type.
+    # team_id was string-normalized above; opponent_id originates in the feature
+    # dataset and can otherwise remain int64, causing a merge dtype failure.
+    if "opponent_id" in data.columns:
+        data["opponent_id"] = data["opponent_id"].astype(str)
 
     # Historical model-error memory: each value uses only earlier completed games
     # for that team, never the current game's actual score. This tests whether a
