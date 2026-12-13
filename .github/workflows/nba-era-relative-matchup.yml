@@ -1,11 +1,10 @@
-name: NBA Walk-Forward Hybrid Blend Research
+name: NBA Direct Total Head Research
 on:
   push:
     branches:
-      - research/nba-walkforward-hybrid-blend-20261213
+      - research/nba-direct-total-head-20261213
     paths:
-      - research/basketball/benchmark/run_era_relative_matchup.py
-      - research/basketball/benchmark/run_walkforward_hybrid_blend.py
+      - research/basketball/benchmark/run_direct_total_head.py
       - research/basketball/benchmark/run_adaptive_ensemble.py
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
@@ -13,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nba-walkforward-hybrid-blend
+  group: nba-direct-total-head
   cancel-in-progress: false
 jobs:
   benchmark:
@@ -29,27 +28,22 @@ jobs:
       - name: Compile research scripts
         run: |
           python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
-          python -m py_compile research/basketball/benchmark/run_era_relative_matchup.py
-          python -m py_compile research/basketball/benchmark/run_walkforward_hybrid_blend.py
+          python -m py_compile research/basketball/benchmark/run_direct_total_head.py
       - name: Build corrected pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit source and cutoff integrity
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
-      - name: Run era-relative matchup benchmark
-        run: python research/basketball/benchmark/run_era_relative_matchup.py
-      - name: Run leakage-safe walk-forward hybrid blend
-        run: python research/basketball/benchmark/run_walkforward_hybrid_blend.py
-      - name: Upload predictions and statistical reports
+      - name: Run direct total head benchmark
+        run: python research/basketball/benchmark/run_direct_total_head.py
+      - name: Upload predictions and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nba-walkforward-hybrid-results
+          name: nba-direct-total-head-results
           path: |
             research/basketball/results/nba_score_features_v1_summary.json
             research/basketball/results/nba_score_features_v1_audit.json
-            research/basketball/results/nba_era_relative_matchup_predictions.csv
-            research/basketball/results/nba_era_relative_matchup_metrics.json
-            research/basketball/results/nba_walkforward_hybrid_predictions.csv
-            research/basketball/results/nba_walkforward_hybrid_metrics.json
+            research/basketball/results/nba_direct_total_predictions.csv
+            research/basketball/results/nba_direct_total_metrics.json
           if-no-files-found: warn
           retention-days: 30
