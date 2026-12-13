@@ -16,6 +16,7 @@ on:
       - research/basketball/benchmark/run_total_three_band_classifier.py
       - research/basketball/benchmark/run_total_three_band_full_context.py
       - research/basketball/benchmark/run_total_threshold_policy_experiment.py
+      - research/basketball/benchmark/run_total_threshold_policy_wilson.py
       - .github/workflows/nba-offense-defense-pace-experiment.yml
 
 permissions:
@@ -47,6 +48,7 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_total_three_band_classifier.py
           python -m py_compile research/basketball/benchmark/run_total_three_band_full_context.py
           python -m py_compile research/basketball/benchmark/run_total_threshold_policy_experiment.py
+          python -m py_compile research/basketball/benchmark/run_total_threshold_policy_wilson.py
       - name: Build leakage-safe original pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Audit original dataset
@@ -61,6 +63,8 @@ jobs:
         run: python research/basketball/benchmark/run_total_three_band_full_context.py
       - name: Run nested walk-forward low and high threshold policies
         run: python research/basketball/benchmark/run_total_threshold_policy_experiment.py
+      - name: Run Wilson-guarded nested threshold policies
+        run: python research/basketball/benchmark/run_total_threshold_policy_wilson.py
       - name: Run paired walk-forward ratings ablation
         run: python research/basketball/benchmark/run_offense_defense_pace_ablation.py
       - name: Upload research outputs
@@ -78,6 +82,8 @@ jobs:
             research/basketball/results/nba_total_three_band_full_context_predictions.csv
             research/basketball/results/nba_total_threshold_policy_metrics.json
             research/basketball/results/nba_total_threshold_policy_predictions.csv
+            research/basketball/results/nba_total_threshold_policy_wilson_metrics.json
+            research/basketball/results/nba_total_threshold_policy_wilson_predictions.csv
           if-no-files-found: warn
           retention-days: 30
 
