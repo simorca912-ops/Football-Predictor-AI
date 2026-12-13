@@ -70,3 +70,5 @@ jobs:
             research/basketball/results/nba_nested_history_evaluation.json
           if-no-files-found: warn
           retention-days: 30
+
+# Research rerun: validate date-cluster bootstrap update.
