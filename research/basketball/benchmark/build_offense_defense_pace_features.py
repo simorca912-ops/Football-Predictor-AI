@@ -40,7 +40,7 @@ def main():
       AVG(off_rating) OVER ws ortg_season, AVG(def_rating) OVER ws drtg_season,
       AVG(pace) OVER ws pace_season,
       COUNT(*) OVER w10 prior_games_10
-    FROM tg
+    FROM tg t
     WINDOW w5 AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING),
       w10 AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
       ws AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
