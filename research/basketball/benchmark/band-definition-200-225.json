@@ -1,0 +1,11 @@
+{
+  "experiment": "NBA three-band boundary sensitivity",
+  "low": "total <= 200",
+  "medium": "201 <= total <= 225",
+  "high": "total >= 226",
+  "very_low_extreme": "total <= 170 (unchanged)",
+  "very_high_extreme": "total >= 250 (unchanged)",
+  "training": "same feature sets, estimators, seeds, seasons, walk-forward splits and Wilson policy as Run #22",
+  "market_or_odds_features_used": false,
+  "production_changed": false
+}
