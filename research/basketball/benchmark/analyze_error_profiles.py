@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Walk-forward diagnostic study of NBA team-score error and success profiles.
+
+Research only. Uses OOF predictions and pregame-only features. No odds or market
+inputs. Does not alter the production app or any prediction engine.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import run_team_by_team_scoring as scoring  # noqa: E402
+
+ROOT = Path("research/basketball/results")
+PRED = ROOT / "nba_team_by_team_predictions.csv"
+DATA = ROOT / "nba_score_features_v1.parquet"
+BANDS_OUT = ROOT / "nba_error_profile_bands.csv"
+FEATURES_OUT = ROOT / "nba_error_profile_features.csv"
+GAMES_OUT = ROOT / "nba_error_profile_games.csv"
+CLASSIFIER_OUT = ROOT / "nba_error_profile_classifier.json"
+SEED = 20261214
+
+
+def error_band(ae: float) -> str:
+    if ae <= 5:
+        return "00-05"
+    if ae <= 10:
+        return "05-10"
+    if ae <= 15:
+        return "10-15"
+    if ae <= 20:
+        return "15-20"
+    if ae <= 30:
+        return "20-30"
+    return "30+"
+
+
+def summarize_group(frame: pd.DataFrame, group_cols: list[str]) -> pd.DataFrame:
+    x = frame.copy()
+    x["abs_error"] = (x.actual_points - x.pred_ml_direct).abs()
+    x["error_over_20"] = x.abs_error > 20
+    x["error_over_30"] = x.abs_error > 30
+    x["within_10"] = x.abs_error <= 10
+    out = x.groupby(group_cols, dropna=False).agg(
+        team_games=("abs_error", "size"),
+        mean_actual_points=("actual_points", "mean"),
+        mean_predicted_points=("pred_ml_direct", "mean"),
+        mae_points=("abs_error", "mean"),
+        within_10_pct=("within_10", lambda s: 100 * s.mean()),
+        error_over_20_pct=("error_over_20", lambda s: 100 * s.mean()),
+        error_over_30_pct=("error_over_30", lambda s: 100 * s.mean()),
+    ).reset_index()
+    return out
+
+
+def feature_profiles(frame: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
+    records: list[dict] = []
+    x = frame.copy()
+    x["abs_error"] = (x.actual_points - x.pred_ml_direct).abs()
+    x["error_over_20"] = x.abs_error > 20
+    x["error_over_30"] = x.abs_error > 30
+    x["within_10"] = x.abs_error <= 10
+
+    for col in feature_cols:
+        if col not in x:
+            continue
+        s = x[col]
+        if pd.api.types.is_numeric_dtype(s):
+            valid = s.notna()
+            if valid.sum() < 100 or s[valid].nunique() < 2:
+                continue
+            try:
+                bins = pd.qcut(s, q=5, duplicates="drop")
+            except (ValueError, TypeError):
+                continue
+            temp = x.loc[valid].copy()
+            temp["feature_bin"] = bins.loc[valid].astype(str)
+            for key, g in temp.groupby("feature_bin", observed=True):
+                if len(g) < 40:
+                    continue
+                records.append({
+                    "feature": col, "feature_type": "numeric_quantile",
+                    "feature_group": key, "team_games": int(len(g)),
+                    "feature_mean": float(g[col].mean()),
+                    "mean_abs_error_points": float(g.abs_error.mean()),
+                    "within_10_pct": 100 * float(g.within_10.mean()),
+                    "error_over_20_pct": 100 * float(g.error_over_20.mean()),
+                    "error_over_30_pct": 100 * float(g.error_over_30.mean()),
+                })
+        else:
+            counts = s.fillna("__MISSING__").value_counts()
+            common = set(counts.head(12).index)
+            temp = x[s.fillna("__MISSING__").isin(common)].copy()
+            temp["feature_group"] = temp[col].fillna("__MISSING__").astype(str)
+            for key, g in temp.groupby("feature_group"):
+                if len(g) < 40:
+                    continue
+                records.append({
+                    "feature": col, "feature_type": "category",
+                    "feature_group": key, "team_games": int(len(g)),
+                    "feature_mean": None,
+                    "mean_abs_error_points": float(g.abs_error.mean()),
+                    "within_10_pct": 100 * float(g.within_10.mean()),
+                    "error_over_20_pct": 100 * float(g.error_over_20.mean()),
+                    "error_over_30_pct": 100 * float(g.error_over_30.mean()),
+                })
+    return pd.DataFrame(records)
+
+
+def make_classifier(feature_cols: list[str]) -> Pipeline:
+    cats = [c for c in feature_cols if c in scoring.CATEGORICAL or c in
+            ("top_injury_status", "second_injury_status")]
+    nums = [c for c in feature_cols if c not in cats]
+    prep = ColumnTransformer([
+        ("num", SimpleImputer(strategy="median", add_indicator=True), nums),
+        ("cat", Pipeline([
+            ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]), cats),
+    ], remainder="drop", sparse_threshold=0.0)
+    model = HistGradientBoostingClassifier(
+        max_iter=160, learning_rate=0.035, max_leaf_nodes=12,
+        l2_regularization=10.0, min_samples_leaf=50,
+        early_stopping=False, random_state=SEED,
+    )
+    return Pipeline([("prep", prep), ("model", model)])
+
+
+def classifier_walkforward(frame: pd.DataFrame, feature_cols: list[str],
+                           label_col: str, positive_name: str) -> dict:
+    scored = []
+    seasons = sorted(int(s) for s in frame.season.dropna().unique())
+    for season in seasons:
+        train = frame[frame.season < season].dropna(subset=feature_cols + [label_col])
+        test = frame[frame.season == season].dropna(subset=feature_cols + [label_col]).copy()
+        if len(test) == 0:
+            continue
+        positives = int(train[label_col].sum()) if len(train) else 0
+        negatives = int(len(train) - positives)
+        if positives < 60 or negatives < 150:
+            continue
+        model = make_classifier(feature_cols)
+        model.fit(train[feature_cols], train[label_col].astype(int))
+        test["risk_probability"] = model.predict_proba(test[feature_cols])[:, 1]
+        test["diagnostic_season"] = season
+        scored.append(test[["season", "game_id", "team_id", label_col, "risk_probability"]])
+    if not scored:
+        return {"status": "insufficient_prior_season_training_data", "positive_class": positive_name}
+    pred = pd.concat(scored, ignore_index=True)
+    y = pred[label_col].astype(int).to_numpy()
+    p = pred.risk_probability.to_numpy(float)
+    if len(np.unique(y)) < 2:
+        return {"status": "single_class_oos", "positive_class": positive_name, "rows": int(len(pred))}
+    thresholds = {}
+    for frac in (0.05, 0.10, 0.20):
+        n = max(1, int(np.ceil(len(pred) * frac)))
+        idx = np.argsort(-p)[:n]
+        thresholds[f"top_{int(frac*100)}_pct"] = {
+            "selected_rows_pct": 100 * n / len(pred),
+            "precision_pct": 100 * float(y[idx].mean()),
+            "recall_pct": 100 * float(y[idx].sum() / max(1, y.sum())),
+        }
+    pred["probability_decile"] = pd.qcut(
+        pred.risk_probability.rank(method="first"), 10, labels=False, duplicates="drop"
+    )
+    calibration = pred.groupby("probability_decile").apply(
+        lambda g: {
+            "rows": int(len(g)),
+            "mean_predicted_pct": 100 * float(g.risk_probability.mean()),
+            "actual_positive_pct": 100 * float(g[label_col].mean()),
+        }, include_groups=False
+    ).to_dict()
+    return {
+        "status": "walkforward_evaluated",
+        "positive_class": positive_name,
+        "oos_team_games": int(len(pred)),
+        "actual_positive_pct": 100 * float(y.mean()),
+        "roc_auc_pct": 100 * float(roc_auc_score(y, p)),
+        "average_precision_pct": 100 * float(average_precision_score(y, p)),
+        "baseline_average_precision_pct": 100 * float(y.mean()),
+        "brier_score": float(brier_score_loss(y, p)),
+        "top_ranked_groups": thresholds,
+        "probability_deciles": calibration,
+        "seasons_tested": sorted(int(s) for s in pred.season.unique()),
+    }
+
+
+def main() -> None:
+    if not PRED.exists() or not DATA.exists():
+        raise FileNotFoundError("Run the team-by-team scoring benchmark before this diagnostic.")
+    pred = pd.read_csv(PRED)
+    source = pd.read_parquet(DATA).sort_values(["season", "game_date", "game_id"])
+    base = scoring.make_team_rows(source)
+    # Merge pregame-only team attributes onto the frozen out-of-fold predictions.
+    join = ["season", "game_id", "team_id"]
+    feature_cols = [
+        c for c in scoring.make_team_rows(source.iloc[:1]).columns
+        if c not in {"season", "game_id", "game_date", "team_id", "opponent_id",
+                     "is_home", "actual_points"}
+    ]
+    feature_cols += [
+        "own_pts_5", "own_pts_10", "own_allowed_10", "own_season_pts",
+        "own_season_allowed", "own_pace_10", "own_ortg_10", "own_drtg_10",
+        "own_net_10", "own_split_pts_10", "own_split_allowed_10",
+        "own_rest_days", "own_games_4d", "own_games_7d",
+        "opp_pts_10", "opp_allowed_10", "opp_season_pts", "opp_season_allowed",
+        "opp_pace_10", "opp_ortg_10", "opp_drtg_10", "opp_net_10",
+        "opp_split_pts_10", "opp_split_allowed_10", "opp_rest_days",
+        "top_scorer_pts", "second_scorer_pts", "top_scorer_minutes",
+        "second_scorer_minutes", "top_two_usage", "top_two_scoring_share",
+        "top_injury_status", "second_injury_status",
+        "top_injury_report", "second_injury_report",
+        "h2h_pts_for_avg_5", "h2h_pts_for_avg_all", "h2h_meetings_prior",
+    ]
+    feature_cols = list(dict.fromkeys(c for c in feature_cols if c in base.columns))
+    data = pred.merge(base[join + feature_cols], on=join, how="left", validate="one_to_one")
+    data = data[data.season.between(2019, 2026)].copy()
+    if data.empty:
+        raise RuntimeError("No primary-period out-of-fold prediction rows to profile.")
+    data["abs_error"] = (data.actual_points - data.pred_ml_direct).abs()
+    data["error_band"] = data.abs_error.map(error_band)
+    data["error_over_20"] = (data.abs_error > 20).astype(int)
+    data["error_over_30"] = (data.abs_error > 30).astype(int)
+    data["within_10"] = (data.abs_error <= 10).astype(int)
+
+    bands = summarize_group(data, ["error_band"])
+    order = ["00-05", "05-10", "10-15", "15-20", "20-30", "30+"]
+    bands["sort_order"] = bands.error_band.map({v: i for i, v in enumerate(order)})
+    bands = bands.sort_values("sort_order").drop(columns="sort_order")
+    bands.to_csv(BANDS_OUT, index=False)
+
+    profiles = feature_profiles(data, feature_cols)
+    profiles.to_csv(FEATURES_OUT, index=False)
+
+    games = data.groupby(["season", "game_id"], as_index=False).agg(
+        game_date=("game_date", "first"),
+        team_rows=("team_id", "size"),
+        both_teams_within_10=("within_10", "all"),
+        both_teams_error_over_20=("error_over_20", "all"),
+        at_least_one_error_over_20=("error_over_20", "any"),
+        at_least_one_error_over_30=("error_over_30", "any"),
+        max_team_error_points=("abs_error", "max"),
+        mean_team_error_points=("abs_error", "mean"),
+        home_score_error=("abs_error", lambda s: float(s.iloc[0]) if len(s) else None),
+    )
+    games = games[games.team_rows == 2].copy()
+    games["game_error_class"] = np.select(
+        [games.both_teams_within_10, games.both_teams_error_over_20,
+         games.at_least_one_error_over_30, games.at_least_one_error_over_20],
+        ["both_within_10", "both_over_20", "one_or_more_over_30", "one_or_more_over_20"],
+        default="mixed_or_moderate",
+    )
+    games.to_csv(GAMES_OUT, index=False)
+
+    # Prediction outputs and pregame feature values are valid predictors; actual
+    # scores, residuals, and postgame statistics are deliberately excluded.
+    model_inputs = [c for c in feature_cols if c in data.columns]
+    model_inputs += [c for c in ("is_home", "pred_ml_direct", "pred_own_recent",
+                                  "pred_attack_defense", "pred_home_away_split",
+                                  "pred_h2h_context") if c in data.columns]
+    model_inputs = list(dict.fromkeys(model_inputs))
+    model_inputs = [c for c in model_inputs if c != "actual_points"]
+    data["label_error_over_20"] = data.error_over_20.astype(int)
+    data["label_within_10"] = data.within_10.astype(int)
+    risk20 = classifier_walkforward(data, model_inputs, "label_error_over_20", "team score error >20 points")
+    hit10 = classifier_walkforward(data, model_inputs, "label_within_10", "team score error <=10 points")
+
+    report = {
+        "status": "research_only",
+        "primary_period": "2019-2026 complete seasons",
+        "team_game_rows": int(len(data)),
+        "games_with_both_team_rows": int(len(games)),
+        "prediction_source": "Frozen walk-forward predictions from the direct ML model; no in-sample fitted predictions.",
+        "feature_source": "Pregame-only feature dataset; joined by season, game and team.",
+        "odds_or_market_inputs_used": False,
+        "error_band_counts": {str(r.error_band): int(r.team_games) for r in bands.itertuples()},
+        "error_over_20_pct": 100 * float(data.error_over_20.mean()),
+        "error_over_30_pct": 100 * float(data.error_over_30.mean()),
+        "within_10_pct": 100 * float(data.within_10.mean()),
+        "error_risk_classifier": risk20,
+        "success_within_10_classifier": hit10,
+        "interpretation_guardrails": [
+            "Feature profiles are descriptive associations, not causal explanations.",
+            "Classifier scores are out-of-season walk-forward only and are not assumed useful unless they beat prevalence and remain stable.",
+            "The same game contributes two team-game rows; game-level outcomes are reported separately.",
+            "No odds, spreads, totals lines, moneylines, bookmaker data or postgame features are used.",
+            "No production app or prediction engine is modified."
+        ],
+        "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT)]
+    }
+    CLASSIFIER_OUT.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    print(json.dumps(report, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()
