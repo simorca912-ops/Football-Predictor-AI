@@ -68,3 +68,5 @@ jobs:
             research/basketball/results/nba_pace_efficiency_intervals.csv
           if-no-files-found: warn
           retention-days: 30
+
+# Trigger sequential research run after workflow registration.
