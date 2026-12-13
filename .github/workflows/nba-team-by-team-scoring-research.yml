@@ -9,6 +9,7 @@ on:
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - research/basketball/benchmark/run_team_by_team_scoring.py
       - research/basketball/benchmark/analyze_error_profiles.py
+      - research/basketball/benchmark/evaluate_nested_team_error_history.py
       - .github/workflows/nba-team-by-team-scoring-research.yml
 
 permissions:
@@ -35,6 +36,7 @@ jobs:
           python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
           python -m py_compile research/basketball/benchmark/run_team_by_team_scoring.py
           python -m py_compile research/basketball/benchmark/analyze_error_profiles.py
+          python -m py_compile research/basketball/benchmark/evaluate_nested_team_error_history.py
       - name: Build pregame-only team and opponent feature dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit dataset integrity and leakage
@@ -43,6 +45,8 @@ jobs:
         run: python research/basketball/benchmark/run_team_by_team_scoring.py
       - name: Analyze success and high-error profiles
         run: python research/basketball/benchmark/analyze_error_profiles.py
+      - name: Run nested walk-forward team error-history selection
+        run: python research/basketball/benchmark/evaluate_nested_team_error_history.py
       - name: Upload isolated experiment results
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,5 +67,6 @@ jobs:
             research/basketball/results/nba_paired_game_risk_predictions.csv
             research/basketball/results/nba_nine_game_series_evaluation.json
             research/basketball/results/nba_nine_game_series_picks.csv
+            research/basketball/results/nba_nested_history_evaluation.json
           if-no-files-found: warn
           retention-days: 30
