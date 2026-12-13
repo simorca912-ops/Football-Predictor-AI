@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -165,6 +165,24 @@ def make_model(feature_cols: list[str]) -> Pipeline:
     return Pipeline([("prep", prep), ("model", model)])
 
 
+def make_regime_classifier(feature_cols: list[str]) -> Pipeline:
+    cats = [c for c in feature_cols if c in CATEGORICAL or c in ("top_injury_status", "second_injury_status")]
+    nums = [c for c in feature_cols if c not in cats]
+    prep = ColumnTransformer([
+        ("num", SimpleImputer(strategy="median", add_indicator=True), nums),
+        ("cat", Pipeline([
+            ("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]), cats),
+    ], remainder="drop", sparse_threshold=0.0)
+    model = HistGradientBoostingClassifier(
+        max_iter=160, learning_rate=0.04, max_leaf_nodes=15,
+        l2_regularization=8.0, min_samples_leaf=40,
+        early_stopping=False, random_state=SEED,
+    )
+    return Pipeline([("prep", prep), ("model", model)])
+
+
 def metrics(part: pd.DataFrame, pred_col: str) -> dict:
     err = part.actual_points.to_numpy(float) - part[pred_col].to_numpy(float)
     ae = np.abs(err)
@@ -242,6 +260,7 @@ def main() -> None:
         "h2h_pts_for_avg_5", "h2h_pts_for_avg_all", "h2h_meetings_prior",
     ]
     rows["pred_ml_direct"] = np.nan
+    rows["pred_ml_regime_mixture"] = np.nan
     season_log = []
     for season in range(2018, LAST_SEASON + 1):
         train = rows[rows.season < season]
@@ -254,16 +273,52 @@ def main() -> None:
             continue
         model = make_model(feature_cols)
         model.fit(train[feature_cols], train.actual_points)
-        rows.loc[test_idx, "pred_ml_direct"] = model.predict(rows.loc[test_idx, feature_cols])
+        test_x = rows.loc[test_idx, feature_cols]
+        direct_pred = model.predict(test_x)
+        rows.loc[test_idx, "pred_ml_direct"] = direct_pred
+
+        # Regime-mixture candidate: first estimate low/normal/high scoring
+        # probabilities from past seasons only, then blend regime-specific
+        # score regressors. Thresholds define labels, not prediction bands.
+        train_regime = np.select(
+            [train.actual_points.to_numpy(float) < 90,
+             train.actual_points.to_numpy(float) >= 130],
+            [0, 2], default=1
+        )
+        classifier = make_regime_classifier(feature_cols)
+        classifier.fit(train[feature_cols], train_regime)
+        regime_prob = classifier.predict_proba(test_x)
+        regime_classes = classifier.named_steps["model"].classes_
+        regime_predictions = {}
+        for regime_id in (0, 1, 2):
+            regime_train = train.loc[train_regime == regime_id]
+            if len(regime_train) < 150:
+                regime_predictions[regime_id] = direct_pred
+                continue
+            regime_model = make_model(feature_cols)
+            regime_model.fit(regime_train[feature_cols], regime_train.actual_points)
+            regime_predictions[regime_id] = regime_model.predict(test_x)
+        prob_by_regime = {
+            int(class_id): regime_prob[:, col_idx]
+            for col_idx, class_id in enumerate(regime_classes)
+        }
+        mixture_pred = np.zeros(len(test_idx), dtype=float)
+        for regime_id in (0, 1, 2):
+            weights = prob_by_regime.get(regime_id, np.zeros(len(test_idx), dtype=float))
+            mixture_pred += weights * regime_predictions[regime_id]
+        rows.loc[test_idx, "pred_ml_regime_mixture"] = mixture_pred
         season_log.append({"season": int(season), "train_team_games": int(len(train)),
-                           "test_team_games": int(len(test_idx)), "status": "walkforward_fit"})
+                           "test_team_games": int(len(test_idx)), "status": "walkforward_fit",
+                           "low_regime_train_rows": int((train_regime == 0).sum()),
+                           "normal_regime_train_rows": int((train_regime == 1).sum()),
+                           "high_regime_train_rows": int((train_regime == 2).sum())})
 
     # Evaluate every model on the exact same complete prediction cohort.
     eval_rows_all = rows[rows.pred_ml_direct.notna()].copy()
     if eval_rows_all.empty:
         raise RuntimeError("No walk-forward ML predictions were produced.")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
-              "pred_h2h_context", "pred_ml_direct"]
+              "pred_h2h_context", "pred_ml_direct", "pred_ml_regime_mixture"]
     prediction_coverage = {
         m: {
             "available_team_rows": int(eval_rows_all[m].notna().sum()),
@@ -315,7 +370,7 @@ def main() -> None:
 
     # Paired date-cluster bootstrap: ML direct versus strongest simple method,
     # selected only on the primary-period results.
-    simple_models = models[:-1]
+    simple_models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split", "pred_h2h_context"]
     best_simple = min(simple_models, key=lambda m: primary_results[m]["all_team_rows"]["mae_points"])
     paired = primary[["game_date", "season", "game_id", "is_home", "actual_points",
                       best_simple, "pred_ml_direct"]].copy()
@@ -338,6 +393,29 @@ def main() -> None:
         deltas_hit.append(100 * (g.ml_hit10.sum() - g.simple_hit10.sum()) / n)
     observed_mae = primary_results["pred_ml_direct"]["all_team_rows"]["mae_points"] - primary_results[best_simple]["all_team_rows"]["mae_points"]
     observed_hit = primary_results["pred_ml_direct"]["all_team_rows"]["within_10_points_pct"] - primary_results[best_simple]["all_team_rows"]["within_10_points_pct"]
+
+    # Paired date-cluster bootstrap for the regime-mixture candidate.
+    paired_regime = primary[["game_date", "actual_points", best_simple,
+                             "pred_ml_regime_mixture"]].copy()
+    paired_regime["mix_ae"] = (paired_regime.actual_points - paired_regime.pred_ml_regime_mixture).abs()
+    paired_regime["simple_ae"] = (paired_regime.actual_points - paired_regime[best_simple]).abs()
+    paired_regime["mix_hit10"] = paired_regime.mix_ae <= 10
+    paired_regime["simple_hit10"] = paired_regime.simple_ae <= 10
+    grouped_regime = paired_regime.groupby("game_date").agg(
+        mix_ae=("mix_ae", "sum"), simple_ae=("simple_ae", "sum"),
+        mix_hit10=("mix_hit10", "sum"), simple_hit10=("simple_hit10", "sum"),
+        n=("mix_ae", "size"))
+    rng_regime = np.random.default_rng(SEED + 1)
+    regime_dates = grouped_regime.index.to_numpy()
+    mix_deltas_mae, mix_deltas_hit = [], []
+    for _ in range(3000):
+        sampled = rng_regime.integers(0, len(regime_dates), len(regime_dates))
+        g = grouped_regime.iloc[sampled]
+        n = g.n.sum()
+        mix_deltas_mae.append((g.mix_ae.sum() - g.simple_ae.sum()) / n)
+        mix_deltas_hit.append(100 * (g.mix_hit10.sum() - g.simple_hit10.sum()) / n)
+    mix_observed_mae = primary_results["pred_ml_regime_mixture"]["all_team_rows"]["mae_points"] - primary_results[best_simple]["all_team_rows"]["mae_points"]
+    mix_observed_hit = primary_results["pred_ml_regime_mixture"]["all_team_rows"]["within_10_points_pct"] - primary_results[best_simple]["all_team_rows"]["within_10_points_pct"]
 
     rows_out = eval_rows_all[["season", "game_id", "game_date", "team_id", "opponent_id",
                               "is_home", "actual_points"] + models].copy()
@@ -366,7 +444,8 @@ def main() -> None:
             "pred_attack_defense": "50% own recent/season attack estimate + 50% opponent recent/season points allowed.",
             "pred_home_away_split": "Home/away split scoring blend + opponent points allowed.",
             "pred_h2h_context": "Attack-defense estimate with 15% prior head-to-head scoring blend only after at least 3 prior meetings.",
-            "pred_ml_direct": "Direct HistGradientBoosting regression trained on one row per team-game, with opponent defense and pregame context."
+            "pred_ml_direct": "Direct HistGradientBoosting regression trained on one row per team-game, with opponent defense and pregame context.",
+            "pred_ml_regime_mixture": "Walk-forward mixture of low (<90), normal (90-129), and high (>=130) team-score regimes; a pregame classifier estimates regime probabilities and regime-specific regressors estimate points."
         },
         "primary_results": primary_results,
         "comparison_rule": "All five models are compared on the exact same team-game rows with finite predictions from every model; missing predictions are excluded consistently and coverage is reported separately.",
@@ -381,11 +460,21 @@ def main() -> None:
             "date_cluster_bootstrap_dates": int(len(dates)),
             "date_cluster_bootstrap_replicates": 3000
         },
+        "regime_mixture_vs_best_simple": {
+            "best_simple_selected_on_primary_mae": best_simple,
+            "mae_delta_mixture_minus_simple_points": float(mix_observed_mae),
+            "mae_delta_ci95_points": [float(np.percentile(mix_deltas_mae, 2.5)), float(np.percentile(mix_deltas_mae, 97.5))],
+            "within_10_delta_mixture_minus_simple_percentage_points": float(mix_observed_hit),
+            "within_10_delta_ci95_percentage_points": [float(np.percentile(mix_deltas_hit, 2.5)), float(np.percentile(mix_deltas_hit, 97.5))],
+            "date_cluster_bootstrap_dates": int(len(regime_dates)),
+            "date_cluster_bootstrap_replicates": 3000
+        },
         "season_training_log": season_log,
         "limitations": [
             "The 2018 season is warmup for machine learning and is excluded from the primary common-cohort comparison.",
             "2027 is a partial season and is reported separately, never pooled into the primary score.",
             "Historical confirmed starting lineups are not consistently available; player features are pregame rolling proxies.",
+            "The regime-mixture candidate uses only prior-season labels to train the classifier and regime-specific regressors.",
             "This is an isolated research experiment; no app or production model is changed."
         ]
     }
