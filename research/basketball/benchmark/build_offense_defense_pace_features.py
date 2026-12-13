@@ -171,12 +171,13 @@ def main():
     audit=con.execute(f"SELECT COUNT(*),COUNT(DISTINCT game_id),COUNT(*) FILTER(WHERE home_ortg_10 IS NULL OR away_ortg_10 IS NULL),COUNT(*) FILTER(WHERE home_offense_percentile<0 OR home_offense_percentile>1 OR home_defense_percentile<0 OR home_defense_percentile>1) FROM read_parquet('{OUT}')").fetchone()
     report={"generated_at":datetime.now(timezone.utc).isoformat(),"status":"research_only_independent_offense_defense_pace_features",
       "rows":int(audit[0]),"unique_games":int(audit[1]),"missing_team_ratings":int(audit[2]),"invalid_percentile_ranks":int(audit[3]),
+      "cold_start_policy":"Missing early-season ratings are retained as null for the model imputer; no future-game values are backfilled.",
       "features_added":78,"rank_policy":"Offense percentile: higher pregame rolling ORtg is stronger; defense percentile: lower pregame rolling DRtg is stronger; pace ranked separately.",
       "opponent_tiers":"Top/bottom quartiles independently for opponent offense and defense, using snapshots strictly before each target game date.",
       "history_policy":"All rolling and season-to-date windows exclude the target game; no same-date outcomes.",
       "market_or_odds_inputs_used":False,"production_changed":False,"output":str(OUT)}
     REPORT.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
-    if audit[2] or audit[3]: raise RuntimeError("Feature audit failed")
+    if audit[3]: raise RuntimeError("Feature audit failed: invalid percentile ranks")
 
 if __name__=="__main__": main()
