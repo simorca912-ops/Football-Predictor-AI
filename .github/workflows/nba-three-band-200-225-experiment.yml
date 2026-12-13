@@ -3,6 +3,14 @@ name: NBA Three-Band Threshold Experiment (Low <=200, Medium 201-225, High >=226
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - research/nba-total-bands-200-225-20261213
+    paths:
+      - research/basketball/benchmark/run_total_three_band_classifier.py
+      - research/basketball/benchmark/run_total_three_band_full_context.py
+      - research/basketball/benchmark/band-definition-200-225.json
+      - .github/workflows/nba-three-band-200-225-experiment.yml
 
 permissions:
   contents: read
