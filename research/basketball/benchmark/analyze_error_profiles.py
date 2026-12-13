@@ -15,7 +15,8 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import (average_precision_score, brier_score_loss, roc_auc_score,\n                             balanced_accuracy_score, f1_score, confusion_matrix, log_loss)
+from sklearn.metrics import (average_precision_score, brier_score_loss, roc_auc_score,
+                             balanced_accuracy_score, f1_score, confusion_matrix, log_loss)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
