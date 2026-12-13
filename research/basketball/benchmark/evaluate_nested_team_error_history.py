@@ -139,6 +139,7 @@ def evaluate_target(games: pd.DataFrame, threshold: int,
             ])
             series.append({
                 "season": int(season),
+                "series_date": str(pd.Timestamp(batch.game_date.iloc[0]).date()),
                 "low_risk_four_error": int(labels[low_four].sum() > 0),
                 "high_risk_four_error": int(labels[high_four].sum() > 0),
                 "exact_random_four_error_probability": float(random_four_probability),
@@ -154,11 +155,24 @@ def evaluate_target(games: pd.DataFrame, threshold: int,
         result.low_risk_four_error -
         result.exact_random_four_error_probability
     ).to_numpy(dtype=float)
+    # Cluster bootstrap by calendar date. Multiple nine-game batches from the
+    # same date are resampled together, avoiding false precision from treating
+    # same-slate batches as independent observations.
     rng = np.random.default_rng(seed)
-    bootstrap = np.array([
-        rng.choice(differences, size=len(differences), replace=True).mean()
-        for _ in range(bootstrap_samples)
-    ])
+    date_groups = {
+        date: group.index.to_numpy()
+        for date, group in result.groupby("series_date", sort=False)
+    }
+    date_keys = np.array(list(date_groups), dtype=object)
+    bootstrap = np.empty(bootstrap_samples, dtype=float)
+    for sample_idx in range(bootstrap_samples):
+        sampled_dates = rng.choice(date_keys, size=len(date_keys), replace=True)
+        sampled_indices = np.concatenate([date_groups[date] for date in sampled_dates])
+        sampled = result.loc[sampled_indices]
+        bootstrap[sample_idx] = (
+            sampled.low_risk_four_error -
+            sampled.exact_random_four_error_probability
+        ).mean()
     return {
         "status": "nested_walkforward_evaluated",
         "target": target,
@@ -169,10 +183,11 @@ def evaluate_target(games: pd.DataFrame, threshold: int,
         "high_risk_four_slip_error_pct": 100 * float(result.high_risk_four_error.mean()),
         "all_nine_slip_error_pct": 100 * float(result.all_nine_error.mean()),
         "low_minus_random_percentage_points": 100 * float(differences.mean()),
-        "paired_bootstrap_95_ci_percentage_points": [
+        "date_cluster_bootstrap_95_ci_percentage_points": [
             100 * float(np.quantile(bootstrap, 0.025)),
             100 * float(np.quantile(bootstrap, 0.975)),
         ],
+        "bootstrap_method": "20,000 paired cluster-bootstrap samples; resample calendar dates and retain all nine-game batches from each sampled date together.",
         "season_breakdown": {
             str(int(season)): {
                 "series": int(len(group)),
@@ -193,6 +208,7 @@ def evaluate_target(games: pd.DataFrame, threshold: int,
             "Feature selection for each test season uses only earlier seasons.",
             "Each team's error history is shifted by one game before rolling.",
             "Four-of-nine random baseline enumerates all 126 combinations.",
+            "Confidence intervals resample calendar dates as clusters, not individual nine-game batches.",
             "Slip risk is measured jointly; no team/game independence assumption.",
             "No odds, spreads, market lines, or current-game outcomes are inputs.",
         ],
