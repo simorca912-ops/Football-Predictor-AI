@@ -263,6 +263,9 @@ def main() -> None:
     rows["pred_ml_direct"] = np.nan
     rows["pred_ml_absolute_error"] = np.nan
     rows["pred_ml_poisson"] = np.nan
+    rows["pred_ml_quantile45"] = np.nan
+    rows["pred_ml_quantile55"] = np.nan
+    rows["pred_ml_quantile_blend"] = np.nan
     rows["pred_ml_regime_mixture"] = np.nan
     rows["risk_error20_probability"] = np.nan
     rows["pred_ml_tail_risk_soft"] = np.nan
@@ -291,6 +294,20 @@ def main() -> None:
             loss_model = make_model(feature_cols, loss=loss_name)
             loss_model.fit(train[feature_cols], train.actual_points)
             rows.loc[test_idx, f"pred_ml_{variant}"] = loss_model.predict(test_x)
+
+        # Quantile objectives test whether a slightly lower/higher conditional
+        # quantile improves point estimates or tail-error behavior out of sample.
+        quantile_predictions = {}
+        for quantile in (0.45, 0.55):
+            quantile_model = make_model(feature_cols, loss="quantile")
+            quantile_model.set_params(model__quantile=quantile)
+            quantile_model.fit(train[feature_cols], train.actual_points)
+            quantile_predictions[quantile] = quantile_model.predict(test_x)
+        rows.loc[test_idx, "pred_ml_quantile45"] = quantile_predictions[0.45]
+        rows.loc[test_idx, "pred_ml_quantile55"] = quantile_predictions[0.55]
+        rows.loc[test_idx, "pred_ml_quantile_blend"] = (
+            quantile_predictions[0.45] + quantile_predictions[0.55]
+        ) / 2.0
 
         # Regime-mixture candidate: first estimate low/normal/high scoring
         # probabilities from past seasons only, then blend regime-specific
@@ -364,7 +381,8 @@ def main() -> None:
         raise RuntimeError("No walk-forward ML predictions were produced.")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
               "pred_h2h_context", "pred_ml_direct", "pred_ml_absolute_error",
-              "pred_ml_poisson", "pred_ml_regime_mixture",
+              "pred_ml_poisson", "pred_ml_quantile45", "pred_ml_quantile55",
+              "pred_ml_quantile_blend", "pred_ml_regime_mixture",
               "pred_ml_tail_risk_soft", "pred_ml_tail_risk_gate15", "pred_ml_tail_risk_gate25"]
     prediction_coverage = {
         m: {
@@ -516,6 +534,9 @@ def main() -> None:
             "pred_ml_direct": "Direct HistGradientBoosting squared-error regression trained on one row per team-game, with opponent defense and pregame context.",
             "pred_ml_absolute_error": "Same walk-forward features and estimator family, trained with absolute-error loss.",
             "pred_ml_poisson": "Same walk-forward features and estimator family, trained with Poisson deviance loss for nonnegative team points.",
+            "pred_ml_quantile45": "Walk-forward HistGradientBoosting quantile regression at the 45th conditional percentile.",
+            "pred_ml_quantile55": "Walk-forward HistGradientBoosting quantile regression at the 55th conditional percentile.",
+            "pred_ml_quantile_blend": "Mean of the 45th and 55th conditional quantile predictions; tested as a robust central estimate.",
             "pred_ml_regime_mixture": "Walk-forward mixture of low (<90), normal (90-129), and high (>=130) team-score regimes; a pregame classifier estimates regime probabilities and regime-specific regressors estimate points.",
             "pred_ml_tail_risk_soft": "Direct ML prediction blended toward the pregame H2H/attack-defense fallback in proportion to a classifier trained only on prior-season out-of-fold errors >20 points.",
             "pred_ml_tail_risk_gate15": "Use H2H/attack-defense fallback only when the prior-season out-of-fold >20-point error-risk classifier predicts at least 15% risk; otherwise use direct ML.",
