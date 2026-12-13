@@ -43,7 +43,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nba-team-by-team-scoring-\${{ github.run_id }}
+          name: nba-team-by-team-scoring-${{ github.run_id }}
           path: |
             research/basketball/results/nba_score_features_v1_summary.json
             research/basketball/results/nba_score_features_v1_audit.json
