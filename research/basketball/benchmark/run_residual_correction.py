@@ -65,6 +65,7 @@ def main():
         raise RuntimeError(f"Forbidden market features: {forbidden}")
     features = df[["game_id", "season", "game_date"] + feature_cols].copy()
     features["game_id"] = features.game_id.astype(str)
+    features["game_date"] = features.game_date.astype(str)
     if features.game_id.duplicated().any():
         raise RuntimeError("Feature join key is not unique")
     outputs, season_log = [], []
