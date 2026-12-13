@@ -120,6 +120,14 @@ def main():
    num,cat=types(cols); model=make_model(num,cat)
    model.fit(tr[cols],tr.band)
    probs=model.predict_proba(te[cols]); classes=list(model.named_steps["model"].classes_)
+   low_model=make_model(num,cat); low_y=(tr.actual_total_points.to_numpy(float)<=LOW_EXTREME).astype(int)
+   high_model=make_model(num,cat); high_y=(tr.actual_total_points.to_numpy(float)>=HIGH_EXTREME).astype(int)
+   if len(np.unique(low_y))<2 or len(np.unique(high_y))<2: raise RuntimeError("Extreme-tail training fold has only one class")
+   low_model.fit(tr[cols],low_y); high_model.fit(tr[cols],high_y)
+   low_class=list(low_model.named_steps["model"].classes_).index(1)
+   high_class=list(high_model.named_steps["model"].classes_).index(1)
+   p_very_low=low_model.predict_proba(te[cols])[:,low_class]
+   p_very_high=high_model.predict_proba(te[cols])[:,high_class]
    # Align probabilities to a stable class order, even if a training fold lacks a class.
    aligned=np.zeros((len(te),len(BANDS)),dtype=float)
    for j,c in enumerate(classes):
@@ -127,7 +135,7 @@ def main():
    sums=aligned.sum(axis=1); aligned=np.divide(aligned,sums[:,None],out=np.full_like(aligned,1/3),where=sums[:,None]>0)
    part=pd.DataFrame({"model":model_name,"season":int(season),"game_id":te.game_id.astype(str).to_numpy(),
     "game_date":te.game_date.astype(str).to_numpy(),"actual_total_points":te.actual_total_points.to_numpy(float),
-    "actual_band":te.band.to_numpy(),"p_low":aligned[:,0],"p_medium":aligned[:,1],"p_high":aligned[:,2]})
+    "actual_band":te.band.to_numpy(),"p_low":aligned[:,0],"p_medium":aligned[:,1],"p_high":aligned[:,2],\n    "p_very_low":p_very_low,"p_very_high":p_very_high})
    part["predicted_band"]=np.asarray(BANDS)[np.argmax(aligned,axis=1)]
    part["actual_very_low"]=(part.actual_total_points<=LOW_EXTREME).astype(int)
    part["actual_very_high"]=(part.actual_total_points>=HIGH_EXTREME).astype(int)
