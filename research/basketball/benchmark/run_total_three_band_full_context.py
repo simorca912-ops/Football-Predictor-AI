@@ -28,9 +28,13 @@ META=["game_id","game_date","start_time","feature_cutoff_utc","season",
  "home_latest_player_history_date","away_latest_player_history_date",
  "home_top_scorer_injury_report_time","home_second_scorer_injury_report_time",
  "away_top_scorer_injury_report_time","away_second_scorer_injury_report_time"]
-STRENGTH_TOKENS=("league_rank_pregame","pregame_win_pct","pregame_point_diff_avg",
+FULL_CONTEXT_TOKENS=("league_rank_pregame","pregame_win_pct","pregame_point_diff_avg",
  "pregame_net_rating_10","league_strength_percentile","points_vs_strong","allowed_vs_strong",
- "points_vs_weak","allowed_vs_weak","prior_games_vs_strong","prior_games_vs_weak")
+ "points_vs_weak","allowed_vs_weak","prior_games_vs_strong","prior_games_vs_weak",
+ "points_for_5","points_for_10","points_allowed_5","points_allowed_10",
+ "points_vs_middle","allowed_vs_middle","prior_games_vs_middle",
+ "season_points_for","season_points_allowed","max_points_for","min_points_for",
+ "max_points_allowed","min_points_allowed")
 BANDS=("low","medium","high")
 LOW_EXTREME=170
 HIGH_EXTREME=250
@@ -96,8 +100,10 @@ def main():
  missing=sorted(required-set(df.columns))
  if missing: raise RuntimeError(f"Missing required columns: {missing}")
  features=[c for c in df.columns if c not in set(LABELS+META)]
- strength=[c for c in features if any(t in c for t in STRENGTH_TOKENS)]
- baseline=[c for c in features if c not in strength]
+ full_context=[c for c in features if any(t in c for t in FULL_CONTEXT_TOKENS)]
+ baseline=[c for c in features if c not in full_context]
+ # Keep the baseline feature set intact and add only the newly engineered context columns.
+ features=baseline+full_context
  df=df.replace([np.inf,-np.inf],np.nan)
  df["actual_total_points"]=pd.to_numeric(df.actual_total_points,errors="coerce")
  df=df.dropna(subset=["actual_total_points"]).copy()
@@ -108,7 +114,7 @@ def main():
   "dataset_sha256":hashlib.sha256(DATA.read_bytes()).hexdigest(),
   "test_seasons":list(TEST_SEASONS),"three_band_definition":{"low":"total <= 180","medium":"181 <= total < 240","high":"total >= 240"},
   "extreme_definitions":{"very_low":"total <= 170","very_high":"total >= 250"},
-  "feature_counts":{"baseline":len(baseline),"strength_enhanced":len(features),"strength_added":len(strength)},
+  "feature_counts":{"baseline":len(baseline),"full_team_context":len(features),"context_added":len(full_context)},
   "season_results":{},"pooled_oos":{},"market_or_odds_features_used":False,
   "production_changed":False,"input_dataset":"ratings_v3 with team scoring ranges, points allowed, opponent offense/defense tiers including middle, and pace/efficiency context","activation":"research only; no production or app changes",
   "leakage_policy":"Each test season is predicted using only strictly earlier seasons. Features exclude target-game and same-date outcomes."}
@@ -116,7 +122,7 @@ def main():
   tr=df[df.season<season].copy(); te=df[df.season==season].copy()
   if len(tr)<1500 or te.empty: continue
   season_rows=[]
-  for model_name,cols in (("full_team_context",features)):
+  for model_name,cols in (("baseline",baseline),("full_team_context",features)):
    num,cat=types(cols); model=make_model(num,cat)
    model.fit(tr[cols],tr.band)
    probs=model.predict_proba(te[cols]); classes=list(model.named_steps["model"].classes_)
@@ -161,8 +167,8 @@ def main():
  for model_name,part in pred.groupby("model"):
   p=part[["p_low","p_medium","p_high"]].to_numpy()
   block=score_block(part.actual_band.to_numpy(),p,BANDS)
-  low=tail_metrics(part.actual_very_low.to_numpy(),part.p_low.to_numpy())
-  high=tail_metrics(part.actual_very_high.to_numpy(),part.p_high.to_numpy())
+  low=tail_metrics(part.actual_very_low.to_numpy(),part.p_very_low.to_numpy())
+  high=tail_metrics(part.actual_very_high.to_numpy(),part.p_very_high.to_numpy())
   low_mask=part.actual_total_points<=LOW_EXTREME; high_mask=part.actual_total_points>=HIGH_EXTREME
   block["very_low_detection"]={"threshold":LOW_EXTREME,"extreme_games":int(low_mask.sum()),
    "detected_as_low_pct":float((part.loc[low_mask,"predicted_band"]=="low").mean()*100) if low_mask.any() else None}
