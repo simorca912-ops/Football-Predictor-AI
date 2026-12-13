@@ -290,6 +290,183 @@ def multiclass_error_band_walkforward(frame: pd.DataFrame,
         "guardrail": "All predictions are out-of-season; error bands are labels only, never input features."
     }, pred
 
+
+PAIRED_GAME_OUT = ROOT / "nba_paired_game_risk.json"
+PAIRED_GAME_PRED_OUT = ROOT / "nba_paired_game_risk_predictions.csv"
+
+
+def paired_game_walkforward(data: pd.DataFrame, feature_cols: list[str]) -> dict:
+    """Predict joint game outcomes without assuming home/away error independence."""
+    pred_cols = [c for c in (
+        "pred_ml_direct", "pred_own_recent", "pred_attack_defense",
+        "pred_home_away_split", "pred_h2h_context"
+    ) if c in data.columns]
+    base_cols = list(dict.fromkeys(feature_cols + pred_cols))
+    sides = []
+    for is_home, side in ((1, "home"), (0, "away")):
+        part = data[data.is_home.eq(is_home)][
+            ["season", "game_id", "game_date", "abs_error"] + base_cols
+        ].copy()
+        part = part.rename(columns={
+            "abs_error": f"{side}_abs_error",
+            **{c: f"{side}__{c}" for c in base_cols},
+        })
+        sides.append(part)
+    games = sides[0].merge(
+        sides[1], on=["season", "game_id", "game_date"],
+        how="inner", validate="one_to_one"
+    )
+    games = games.dropna(subset=["home_abs_error", "away_abs_error"]).copy()
+    games["both_within_10"] = (
+        (games.home_abs_error <= 10) & (games.away_abs_error <= 10)
+    ).astype(int)
+    games["both_within_15"] = (
+        (games.home_abs_error <= 15) & (games.away_abs_error <= 15)
+    ).astype(int)
+    for limit in (15, 20, 30):
+        games[f"any_over_{limit}"] = (
+            (games.home_abs_error > limit) | (games.away_abs_error > limit)
+        ).astype(int)
+
+    # Keep only pregame features and frozen score predictions. Never use labels,
+    # residuals, actual scores, dates, IDs, or season as model inputs.
+    numeric_cols = [
+        c for c in games.columns
+        if c.startswith(("home__", "away__"))
+        and pd.api.types.is_numeric_dtype(games[c])
+    ]
+    categorical_cols = [
+        c for c in games.columns
+        if c.startswith(("home__", "away__"))
+        and c.endswith(("top_injury_status", "second_injury_status"))
+    ]
+    input_cols = list(dict.fromkeys(numeric_cols + categorical_cols))
+    forbidden = [c for c in input_cols if any(
+        token in c.lower() for token in
+        ("actual", "abs_error", "label", "outcome", "odds", "spread", "line", "market")
+    )]
+    if forbidden:
+        raise RuntimeError(f"Forbidden paired-model inputs: {forbidden}")
+    if not input_cols:
+        raise RuntimeError("No valid pregame inputs for paired-game model.")
+
+    results = {}
+    all_predictions = []
+    for target in ("both_within_10", "both_within_15",
+                   "any_over_15", "any_over_20", "any_over_30"):
+        scored = []
+        for season in sorted(games.season.unique()):
+            train = games[games.season < season]
+            test = games[games.season == season].copy()
+            if len(test) == 0:
+                continue
+            y_train = train[target].astype(int)
+            positives = int(y_train.sum())
+            negatives = int(len(y_train) - positives)
+            # Rare tails need sufficient historical examples, not a model trained
+            # on a handful of incidents. If support is low, mark season unscored.
+            if positives < 30 or negatives < 100:
+                continue
+            num_cols = [c for c in numeric_cols if c in input_cols]
+            cat_cols = [c for c in categorical_cols if c in input_cols]
+            transformers = []
+            if num_cols:
+                transformers.append((
+                    "num",
+                    SimpleImputer(strategy="median", add_indicator=True,
+                                  keep_empty_features=True),
+                    num_cols,
+                ))
+            if cat_cols:
+                transformers.append((
+                    "cat",
+                    Pipeline([
+                        ("impute", SimpleImputer(
+                            strategy="constant", fill_value="__MISSING__",
+                            keep_empty_features=True)),
+                        ("onehot", OneHotEncoder(
+                            handle_unknown="ignore", sparse_output=False)),
+                    ]),
+                    cat_cols,
+                ))
+            model = Pipeline([
+                ("prep", ColumnTransformer(
+                    transformers, remainder="drop", sparse_threshold=0.0)),
+                ("model", HistGradientBoostingClassifier(
+                    max_iter=140, learning_rate=0.035, max_leaf_nodes=10,
+                    l2_regularization=12.0, min_samples_leaf=40,
+                    early_stopping=False, random_state=SEED,
+                )),
+            ])
+            model.fit(train[input_cols], y_train)
+            test["risk_probability"] = model.predict_proba(test[input_cols])[:, 1]
+            test["target"] = target
+            test["test_season"] = int(season)
+            scored.append(test[[
+                "season", "game_id", "game_date", target,
+                "risk_probability", "target", "test_season",
+            ]].rename(columns={target: "actual"}))
+        if not scored:
+            results[target] = {
+                "status": "insufficient_prior_season_class_support",
+                "positive_rate_pct": 100 * float(games[target].mean()),
+                "games": int(len(games)),
+            }
+            continue
+        out = pd.concat(scored, ignore_index=True)
+        y = out.actual.astype(int).to_numpy()
+        p = out.risk_probability.to_numpy(float)
+        if len(np.unique(y)) < 2:
+            results[target] = {"status": "single_class_oos", "oos_games": int(len(out))}
+            continue
+        top_groups = {}
+        for fraction in (0.10, 0.20):
+            n = max(1, int(np.ceil(len(out) * fraction)))
+            idx = np.argsort(-p)[:n]
+            top_groups[f"top_{int(fraction*100)}_pct"] = {
+                "selected_games_pct": 100 * n / len(out),
+                "precision_pct": 100 * float(y[idx].mean()),
+                "recall_pct": 100 * float(y[idx].sum() / max(1, y.sum())),
+            }
+        results[target] = {
+            "status": "walkforward_evaluated",
+            "oos_games": int(len(out)),
+            "seasons_tested": sorted(int(x) for x in out.test_season.unique()),
+            "actual_positive_pct": 100 * float(y.mean()),
+            "roc_auc_pct": 100 * float(roc_auc_score(y, p)),
+            "average_precision_pct": 100 * float(average_precision_score(y, p)),
+            "prevalence_baseline_ap_pct": 100 * float(y.mean()),
+            "brier_score": float(brier_score_loss(y, p)),
+            "log_loss": float(log_loss(y, np.clip(p, 1e-6, 1-1e-6))),
+            "top_ranked_groups": top_groups,
+        }
+        all_predictions.append(out)
+    if all_predictions:
+        pd.concat(all_predictions, ignore_index=True).to_csv(
+            PAIRED_GAME_PRED_OUT, index=False
+        )
+    report = {
+        "status": "research_only",
+        "unit": "one row per completed game, with home and away errors modeled jointly",
+        "games": int(len(games)),
+        "pregame_input_count": int(len(input_cols)),
+        "inputs_include_frozen_score_predictions": True,
+        "odds_or_market_inputs_used": False,
+        "out_of_sample_method": "Walk-forward by season; each test season uses earlier seasons only.",
+        "independence_assumption": False,
+        "targets": results,
+        "limitations": [
+            "This estimates joint uncertainty, not a replacement for the team score model.",
+            "Rare error tails are not scored until prior-season positive support reaches 30.",
+            "Top-ranked precision and recall must be compared with prevalence and coverage.",
+            "No production app or prediction engine is modified.",
+        ],
+    }
+    PAIRED_GAME_OUT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return report
+
+
 def main() -> None:
     if not PRED.exists() or not DATA.exists():
         raise FileNotFoundError("Run the team-by-team scoring benchmark before this diagnostic.")
@@ -389,6 +566,7 @@ def main() -> None:
         balanced_error_band_predictions.to_csv(BALANCED_ERROR_BAND_PREDICTIONS_OUT, index=False)
 
     risk20 = classifier_walkforward(data, model_inputs, "label_error_over_20", "team score error >20 points")
+    paired_game_report = paired_game_walkforward(data, model_inputs)
     hit10 = classifier_walkforward(data, model_inputs, "label_within_10", "team score error <=10 points")
 
     report = {
@@ -407,6 +585,7 @@ def main() -> None:
         "error_band_classifier_class_balanced": balanced_error_band_report,
         "error_risk_classifier": risk20,
         "success_within_10_classifier": hit10,
+        "paired_game_joint_risk": paired_game_report,
         "interpretation_guardrails": [
             "Feature profiles are descriptive associations, not causal explanations.",
             "Classifier scores are out-of-season walk-forward only and are not assumed useful unless they beat prevalence and remain stable.",
@@ -415,7 +594,8 @@ def main() -> None:
             "No production app or prediction engine is modified."
         ],
         "outputs": [str(BANDS_OUT), str(FEATURES_OUT), str(GAMES_OUT), str(CLASSIFIER_OUT), str(ERROR_BAND_PREDICTIONS_OUT),
-                      str(BALANCED_ERROR_BAND_PREDICTIONS_OUT)]
+                      str(BALANCED_ERROR_BAND_PREDICTIONS_OUT), str(PAIRED_GAME_OUT),
+                      str(PAIRED_GAME_PRED_OUT)]
     }
     CLASSIFIER_OUT.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(json.dumps(report, indent=2, default=str))
