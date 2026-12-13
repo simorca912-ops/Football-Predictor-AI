@@ -5,7 +5,7 @@ Predicts each team's score independently from pregame team attack, opponent
 defense, recent form, home/away splits, head-to-head history and a direct ML
 regressor. The target is team points, never game total. Research only.
 """
-from __future__ import annotations
+# Error-profile diagnostics consume the frozen walk-forward predictions produced here.\nfrom __future__ import annotations
 
 import json
 from datetime import datetime, timezone
