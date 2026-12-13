@@ -18,6 +18,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostin
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
 ROOT = Path("research/basketball/results")
 DATA = ROOT / "nba_score_features_v1.parquet"
@@ -261,6 +262,10 @@ def main() -> None:
     ]
     rows["pred_ml_direct"] = np.nan
     rows["pred_ml_regime_mixture"] = np.nan
+    rows["risk_error20_probability"] = np.nan
+    rows["pred_ml_tail_risk_soft"] = np.nan
+    rows["pred_ml_tail_risk_gate15"] = np.nan
+    rows["pred_ml_tail_risk_gate25"] = np.nan
     season_log = []
     for season in range(2018, LAST_SEASON + 1):
         train = rows[rows.season < season]
@@ -307,18 +312,49 @@ def main() -> None:
             weights = prob_by_regime.get(regime_id, np.zeros(len(test_idx), dtype=float))
             mixture_pred += weights * regime_predictions[regime_id]
         rows.loc[test_idx, "pred_ml_regime_mixture"] = mixture_pred
+
+        # Tail-risk model: its training labels are errors from earlier
+        # walk-forward predictions, never in-sample fitted residuals.
+        risk_train = train[train.pred_ml_direct.notna()].copy()
+        risk_labels = ((risk_train.actual_points - risk_train.pred_ml_direct).abs() > 20).astype(int)
+        risk_positive = int(risk_labels.sum())
+        risk_negative = int(len(risk_labels) - risk_positive)
+        if risk_positive >= 50 and risk_negative >= 100:
+            risk_model = make_regime_classifier(feature_cols)
+            risk_model.fit(risk_train[feature_cols], risk_labels)
+            risk_classes = risk_model.named_steps["model"].classes_
+            risk_probability_matrix = risk_model.predict_proba(test_x)
+            risk_col = int(np.where(risk_classes == 1)[0][0]) if 1 in risk_classes else None
+            risk_probability = (risk_probability_matrix[:, risk_col] if risk_col is not None
+                                else np.zeros(len(test_idx), dtype=float))
+        else:
+            risk_probability = np.zeros(len(test_idx), dtype=float)
+        fallback_pred = rows.loc[test_idx, "pred_h2h_context"].fillna(
+            rows.loc[test_idx, "pred_own_recent"]).to_numpy(float)
+        rows.loc[test_idx, "risk_error20_probability"] = risk_probability
+        rows.loc[test_idx, "pred_ml_tail_risk_soft"] = (
+            (1.0 - risk_probability) * direct_pred + risk_probability * fallback_pred
+        )
+        rows.loc[test_idx, "pred_ml_tail_risk_gate15"] = np.where(
+            risk_probability >= 0.15, fallback_pred, direct_pred)
+        rows.loc[test_idx, "pred_ml_tail_risk_gate25"] = np.where(
+            risk_probability >= 0.25, fallback_pred, direct_pred)
         season_log.append({"season": int(season), "train_team_games": int(len(train)),
                            "test_team_games": int(len(test_idx)), "status": "walkforward_fit",
                            "low_regime_train_rows": int((train_regime == 0).sum()),
                            "normal_regime_train_rows": int((train_regime == 1).sum()),
-                           "high_regime_train_rows": int((train_regime == 2).sum())})
+                           "high_regime_train_rows": int((train_regime == 2).sum()),
+                           "tail_risk_train_rows": int(len(risk_train)),
+                           "tail_risk_positive_rows": risk_positive,
+                           "tail_risk_positive_pct": 100 * risk_positive / len(risk_train) if len(risk_train) else None})
 
     # Evaluate every model on the exact same complete prediction cohort.
     eval_rows_all = rows[rows.pred_ml_direct.notna()].copy()
     if eval_rows_all.empty:
         raise RuntimeError("No walk-forward ML predictions were produced.")
     models = ["pred_own_recent", "pred_attack_defense", "pred_home_away_split",
-              "pred_h2h_context", "pred_ml_direct", "pred_ml_regime_mixture"]
+              "pred_h2h_context", "pred_ml_direct", "pred_ml_regime_mixture",
+              "pred_ml_tail_risk_soft", "pred_ml_tail_risk_gate15", "pred_ml_tail_risk_gate25"]
     prediction_coverage = {
         m: {
             "available_team_rows": int(eval_rows_all[m].notna().sum()),
@@ -417,8 +453,30 @@ def main() -> None:
     mix_observed_mae = primary_results["pred_ml_regime_mixture"]["all_team_rows"]["mae_points"] - primary_results[best_simple]["all_team_rows"]["mae_points"]
     mix_observed_hit = primary_results["pred_ml_regime_mixture"]["all_team_rows"]["within_10_points_pct"] - primary_results[best_simple]["all_team_rows"]["within_10_points_pct"]
 
+    # Evaluate the pregame risk classifier itself on the same OOS primary rows.
+    risk_eval = primary.dropna(subset=["risk_error20_probability"]).copy()
+    risk_truth = ((risk_eval.actual_points - risk_eval.pred_ml_direct).abs() > 20).astype(int)
+    risk_prob = risk_eval.risk_error20_probability.to_numpy(float)
+    tail_risk_diagnostics = {
+        "team_rows": int(len(risk_eval)),
+        "actual_error_over_20_pct": 100 * float(risk_truth.mean()),
+        "predicted_risk_over_20_pct": 100 * float(risk_prob.mean()),
+        "roc_auc": float(roc_auc_score(risk_truth, risk_prob)) if risk_truth.nunique() > 1 else None,
+        "average_precision": float(average_precision_score(risk_truth, risk_prob)) if risk_truth.nunique() > 1 else None,
+        "brier_score": float(brier_score_loss(risk_truth, risk_prob)) if risk_truth.nunique() > 1 else None,
+        "risk_threshold_15_pct": {
+            "selected_rows_pct": 100 * float((risk_prob >= 0.15).mean()),
+            "recall_of_actual_errors_over_20_pct": 100 * float(((risk_prob >= 0.15) & (risk_truth == 1)).sum() / max(1, (risk_truth == 1).sum()))
+        },
+        "risk_threshold_25_pct": {
+            "selected_rows_pct": 100 * float((risk_prob >= 0.25).mean()),
+            "recall_of_actual_errors_over_20_pct": 100 * float(((risk_prob >= 0.25) & (risk_truth == 1)).sum() / max(1, (risk_truth == 1).sum()))
+        },
+        "training_label_rule": "Only prior-season absolute residuals from earlier walk-forward direct-model predictions >20 points."
+    }
+
     rows_out = eval_rows_all[["season", "game_id", "game_date", "team_id", "opponent_id",
-                              "is_home", "actual_points"] + models].copy()
+                              "is_home", "actual_points", "risk_error20_probability"] + models].copy()
     rows_out.to_csv(OUT, index=False)
     report = {
         "status": "research_only_team_by_team_scoring",
@@ -445,7 +503,10 @@ def main() -> None:
             "pred_home_away_split": "Home/away split scoring blend + opponent points allowed.",
             "pred_h2h_context": "Attack-defense estimate with 15% prior head-to-head scoring blend only after at least 3 prior meetings.",
             "pred_ml_direct": "Direct HistGradientBoosting regression trained on one row per team-game, with opponent defense and pregame context.",
-            "pred_ml_regime_mixture": "Walk-forward mixture of low (<90), normal (90-129), and high (>=130) team-score regimes; a pregame classifier estimates regime probabilities and regime-specific regressors estimate points."
+            "pred_ml_regime_mixture": "Walk-forward mixture of low (<90), normal (90-129), and high (>=130) team-score regimes; a pregame classifier estimates regime probabilities and regime-specific regressors estimate points.",
+            "pred_ml_tail_risk_soft": "Direct ML prediction blended toward the pregame H2H/attack-defense fallback in proportion to a classifier trained only on prior-season out-of-fold errors >20 points.",
+            "pred_ml_tail_risk_gate15": "Use H2H/attack-defense fallback only when the prior-season out-of-fold >20-point error-risk classifier predicts at least 15% risk; otherwise use direct ML.",
+            "pred_ml_tail_risk_gate25": "Use H2H/attack-defense fallback only when the prior-season out-of-fold >20-point error-risk classifier predicts at least 25% risk; otherwise use direct ML."
         },
         "primary_results": primary_results,
         "comparison_rule": "All five models are compared on the exact same team-game rows with finite predictions from every model; missing predictions are excluded consistently and coverage is reported separately.",
@@ -460,6 +521,7 @@ def main() -> None:
             "date_cluster_bootstrap_dates": int(len(dates)),
             "date_cluster_bootstrap_replicates": 3000
         },
+        "tail_risk_classifier_diagnostics": tail_risk_diagnostics,
         "regime_mixture_vs_best_simple": {
             "best_simple_selected_on_primary_mae": best_simple,
             "mae_delta_mixture_minus_simple_points": float(mix_observed_mae),
@@ -475,6 +537,7 @@ def main() -> None:
             "2027 is a partial season and is reported separately, never pooled into the primary score.",
             "Historical confirmed starting lineups are not consistently available; player features are pregame rolling proxies.",
             "The regime-mixture candidate uses only prior-season labels to train the classifier and regime-specific regressors.",
+            "Tail-risk classifier labels are generated only from earlier seasons' out-of-fold direct-model errors; no in-sample residuals or future results are used.",
             "This is an isolated research experiment; no app or production model is changed."
         ]
     }
