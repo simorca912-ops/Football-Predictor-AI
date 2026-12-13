@@ -41,9 +41,9 @@ def main():
       AVG(pace) OVER ws pace_season,
       COUNT(*) OVER w10 prior_games_10
     FROM tg
-    WINDOW w5 AS (PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING),
-      w10 AS (PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
-      ws AS (PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+    WINDOW w5 AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING),
+      w10 AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
+      ws AS (PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
     """)
     con.execute("""
     CREATE OR REPLACE TEMP TABLE snapshots AS
@@ -91,8 +91,8 @@ def main():
       COUNT(*) FILTER(WHERE opp_defense_tier='weak') OVER ws games_vs_weak_def
     FROM opponent_tiers t
     JOIN hist h ON h.season=t.season AND h.game_id=t.game_id AND h.team_id=t.team_id
-    WINDOW w10 AS(PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
-      ws AS(PARTITION BY season,team_id ORDER BY game_date,game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+    WINDOW w10 AS(PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
+      ws AS(PARTITION BY t.season,t.team_id ORDER BY t.game_date,t.game_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
     """)
     con.execute("""
     CREATE OR REPLACE TEMP TABLE team_features AS
