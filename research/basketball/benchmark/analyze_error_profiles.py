@@ -203,8 +203,12 @@ def main() -> None:
     pred = pd.read_csv(PRED)
     source = pd.read_parquet(DATA).sort_values(["season", "game_date", "game_id"])
     base = scoring.make_team_rows(source)
-    # Merge pregame-only team attributes onto the frozen out-of-fold predictions.
+    # Normalize identifiers across CSV/parquet serialization (game_id is
+    # numeric in one artifact and string in the other).
     join = ["season", "game_id", "team_id"]
+    for key in join:
+        pred[key] = pred[key].astype(str)
+        base[key] = base[key].astype(str)
     feature_cols = [
         c for c in scoring.make_team_rows(source.iloc[:1]).columns
         if c not in {"season", "game_id", "game_date", "team_id", "opponent_id",
