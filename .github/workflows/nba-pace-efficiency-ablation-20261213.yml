@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - research/nba-pace-efficiency-ablation-20261213
+      - research/nba-narrow-10-point-range-20261213
     paths:
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - research/basketball/benchmark/run_pace_efficiency_ablation.py
       - research/basketball/benchmark/analyze_pace_efficiency.py
       - research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
+      - research/basketball/benchmark/evaluate_narrow_10_point_range.py
       - .github/workflows/nba-pace-efficiency-ablation-20261213.yml
 
 permissions:
@@ -37,12 +39,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
           python -m py_compile research/basketball/benchmark/analyze_pace_efficiency.py
           python -m py_compile research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
+          python -m py_compile research/basketball/benchmark/evaluate_narrow_10_point_range.py
       - name: Build corrected pregame dataset with possession labels
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit score and possession labels
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - name: Run walk-forward pace-efficiency and player ablation models
         run: python research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - name: Evaluate fixed-width 10-point ranges and prior-OOS selection
+        run: python research/basketball/benchmark/evaluate_narrow_10_point_range.py
       - name: Run paired date-cluster inference with Holm correction
         run: python research/basketball/benchmark/analyze_pace_efficiency.py
       - name: Calibrate 90 percent intervals using prior out-of-sample residuals
@@ -59,6 +64,8 @@ jobs:
             research/basketball/results/nba_pace_efficiency_predictions.csv
             research/basketball/results/nba_pace_efficiency_clustered_inference.json
             research/basketball/results/nba_pace_efficiency_interval_metrics.json
+            research/basketball/results/nba_narrow_10_point_range_metrics.json
+            research/basketball/results/nba_narrow_10_point_range_predictions.csv
             research/basketball/results/nba_pace_efficiency_intervals.csv
           if-no-files-found: warn
           retention-days: 30
