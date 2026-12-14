@@ -82,6 +82,7 @@ def main() -> None:
                             np.where(m0.actual_total < 225, CLASSES[1], CLASSES[2]))
     m0["m0_prediction"] = np.where(m0.pred_total < 200, CLASSES[0],
                             np.where(m0.pred_total < 225, CLASSES[1], CLASSES[2]))
+    m5["game_id"] = m5.game_id.astype(str).str.replace(r"\\.0$", "", regex=True).str.zfill(10)
     outputs = []
     fold_meta = []
     for classifier, group in m5.groupby("classifier"):
@@ -116,7 +117,8 @@ def main() -> None:
 
     # Paired comparison against exact M0 original CatBoost rows.
     key_cols = ["season", "game_id"]
-    m0_keys = set(zip(m0.season, m0.game_id))
+    m0_eval = m0[m0.season.between(2022, 2026)].copy()
+    m0_keys = set(zip(m0_eval.season, m0_eval.game_id))
     ref = pred[pred.classifier == "histgb"]
     eval_keys = set(zip(ref.season.astype(int), ref.game_id.astype(str)))
     if eval_keys != m0_keys:
@@ -124,7 +126,7 @@ def main() -> None:
     actual = ref[key_cols + ["actual_bucket"]].drop_duplicates()
     if actual.duplicated(key_cols).any():
         raise RuntimeError("Duplicate M6 evaluation keys")
-    paired = actual.merge(m0[key_cols + ["actual_bucket", "m0_prediction"]],
+    paired = actual.merge(m0_eval[key_cols + ["actual_bucket", "m0_prediction"]],
                           on=key_cols, how="inner", validate="one_to_one",
                           suffixes=("_m6", "_m0"))
     if not (paired.actual_bucket_m6 == paired.actual_bucket_m0).all():
@@ -157,8 +159,8 @@ def main() -> None:
                             "paired_walk_forward_games": int(len(m0_walk)),
                             "paired_holdout_2026_games": int(len(m0_hold))},
         "M0_original_catboost": {
-            "walk_forward_2022_2026": summarize(m0_walk.rename(columns={"m0_prediction":"prediction"}), "prediction"),
-            "holdout_2026": summarize(m0_hold.rename(columns={"m0_prediction":"prediction"}), "prediction"),
+            "walk_forward_2022_2026": summarize(m0_walk.rename(columns={"actual_bucket_m0":"actual_bucket", "m0_prediction":"prediction"}), "prediction"),
+            "holdout_2026": summarize(m0_hold.rename(columns={"actual_bucket_m0":"actual_bucket", "m0_prediction":"prediction"}), "prediction"),
         },
         "classifiers": reports,
         "folds": fold_meta,
