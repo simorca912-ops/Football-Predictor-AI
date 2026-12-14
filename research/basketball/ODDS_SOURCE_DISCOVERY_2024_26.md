@@ -16,12 +16,14 @@ Production impact: none.
 - Important limitation: this table does not document per-quote timestamps. The source documentation describes consensus close as the median of books at the last snapshot before tip-off, but this does not prove availability at the experiment's proposed T-60-minute cutoff. Opening/closing values alone cannot establish exact as-of-T-60 availability.
 - Existing audit script: research/basketball/benchmark/audit_over_odds_source.py. It is read-only and reports coverage/schema/sample/duplicates, but its output must not be interpreted as a timestamp audit.
 
-### 2. vigarchive NBA odds history
+### 2. vigarchive NBA odds history (best candidate; sample link verified)
 - Dataset page: https://vigarchive.com/datasets/basketball-nba/
-- Advertises 2004-Nov 2026 coverage, every recorded price change with UTC time, totals/spreads/moneylines, Parquet/CSV, and a free Kaggle sample.
-- Advertised full dataset price at review: USD 249 one-time.
-- This is the strongest discovered candidate for timestamp-qualified odds features, subject to sample inspection, game-ID mapping, regular-season coverage, market/selection schema, bookmaker coverage, pre-tip filtering, license, and provenance checks.
-- Do not purchase without explicit user approval.
+- Free Kaggle sample: https://www.kaggle.com/datasets/archangel0x01/basketball-nba-sample
+- Advertises 2004-Nov 2026 coverage, 28,064 games, every recorded price change with UTC time, and 5.69M totals updates. Formats: Parquet/CSV.
+- Public sample schema shows `match_id`, `bookmaker`, `line_slot`, `sequence`, `quote_time_utc`, `phase`, `line`, and paired price fields. Match metadata exposes `tipoff_utc`, team IDs, season and final scores. The full totals table schema still needs direct sample inspection before mapping Over/Under price columns.
+- `phase` includes `prematch` in the displayed sample; the full archive also contains in-play records, so the ingestion must explicitly filter `phase == prematch` and `quote_time_utc <= tipoff_utc - 60 minutes`.
+- Advertised full dataset price at review: USD 249 one-time. Standard license allows one-person research/analytics/model use and prohibits raw-file resale/sharing; credit required for published results.
+- This is the strongest discovered candidate for the strict timestamped experiment. The Kaggle sample is publicly linked, but its downloadable contents have not yet been inspected in this environment. Do not purchase without explicit user approval.
 
 ### 3. Other candidates
 - DunkAPI odds history: https://dunkapi.com/data/nba-odds-history
