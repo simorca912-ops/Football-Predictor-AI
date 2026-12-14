@@ -7,6 +7,8 @@ on:
     paths:
       - "research/basketball/benchmark/validate_timestamped_odds_input.py"
       - "research/basketball/benchmark/test_timestamped_odds_input.py"
+      - "research/basketball/benchmark/normalize_sportsdatahq_odds.py"
+      - "research/basketball/benchmark/test_normalize_sportsdatahq_odds.py"
       - ".github/workflows/nba-timestamped-odds-validator-tests.yml"
 permissions:
   contents: read
@@ -24,4 +26,4 @@ jobs:
       - name: Compile validator and tests
         run: python -m py_compile research/basketball/benchmark/validate_timestamped_odds_input.py research/basketball/benchmark/test_timestamped_odds_input.py
       - name: Run synthetic integrity tests
-        run: python -m unittest research/basketball/benchmark/test_timestamped_odds_input.py -v
+        run: python -m unittest research/basketball/benchmark/test_timestamped_odds_input.py research/basketball/benchmark/test_normalize_sportsdatahq_odds.py -v
