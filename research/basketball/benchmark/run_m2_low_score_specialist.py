@@ -19,7 +19,11 @@ def main():
     df=pd.read_parquet(DATA).sort_values(["season","game_date","game_id"]).reset_index(drop=True)
     base=[c for c in df.columns if c not in set(LABELS+META+["season"]) and not c.startswith("actual_")]
     enriched=add_matchup_interactions(add_asof_standings(df)).replace([np.inf,-np.inf],np.nan)
-    cols=base+[c for c in enriched.columns if c not in df.columns and not c.startswith("actual_")]
+    cols=base+[c for c in enriched.columns if c not in df.columns and not c.startswith("actual_") and c != "target_bucket"]
+    forbidden=[c for c in cols if any(k in c.lower() for k in ("odds","spread","over_under","moneyline","implied_prob","bookmaker"))]
+    if forbidden: raise RuntimeError(f"Market leakage: {forbidden}")
+    leaked=[c for c in cols if c.startswith("actual_") or c == "target_bucket"]
+    if leaked: raise RuntimeError(f"Outcome leakage: {leaked}")
     enriched["target_bucket"]=enriched.actual_total_points.map(bucket)
     outputs=[]; folds=[]
     for season in range(2018,2027):
