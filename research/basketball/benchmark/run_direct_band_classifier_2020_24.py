@@ -97,9 +97,16 @@ def main():
     pred=final.predict(test[features])
     baseline=pd.read_csv(BASELINE_PRED)
     baseline=baseline[baseline.model=="M1_baseline_direct"].copy()
-    baseline.game_id=baseline.game_id.astype(str)
-    out=pd.DataFrame({"game_id":test.game_id.astype(str).to_numpy(),"season":test.season.astype(int).to_numpy(),"game_date":test.game_date.astype(str).to_numpy(),"actual_total_points":test.actual_total_points.to_numpy(float),"actual_band":ytest,"classifier_predicted_band":pred})
-    if out.game_id.duplicated().any() or set(out.game_id)!=set(baseline.game_id):raise RuntimeError("Holdout cohort mismatch/duplicates")
+    def normalize_game_id(values):
+        numeric=pd.to_numeric(values,errors="coerce")
+        normalized=[]
+        for raw,num in zip(values,numeric):
+            if pd.notna(num) and float(num).is_integer(): normalized.append(str(int(num)))
+            else: normalized.append(str(raw).strip())
+        return pd.Series(normalized,index=getattr(values,"index",None))
+    baseline["game_id"]=normalize_game_id(baseline.game_id)
+    out=pd.DataFrame({"game_id":normalize_game_id(test.game_id).to_numpy(),"season":test.season.astype(int).to_numpy(),"game_date":test.game_date.astype(str).to_numpy(),"actual_total_points":test.actual_total_points.to_numpy(float),"actual_band":ytest,"classifier_predicted_band":pred})
+    if out.game_id.duplicated().any() or baseline.game_id.duplicated().any() or set(out.game_id)!=set(baseline.game_id):raise RuntimeError(f"Holdout cohort mismatch/duplicates: classifier={len(out)} baseline={len(baseline)} classifier_only={list(set(out.game_id)-set(baseline.game_id))[:5]} baseline_only={list(set(baseline.game_id)-set(out.game_id))[:5]}")
     out=out.merge(baseline[["game_id","pred_total_points","predicted_band"]].rename(columns={"pred_total_points":"m1_pred_total_points","predicted_band":"m1_regression_band"}),on="game_id",how="left",validate="one_to_one")
     out.to_csv(PRED,index=False)
     report={"generated_at":datetime.now(timezone.utc).isoformat(),"status":"research_only_direct_classifier_train_2020_24_internal_validation_2024_unseen_test_2025_26","code_commit":os.environ.get("GITHUB_SHA","local"),"dataset_sha256":hashlib.sha256(DATA.read_bytes()).hexdigest(),
