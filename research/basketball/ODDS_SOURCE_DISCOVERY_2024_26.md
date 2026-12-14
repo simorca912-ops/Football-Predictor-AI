@@ -32,6 +32,18 @@ Production impact: none.
   - Past seasons provide average closing odds; current season price changes are a separate product. Closing-only historical data is not sufficient for strict T-60.
 - HoopsAPI docs: https://hoopsapi.com/features/historical-odds-api
 
+## Executed source audit (GitHub Actions run 49186740364)
+
+- Workflow: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/49186740364
+- Result: completed successfully; artifact: `nba-historical-odds-catalog-audit`.
+- Catalog rows: 23,565; duplicate `season + game_id + provider` keys: 0.
+- The catalog uses integer season labels (start year): 2024 corresponds to 2024-25 and 2025 corresponds to 2025-26.
+- Season 2024: 1,319 games, 1,319 rows, one provider; opening and closing total lines present for all 1,319 rows, but zero over-price fields.
+- Season 2025: 1,321 games, 1,321 rows, one provider; closing total lines present for all 1,321 rows, but zero over-price fields and zero opening total lines.
+- Therefore this catalog offers a closing total-line feature for both target seasons, but it does not provide the paired prices required for no-vig probabilities / betting evaluation in those seasons. It also has no per-quote timestamps, so it cannot establish the T-60 cutoff.
+- Price coverage begins in this catalog's 2026 season rows, which are not a substitute for either target season.
+- Conclusion: the DuckDB catalog is **not eligible** for Experiment A's frozen T-60 feature set or Experiment B ROI testing on 2024-25 / 2025-26. Do not train on its closing lines as if they were pregame T-60 data.
+
 ## Decision gate
 
 Do not run Experiment A or B until the odds input passes all of:
