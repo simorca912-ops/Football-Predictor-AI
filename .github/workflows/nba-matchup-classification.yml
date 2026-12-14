@@ -5,6 +5,7 @@ on:
       - research/nba-matchup-classification-20261213
     paths:
       - research/basketball/benchmark/run_matchup_classification.py
+      - research/basketball/benchmark/run_m0_m1_matchup_experiment.py
       - research/basketball/benchmark/run_matchup_intelligence.py
       - research/basketball/benchmark/run_adaptive_ensemble.py
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
@@ -31,12 +32,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
           python -m py_compile research/basketball/benchmark/run_matchup_intelligence.py
           python -m py_compile research/basketball/benchmark/run_matchup_classification.py
+          python -m py_compile research/basketball/benchmark/run_m0_m1_matchup_experiment.py
       - name: Build corrected pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit source and cutoff integrity
         run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - name: Run matchup classification benchmark
         run: python research/basketball/benchmark/run_matchup_classification.py
+      - name: Run M0 vs M1 matchup feature experiment
+        run: python research/basketball/benchmark/run_m0_m1_matchup_experiment.py
       - name: Upload predictions and statistical report
         if: always()
         uses: actions/upload-artifact@v4
@@ -47,5 +51,7 @@ jobs:
             research/basketball/results/nba_score_features_v1_audit.json
             research/basketball/results/nba_matchup_classification_predictions.csv
             research/basketball/results/nba_matchup_classification_metrics.json
+            research/basketball/results/nba_m0_m1_matchup_predictions.csv
+            research/basketball/results/nba_m0_m1_matchup_report.json
           if-no-files-found: warn
           retention-days: 30
