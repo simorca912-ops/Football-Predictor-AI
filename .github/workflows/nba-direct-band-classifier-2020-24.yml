@@ -1,0 +1,63 @@
+name: NBA Direct Band Classifier 2020-24 Train, 2025-26 Unseen Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/nba-direct-band-classifier-2020-24
+    paths:
+      - research/basketball/benchmark/run_direct_band_classifier_2020_24.py
+      - research/basketball/benchmark/run_four_model_2020_24_holdout_2025_26.py
+      - research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - research/basketball/benchmark/build_strength_matchup_features.py
+      - research/basketball/benchmark/run_pace_efficiency_ablation.py
+      - .github/workflows/nba-direct-band-classifier-2020-24.yml
+
+permissions:
+  contents: read
+concurrency:
+  group: nba-direct-band-classifier-2020-24
+  cancel-in-progress: false
+jobs:
+  direct-band-classifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install isolated research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn
+      - name: Compile research pipeline
+        run: |
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/build_strength_matchup_features.py
+          python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
+          python -m py_compile research/basketball/benchmark/run_four_model_2020_24_holdout_2025_26.py
+          python -m py_compile research/basketball/benchmark/run_direct_band_classifier_2020_24.py
+      - name: Build and audit pregame-only features
+        run: |
+          python research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python research/basketball/benchmark/build_strength_matchup_features.py
+      - name: Reproduce four-model frozen reference
+        run: python research/basketball/benchmark/run_four_model_2020_24_holdout_2025_26.py
+      - name: Tune classifier on 2020-23 and 2024 only, then test 2025-26 once
+        run: python research/basketball/benchmark/run_direct_band_classifier_2020_24.py
+      - name: Upload research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-direct-band-classifier-${{ github.run_id }}
+          path: |
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_score_features_strength_v2_audit.json
+            research/basketball/results/nba_four_model_holdout_metrics.json
+            research/basketball/results/nba_four_model_holdout_predictions.csv
+            research/basketball/results/nba_direct_band_classifier_metrics.json
+            research/basketball/results/nba_direct_band_classifier_predictions.csv
+          if-no-files-found: warn
+          retention-days: 30
