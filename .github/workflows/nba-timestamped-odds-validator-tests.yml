@@ -1,0 +1,25 @@
+name: NBA Timestamped Odds Validator Tests (Research)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/nba-odds-feature-ablation-2024-26
+    paths:
+      - "research/basketball/benchmark/validate_timestamped_odds_input.py"
+      - "research/basketball/benchmark/test_timestamped_odds_input.py"
+      - ".github/workflows/nba-timestamped-odds-validator-tests.yml"
+permissions:
+  contents: read
+jobs:
+  validator-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validator dependency
+        run: python -m pip install --disable-pip-version-check pandas
+      - name: Run synthetic integrity tests
+        run: python -m unittest research/basketball/benchmark/test_timestamped_odds_input.py -v
