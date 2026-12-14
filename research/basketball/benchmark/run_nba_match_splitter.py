@@ -68,9 +68,11 @@ def normalize_game_id(value):
 
 
 def make_target(total: pd.Series, direction: str, line: int) -> np.ndarray:
+    """Return 1/0 for settled Over/Under outcomes and -1 for exact-line pushes."""
+    values = total.to_numpy(float)
     if direction == "over":
-        return (total.to_numpy(float) >= line).astype(int)
-    return (total.to_numpy(float) < line).astype(int)
+        return np.where(values > line, 1, np.where(values < line, 0, -1)).astype(int)
+    return np.where(values < line, 1, np.where(values > line, 0, -1)).astype(int)
 
 
 def choose_precision_cutoff(history: pd.DataFrame, target_precision: float):
@@ -185,21 +187,31 @@ def main():
         season_note = {"season": int(season), "train_games": int(len(train)),
                        "test_games": int(len(test)), "tasks": {}}
         for task, direction, line in TASKS:
-            y_train = make_target(train.actual_total_points, direction, line)
-            y_test = make_target(test.actual_total_points, direction, line)
+            y_train_all = make_target(train.actual_total_points, direction, line)
+            y_test_all = make_target(test.actual_total_points, direction, line)
+            train_mask = y_train_all >= 0
+            test_mask = y_test_all >= 0
+            y_train = y_train_all[train_mask]
+            y_test = y_test_all[test_mask]
             if len(np.unique(y_train)) != 2:
-                raise RuntimeError(f"Single-class training target: {task} season {season}")
+                raise RuntimeError(f"Single-class training target after push exclusion: {task} season {season}")
+            if not test_mask.any():
+                raise RuntimeError(f"No settled test outcomes after push exclusion: {task} season {season}")
+            X_train_task = X_train.loc[train_mask]
+            X_test_task = X_test.loc[test_mask]
+            train_task = train.loc[train_mask]
+            test_task = test.loc[test_mask]
             weights = compute_sample_weight(class_weight="balanced", y=y_train)
             for learner in LEARNERS:
                 model = build_model(learner, feature_cols)
-                model.fit(X_train, y_train, model__sample_weight=weights)
+                model.fit(X_train_task, y_train, model__sample_weight=weights)
                 classes = list(model.named_steps["model"].classes_)
                 positive_col = classes.index(1)
-                probs = model.predict_proba(X_test)[:, positive_col]
+                probs = model.predict_proba(X_test_task)[:, positive_col]
                 part = pd.DataFrame({
-                    "season": int(season), "game_id": test.game_id.astype(str).to_numpy(),
-                    "game_date": test.game_date.astype(str).astype(str).to_numpy(),
-                    "actual_total": test.actual_total_points.to_numpy(float),
+                    "season": int(season), "game_id": test_task.game_id.astype(str).to_numpy(),
+                    "game_date": test_task.game_date.astype(str).astype(str).to_numpy(),
+                    "actual_total": test_task.actual_total_points.to_numpy(float),
                     "task": task, "direction": direction, "line": int(line),
                     "label": y_test, "learner": learner, "probability": probs,
                 })
@@ -207,6 +219,10 @@ def main():
             season_note["tasks"][task] = {
                 "train_positive_rate_pct": float(y_train.mean() * 100),
                 "test_positive_rate_pct": float(y_test.mean() * 100),
+                "train_pushes_excluded": int((y_train_all == -1).sum()),
+                "test_pushes_excluded": int((y_test_all == -1).sum()),
+                "train_games_settled": int(train_mask.sum()),
+                "test_games_settled": int(test_mask.sum()),
             }
         fold_notes.append(season_note)
 
@@ -235,7 +251,7 @@ def main():
         "season": m4_rows.season, "game_id": m4_rows.game_id,
         "game_date": pd.to_datetime(m4_rows.season.astype(str) + "-01-01").astype(str),
         "actual_total": m4_rows.actual_total_points,
-        "task": "OVER_225", "direction": "over", "line": 225,
+        "task": "HIGH_BUCKET_225", "direction": "bucket", "line": 225,
         "label": (m4_rows.actual_total_points.to_numpy(float) >= 225).astype(int),
         "learner": "M4_XGBOOST_unchanged", "probability": m4_rows.prob_high_225_plus.to_numpy(float),
     })
@@ -287,8 +303,8 @@ def main():
         "tested_seasons": TEST_SEASONS,
         "tasks": [{"task": t, "direction": d, "line": l,
                    "positive_definition": f"actual_total >= {l}" if d == "over" else f"actual_total < {l}"}
-                  for t, d, l in TASKS] + [{"task": "OVER_225", "direction": "over", "line": 225,
-                                            "positive_definition": "actual_total >= 225",
+                  for t, d, l in TASKS] + [{"task": "HIGH_BUCKET_225", "direction": "bucket", "line": 225,
+                                            "positive_definition": "actual_total >= 225 (bucket label, not betting settlement)",
                                             "model": "unchanged M4 XGBoost HIGH probability comparator"}],
         "learners": LEARNERS,
         "precision_gate_targets_pct": [int(x*100) for x in PRECISION_TARGETS],
@@ -307,9 +323,10 @@ def main():
         "limitations": [
             "A 70% or 75% precision gate can have low coverage; both precision and coverage are reported.",
             "Daily slate diagnostics report average, median, and 90th-percentile selections per date, zero-pick days, and active-day precision.",
-            "Both Over and Under tasks are tested at 210, 215, 220, 225, and 230 where applicable."
+            "Over/Under settlement labels exclude exact-line pushes; Over is actual_total > line and Under is actual_total < line.",
+            "The unchanged M4 >=225 output is a HIGH bucket comparator, not a settled Over 225 betting label."
             "Season-level validation does not fully replace a live daily-slate shadow test.",
-            "The M4 >=225 comparator is a bucket probability, not a direct line-specific Over model."
+            "The M4 >=225 comparator is a bucket probability, not a direct line-specific Over/Under betting model."
         ],
     }
     REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
