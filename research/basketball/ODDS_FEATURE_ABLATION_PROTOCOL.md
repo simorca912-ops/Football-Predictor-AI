@@ -50,3 +50,17 @@ Odds-aware models count as improved only if paired out-of-sample gains repeat ac
 - No odds or implied probabilities in the no-odds control.
 - No post-tip data, target-season training leakage, or holdout-driven tuning.
 - Disclose sample size, coverage, exclusions, uncertainty, and limitations.
+
+## Free-only fallback (2026-12-14)
+
+The project has a hard zero-cost budget. See `research/basketball/FREE_ONLY_RESEARCH_PLAN.md` for the free-source inventory and gates.
+
+If timestamped paired T-60 Over/Under prices are unavailable but timestamped T-60 total lines exist, run a **line-only feature ablation**:
+- Control: frozen M1-M4 baseline with no odds/market line features.
+- Candidate: identical training protocol and game IDs, with only the verified T-60 total line added as an input feature.
+- Evaluate total-points MAE/RMSE and probabilistic calibration; report paired bootstrap intervals and season-specific results.
+- Do not calculate ROI, no-vig probabilities, or M5 EV from line-only rows.
+- Do not substitute closing lines for T-60 lines. A separate closing-line benchmark may be reported only under a clearly different cutoff label.
+- Do not treat a tiny free sample as a model benchmark.
+
+Paid data and API-credit budget is USD 0. No paid access, production change, merge, or activation is authorized.
