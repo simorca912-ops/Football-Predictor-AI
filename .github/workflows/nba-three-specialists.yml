@@ -8,6 +8,7 @@ on:
       - research/basketball/benchmark/run_m7_low_medium_specialists.py
       - research/basketball/benchmark/run_m8_m0_guided_specialists.py
       - research/basketball/benchmark/run_m9_three_specialist_arbitration.py
+      - research/basketball/benchmark/run_m10_second_stage_filter.py
       - research/basketball/benchmark/run_m0_m1_matchup_experiment.py
       - research/basketball/benchmark/run_adaptive_ensemble.py
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
@@ -39,6 +40,7 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_m7_low_medium_specialists.py
           python -m py_compile research/basketball/benchmark/run_m8_m0_guided_specialists.py
           python -m py_compile research/basketball/benchmark/run_m9_three_specialist_arbitration.py
+          python -m py_compile research/basketball/benchmark/run_m10_second_stage_filter.py
       - name: Build pregame-only dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Audit pregame cutoff and leakage contract
@@ -53,6 +55,8 @@ jobs:
         run: python research/basketball/benchmark/run_m8_m0_guided_specialists.py
       - name: Evaluate M9 temporal three-specialist arbitration
         run: python research/basketball/benchmark/run_m9_three_specialist_arbitration.py
+      - name: Train and evaluate M10 second-stage false-positive filters
+        run: python research/basketball/benchmark/run_m10_second_stage_filter.py
       - name: Upload specialist predictions and report
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,6 +73,8 @@ jobs:
             research/basketball/results/nba_m8_m0_guided_specialist_report.json
             research/basketball/results/nba_m9_three_specialist_arbitration_predictions.csv
             research/basketball/results/nba_m9_three_specialist_arbitration_report.json
+            research/basketball/results/nba_m10_second_stage_filter_predictions.csv
+            research/basketball/results/nba_m10_second_stage_filter_report.json
             research/basketball/results/nba_m0_m1_matchup_predictions.csv
             research/basketball/results/nba_m0_m1_matchup_report.json
           if-no-files-found: warn
