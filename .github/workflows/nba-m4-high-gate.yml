@@ -1,0 +1,57 @@
+name: NBA M4 HIGH Gate Independent Test
+on:
+  push:
+    branches:
+      - research/nba-m4-high-filter-2024-2026-20261214
+    paths:
+      - research/basketball/benchmark/run_m4_high_gate_2024_2026.py
+      - .github/workflows/nba-m4-high-gate.yml
+permissions:
+  contents: read
+concurrency:
+  group: nba-m4-high-gate-independent
+  cancel-in-progress: false
+jobs:
+  high-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Compile unchanged M4 and independent gate evaluator
+        run: |
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_m0_m1_matchup_experiment.py
+          python -m py_compile research/basketball/benchmark/run_m4_bucket_classifier.py
+          python -m py_compile research/basketball/benchmark/run_m4_high_gate_2024_2026.py
+      - name: Build audited pregame-only dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Audit pregame cutoff and leakage contract
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Generate walk-forward M0 baseline required by unchanged M4
+        run: python research/basketball/benchmark/run_m0_m1_matchup_experiment.py
+      - name: Generate unchanged M4 XGBoost predictions
+        run: python research/basketball/benchmark/run_m4_bucket_classifier.py
+      - name: Evaluate M4 HIGH gate on 2024-2026
+        run: python research/basketball/benchmark/run_m4_high_gate_2024_2026.py
+      - name: Upload independent HIGH gate report and predictions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-m4-high-gate-2024-2026-results
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_m0_m1_matchup_report.json
+            research/basketball/results/nba_m4_bucket_classifier_report.json
+            research/basketball/results/nba_m4_bucket_classifier_predictions.csv
+            research/basketball/results/nba_m4_high_gate_2024_2026_report.json
+            research/basketball/results/nba_m4_high_gate_2024_2026_predictions.csv
+          if-no-files-found: warn
+          retention-days: 30
