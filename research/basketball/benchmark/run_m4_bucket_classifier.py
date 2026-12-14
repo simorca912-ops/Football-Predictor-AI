@@ -74,7 +74,15 @@ def main():
     baseline=pd.read_csv(BASELINE)
     # Select the exact M0 original CatBoost regressor row, using the two actual export columns.
     baseline=baseline[(baseline.model=="M0_original") & (baseline.learner=="catboost") & baseline.season.between(2019,2026)].copy()
-    baseline["game_id"]=baseline.game_id.astype(str)
+    # NBA game IDs are 10-digit identifiers. Parquet may infer them as integers
+    # (dropping leading zeroes), while the CSV export preserves zero-padded strings.
+    def normalize_game_id(value):
+        if pd.isna(value): return None
+        raw=str(value).strip()
+        if raw.endswith(".0") and raw[:-2].isdigit(): raw=raw[:-2]
+        if raw.isdigit(): return raw.zfill(10)
+        return raw
+    baseline["game_id"]=baseline.game_id.map(normalize_game_id)
     baseline["season"]=baseline.season.astype(int)
     if baseline.duplicated(["season","game_id"]).any():
         raise RuntimeError("M0 baseline has duplicate season/game_id rows")
@@ -83,7 +91,7 @@ def main():
     # Canonical labels are joined by both season and game_id, then checked against the
     # actual_total saved with each M0 prediction to detect wrong keys or label drift.
     actual_labels=df[["game_id","season","actual_total_points","actual_bucket"]].copy()
-    actual_labels["game_id"]=actual_labels.game_id.astype(str)
+    actual_labels["game_id"]=actual_labels.game_id.map(normalize_game_id)
     actual_labels["season"]=actual_labels.season.astype(int)
     if actual_labels.duplicated(["season","game_id"]).any():
         raise RuntimeError("Canonical dataset has duplicate season/game_id rows")
