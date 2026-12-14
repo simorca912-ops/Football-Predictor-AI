@@ -188,7 +188,7 @@ def main():
         comparisons[learner] = paired_boot(eval_df, candidate, base, seed=20261213 + len(learner))
         holdout_comparisons[learner] = paired_boot(hold, candidate, base, seed=20261214 + len(learner))
     result = {
-        "protocol": "Expanding-window walk-forward. Six primary segments are formed from pregame expected pace tertiles crossed with pregame absolute net-rating-gap median. Thresholds are calculated only from the latest three completed prior seasons to adapt to league pace drift." Specialists train only on prior matches in their segment; segments with fewer than 500 training games fall back to the global model. All test matches remain included.",
+        "protocol": "Expanding-window walk-forward. Six primary segments are formed from pregame expected pace tertiles crossed with pregame absolute net-rating-gap median. Thresholds are calculated only from the latest three completed prior seasons to adapt to league pace drift. Specialists train only on prior matches in their segment; segments with fewer than 500 training games fall back to the global model. All test matches remain included.",
         "evaluation_games_per_model": int(eval_df.groupby("model").size().iloc[0]),
         "holdout_2026_games_per_model": int(hold.groupby("model").size().iloc[0]),
         "feature_count": len(feature_cols),
