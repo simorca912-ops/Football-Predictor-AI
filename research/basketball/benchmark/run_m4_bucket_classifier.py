@@ -81,13 +81,15 @@ def main():
         test=df[df.season==season].copy()
         if len(train)<1500 or test.empty: continue
         y=train.actual_bucket.astype(str)
-        w=compute_sample_weight(class_weight="balanced",y=y)
+        label_to_int={b:i for i,b in enumerate(BUCKETS)}
+        y_encoded=y.map(label_to_int).astype(int)
+        w=compute_sample_weight(class_weight="balanced",y=y_encoded)
         for name in ["histgb","extratrees","randomforest","xgboost","catboost"]:
             model=build_model(name,base)
-            model.fit(train[base],y,model__sample_weight=w)
+            model.fit(train[base],y_encoded,model__sample_weight=w)
             probs=model.predict_proba(test[base])
             classes=list(model.named_steps["model"].classes_)
-            ordered=np.column_stack([probs[:,classes.index(b)] for b in BUCKETS])
+            ordered=np.column_stack([probs[:,classes.index(label_to_int[b])] for b in BUCKETS])
             pred=np.asarray(BUCKETS,dtype=object)[ordered.argmax(axis=1)]
             part=pd.DataFrame({"season":test.season.astype(int).to_numpy(),"game_id":test.game_id.astype(str).to_numpy(),
               "game_date":test.game_date.astype(str).to_numpy(),"actual_bucket":test.actual_bucket.to_numpy(),
