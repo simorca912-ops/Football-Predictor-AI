@@ -9,7 +9,10 @@ class AdapterTests(unittest.TestCase):
    with path.open("w",newline="") as f:
     w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
   r=subprocess.run([sys.executable,str(SCRIPT),"--games",str(gp),"--odds",str(op),"--output",str(out),"--audit",str(audit)],capture_output=True,text=True)
-  data=json.loads(audit.read_text()); rows=list(csv.DictReader(out.open())) if out.exists() else []
+  data=json.loads(audit.read_text())
+  if out.exists():
+   with out.open(newline="") as stream: rows=list(csv.DictReader(stream))
+  else: rows=[]
   td.cleanup(); return r.returncode,data,rows
  def fixtures(self):
   g=[{"game_id":"r1","season":"2025","season_type":"2","starts_at":"2025-01-01T18:00:00Z"},
