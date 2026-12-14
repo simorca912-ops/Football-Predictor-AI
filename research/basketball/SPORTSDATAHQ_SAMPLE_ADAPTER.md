@@ -18,5 +18,27 @@ python -m unittest research/basketball/benchmark/test_normalize_sportsdatahq_odd
 - Convert American prices (negative or >=100) to decimal; retain already-decimal values.
 - Map season-end year 2025 to 2024-25 and 2026 to 2025-26.
 
-## Purchase gate (checked 2026-12-14)
-The vendor currently lists NBA Odds at USD 349 one-time, NBA History + Odds at USD 499, and NBA Complete at USD 799. Per-book open/close begins July 2020; the vendor says snapshots between are included in the odds package, but full intraday line history from 2020 is explicitly part of Complete. The public page does not enumerate exact season files or guarantee per-game T-60 snapshot coverage. Require the paid package manifest and written confirmation of 2024-25 and 2025-26 coverage plus snapshot density before purchase. No purchase is authorized.
+## Package distinction and coverage (checked 2026-12-14)
+The vendor catalog distinguishes these NBA tiers:
+- **NBA Odds: USD 349 one-time.** Games, per-book game odds and consensus close. This is the minimum package matching our current total-odds experiment.
+- **NBA History + Odds: USD 499 one-time.** Adds play-by-play and player game stats. The user's described sample includes `plays.csv` and `player_game_stats.csv`, so its file set resembles this larger tier.
+- **NBA Complete: USD 799 one-time.** Adds player props and explicitly advertises full intraday line history.
+
+The DunkAPI season coverage page lists:
+- 2024-25: 8 books.
+- 2025-26: 7 books.
+
+This confirms those seasons appear in the provider's published coverage description, but it does **not** prove that every regular-season game has a timestamped snapshot at or before T-60. The vendor's package page says the odds rows include open, close and snapshots between, and that a manifest with row counts/checksums is included. The public page does not publish a per-season manifest or a guaranteed T-60 coverage percentage.
+
+Before purchase, request from the vendor:
+1. The exact `manifest.json` for the NBA Odds ($349) tier, or a written season/file inventory for 2024-25 and 2025-26.
+2. Counts of regular-season games by season with at least one `snapshot` row having non-empty `captured_at`, non-empty `total_over_odds`, non-empty `total_under_odds`, and `minutes_before_start >= 60`.
+3. Confirmation that the snapshot rows and paired total prices are included in the $349 NBA Odds tier, not only the $799 Complete tier.
+4. A small representative extract showing snapshot density and the exact columns.
+
+Do not infer exact T-60 availability from opening/closing coverage or the number of books. Do not purchase until the coverage evidence is satisfactory and the user explicitly approves. No purchase is authorized by this note.
+
+## Sources
+- https://sportsdatahq.com/datasets/nba-historical-closing-lines-dataset
+- https://sportsdatahq.com/data-packages
+- https://dunkapi.com/data/nba-odds-history
