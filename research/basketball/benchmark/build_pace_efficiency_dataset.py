@@ -39,6 +39,10 @@ def main() -> None:
       AND s.game_type='regular_season'
       AND s.game_date IS NOT NULL
       AND h.pts IS NOT NULL AND a.pts IS NOT NULL
+      AND h.pace IS NOT NULL AND a.pace IS NOT NULL
+      AND h.poss IS NOT NULL AND a.poss IS NOT NULL
+      AND h.pace > 0 AND a.pace > 0
+      AND h.poss > 0 AND a.poss > 0
     """)
 
     # Team history is derived only from completed earlier games. The current
@@ -328,7 +332,11 @@ def main() -> None:
       SELECT COUNT(*) AS rows,
         COUNT(*) FILTER (WHERE home_team_id=away_team_id) AS same_team_games,
         COUNT(*) FILTER (WHERE start_time IS NULL OR feature_cutoff_utc>=start_time) AS invalid_cutoff,
-        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL) AS missing_labels,
+        COUNT(*) FILTER (WHERE actual_home_points IS NULL OR actual_away_points IS NULL
+          OR actual_total_points IS NULL OR actual_home_pace IS NULL OR actual_away_pace IS NULL
+          OR actual_home_possessions IS NULL OR actual_away_possessions IS NULL
+          OR actual_home_pace<=0 OR actual_away_pace<=0
+          OR actual_home_possessions<=0 OR actual_away_possessions<=0) AS missing_labels,
         COUNT(*) FILTER (WHERE home_team_history_latest_game_date>=game_date OR away_team_history_latest_game_date>=game_date) AS future_team_history,
         COUNT(*) FILTER (WHERE home_latest_player_history_date>=game_date OR away_latest_player_history_date>=game_date) AS future_player_history
       FROM final_features
