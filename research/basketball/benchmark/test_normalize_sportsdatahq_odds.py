@@ -41,7 +41,7 @@ class AdapterTests(unittest.TestCase):
   self.assertEqual(a["status"],"LINE_ONLY_NO_T60_OU_PRICES")
  def test_missing_snapshot_timestamp_rejected(self):
   g,o=self.fixtures(); o[0]["captured_at"]=""
-  c,a,r=self.run_adapter(g,o); self.assertEqual(c,2); self.assertEqual(r,[])
+  c,a,r,lines=self.run_adapter(g,o); self.assertEqual(c,2); self.assertEqual(r,[]); self.assertEqual(lines,[])
   self.assertEqual(a["snapshot_rows_missing_captured_at"],1)
  def test_snapshot_with_line_but_no_either_ou_price_is_line_only(self):
   g,o=self.fixtures(); o[0]["total_over_odds"]=""; o[0]["total_under_odds"]=""
