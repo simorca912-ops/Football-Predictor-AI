@@ -79,9 +79,15 @@ def main() -> int:
     # For total markets, require Over and Under at the same game/book/line/snapshot.
     total = eligible[eligible["market"] == "total"]
     pair_key = ["season", "game_id", "bookmaker", "line", "snapshot_time_utc"]
-    paired = total.groupby(pair_key)["selection"].agg(lambda s: {"over", "under"}.issubset(set(s)))
-    paired_keys = int(paired.sum())
-    total_keys = int(len(paired))
+    if total.empty:
+        paired_keys = 0
+        total_keys = 0
+    else:
+        paired = total.groupby(pair_key)["selection"].agg(
+            lambda s: {"over", "under"}.issubset(set(s))
+        )
+        paired_keys = int(paired.sum())
+        total_keys = int(len(paired))
 
     by_season = {}
     for season in sorted(TARGET_SEASONS):
@@ -94,8 +100,10 @@ def main() -> int:
             "eligible_games": int(elig_s["game_id"].nunique()),
             "total_quote_rows": int((elig_s["market"] == "total").sum()),
             "total_paired_quote_keys": int(
-                paired.loc[paired.index.get_level_values("season") == season].sum()
-            ) if total_keys else 0,
+                total[total["season"] == season]
+                .groupby(["game_id", "bookmaker", "line", "snapshot_time_utc"])["selection"]
+                .agg(lambda s: {"over", "under"}.issubset(set(s))).sum()
+            ) if not total[total["season"] == season].empty else 0,
         }
 
     report = {
