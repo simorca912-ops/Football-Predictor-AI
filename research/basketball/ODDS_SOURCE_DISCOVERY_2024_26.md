@@ -54,6 +54,13 @@ Production impact: none.
 - Price coverage begins in this catalog's 2026 season rows, which are not a substitute for either target season.
 - Conclusion: the DuckDB catalog is **not eligible** for Experiment A's frozen T-60 feature set or Experiment B ROI testing on 2024-25 / 2025-26. Do not train on its closing lines as if they were pregame T-60 data.
 
+### Validator implementation and CI verification
+- Added `research/basketball/benchmark/validate_timestamped_odds_input.py`, a fail-closed input validator for normalized timestamped odds.
+- Added four synthetic tests: valid paired T-60 totals, quote after T-60, in-play quote, and duplicate quote key.
+- CI run 49187018097: successful; syntax compilation and all four synthetic tests passed.
+- CI run 49186942629 initially exposed an empty-group edge case in the validator; it was fixed, then the successful run above verified the correction.
+- This verifies validator behavior on synthetic fixtures only. It is not an audit of any real odds file and does not constitute a model benchmark.
+
 ## Decision gate
 
 Do not run Experiment A or B until the odds input passes all of:
