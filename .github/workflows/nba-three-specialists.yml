@@ -7,6 +7,7 @@ on:
       - research/basketball/benchmark/run_m7_low_medium_specialists.py
       - research/basketball/benchmark/run_m8_m0_guided_specialists.py
       - research/basketball/benchmark/run_m0_m1_matchup_experiment.py
+      - research/basketball/benchmark/run_adaptive_ensemble.py
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - .github/workflows/nba-three-specialists.yml
