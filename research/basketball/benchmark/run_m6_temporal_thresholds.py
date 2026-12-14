@@ -23,7 +23,15 @@ def predict(probs: np.ndarray, thresholds: np.ndarray) -> np.ndarray:
 
 
 def macro_f1(y: np.ndarray, pred: np.ndarray) -> float:
-    return float(f1_score(y, pred, labels=CLASSES, average="macro", zero_division=0))
+    # Fast fixed-label macro-F1, avoiding thousands of sklearn metric calls.
+    lookup = {label: i for i, label in enumerate(CLASSES)}
+    yi = np.fromiter((lookup[v] for v in y), dtype=np.int8, count=len(y))
+    pi = np.fromiter((lookup[v] for v in pred), dtype=np.int8, count=len(pred))
+    cm = np.bincount(3 * yi + pi, minlength=9).reshape(3, 3)
+    denominator = cm.sum(axis=0) + cm.sum(axis=1)
+    per_class = np.divide(2 * np.diag(cm), denominator,
+                          out=np.zeros(3, dtype=float), where=denominator > 0)
+    return float(per_class.mean())
 
 
 def fit_thresholds(cal: pd.DataFrame) -> tuple[np.ndarray, float]:
@@ -152,7 +160,7 @@ def main() -> None:
         "status": "research_only_no_production_changes",
         "protocol": "M6 fits class-specific probability decision thresholds using only prior-season M5 out-of-fold predictions, then evaluates the next unseen season. Seasons 2022-2026 are evaluated walk-forward; 2026 is the final holdout. M0 original CatBoost regression predictions are unchanged.",
         "threshold_rule": "argmax(class_probability / class_threshold); thresholds coordinate-searched on prior seasons only; grid 0.50-1.50 step 0.05.",
-        "evaluation_seasons": [2022, 2026],
+        "evaluation_seasons": [2022, 2023, 2024, 2025, 2026],
         "holdout_2026_games": int(len(m0_hold)),
         "paired_m0_audit": {"exact_game_key_match": True,
                             "canonical_actual_labels_match": True,
