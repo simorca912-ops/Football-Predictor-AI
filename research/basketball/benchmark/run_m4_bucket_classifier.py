@@ -98,7 +98,7 @@ def main():
             part["classifier"]=name
             outputs.append(part)
             folds.append({"season":int(season),"classifier":name,"train_games":int(len(train)),
-              "test_games":int(len(test)),"train_bucket_counts":{b:int((y==b).sum()) for b in BUCKETS}})
+              "test_games":int(len(test)),"train_bucket_counts":{b:int((y_encoded==label_to_int[b]).sum()) for b in BUCKETS}})
     pred=pd.concat(outputs,ignore_index=True)
     pred.to_csv(PRED,index=False)
     eval_df=pred[pred.season.between(2019,2026)]
