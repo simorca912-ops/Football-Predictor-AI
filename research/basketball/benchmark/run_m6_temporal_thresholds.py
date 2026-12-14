@@ -82,7 +82,7 @@ def main() -> None:
                             np.where(m0.actual_total < 225, CLASSES[1], CLASSES[2]))
     m0["m0_prediction"] = np.where(m0.pred_total < 200, CLASSES[0],
                             np.where(m0.pred_total < 225, CLASSES[1], CLASSES[2]))
-    m5["game_id"] = m5.game_id.astype(str).str.replace(r"\\.0$", "", regex=True).str.zfill(10)
+    m5["game_id"] = m5.game_id.astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(10)
     outputs = []
     fold_meta = []
     for classifier, group in m5.groupby("classifier"):
