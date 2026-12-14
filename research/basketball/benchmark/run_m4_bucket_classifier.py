@@ -72,17 +72,29 @@ def main():
     df=df.replace([np.inf,-np.inf],np.nan)
     df["actual_bucket"]=df.actual_total_points.map(bucket)
     baseline=pd.read_csv(BASELINE)
+    # Select the exact M0 original CatBoost regressor row, using the two actual export columns.
     baseline=baseline[(baseline.model=="M0_original") & (baseline.learner=="catboost") & baseline.season.between(2019,2026)].copy()
     baseline["game_id"]=baseline.game_id.astype(str)
     baseline["season"]=baseline.season.astype(int)
-    # Actual labels must be joined from the canonical feature dataset; M0 prediction exports contain predictions, not labels.
-    actual_labels=df[["game_id","season","actual_bucket"]].copy()
+    if baseline.duplicated(["season","game_id"]).any():
+        raise RuntimeError("M0 baseline has duplicate season/game_id rows")
+    if baseline.empty:
+        raise RuntimeError("M0 original CatBoost baseline selection returned zero rows")
+    # Canonical labels are joined by both season and game_id, then checked against the
+    # actual_total saved with each M0 prediction to detect wrong keys or label drift.
+    actual_labels=df[["game_id","season","actual_total_points","actual_bucket"]].copy()
     actual_labels["game_id"]=actual_labels.game_id.astype(str)
     actual_labels["season"]=actual_labels.season.astype(int)
-    actual_labels=actual_labels.drop_duplicates("game_id")
-    baseline=baseline.merge(actual_labels,on=["game_id","season"],how="inner",validate="one_to_one")
+    if actual_labels.duplicated(["season","game_id"]).any():
+        raise RuntimeError("Canonical dataset has duplicate season/game_id rows")
+    baseline=baseline.merge(actual_labels,on=["game_id","season"],how="left",validate="one_to_one",indicator=True)
+    if not (baseline["_merge"]=="both").all():
+        missing=int((baseline["_merge"]!="both").sum())
+        raise RuntimeError(f"M0 baseline rows missing canonical labels: {missing}")
+    if not np.allclose(baseline.actual_total.to_numpy(float),baseline.actual_total_points.to_numpy(float),rtol=0,atol=1e-8):
+        raise RuntimeError("M0 exported actual_total does not match canonical actual_total_points")
     baseline["m0_bucket"]=baseline.pred_total.map(bucket)
-    baseline=baseline[["game_id","season","actual_bucket","m0_bucket"]].drop_duplicates("game_id")
+    baseline=baseline[["game_id","season","actual_bucket","m0_bucket"]].copy()
     outputs=[]; folds=[]
     for season in range(2018,2027):
         train=df[df.season<season].copy()
@@ -118,19 +130,30 @@ def main():
           "holdout_2026":summarize(hold[hold.classifier==name].actual_bucket.to_numpy(),
             hold[hold.classifier==name].predicted_bucket.to_numpy(),
             hold[hold.classifier==name][[f"prob_{b}" for b in BUCKETS]].to_numpy())}
-    m0=baseline[baseline.season.isin(eval_df.season.unique())]
-    m0_overall={"games":int(len(m0)),"accuracy_pct":float((m0.actual_bucket==m0.m0_bucket).mean()*100),
-      "per_class_recall_pct":{b:float(((m0.actual_bucket==b)&(m0.m0_bucket==b)).sum()/max(1,(m0.actual_bucket==b).sum())*100) for b in BUCKETS}}
-    mh=baseline[baseline.season==2026]
-    m0_hold={"games":int(len(mh)),"accuracy_pct":float((mh.actual_bucket==mh.m0_bucket).mean()*100),
-      "per_class_recall_pct":{b:float(((mh.actual_bucket==b)&(mh.m0_bucket==b)).sum()/max(1,(mh.actual_bucket==b).sum())*100) for b in BUCKETS}}
+    # Strict paired comparison: M0 and every M4 classifier must cover the exact same
+    # evaluation game keys. Fail closed rather than silently compare partial populations.
+    reference=eval_df[eval_df.classifier=="histgb"][["season","game_id","actual_bucket"]].drop_duplicates()
+    if reference.duplicated(["season","game_id"]).any():
+        raise RuntimeError("M4 reference game set contains duplicate keys")
+    ref_keys=set(zip(reference.season.astype(int),reference.game_id.astype(str)))
+    m0_keys=set(zip(baseline.season.astype(int),baseline.game_id.astype(str)))
+    if ref_keys != m0_keys:
+        raise RuntimeError(f"Unpaired M0/M4 game sets: M4={len(ref_keys)} M0={len(m0_keys)} missing_M0={len(ref_keys-m0_keys)} extra_M0={len(m0_keys-ref_keys)}")
+    m0=reference.merge(baseline,on=["season","game_id"],how="inner",validate="one_to_one",suffixes=("_m4","_m0"))
+    if len(m0)!=len(reference) or not (m0.actual_bucket_m4==m0.actual_bucket_m0).all():
+        raise RuntimeError("M0/M4 paired game labels mismatch")
+    m0_overall={"games":int(len(m0)),"accuracy_pct":float((m0.actual_bucket_m0==m0.m0_bucket).mean()*100),
+      "per_class_recall_pct":{b:float(((m0.actual_bucket_m0==b)&(m0.m0_bucket==b)).sum()/max(1,(m0.actual_bucket_m0==b).sum())*100) for b in BUCKETS}}
+    mh=m0[m0.season==2026]
+    m0_hold={"games":int(len(mh)),"accuracy_pct":float((mh.actual_bucket_m0==mh.m0_bucket).mean()*100),
+      "per_class_recall_pct":{b:float(((mh.actual_bucket_m0==b)&(mh.m0_bucket==b)).sum()/max(1,(mh.actual_bucket_m0==b).sum())*100) for b in BUCKETS}}
     report={"status":"research_only_no_production_changes",
-      "protocol":"Independent pregame classifier trained on all prior seasons only; balanced sample weights; it predicts score bucket but does not alter M0 home/away/total score predictions.",
+      "protocol":"Independent pregame classifier trained on all prior seasons only; balanced sample weights; M0 baseline is exact original/catboost regression output paired on identical season/game_id keys; exported actual totals are verified against canonical labels; it predicts score bucket but does not alter M0 home/away/total score predictions.",
       "dataset_rows":int(len(df)),"evaluation_games":int(eval_df[eval_df.classifier=="histgb"].shape[0]),
       "holdout_2026_games":int(len(hold[hold.classifier=="histgb"])),"feature_count":len(base),
       "bucket_definitions":{"low_under_200":"<200","medium_200_224":"200-224","high_225_plus":">=225"},
       "M0_original_catboost_bucket_baseline":{"overall":m0_overall,"holdout_2026":m0_hold},
-      "classifiers":reports,"folds":folds,
+      "classifiers":reports,"folds":folds,"paired_baseline_audit":{"m0_model":"M0_original","m0_learner":"catboost","paired_games":int(len(m0)),"holdout_2026_paired_games":int(len(mh)),"exact_game_key_match":True,"canonical_actual_total_verified":True},
       "guardrails":["No odds or market features.","No actual outcomes or realized pace in features.","Expanding chronological training only.","Classifier is auxiliary and never changes M0 score regression.","No production changes."]}
     REPORT.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps({"status":report["status"],"evaluation_games":report["evaluation_games"],
