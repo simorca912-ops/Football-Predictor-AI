@@ -1,0 +1,32 @@
+name: NBA Historical Odds Catalog Audit (Research)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/nba-odds-feature-ablation-2024-26
+    paths:
+      - "research/basketball/benchmark/audit_over_odds_source.py"
+      - ".github/workflows/nba-odds-catalog-audit-research.yml"
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install read-only audit dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas
+      - name: Inspect historical NBA odds catalog
+        run: python research/basketball/benchmark/audit_over_odds_source.py
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-historical-odds-catalog-audit
+          path: research/basketball/results/over_odds_source_audit.json
+          if-no-files-found: warn
+          retention-days: 30
