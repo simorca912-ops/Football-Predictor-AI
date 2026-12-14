@@ -73,6 +73,9 @@ def main():
     df["actual_bucket"]=df.actual_total_points.map(bucket)
     baseline=pd.read_csv(BASELINE)
     baseline=baseline[(baseline.model=="M0_original/catboost") & baseline.season.between(2019,2026)].copy()
+    # Actual labels must be joined from the canonical feature dataset; M0 prediction exports contain predictions, not labels.
+    actual_labels=df[["game_id","season","actual_bucket"]].drop_duplicates("game_id")
+    baseline=baseline.merge(actual_labels,on=["game_id","season"],how="inner",validate="one_to_one")
     baseline["m0_bucket"]=baseline.pred_total.map(bucket)
     baseline=baseline[["game_id","season","actual_bucket","m0_bucket"]].drop_duplicates("game_id")
     outputs=[]; folds=[]
