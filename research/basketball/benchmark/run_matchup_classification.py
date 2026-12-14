@@ -29,8 +29,16 @@ def matchup_axes(frame):
 def fit_segment_labels(train, test):
     train_pace, train_gap = matchup_axes(train)
     test_pace, test_gap = matchup_axes(test)
-    p1, p2 = np.nanquantile(train_pace, [1/3, 2/3])
-    gmid = float(np.nanmedian(train_gap))
+    # NBA pace has a long-term upward trend. Use only the latest three
+    # completed seasons in the training window to define the current pace
+    # regimes, otherwise old low-pace seasons can push the lower tertile
+    # below every modern test game and silently erase the "slow" class.
+    recent_seasons = sorted(pd.to_numeric(train["season"], errors="coerce").dropna().unique())[-3:]
+    reference_mask = train["season"].isin(recent_seasons).to_numpy()
+    pace_reference = train_pace.to_numpy(float)[reference_mask]
+    gap_reference = train_gap.to_numpy(float)[reference_mask]
+    p1, p2 = np.nanquantile(pace_reference, [1/3, 2/3])
+    gmid = float(np.nanmedian(gap_reference))
     def label(pace, gap):
         pace_band = np.where(pace <= p1, "slow", np.where(pace >= p2, "fast", "medium"))
         balance = np.where(gap <= gmid, "balanced", "mismatch")
@@ -117,7 +125,7 @@ def main():
         actual_a = test.actual_away_points.to_numpy(float)
         actual_t = test.actual_total_points.to_numpy(float)
         fold_note = {"season": int(season), "train_games": int(len(train)), "test_games": int(len(test)),
-                     "thresholds_from_prior_seasons_only": thresholds, "segment_counts_test": test._segment.value_counts().to_dict(),
+                     "thresholds_from_prior_three_seasons_only": thresholds, "pace_reference_seasons": [int(x) for x in recent_seasons], "segment_counts_test": test._segment.value_counts().to_dict(),
                      "learners": {}}
         for learner in LEARNERS:
             global_predictions = {}
@@ -180,7 +188,7 @@ def main():
         comparisons[learner] = paired_boot(eval_df, candidate, base, seed=20261213 + len(learner))
         holdout_comparisons[learner] = paired_boot(hold, candidate, base, seed=20261214 + len(learner))
     result = {
-        "protocol": "Expanding-window walk-forward. Six primary segments are formed from pregame expected pace tertiles crossed with pregame absolute net-rating-gap median. Every threshold is calculated on prior seasons only. Specialists train only on prior matches in their segment; segments with fewer than 500 training games fall back to the global model. All test matches remain included.",
+        "protocol": "Expanding-window walk-forward. Six primary segments are formed from pregame expected pace tertiles crossed with pregame absolute net-rating-gap median. Thresholds are calculated only from the latest three completed prior seasons to adapt to league pace drift." Specialists train only on prior matches in their segment; segments with fewer than 500 training games fall back to the global model. All test matches remain included.",
         "evaluation_games_per_model": int(eval_df.groupby("model").size().iloc[0]),
         "holdout_2026_games_per_model": int(hold.groupby("model").size().iloc[0]),
         "feature_count": len(feature_cols),
