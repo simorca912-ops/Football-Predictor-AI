@@ -39,6 +39,8 @@ def main() -> None:
       AND s.game_type='regular_season'
       AND s.game_date IS NOT NULL
       AND h.pts IS NOT NULL AND a.pts IS NOT NULL
+      AND h.pace IS NOT NULL AND a.pace IS NOT NULL
+      AND h.poss IS NOT NULL AND a.poss IS NOT NULL
     """)
 
     # Team history is derived only from completed earlier games. The current
