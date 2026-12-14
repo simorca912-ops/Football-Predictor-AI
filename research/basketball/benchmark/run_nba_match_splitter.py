@@ -30,6 +30,8 @@ TASKS = [
     ("OVER_210", "over", 210),
     ("OVER_215", "over", 215),
     ("OVER_220", "over", 220),
+    ("UNDER_210", "under", 210),
+    ("UNDER_215", "under", 215),
     ("UNDER_225", "under", 225),
     ("UNDER_230", "under", 230),
 ]
@@ -93,6 +95,32 @@ def choose_precision_cutoff(history: pd.DataFrame, target_precision: float):
     count, cutoff, precision = sorted(eligible, key=lambda x: (x[0], x[1]), reverse=True)[0]
     return {"cutoff": cutoff, "calibration_precision_pct": precision * 100,
             "calibration_selected": count}
+
+
+def daily_gate_stats(frame: pd.DataFrame, cutoff: float):
+    """Daily slate coverage and hit-rate diagnostics, not just pooled game-level precision."""
+    rows = []
+    for day, slate in frame.groupby("game_date"):
+        selected = slate[slate.probability >= cutoff]
+        rows.append({
+            "date": str(day),
+            "slate_games": int(len(slate)),
+            "selected_games": int(len(selected)),
+            "hits": int(selected.label.sum()),
+            "precision_pct": float(selected.label.mean() * 100) if len(selected) else None,
+        })
+    daily = pd.DataFrame(rows)
+    active = daily[daily.selected_games > 0]
+    return {
+        "slate_days": int(len(daily)),
+        "days_with_at_least_one_pick_pct": float((daily.selected_games > 0).mean() * 100) if len(daily) else 0.0,
+        "average_picks_per_day": float(daily.selected_games.mean()) if len(daily) else 0.0,
+        "median_picks_per_day": float(daily.selected_games.median()) if len(daily) else 0.0,
+        "p90_picks_per_day": float(daily.selected_games.quantile(0.90)) if len(daily) else 0.0,
+        "active_day_precision_pct": float(active.hits.sum() / max(1, active.selected_games.sum()) * 100) if len(active) else None,
+        "days_with_zero_picks": int((daily.selected_games == 0).sum()),
+        "daily_rows": rows,
+    }
 
 
 def score(frame: pd.DataFrame, cutoff: float | None = None):
@@ -235,7 +263,9 @@ def main():
                     }
                 )
                 if cutoff:
-                    season_result[f"precision_target_{int(target_precision*100)}"]["calibration"] = cutoff
+                    gate_key = f"precision_target_{int(target_precision*100)}"
+                    season_result[gate_key]["calibration"] = cutoff
+                    season_result[gate_key]["daily_slate_diagnostics"] = daily_gate_stats(test, cutoff["cutoff"])
             season_summaries.setdefault(task, {}).setdefault(learner, {})[str(season)] = season_result
 
     # Date-keyed predictions are retained for daily slate diagnostics. The source
@@ -276,6 +306,8 @@ def main():
         ],
         "limitations": [
             "A 70% or 75% precision gate can have low coverage; both precision and coverage are reported.",
+            "Daily slate diagnostics report average, median, and 90th-percentile selections per date, zero-pick days, and active-day precision.",
+            "Both Over and Under tasks are tested at 210, 215, 220, 225, and 230 where applicable."
             "Season-level validation does not fully replace a live daily-slate shadow test.",
             "The M4 >=225 comparator is a bucket probability, not a direct line-specific Over model."
         ],
