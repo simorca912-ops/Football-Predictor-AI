@@ -68,10 +68,10 @@ def normalize_game_id(value):
 
 
 def make_target(total: pd.Series, direction: str, line: int) -> np.ndarray:
-    """Return 1/0 for settled Over/Under outcomes and -1 for exact-line pushes."""
+    """Over includes exact-line totals (>= line); Under treats exact-line totals as pushes."""
     values = total.to_numpy(float)
     if direction == "over":
-        return np.where(values > line, 1, np.where(values < line, 0, -1)).astype(int)
+        return (values >= line).astype(int)
     return np.where(values < line, 1, np.where(values > line, 0, -1)).astype(int)
 
 
@@ -257,6 +257,18 @@ def main():
     })
     pred = pd.concat([pred, m4_part], ignore_index=True)
 
+    # Recover canonical dates for every prediction before any daily-slate metrics.
+    # M4's source export does not carry the real game date, so its placeholder
+    # date must never be used for daily grouping.
+    date_map = df[["season", "game_id", "game_date"]].copy()
+    date_map["game_id"] = date_map.game_id.map(normalize_game_id)
+    date_map["season"] = date_map.season.astype(int)
+    pred["game_id"] = pred.game_id.map(normalize_game_id)
+    pred = pred.drop(columns=["game_date"], errors="ignore").merge(
+        date_map, on=["season", "game_id"], how="left", validate="many_to_one")
+    if pred.game_date.isna().any():
+        raise RuntimeError("OOS predictions missing canonical game dates")
+
     pred = pred[pred.season.between(2019, 2026)].copy()
     summaries = {}
     season_summaries = {}
@@ -284,16 +296,6 @@ def main():
                     season_result[gate_key]["daily_slate_diagnostics"] = daily_gate_stats(test, cutoff["cutoff"])
             season_summaries.setdefault(task, {}).setdefault(learner, {})[str(season)] = season_result
 
-    # Date-keyed predictions are retained for daily slate diagnostics. The source
-    # game_date is recovered from the canonical dataset for every M4 row too.
-    date_map = df[["season", "game_id", "game_date"]].copy()
-    date_map["game_id"] = date_map.game_id.map(normalize_game_id)
-    date_map["season"] = date_map.season.astype(int)
-    pred["game_id"] = pred.game_id.map(normalize_game_id)
-    pred = pred.drop(columns=["game_date"], errors="ignore").merge(
-        date_map, on=["season", "game_id"], how="left", validate="many_to_one")
-    if pred.game_date.isna().any():
-        raise RuntimeError("OOS predictions missing canonical game dates")
     pred.to_csv(PRED, index=False)
     report = {
         "status": "research_only_no_production_changes",
@@ -323,7 +325,7 @@ def main():
         "limitations": [
             "A 70% or 75% precision gate can have low coverage; both precision and coverage are reported.",
             "Daily slate diagnostics report average, median, and 90th-percentile selections per date, zero-pick days, and active-day precision.",
-            "Over/Under settlement labels exclude exact-line pushes; Over is actual_total > line and Under is actual_total < line.",
+            "Over labels include exact-line totals (actual_total >= line); Under labels exclude exact-line totals as pushes (actual_total < line).",
             "The unchanged M4 >=225 output is a HIGH bucket comparator, not a settled Over 225 betting label."
             "Season-level validation does not fully replace a live daily-slate shadow test.",
             "The M4 >=225 comparator is a bucket probability, not a direct line-specific Over/Under betting model."
