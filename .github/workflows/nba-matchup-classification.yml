@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - research/nba-matchup-classification-20261213
+      - research/nba-m2-low-score-specialist-20261214
     paths:
       - research/basketball/benchmark/run_matchup_classification.py
       - research/basketball/benchmark/run_m0_m1_matchup_experiment.py
