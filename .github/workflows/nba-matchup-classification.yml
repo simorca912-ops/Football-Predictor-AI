@@ -5,11 +5,13 @@ on:
       - research/nba-matchup-classification-20261213
       - research/nba-m2-low-score-specialist-20261214
       - research/nba-m3-recent-era-gate-20261214
+      - research/nba-m4-bucket-classifier-20261214
     paths:
       - research/basketball/benchmark/run_matchup_classification.py
       - research/basketball/benchmark/run_m0_m1_matchup_experiment.py
       - research/basketball/benchmark/run_m2_low_score_specialist.py
       - research/basketball/benchmark/run_m3_recent_era_gate.py
+      - research/basketball/benchmark/run_m4_bucket_classifier.py
       - research/basketball/benchmark/run_matchup_intelligence.py
       - research/basketball/benchmark/run_adaptive_ensemble.py
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
@@ -39,6 +41,7 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_m0_m1_matchup_experiment.py
           python -m py_compile research/basketball/benchmark/run_m2_low_score_specialist.py
           python -m py_compile research/basketball/benchmark/run_m3_recent_era_gate.py
+          python -m py_compile research/basketball/benchmark/run_m4_bucket_classifier.py
       - name: Build corrected pregame dataset
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit source and cutoff integrity
@@ -51,6 +54,8 @@ jobs:
         run: python research/basketball/benchmark/run_m2_low_score_specialist.py
       - name: Run M3 recent-era balanced gate experiment
         run: python research/basketball/benchmark/run_m3_recent_era_gate.py
+      - name: Run M4 independent bucket classifier experiment
+        run: python research/basketball/benchmark/run_m4_bucket_classifier.py
       - name: Upload predictions and statistical report
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,5 +72,7 @@ jobs:
             research/basketball/results/nba_m2_low_score_report.json
             research/basketball/results/nba_m3_recent_era_predictions.csv
             research/basketball/results/nba_m3_recent_era_report.json
+            research/basketball/results/nba_m4_bucket_classifier_predictions.csv
+            research/basketball/results/nba_m4_bucket_classifier_report.json
           if-no-files-found: warn
           retention-days: 30
