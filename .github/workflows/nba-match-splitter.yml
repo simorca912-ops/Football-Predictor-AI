@@ -1,0 +1,57 @@
+name: NBA Match Splitter Walk-Forward Experiment
+on:
+  push:
+    branches:
+      - research/nba-match-splitter-2024-2026-20261214
+    paths:
+      - research/basketball/benchmark/run_nba_match_splitter.py
+      - .github/workflows/nba-match-splitter.yml
+permissions:
+  contents: read
+concurrency:
+  group: nba-match-splitter-research
+  cancel-in-progress: false
+jobs:
+  match-splitter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Compile isolated experiment
+        run: |
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+          python -m py_compile research/basketball/benchmark/build_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_pace_efficiency_dataset.py
+          python -m py_compile research/basketball/benchmark/run_m0_m1_matchup_experiment.py
+          python -m py_compile research/basketball/benchmark/run_m4_bucket_classifier.py
+          python -m py_compile research/basketball/benchmark/run_nba_match_splitter.py
+      - name: Build audited pregame-only dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Audit feature cutoff and leakage contract
+        run: python research/basketball/benchmark/audit_pace_efficiency_dataset.py
+      - name: Generate unchanged M0 baseline required by M4
+        run: python research/basketball/benchmark/run_m0_m1_matchup_experiment.py
+      - name: Generate unchanged M4 comparator probabilities
+        run: python research/basketball/benchmark/run_m4_bucket_classifier.py
+      - name: Run direct Over and Under walk-forward study
+        run: python research/basketball/benchmark/run_nba_match_splitter.py
+      - name: Upload predictions and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-match-splitter-2024-2026-results
+          path: |
+            research/basketball/results/nba_score_features_v1_summary.json
+            research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_m0_m1_matchup_report.json
+            research/basketball/results/nba_m4_bucket_classifier_report.json
+            research/basketball/results/nba_m4_bucket_classifier_predictions.csv
+            research/basketball/results/nba_match_splitter_report.json
+            research/basketball/results/nba_match_splitter_predictions.csv
+          if-no-files-found: warn
+          retention-days: 30
