@@ -110,28 +110,37 @@ def main() -> None:
     m4 = pd.read_csv(M4_PATH)
     m8 = pd.read_csv(M8_PATH)
     m4 = m4[(m4["classifier"] == "xgboost") & m4["season"].between(2022, 2026)].copy()
-    low = m8[
-        (m8["classifier"] == "xgboost")
-        & (m8["specialist_class"] == "low_under_200")
-    ].copy()
-    medium = m8[
-        (m8["classifier"] == "histgb")
-        & (m8["specialist_class"] == "medium_200_224")
-    ].copy()
+    low = m8[m8["specialist_class"] == "low_under_200"].copy()
+    medium = m8[m8["specialist_class"] == "medium_200_224"].copy()
 
     for frame in (m4, low, medium):
         frame["season"] = frame["season"].astype(int)
         frame["game_id"] = normalize_game_id(frame["game_id"])
-    if any(frame.duplicated(["season", "game_id"]).any() for frame in (m4, low, medium)):
-        raise RuntimeError("Duplicate season/game_id keys in M4/M8 specialist predictions")
+    if m4.duplicated(["season", "game_id"]).any():
+        raise RuntimeError("Duplicate season/game_id keys in M4 HIGH predictions")
+    if low.duplicated(["classifier", "season", "game_id"]).any():
+        raise RuntimeError("Duplicate classifier/game keys in M8 LOW predictions")
+    if medium.duplicated(["classifier", "season", "game_id"]).any():
+        raise RuntimeError("Duplicate classifier/game keys in M8 MEDIUM predictions")
+
+    # Average all five independently trained classifiers for each class. This
+    # avoids choosing a single specialist based on the target holdout.
+    low = low.groupby(["season", "game_id"]).agg(
+        p_low=("probability", "mean"),
+        actual_low=("actual_bucket", "first"),
+        low_model_count=("classifier", "nunique"),
+    ).reset_index()
+    medium = medium.groupby(["season", "game_id"]).agg(
+        p_medium=("probability", "mean"),
+        actual_medium=("actual_bucket", "first"),
+        medium_model_count=("classifier", "nunique"),
+    ).reset_index()
+    if not (low["low_model_count"] == 5).all():
+        raise RuntimeError("M8 LOW ensemble does not contain all five classifiers for every game")
+    if not (medium["medium_model_count"] == 5).all():
+        raise RuntimeError("M8 MEDIUM ensemble does not contain all five classifiers for every game")
 
     m4 = m4[["season", "game_id", "actual_bucket", "predicted_bucket", "prob_high_225_plus"]]
-    low = low[["season", "game_id", "actual_bucket", "probability"]].rename(
-        columns={"actual_bucket": "actual_low", "probability": "p_low"}
-    )
-    medium = medium[["season", "game_id", "actual_bucket", "probability"]].rename(
-        columns={"actual_bucket": "actual_medium", "probability": "p_medium"}
-    )
 
     joined = m4.merge(low, on=["season", "game_id"], how="inner", validate="one_to_one")
     joined = joined.merge(medium, on=["season", "game_id"], how="inner", validate="one_to_one")
@@ -186,8 +195,9 @@ def main() -> None:
         "status": "research_only_no_production_changes",
         "protocol": (
             "M9 coordinates the unchanged M4 XGBoost three-class classifier as the HIGH specialist "
-            "with M8 XGBoost LOW and M8 HistGB MEDIUM probabilities. Each test season's LOW and "
-            "MEDIUM thresholds are selected by macro-F1 on the two preceding seasons' out-of-time "
+            "with the mean probabilities of all five M8 LOW classifiers and all five M8 MEDIUM "
+            "classifiers. Each test season's LOW and MEDIUM thresholds are selected by macro-F1 "
+            "on the two preceding seasons' out-of-time "
             "predictions only. If no class score crosses its threshold, the original M4 prediction "
             "is retained. Evaluation begins in 2024 because M8 specialist forecasts begin in 2022."
         ),
@@ -195,8 +205,8 @@ def main() -> None:
         "paired_games": int(len(predictions)),
         "feature_inputs": [
             "M4 XGBoost probability for HIGH",
-            "M8 XGBoost probability for LOW",
-            "M8 HistGB probability for MEDIUM",
+            "Mean probability across five independent M8 LOW classifiers",
+            "Mean probability across five independent M8 MEDIUM classifiers",
         ],
         "bucket_definitions": {
             "low_under_200": "<200",
@@ -213,7 +223,7 @@ def main() -> None:
         "guardrails": [
             "No odds, spreads, lines, or implied probabilities.",
             "M4 HIGH specialist source code and model settings are unchanged.",
-            "M8 LOW and MEDIUM models are independent binary specialists.",
+            "M8 LOW and MEDIUM each combine all five independent binary specialists by mean probability.",
             "All source predictions are walk-forward/out-of-time.",
             "Thresholds use only the two prior seasons, never the target test season.",
             "Exact same game IDs and actual labels are required across all specialists.",
