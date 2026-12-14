@@ -52,7 +52,7 @@ jobs:
         with:
           name: nba-four-models-frozen-holdout-${{ github.run_id }}
           path: |
-            research/basketball/results/nba_score_features_strength_v2_audit.json
+            research/basketball/results/nba_score_features_v1_audit.json
             research/basketball/results/nba_four_model_holdout_metrics.json
             research/basketball/results/nba_four_model_holdout_predictions.csv
           if-no-files-found: warn
