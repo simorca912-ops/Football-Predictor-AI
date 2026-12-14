@@ -47,7 +47,7 @@ def fit_segment_labels(train, test):
         out[invalid] = "unknown"
         return out
     return label(train_pace.to_numpy(float), train_gap.to_numpy(float)), label(test_pace.to_numpy(float), test_gap.to_numpy(float)), {
-        "pace_q33": float(p1), "pace_q67": float(p2), "strength_gap_median": gmid
+        "pace_q33": float(p1), "pace_q67": float(p2), "strength_gap_median": gmid, "pace_reference_seasons": [int(x) for x in recent_seasons]
     }
 
 def metrics(g):
@@ -125,7 +125,7 @@ def main():
         actual_a = test.actual_away_points.to_numpy(float)
         actual_t = test.actual_total_points.to_numpy(float)
         fold_note = {"season": int(season), "train_games": int(len(train)), "test_games": int(len(test)),
-                     "thresholds_from_prior_three_seasons_only": thresholds, "pace_reference_seasons": [int(x) for x in recent_seasons], "segment_counts_test": test._segment.value_counts().to_dict(),
+                     "thresholds_from_prior_three_seasons_only": thresholds, "pace_reference_seasons": thresholds["pace_reference_seasons"], "segment_counts_test": test._segment.value_counts().to_dict(),
                      "learners": {}}
         for learner in LEARNERS:
             global_predictions = {}
