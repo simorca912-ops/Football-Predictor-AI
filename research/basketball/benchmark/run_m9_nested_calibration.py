@@ -129,9 +129,13 @@ def main():
         threshold=joined[joined.season==threshold_season].copy()
         test=joined[joined.season==test_season].copy()
         if min(len(fit),len(threshold),len(test))!=1230: raise RuntimeError("Unexpected 1230-game temporal fold")
-        # Baseline M9: thresholds selected only on the immediately preceding season.
+        # Controlled raw comparator: same t-1 threshold-selection fold as calibrated variants.
         base_lt,base_mt,_=select_thresholds(threshold,False)
         base_pred=arbitrate(test,base_lt,base_mt,calibrated=False)
+        # Historical M9 reference: reproduce its original two-prior-season threshold protocol.
+        original_calibration=joined[joined.season.isin([fit_season,threshold_season])].copy()
+        original_lt,original_mt,_=select_thresholds(original_calibration,False)
+        original_pred=arbitrate(test,original_lt,original_mt,calibrated=False)
         for method in ("isotonic","platt"):
             # Fit calibration only on t-2. Select thresholds only on t-1.
             threshold_cal,_=calibrate_frame(joined,method,fit_season)
@@ -143,8 +147,11 @@ def main():
             test_cal["method"]=method
             test_cal["prediction"]=pred
             test_cal["base_m9_prediction"]=base_pred
+            test_cal["original_m9_two_season_prediction"]=original_pred
             test_cal["baseline_low_threshold"]=base_lt
             test_cal["baseline_medium_threshold"]=base_mt
+            test_cal["original_m9_low_threshold"]=original_lt
+            test_cal["original_m9_medium_threshold"]=original_mt
             test_cal["calibrated_low_threshold"]=lt
             test_cal["calibrated_medium_threshold"]=mt
             test_cal["calibration_fit_season"]=fit_season
@@ -159,19 +166,24 @@ def main():
                                  "log_loss":float(log_loss(yy,pp,labels=[0,1]))}
             folds.append({"test_season":test_season,"method":method,
                 "calibrator_fit_season":fit_season,"threshold_selection_season":threshold_season,
-                "test_games":len(test_cal),"baseline_m9":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
+                "test_games":len(test_cal),"baseline_m9_same_threshold_fold":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
+                "original_m9_two_prior_seasons":metrics(test_cal.actual_bucket.to_numpy(),original_pred),
                 "calibrated_m9":metrics(test_cal.actual_bucket.to_numpy(),pred),
                 "specialist_probability_metrics":prob_metrics,
                 "thresholds":{"low":lt,"medium":mt,"high":0.50},
+                "raw_comparator_thresholds":{"low":base_lt,"medium":base_mt,"high":0.50},
+                "original_m9_two_season_thresholds":{"low":original_lt,"medium":original_mt,"high":0.50},
+                "original_m9_calibration_seasons":[fit_season,threshold_season],
                 "threshold_season_macro_f1_pct":cal_f1*100})
     pred=pd.concat(outputs,ignore_index=True)
     pred.to_csv(PRED_PATH,index=False)
     summary={}
     for method,g in pred.groupby("method"):
         summary[method]={"calibrated_m9":metrics(g.actual_bucket.to_numpy(),g.prediction.to_numpy()),
-                         "baseline_m9_same_fixtures":metrics(g.actual_bucket.to_numpy(),g.base_m9_prediction.to_numpy())}
+                         "baseline_m9_same_threshold_fold":metrics(g.actual_bucket.to_numpy(),g.base_m9_prediction.to_numpy()),
+                         "original_m9_two_prior_seasons":metrics(g.actual_bucket.to_numpy(),g.original_m9_two_season_prediction.to_numpy())}
     report={"status":"research_only_no_production_changes",
-        "protocol":"Nested temporal calibration: fit on t-2, threshold selection on t-1, test on t. Compare raw M9 with isotonic and Platt one-vs-rest calibration.",
+        "protocol":"For each test season, fit calibrators on t-2, select calibrated thresholds on t-1, and test on t. Report both a controlled raw M9 comparator tuned on t-1 and the historical raw M9 protocol tuned on t-2 plus t-1. Compare isotonic and Platt one-vs-rest calibration on identical held-out games.",
         "seasons":[2024,2025,2026],"paired_games_per_method":int(pred.groupby("method").size().iloc[0]),
         "methods":summary,"folds":folds,
         "guardrails":["M4 and M8 source outputs are read-only","No odds or market features",
