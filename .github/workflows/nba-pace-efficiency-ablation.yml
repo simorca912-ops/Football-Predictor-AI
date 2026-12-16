@@ -3,13 +3,16 @@ name: NBA Pace Efficiency and Player Ablation Research
 on:
   push:
     branches:
-      - research/nba-player-pace-additions-20261216
+      - research/nba-opponent-strength-training-20261216
     paths:
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
       - research/basketball/benchmark/run_pace_efficiency_ablation.py
       - research/basketball/benchmark/analyze_pace_efficiency.py
       - research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
+      - research/basketball/benchmark/build_score_feature_dataset.py
+      - research/basketball/benchmark/audit_score_feature_dataset.py
+      - research/basketball/benchmark/run_opponent_strength_training.py
       - .github/workflows/nba-pace-efficiency-ablation.yml
 
 permissions:
@@ -37,6 +40,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/run_pace_efficiency_ablation.py
           python -m py_compile research/basketball/benchmark/analyze_pace_efficiency.py
           python -m py_compile research/basketball/benchmark/calibrate_pregame_prediction_intervals.py
+          python -m py_compile research/basketball/benchmark/build_score_feature_dataset.py
+          python -m py_compile research/basketball/benchmark/audit_score_feature_dataset.py
+          python -m py_compile research/basketball/benchmark/run_opponent_strength_training.py
+      - name: Build chronological pregame score features for opponent-strength training
+        run: python research/basketball/benchmark/build_score_feature_dataset.py
+      - name: Audit pregame score feature dataset
+        run: python research/basketball/benchmark/audit_score_feature_dataset.py
+      - name: Train opponent-strength contexts with walk-forward evaluation
+        run: python research/basketball/benchmark/run_opponent_strength_training.py
       - name: Build corrected pregame dataset with possession labels
         run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
       - name: Independently audit score and possession labels
@@ -55,6 +67,8 @@ jobs:
           path: |
             research/basketball/results/nba_score_features_v1_summary.json
             research/basketball/results/nba_score_features_v1_audit.json
+            research/basketball/results/nba_opponent_strength_training_metrics.json
+            research/basketball/results/nba_opponent_strength_training_predictions.csv
             research/basketball/results/nba_pace_efficiency_metrics.json
             research/basketball/results/nba_pace_efficiency_predictions.csv
             research/basketball/results/nba_pace_efficiency_clustered_inference.json
