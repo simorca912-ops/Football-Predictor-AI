@@ -1,0 +1,76 @@
+name: NBA M9 Nested Calibration Research Run
+
+on:
+  push:
+    branches:
+      - research/nba-m9-calibration-nested-20261216
+    paths:
+      - "research/basketball/benchmark/run_m9_nested_calibration.py"
+      - ".github/workflows/nba-m9-calibration-syntax.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scikit-learn
+
+      - name: Download archived M4 source cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: nba-matchup-classification-results
+          run-id: 49295525824
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/m9-m4-source
+
+      - name: Download archived M8 specialist cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: nba-low-medium-specialist-results
+          run-id: 49369305603
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/m9-m8-source
+
+      - name: Locate and stage source CSV files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/m9-m4-extracted /tmp/m9-m8-extracted research/basketball/results
+          while IFS= read -r archive; do
+            unzip -o "$archive" -d /tmp/m9-m4-extracted
+          done < <(find /tmp/m9-m4-source -type f -name '*.zip')
+          while IFS= read -r archive; do
+            unzip -o "$archive" -d /tmp/m9-m8-extracted
+          done < <(find /tmp/m9-m8-source -type f -name '*.zip')
+          m4_file="$(find /tmp/m9-m4-source /tmp/m9-m4-extracted -type f -name 'nba_m4_bucket_classifier_predictions.csv' -print -quit)"
+          m8_file="$(find /tmp/m9-m8-source /tmp/m9-m8-extracted -type f -name 'nba_m8_m0_guided_specialist_predictions.csv' -print -quit)"
+          test -n "$m4_file"
+          test -n "$m8_file"
+          cp "$m4_file" research/basketball/results/nba_m4_bucket_classifier_predictions.csv
+          cp "$m8_file" research/basketball/results/nba_m8_m0_guided_specialist_predictions.csv
+          echo "M4 source: $(du -h "$m4_file" | cut -f1)"
+          echo "M8 source: $(du -h "$m8_file" | cut -f1)"
+
+      - name: Run nested M9 calibration study
+        run: python research/basketball/benchmark/run_m9_nested_calibration.py
+
+      - name: Upload M9 predictions and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-m9-nested-calibration-results
+          path: |
+            research/basketball/results/nba_m9_calibrated_arbitration_predictions.csv
+            research/basketball/results/nba_m9_calibrated_arbitration_report.json
+          if-no-files-found: warn
