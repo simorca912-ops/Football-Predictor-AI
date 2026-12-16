@@ -187,9 +187,17 @@ def main():
 
 
     predictions = direct.copy()
-    predictions = predictions.merge(m4[keys + ["m4_binary"]], on=keys, validate="one_to_one")
-    m9_original = m9[m9.method == "platt"][keys + ["original_m9_two_season_prediction"]].drop_duplicates(keys)
+    predictions = predictions.merge(m4[keys + ["m4_binary", "m4_actual_binary"]], on=keys, validate="one_to_one")
+    if not (predictions.actual_binary == predictions.m4_actual_binary).all():
+        raise RuntimeError("M4 actual labels disagree with canonical binary targets")
+    predictions = predictions.drop(columns=["m4_actual_binary"])
+    m9_original = m9[m9.method == "platt"][keys + ["original_m9_two_season_prediction", "m9_actual_binary"]].drop_duplicates(keys)
+    if len(m9_original) != 3690:
+        raise RuntimeError("M9 original comparison cohort is incomplete")
     predictions = predictions.merge(m9_original, on=keys, validate="one_to_one")
+    if not (predictions.actual_binary == predictions.m9_actual_binary).all():
+        raise RuntimeError("M9 actual labels disagree with canonical binary targets")
+    predictions = predictions.drop(columns=["m9_actual_binary"])
     predictions["m9_original_binary"] = (predictions.original_m9_two_season_prediction == "high_225_plus").astype(int)
     predictions.to_csv(OUT, index=False)
 
