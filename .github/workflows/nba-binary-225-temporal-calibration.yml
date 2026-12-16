@@ -1,0 +1,50 @@
+name: NBA Binary 225 Temporal Calibration Transfer Research
+
+on:
+  push:
+    branches:
+      - research/nba-binary-225-under-over-20261216
+    paths:
+      - "research/basketball/benchmark/run_binary_225_temporal_calibration.py"
+      - "research/basketball/benchmark/run_binary_225_rolling_oof.py"
+      - ".github/workflows/nba-binary-225-temporal-calibration.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-binary-225-temporal-calibration
+  cancel-in-progress: false
+
+jobs:
+  temporal-calibration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb pandas pyarrow scikit-learn xgboost catboost
+      - name: Rebuild audited chronological pregame feature dataset
+        run: python research/basketball/benchmark/build_pace_efficiency_dataset.py
+      - name: Compile temporal calibration benchmark
+        run: |
+          python -m py_compile research/basketball/benchmark/run_adaptive_ensemble.py
+          python -m py_compile research/basketball/benchmark/run_m4_bucket_classifier.py
+          python -m py_compile research/basketball/benchmark/run_binary_225_rolling_oof.py
+          python -m py_compile research/basketball/benchmark/run_binary_225_temporal_calibration.py
+      - name: Train, calibrate and evaluate untouched seasons
+        run: python research/basketball/benchmark/run_binary_225_temporal_calibration.py
+      - name: Upload temporal calibration report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nba-binary-225-temporal-calibration-results
+          path: |
+            research/basketball/results/nba_binary_225_temporal_calibration_predictions.csv
+            research/basketball/results/nba_binary_225_temporal_calibration_report.json
+            research/basketball/results/nba_score_features_v1_summary.json
+          if-no-files-found: warn
+          retention-days: 30
