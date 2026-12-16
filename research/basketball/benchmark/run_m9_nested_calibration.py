@@ -78,6 +78,47 @@ def paired_stratified_bootstrap(y, candidate, reference, n_boot=2000, seed=20261
         } for name,values in samples.items()
     }
 
+def paired_one_vs_rest_bootstrap(actual, target_class, raw_prob, calibrated_prob,
+                                 n_boot=2000, seed=20261216):
+    """Paired game-level bootstrap for one-vs-rest Brier and log-loss differences."""
+    actual=np.asarray(actual)
+    raw_prob=np.asarray(raw_prob,float)
+    calibrated_prob=np.asarray(calibrated_prob,float)
+    if not (len(actual)==len(raw_prob)==len(calibrated_prob)):
+        raise ValueError("Probability bootstrap inputs must have identical lengths")
+    indices_by_class=[np.flatnonzero(actual==label) for label in CLASSES]
+    if any(len(idx)==0 for idx in indices_by_class):
+        raise RuntimeError("Cannot stratify probability bootstrap: a class is absent")
+    rng=np.random.default_rng(seed)
+    target=(actual==target_class).astype(int)
+    brier_delta=[]
+    logloss_delta=[]
+    for _ in range(n_boot):
+        sampled=np.concatenate([rng.choice(idx,size=len(idx),replace=True)
+                                for idx in indices_by_class])
+        yy=target[sampled]
+        raw=raw_prob[sampled]
+        cal=calibrated_prob[sampled]
+        brier_delta.append(brier_score_loss(yy,cal)-brier_score_loss(yy,raw))
+        logloss_delta.append(
+            log_loss(yy,cal,labels=[0,1])-log_loss(yy,raw,labels=[0,1])
+        )
+    return {
+        "brier_delta_calibrated_minus_raw":{
+            "mean":float(np.mean(brier_delta)),
+            "ci_95_low":float(np.quantile(brier_delta,0.025)),
+            "ci_95_high":float(np.quantile(brier_delta,0.975))
+        },
+        "log_loss_delta_calibrated_minus_raw":{
+            "mean":float(np.mean(logloss_delta)),
+            "ci_95_low":float(np.quantile(logloss_delta,0.025)),
+            "ci_95_high":float(np.quantile(logloss_delta,0.975))
+        },
+        "bootstrap_replicates":n_boot,
+        "sampling":"paired, stratified by actual class"
+    }
+
+
 def fit_calibrator(method, x, y):
     x=np.asarray(x,float); y=np.asarray(y,int)
     if len(np.unique(y)) != 2 or y.sum() < 30 or (len(y)-y.sum()) < 30:
@@ -239,7 +280,11 @@ def main():
                     "delta_calibrated_minus_raw":{
                         "brier":float(brier_score_loss(yy,cal_pp)-brier_score_loss(yy,raw_pp)),
                         "log_loss":float(log_loss(yy,cal_pp,labels=[0,1])-log_loss(yy,raw_pp,labels=[0,1]))
-                    }
+                    },
+                    "paired_bootstrap":paired_one_vs_rest_bootstrap(
+                        test_cal.actual_bucket.to_numpy(),c,raw_pp,cal_pp,
+                        seed=20261216+test_season+CLASSES.index(c)*100+(0 if method=="isotonic" else 1000)
+                    )
                 }
             folds.append({"test_season":test_season,"method":method,
                 "calibrator_fit_season":fit_season,"threshold_selection_season":threshold_season,
@@ -263,10 +308,21 @@ def main():
         summary[method]={"calibrated_m9":metrics(g.actual_bucket.to_numpy(),g.prediction.to_numpy()),
                          "baseline_m9_same_threshold_fold":metrics(g.actual_bucket.to_numpy(),g.base_m9_prediction.to_numpy()),
                          "original_m9_two_prior_seasons":metrics(g.actual_bucket.to_numpy(),g.original_m9_two_season_prediction.to_numpy())}
+    threshold_stability={}
+    for method,g in pred.groupby("method"):
+        threshold_stability[method]={}
+        for key in ("calibrated_low_threshold","calibrated_medium_threshold"):
+            vals=g.groupby("calibration_fit_season")[key].first().to_numpy(float)
+            threshold_stability[method][key]={
+                "values_by_test_season":g.groupby("calibration_fit_season")[key].first().to_dict(),
+                "min":float(vals.min()),"max":float(vals.max()),
+                "range":float(vals.max()-vals.min()),
+                "std":float(vals.std(ddof=0))
+            }
     report={"status":"research_only_no_production_changes",
         "protocol":"For each test season, fit calibrators on t-2, select calibrated thresholds on t-1, and test on t. Report both a controlled raw M9 comparator tuned on t-1 and the historical raw M9 protocol tuned on t-2 plus t-1. Compare isotonic and Platt one-vs-rest calibration on identical held-out games.",
         "seasons":[2024,2025,2026],"paired_games_per_method":int(pred.groupby("method").size().iloc[0]),
-        "methods":summary,"folds":folds,
+        "methods":summary,"folds":folds,"threshold_stability":threshold_stability,
         "guardrails":["M4 and M8 source outputs are read-only","No odds or market features",
         "No target-season fitting or threshold selection","No changes to production or M0",
         "All three methods use identical held-out games","No claim of 98% without independent evidence"]}
