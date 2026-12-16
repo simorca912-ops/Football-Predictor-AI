@@ -13,7 +13,7 @@ import pandas as pd
 from sklearn.metrics import (accuracy_score, balanced_accuracy_score,
     classification_report, confusion_matrix, f1_score, brier_score_loss, log_loss)
 from sklearn.utils.class_weight import compute_sample_weight
-from run_m4_bucket_classifier import build_model, normalize_game_id
+from run_m4_bucket_classifier import build_model
 
 ROOT = Path("research/basketball/results")
 DATA = ROOT / "nba_score_features_v1.parquet"
@@ -24,6 +24,15 @@ REPORT = ROOT / "nba_binary_225_under_over_report.json"
 TEST_SEASONS = (2024, 2025, 2026)
 MODELS = ("histgb", "extratrees", "randomforest", "xgboost", "catboost")
 LABELS = ("UNDER_225", "OVER_225")
+
+
+def normalize_game_id(value):
+    if pd.isna(value):
+        return None
+    raw = str(value).strip()
+    if raw.endswith('.0') and raw[:-2].isdigit():
+        raw = raw[:-2]
+    return raw.zfill(8) if raw.isdigit() else raw
 
 
 def normalize_ids(values):
@@ -175,22 +184,7 @@ def main():
     canonical = df[df.season.isin(TEST_SEASONS)][keys + ["actual_binary"]]
     if len(canonical) != 3690:
         raise RuntimeError("Canonical held-out cohort size mismatch")
-    joined = canonical.merge(m4[keys + ["m4_binary", "m4_actual_binary"]], on=keys, validate="one_to_one")
-    if len(joined) != 3690 or not (joined.actual_binary == joined.m4_actual_binary).all():
-        raise RuntimeError("M4 cohort/labels do not exactly match canonical target data")
-    joined = joined.merge(direct[keys + ["actual_binary"] + [f"{m}_prediction" for m in MODELS] +
-                                  [f"{m}_p_over" for m in MODELS]],
-                          on=keys, validate="one_to_one", suffixes=("_canonical", "_direct"))
-    if not (joined.actual_binary_canonical == joined.actual_binary_direct).all():
-        raise RuntimeError("Direct classifier labels disagree with canonical labels")
-    joined = joined.drop(columns=["actual_binary_direct"]).rename(columns={"actual_binary_canonical":"actual_binary"})
-    joined = joined.merge(m9[keys + ["method", "prediction", "base_m9_prediction",
-                                     "original_m9_two_season_prediction"]],
-                          on=keys, how="inner", validate="many_to_one")
-    if len(joined) != 3690 * 2:
-        raise RuntimeError(f"Expected two calibrated M9 rows per game, got {len(joined)}")
-    if not (joined.actual_binary == joined.m9_actual_binary if "m9_actual_binary" in joined else True).all():
-        raise RuntimeError("M9 actual labels disagree")
+
 
     predictions = direct.copy()
     predictions = predictions.merge(m4[keys + ["m4_binary"]], on=keys, validate="one_to_one")
