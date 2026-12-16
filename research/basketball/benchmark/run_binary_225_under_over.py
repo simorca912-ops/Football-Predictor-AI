@@ -212,11 +212,17 @@ def main():
     for name in MODELS:
         comparison_predictions[f"Direct_binary_{name}"] = predictions[f"{name}_prediction"].to_numpy(dtype=int)
     for method in ("isotonic", "platt"):
-        sub = m9[m9.method == method].sort_values(keys)
-        if len(sub) != 3690:
-            raise RuntimeError(f"M9 {method} coverage mismatch")
+        sub = m9[m9.method == method][keys + ["prediction", "m9_actual_binary"]].copy()
+        if len(sub) != 3690 or sub.duplicated(keys).any():
+            raise RuntimeError(f"M9 {method} coverage/key mismatch")
+        aligned = predictions[keys + ["actual_binary"]].merge(
+            sub, on=keys, how="left", validate="one_to_one", indicator=True)
+        if not (aligned["_merge"] == "both").all():
+            raise RuntimeError(f"M9 {method} is missing comparison games")
+        if not (aligned.actual_binary == aligned.m9_actual_binary).all():
+            raise RuntimeError(f"M9 {method} actual labels disagree with canonical targets")
         comparison_predictions[f"M9_{method}_collapsed"] = (
-            sub.prediction.to_numpy() == "high_225_plus").astype(int)
+            aligned.prediction.to_numpy() == "high_225_plus").astype(int)
 
     pooled = {name: binary_metrics(y, pred,
                 predictions[f"{name.split('_')[-1]}_p_over"].to_numpy()
