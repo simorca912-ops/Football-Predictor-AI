@@ -14,6 +14,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.metrics import mean_absolute_error, mean_squared_error
+from pandas.api.types import is_numeric_dtype
 
 ROOT = Path("research/basketball/results")
 DATA = ROOT / "nba_score_features_v1.parquet"
@@ -145,7 +146,7 @@ def add_matchup_tiers(df: pd.DataFrame) -> pd.DataFrame:
 
 def make_model(num_cols, cat_cols, seed):
     prep = ColumnTransformer([
-        ("num", SimpleImputer(strategy="median", add_indicator=True), num_cols),
+        ("num", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True), num_cols),
         ("cat", Pipeline([("impute", SimpleImputer(strategy="constant", fill_value="__MISSING__")),
                           ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), cat_cols)
     ], remainder="drop", sparse_threshold=0.0)
@@ -161,8 +162,10 @@ def main():
         "season","game_date","matchup_tier","home_context","home_strength","away_strength",
         "strength_gap","home_offense","away_offense"}]
     # Keep categorical identifiers and pregame numeric variables; remove targets and postgame metadata.
-    cat_cols = [c for c in base_features if c in {"home_team_id","away_team_id","game_type"}]
-    num_cols = [c for c in base_features if c not in cat_cols]
+    # Infer categorical columns from schema: archived injury statuses include strings such as "Out".
+    # Keep all-null numeric columns stable across temporal folds.
+    cat_cols = [c for c in base_features if not is_numeric_dtype(df[c].dtype)]
+    num_cols = [c for c in base_features if is_numeric_dtype(df[c].dtype)]
     rows, tier_counts = [], {}
     for season in range(FIRST_TEST_SEASON,LAST_TEST_SEASON+1):
         train = df[df.season < season]
