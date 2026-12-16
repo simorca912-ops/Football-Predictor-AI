@@ -329,6 +329,13 @@ def main():
     med=med.groupby(["season","game_id"]).agg(p_medium=("probability","mean"),actual_medium=("actual_bucket","first"),n=("classifier","nunique")).reset_index()
     if not (low.n==5).all() or not (med.n==5).all(): raise RuntimeError("Expected all five M8 classifiers")
     if low.duplicated(["season","game_id"]).any() or med.duplicated(["season","game_id"]).any(): raise RuntimeError("Duplicate aggregated M8 season/game_id keys")
+    # Reject both missing and extra specialist rows; inner joins can silently
+    # discard M8-only keys even when the final joined row count looks correct.
+    m4_keys=set(map(tuple,m4[["season","game_id"]].itertuples(index=False,name=None)))
+    low_keys=set(map(tuple,low[["season","game_id"]].itertuples(index=False,name=None)))
+    med_keys=set(map(tuple,med[["season","game_id"]].itertuples(index=False,name=None)))
+    if m4_keys != low_keys: raise RuntimeError("M8 LOW game-key coverage differs from M4 source cohort")
+    if m4_keys != med_keys: raise RuntimeError("M8 MEDIUM game-key coverage differs from M4 source cohort")
     m4=m4[["season","game_id","actual_bucket","predicted_bucket","prob_high_225_plus"]]
     joined=m4.merge(low,on=["season","game_id"],validate="one_to_one").merge(med,on=["season","game_id"],validate="one_to_one")
     if len(joined)!=6150: raise RuntimeError(f"Expected 6150 paired games, got {len(joined)}")
