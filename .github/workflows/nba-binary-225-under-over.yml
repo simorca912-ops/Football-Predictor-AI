@@ -1,4 +1,5 @@
 name: NBA Binary 225 Under Over Research
+# Re-triggered after binary-objective and exact-key alignment audit.
 
 on:
   push:
