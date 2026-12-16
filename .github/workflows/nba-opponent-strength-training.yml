@@ -1,4 +1,5 @@
 name: NBA Opponent Strength Training Research
+# Re-run after fixing pandas diff column access.
 
 on:
   push:
