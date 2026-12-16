@@ -87,7 +87,6 @@ When each game is counted only once at its listed closing total, the >=90% confi
 - Do not claim ROI or profitability without actual Over and Under prices at the relevant timestamp. No data purchase was made.
 - No production code, Poisson engine, application output, or production database was changed.
 
-
 ## Follow-up data-source audit (2026-12-16)
 
 A public NBA data project, `llimllib/nba_data`, documents a `betting_lines` table covering NBA games from 2012 onward. Its documented source mix is:
@@ -103,6 +102,16 @@ This is a promising no-purchase route for a narrow price-aware test on games wit
 - https://basketball-data.billmill.org/nba/nba.duckdb
 
 The external parquet/catalog endpoint could not be fetched in this execution environment, so no new price-aware ROI computation has been run. This is a data-access blocker, not a negative model result. Do not substitute the listed total alone for actual Over/Under prices, and do not claim ROI until the price rows are joined and validated.
+
+### Additional free price-bearing sample discovered
+
+A second public source, Odds-API.io's Hugging Face dataset `odds-api-io/historical-closing-odds-sample`, exposes a CC BY 4.0 sample with 2,123 matches across the Premier League, NBA, and NHL from 8 Dec 2025 to 15 Jun 2026. It contains 46,254 bookmaker-market rows from 10 bookmakers. Its columns include event ID, league, kickoff, teams, final scores, bookmaker, market, line, and separate `price_over` / `price_under` fields. This is materially closer to the needed ROI test because both sides' actual quoted prices are represented.
+
+The dataset page exposes a 6.46 MB CSV and a Parquet file. However, direct file download and the dataset-server row endpoint were inaccessible from this execution environment. The NBA subset row count and price coverage have therefore **not** been independently extracted or validated, and no ROI result has been calculated from this sample. Its partial-season 2025-26 window can only serve as a supplementary price-aware sample, not as a replacement for the eight-season historical test or a fully independent season holdout.
+
+Sources:
+- https://huggingface.co/datasets/odds-api-io/historical-closing-odds-sample
+- https://odds-api.io/historical-odds-api
 
 ### Required next calculation once the price-bearing rows are available
 
