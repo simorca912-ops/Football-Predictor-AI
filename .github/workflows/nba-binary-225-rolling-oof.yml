@@ -1,4 +1,5 @@
 name: NBA Binary 225 Rolling OOF Threshold Research
+# Re-run after accepting the shortened 2020-21 validation season.
 
 on:
   push:
