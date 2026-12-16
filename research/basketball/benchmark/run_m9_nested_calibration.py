@@ -185,11 +185,27 @@ def main():
             outputs.append(test_cal)
             # One-vs-rest probability quality for the three calibrated specialists.
             prob_metrics={}
-            for c,col in zip(CLASSES,["cal_p_low","cal_p_medium","cal_p_high"]):
+            for c,raw_col,cal_col in zip(
+                CLASSES,["p_low","p_medium","p_high"],
+                ["cal_p_low","cal_p_medium","cal_p_high"]
+            ):
                 yy=(test_cal.actual_bucket==c).astype(int).to_numpy()
-                pp=test_cal[col].to_numpy(float)
-                prob_metrics[c]={"brier":float(brier_score_loss(yy,pp)),
-                                 "log_loss":float(log_loss(yy,pp,labels=[0,1]))}
+                raw_pp=test_cal[raw_col].to_numpy(float)
+                cal_pp=test_cal[cal_col].to_numpy(float)
+                prob_metrics[c]={
+                    "raw":{
+                        "brier":float(brier_score_loss(yy,raw_pp)),
+                        "log_loss":float(log_loss(yy,raw_pp,labels=[0,1]))
+                    },
+                    "calibrated":{
+                        "brier":float(brier_score_loss(yy,cal_pp)),
+                        "log_loss":float(log_loss(yy,cal_pp,labels=[0,1]))
+                    },
+                    "delta_calibrated_minus_raw":{
+                        "brier":float(brier_score_loss(yy,cal_pp)-brier_score_loss(yy,raw_pp)),
+                        "log_loss":float(log_loss(yy,cal_pp,labels=[0,1])-log_loss(yy,raw_pp,labels=[0,1]))
+                    }
+                }
             folds.append({"test_season":test_season,"method":method,
                 "calibrator_fit_season":fit_season,"threshold_selection_season":threshold_season,
                 "test_games":len(test_cal),"baseline_m9_same_threshold_fold":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
