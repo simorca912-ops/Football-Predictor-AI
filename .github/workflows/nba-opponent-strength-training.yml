@@ -9,6 +9,7 @@ on:
       - research/basketball/benchmark/build_score_feature_dataset.py
       - research/basketball/benchmark/audit_score_feature_dataset.py
       - research/basketball/benchmark/run_opponent_strength_training.py
+      - research/basketball/benchmark/run_opponent_team_total_training.py
       - .github/workflows/nba-opponent-strength-training.yml
 
 permissions:
@@ -34,12 +35,15 @@ jobs:
           python -m py_compile research/basketball/benchmark/build_score_feature_dataset.py
           python -m py_compile research/basketball/benchmark/audit_score_feature_dataset.py
           python -m py_compile research/basketball/benchmark/run_opponent_strength_training.py
+          python -m py_compile research/basketball/benchmark/run_opponent_team_total_training.py
       - name: Build chronological pregame feature dataset
         run: python research/basketball/benchmark/build_score_feature_dataset.py
       - name: Audit feature dataset and temporal contract
         run: python research/basketball/benchmark/audit_score_feature_dataset.py
       - name: Train three opponent-strength contexts with walk-forward evaluation
         run: python research/basketball/benchmark/run_opponent_strength_training.py
+      - name: Train separate home, away and total point models by opponent context
+        run: python research/basketball/benchmark/run_opponent_team_total_training.py
       - name: Upload opponent-strength training reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -50,5 +54,7 @@ jobs:
             research/basketball/results/nba_score_features_v1_audit.json
             research/basketball/results/nba_opponent_strength_training_metrics.json
             research/basketball/results/nba_opponent_strength_training_predictions.csv
+            research/basketball/results/nba_opponent_team_total_metrics.json
+            research/basketball/results/nba_opponent_team_total_predictions.csv
           if-no-files-found: warn
           retention-days: 30
