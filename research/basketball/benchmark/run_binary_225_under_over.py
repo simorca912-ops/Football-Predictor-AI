@@ -32,7 +32,7 @@ def normalize_game_id(value):
     raw = str(value).strip()
     if raw.endswith('.0') and raw[:-2].isdigit():
         raw = raw[:-2]
-    return raw.zfill(8) if raw.isdigit() else raw
+    return raw.zfill(10) if raw.isdigit() else raw
 
 
 def normalize_ids(values):
@@ -158,6 +158,11 @@ def main():
         model_metrics = {}
         for name in MODELS:
             model = build_model(name, feature_cols)
+            estimator = model.named_steps['model']
+            if name == 'xgboost':
+                estimator.set_params(objective='binary:logistic', eval_metric='logloss')
+            elif name == 'catboost':
+                estimator.set_params(loss_function='Logloss')
             weights = compute_sample_weight(class_weight="balanced", y=y_train)
             model.fit(train[feature_cols], y_train, model__sample_weight=weights)
             estimator = model.named_steps["model"]
