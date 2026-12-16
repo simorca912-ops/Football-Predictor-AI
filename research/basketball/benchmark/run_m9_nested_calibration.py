@@ -455,6 +455,15 @@ def main():
                 "range":float(vals.max()-vals.min()),
                 "std":float(vals.std(ddof=0))
             }
+    # Fail closed if any expected method/season comparison is missing.
+    expected_fold_keys={(method,season) for method in ("isotonic","platt")
+                        for season in (2024,2025,2026)}
+    observed_fold_keys={(fold["method"],fold["test_season"]) for fold in folds}
+    if observed_fold_keys != expected_fold_keys or len(folds) != len(expected_fold_keys):
+        raise RuntimeError(
+            f"Incomplete calibration folds: expected={sorted(expected_fold_keys)} "
+            f"observed={sorted(observed_fold_keys)}"
+        )
     # Holm family: all classification and one-vs-rest probability comparisons
     # across both calibrators and all three held-out seasons (54 tests total).
     holm_items=[]
@@ -467,6 +476,13 @@ def main():
             for loss_name,p_value in class_result["paired_bootstrap"]["paired_swap_permutation_p_values"].items():
                 holm_items.append((f"{prefix}:{class_name}:{loss_name}",p_value,
                     class_result["paired_bootstrap"]["paired_swap_permutation_p_values"]))
+    expected_holm_tests=2*3*(3+3*2)
+    labels=[item[0] for item in holm_items]
+    if len(holm_items) != expected_holm_tests or len(set(labels)) != expected_holm_tests:
+        raise RuntimeError(
+            f"Incomplete/duplicate Holm family: expected={expected_holm_tests} "
+            f"found={len(holm_items)} unique_labels={len(set(labels))}"
+        )
     adjusted=holm_adjust([item[1] for item in holm_items])
     for (label,p_value,target),q_value in zip(holm_items,adjusted):
         target.setdefault("holm_adjusted_p_values",{})[label]=float(q_value)
