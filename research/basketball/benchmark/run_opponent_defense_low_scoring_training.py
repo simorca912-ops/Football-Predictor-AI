@@ -24,41 +24,45 @@ MIN_CONTEXT_GAMES = 500
 FAMILIES = ("strength", "opponent_defense", "opponent_scoring")
 
 def target_context_values(df: pd.DataFrame, target: str, family: str) -> pd.Series:
-    if family == "strength":
-        return df["matchup_tier"].astype(str)
+    """Rank opponent profiles against the same-date league using pregame features only."""
+    work = df.copy()
+    home_def = work["home_allowed_avg_10"].fillna(work["home_season_allowed_avg"])
+    away_def = work["away_allowed_avg_10"].fillna(work["away_season_allowed_avg"])
+    home_score = work["home_pts_avg_10"].fillna(work["home_season_pts_avg"])
+    away_score = work["away_pts_avg_10"].fillna(work["away_season_pts_avg"])
+
+    # Cross-sectional ranks use only each team's already-completed-game averages.
+    def league_pct(values: pd.Series, ascending: bool = True) -> pd.Series:
+        return values.groupby(work["game_date"]).rank(pct=True, ascending=ascending)
+
+    home_def_pct = league_pct(home_def, ascending=True)
+    away_def_pct = league_pct(away_def, ascending=True)
+    home_score_pct = league_pct(home_score, ascending=True)
+    away_score_pct = league_pct(away_score, ascending=True)
+
     if target == "home_points":
-        opponent = "away"
-        defense = df[f"{opponent}_allowed_avg_10"].fillna(df[f"{opponent}_season_allowed_avg"])
-        scoring = df[f"{opponent}_pts_avg_10"].fillna(df[f"{opponent}_season_pts_avg"])
-    elif target == "away_points":
-        opponent = "home"
-        defense = df[f"{opponent}_allowed_avg_10"].fillna(df[f"{opponent}_season_allowed_avg"])
-        scoring = df[f"{opponent}_pts_avg_10"].fillna(df[f"{opponent}_season_pts_avg"])
-    else:
-        defense = pd.concat([
-            df["home_allowed_avg_10"].fillna(df["home_season_allowed_avg"]),
-            df["away_allowed_avg_10"].fillna(df["away_season_allowed_avg"])
-        ], axis=1).mean(axis=1)
-        scoring = pd.concat([
-            df["home_pts_avg_10"].fillna(df["home_season_pts_avg"]),
-            df["away_pts_avg_10"].fillna(df["away_season_pts_avg"])
-        ], axis=1).mean(axis=1)
-    return defense if family == "opponent_defense" else scoring
+        return away_def_pct if family == "opponent_defense" else away_score_pct
+    if target == "away_points":
+        return home_def_pct if family == "opponent_defense" else home_score_pct
+    if family == "opponent_defense":
+        return pd.concat([home_def_pct, away_def_pct], axis=1).mean(axis=1)
+    return pd.concat([home_score_pct, away_score_pct], axis=1).mean(axis=1)
 
 def assign_bins(train_values: pd.Series, values: pd.Series, family: str):
-    train_values = pd.to_numeric(train_values, errors="coerce")
-    values = pd.to_numeric(values, errors="coerce")
-    q1, q3 = train_values.quantile([0.25, 0.75]).tolist()
+    # Values are same-date league percentiles, so the bands are era-adjusted
+    # and cannot collapse when league scoring trends upward across seasons.
     if family == "opponent_defense":
-        # Allowed points lower = stronger defense.
-        labels = np.select([values <= q1, values >= q3],
+        labels = np.select([values <= 0.25, values >= 0.75],
                            ["strong_defense", "weak_defense"], default="average_defense")
     else:
-        labels = np.select([values <= q1, values >= q3],
+        labels = np.select([values <= 0.25, values >= 0.75],
                            ["low_scoring_opponent", "high_scoring_opponent"],
                            default="average_scoring_opponent")
     labels[pd.isna(values)] = "unknown_context"
-    return pd.Series(labels, index=values.index), {"q25": float(q1), "q75": float(q3)}
+    return pd.Series(labels, index=values.index), {
+        "lower_percentile": 0.25, "upper_percentile": 0.75,
+        "definition": "same-date league percentile of pregame team averages"
+    }
 
 def main():
     df = pd.read_parquet(DATA).sort_values(["season", "game_date", "game_id"]).reset_index(drop=True)
