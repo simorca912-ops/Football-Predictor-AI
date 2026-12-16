@@ -117,6 +117,14 @@ def main():
     if not set(m4.predicted_bucket.unique()).issubset(valid_labels): raise RuntimeError("M4 contains unknown predicted_bucket labels")
     for f,label in ((low,"LOW"),(med,"MEDIUM")):
         if f.duplicated(["classifier","season","game_id"]).any(): raise RuntimeError(f"Duplicate M8 {label} keys")
+        # Validate every raw specialist output before averaging; an invalid
+        # classifier probability must not be hidden by the five-model mean.
+        f["probability"]=pd.to_numeric(f["probability"],errors="coerce")
+        if not np.isfinite(f["probability"]).all() or not f["probability"].between(0,1).all():
+            raise RuntimeError(f"M8 {label} contains non-finite or out-of-range raw probabilities")
+        per_game_labels=f.groupby(["season","game_id"])["actual_bucket"].nunique()
+        if not (per_game_labels==1).all():
+            raise RuntimeError(f"M8 {label} classifiers disagree on actual labels within a game")
         found=set(f.classifier.unique())
         if found != EXPECTED_CLASSIFIERS: raise RuntimeError(f"M8 {label} classifier set mismatch: expected={sorted(EXPECTED_CLASSIFIERS)} found={sorted(found)}")
         if not set(f.actual_bucket.unique()).issubset(valid_labels): raise RuntimeError(f"M8 {label} contains unknown actual_bucket labels")
