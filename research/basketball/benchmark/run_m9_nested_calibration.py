@@ -24,6 +24,8 @@ CLASSES = ["low_under_200", "medium_200_224", "high_225_plus"]
 EXPECTED_CLASSIFIERS = {"histgb", "extratrees", "randomforest", "xgboost", "catboost"}
 EXPECTED_SEASONS = {2022, 2023, 2024, 2025, 2026}
 GRID = np.round(np.arange(0.10, 0.901, 0.02), 2)
+# Coarse sensitivity grid: 9x9 choices instead of the primary 41x41 search.
+GRID_COARSE = np.round(np.arange(0.10, 0.901, 0.10), 2)
 
 def normalize_ids(s):
     return s.astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(8)
@@ -248,7 +250,7 @@ def arbitrate(f, low_t, med_t, high_t=0.50, calibrated=False):
     pred[score.max(axis=1)<1.0]=fallback[score.max(axis=1)<1.0]
     return pred
 
-def select_thresholds(frame, calibrated):
+def select_thresholds(frame, calibrated, grid=GRID):
     y=frame.actual_bucket.to_numpy()
     best=(-1.0,float("inf"),0.5,0.5)
     for lt in GRID:
@@ -325,6 +327,12 @@ def main():
             test_cal=calibrated_all[calibrated_all.season==test_season].copy()
             lt,mt,cal_f1=select_thresholds(threshold_cal,True)
             pred=arbitrate(test_cal,lt,mt,calibrated=True)
+            # Sensitivity check: select on the identical t-1 fold using a much
+            # coarser grid, then evaluate on the same untouched t test season.
+            coarse_lt,coarse_mt,coarse_f1=select_thresholds(
+                threshold_cal,True,grid=GRID_COARSE
+            )
+            coarse_pred=arbitrate(test_cal,coarse_lt,coarse_mt,calibrated=True)
             test_cal["method"]=method
             test_cal["prediction"]=pred
             test_cal["base_m9_prediction"]=base_pred
@@ -370,6 +378,17 @@ def main():
                 "test_games":len(test_cal),"baseline_m9_same_threshold_fold":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
                 "original_m9_two_prior_seasons":metrics(test_cal.actual_bucket.to_numpy(),original_pred),
                 "calibrated_m9":metrics(test_cal.actual_bucket.to_numpy(),pred),
+                "coarse_grid_sensitivity":{
+                    "grid_points_per_threshold":int(len(GRID_COARSE)),
+                    "threshold_combinations":int(len(GRID_COARSE)**2),
+                    "thresholds":{"low":coarse_lt,"medium":coarse_mt,"high":0.50},
+                    "threshold_season_macro_f1_pct":coarse_f1*100,
+                    "heldout_metrics":metrics(test_cal.actual_bucket.to_numpy(),coarse_pred),
+                    "difference_vs_fine_grid_macro_f1_percentage_points":float(
+                        (f1_score(test_cal.actual_bucket.to_numpy(),coarse_pred,labels=CLASSES,average="macro",zero_division=0)-
+                         f1_score(test_cal.actual_bucket.to_numpy(),pred,labels=CLASSES,average="macro",zero_division=0))*100
+                    )
+                },
                 "paired_bootstrap_vs_same_fold_raw_m9":paired_stratified_bootstrap(
                     test_cal.actual_bucket.to_numpy(),pred,base_pred,
                     seed=20261216+test_season+(0 if method=="isotonic" else 100)
