@@ -86,3 +86,29 @@ When each game is counted only once at its listed closing total, the >=90% confi
 - Do not promote any model: no stable betting edge is demonstrated.
 - Do not claim ROI or profitability without actual Over and Under prices at the relevant timestamp. No data purchase was made.
 - No production code, Poisson engine, application output, or production database was changed.
+
+
+## Follow-up data-source audit (2026-12-16)
+
+A public NBA data project, `llimllib/nba_data`, documents a `betting_lines` table covering NBA games from 2012 onward. Its documented source mix is:
+
+- 2012-2022: SportsbookReview archive (`sbr`), with opening/closing totals and spreads but no Over/Under prices.
+- 2020-2026: The Odds API consensus closing total/spread, but no side prices.
+- Season 2026 onward: ESPN site API provider rows (DraftKings, provider_id `100`; ESPN BET provider_id `58` until 30 Nov 2025) include closing total and `close_over_odds` / `close_under_odds`.
+
+The same data dictionary says the archived SBR scrape has known corrections applied in ingestion, including swapped spread/total fields in about 7% of games, and that the final Finals game is missing in some older seasons. Therefore any join must retain provider provenance and exclude/null-check invalid odds; never silently treat a consensus total as a bookmaker quote.
+
+This is a promising no-purchase route for a narrow price-aware test on games with real side prices, especially 2025-26 season-key 2026. It does **not** yet supply a verified full 2018-2026 Over/Under-price history. The data dictionary and catalog are publicly documented at:
+- https://github.com/llimllib/nba_data/blob/main/docs/DATA_DICTIONARY.md
+- https://basketball-data.billmill.org/nba/nba.duckdb
+
+The external parquet/catalog endpoint could not be fetched in this execution environment, so no new price-aware ROI computation has been run. This is a data-access blocker, not a negative model result. Do not substitute the listed total alone for actual Over/Under prices, and do not claim ROI until the price rows are joined and validated.
+
+### Required next calculation once the price-bearing rows are available
+
+1. Join predictions to odds on stable game ID (or validated team/date matching) and provider.
+2. Use only odds timestamped before tip-off; select each provider's last pregame quote.
+3. Remove vig per game using both Over and Under prices: normalize the two implied probabilities.
+4. Compute realized unit-stake net ROI from the actual selected side price, with pushes voided and overtime settlement matching the source market.
+5. Report coverage, missingness, bets, hit rate, mean odds, no-vig probability, ROI, and day-cluster 95% confidence intervals. Compare against market-only baseline and the three research engines.
+6. Keep the 2025-26 season as a holdout if any tuning uses earlier price-bearing observations; do not tune and evaluate on the same season.
