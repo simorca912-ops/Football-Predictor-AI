@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Research-only nested calibration test for M9 specialist arbitration.
+
+For each test season: fit probability calibrators on t-2, select thresholds on
+t-1, and evaluate once on t. This prevents using the threshold-selection fold
+to fit the calibrator. M4/M8 source predictions remain untouched.
+"""
+from __future__ import annotations
+import json
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, classification_report, confusion_matrix, f1_score, log_loss
+from sklearn.metrics import brier_score_loss
+
+ROOT = Path("research/basketball/results")
+M4_PATH = ROOT / "nba_m4_bucket_classifier_predictions.csv"
+M8_PATH = ROOT / "nba_m8_m0_guided_specialist_predictions.csv"
+PRED_PATH = ROOT / "nba_m9_calibrated_arbitration_predictions.csv"
+REPORT_PATH = ROOT / "nba_m9_calibrated_arbitration_report.json"
+CLASSES = ["low_under_200", "medium_200_224", "high_225_plus"]
+GRID = np.round(np.arange(0.10, 0.901, 0.02), 2)
+
+def normalize_ids(s):
+    return s.astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(8)
+
+def metrics(y, pred):
+    rep = classification_report(y, pred, labels=CLASSES, output_dict=True, zero_division=0)
+    cm = confusion_matrix(y, pred, labels=CLASSES)
+    return {
+        "games": int(len(y)),
+        "accuracy_pct": float(accuracy_score(y, pred) * 100),
+        "balanced_accuracy_pct": float(balanced_accuracy_score(y, pred) * 100),
+        "macro_f1_pct": float(f1_score(y, pred, labels=CLASSES, average="macro", zero_division=0) * 100),
+        "per_class": {c: {"precision_pct": rep[c]["precision"]*100,
+                          "recall_pct": rep[c]["recall"]*100,
+                          "f1_pct": rep[c]["f1-score"]*100,
+                          "support": int(rep[c]["support"])} for c in CLASSES},
+        "confusion_matrix": cm.tolist()
+    }
+
+def fit_calibrator(method, x, y):
+    x=np.asarray(x,float); y=np.asarray(y,int)
+    if len(np.unique(y)) != 2 or y.sum() < 30 or (len(y)-y.sum()) < 30:
+        raise RuntimeError("Insufficient positive/negative calibration support")
+    if method == "isotonic":
+        model=IsotonicRegression(out_of_bounds="clip")
+        model.fit(x,y)
+        return lambda z: np.clip(model.predict(np.asarray(z,float)),1e-6,1-1e-6)
+    if method == "platt":
+        eps=1e-6
+        z=np.log(np.clip(x,eps,1-eps)/(1-np.clip(x,eps,1-eps))).reshape(-1,1)
+        model=LogisticRegression(C=1.0, solver="lbfgs")
+        model.fit(z,y)
+        def predict(zv):
+            v=np.asarray(zv,float)
+            l=np.log(np.clip(v,eps,1-eps)/(1-np.clip(v,eps,1-eps))).reshape(-1,1)
+            return np.clip(model.predict_proba(l)[:,1],eps,1-eps)
+        return predict
+    raise ValueError(method)
+
+def calibrate_frame(frame, method, fit_season):
+    out=frame.copy()
+    calibrators={}
+    for c, raw_col in [("low_under_200","p_low"),("medium_200_224","p_medium"),("high_225_plus","p_high")]:
+        fit=frame[frame.season==fit_season]
+        y=(fit.actual_bucket==c).astype(int).to_numpy()
+        fn=fit_calibrator(method,fit[raw_col].to_numpy(float),y)
+        calibrators[c]=fn
+        out[f"cal_{raw_col}"]=fn(frame[raw_col].to_numpy(float))
+    return out, calibrators
+
+def arbitrate(f, low_t, med_t, high_t=0.50, calibrated=False):
+    suffix="cal_" if calibrated else ""
+    score=np.column_stack([
+        f[f"{suffix}p_low"].to_numpy(float)/low_t,
+        f[f"{suffix}p_medium"].to_numpy(float)/med_t,
+        f[f"{suffix}p_high"].to_numpy(float)/high_t])
+    pred=np.asarray(CLASSES,dtype=object)[score.argmax(axis=1)]
+    if not calibrated:
+        fallback=f["m4_prediction"].to_numpy()
+    else:
+        # Keep M4's original class as fallback to preserve the existing M9 guardrail.
+        fallback=f["m4_prediction"].to_numpy()
+    pred[score.max(axis=1)<1.0]=fallback[score.max(axis=1)<1.0]
+    return pred
+
+def select_thresholds(frame, calibrated):
+    y=frame.actual_bucket.to_numpy()
+    best=(-1.0,float("inf"),0.5,0.5)
+    for lt in GRID:
+        for mt in GRID:
+            p=arbitrate(frame,float(lt),float(mt),calibrated=calibrated)
+            score=float(f1_score(y,p,labels=CLASSES,average="macro",zero_division=0))
+            distance=abs(float(lt)-.5)+abs(float(mt)-.5)
+            if score>best[0]+1e-12 or (abs(score-best[0])<=1e-12 and distance<best[1]):
+                best=(score,distance,float(lt),float(mt))
+    return best[2],best[3],best[0]
+
+def main():
+    m4=pd.read_csv(M4_PATH); m8=pd.read_csv(M8_PATH)
+    m4=m4[(m4.classifier=="xgboost") & m4.season.between(2022,2026)].copy()
+    low=m8[m8.specialist_class=="low_under_200"].copy()
+    med=m8[m8.specialist_class=="medium_200_224"].copy()
+    for f in (m4,low,med):
+        f["season"]=f.season.astype(int); f["game_id"]=normalize_ids(f.game_id)
+    if m4.duplicated(["season","game_id"]).any(): raise RuntimeError("Duplicate M4 keys")
+    for f,label in ((low,"LOW"),(med,"MEDIUM")):
+        if f.duplicated(["classifier","season","game_id"]).any(): raise RuntimeError(f"Duplicate M8 {label} keys")
+    low=low.groupby(["season","game_id"]).agg(p_low=("probability","mean"),actual_low=("actual_bucket","first"),n=("classifier","nunique")).reset_index()
+    med=med.groupby(["season","game_id"]).agg(p_medium=("probability","mean"),actual_medium=("actual_bucket","first"),n=("classifier","nunique")).reset_index()
+    if not (low.n==5).all() or not (med.n==5).all(): raise RuntimeError("Expected all five M8 classifiers")
+    m4=m4[["season","game_id","actual_bucket","predicted_bucket","prob_high_225_plus"]]
+    joined=m4.merge(low,on=["season","game_id"],validate="one_to_one").merge(med,on=["season","game_id"],validate="one_to_one")
+    if len(joined)!=6150: raise RuntimeError(f"Expected 6150 paired games, got {len(joined)}")
+    if not (joined.actual_bucket==joined.actual_low).all() or not (joined.actual_bucket==joined.actual_medium).all():
+        raise RuntimeError("Actual labels differ across source models")
+    joined=joined.rename(columns={"predicted_bucket":"m4_prediction","prob_high_225_plus":"p_high"})
+    joined=joined.rename(columns={"p_low":"p_low","p_medium":"p_medium"})
+    for c in ["p_low","p_medium","p_high"]:
+        if not np.isfinite(joined[c]).all() or not joined[c].between(0,1).all(): raise RuntimeError(f"Invalid {c}")
+    outputs=[]; folds=[]
+    for test_season in (2024,2025,2026):
+        fit_season=test_season-2
+        threshold_season=test_season-1
+        fit=joined[joined.season==fit_season].copy()
+        threshold=joined[joined.season==threshold_season].copy()
+        test=joined[joined.season==test_season].copy()
+        if min(len(fit),len(threshold),len(test))!=1230: raise RuntimeError("Unexpected 1230-game temporal fold")
+        # Baseline M9: thresholds selected only on the immediately preceding season.
+        base_lt,base_mt,_=select_thresholds(threshold,False)
+        base_pred=arbitrate(test,base_lt,base_mt,calibrated=False)
+        for method in ("isotonic","platt"):
+            # Fit calibration only on t-2. Select thresholds only on t-1.
+            threshold_cal,_=calibrate_frame(joined,method,fit_season)
+            threshold_cal=threshold_cal[threshold_cal.season==threshold_season].copy()
+            test_cal,_=calibrate_frame(joined,method,fit_season)
+            test_cal=test_cal[test_cal.season==test_season].copy()
+            lt,mt,cal_f1=select_thresholds(threshold_cal,True)
+            pred=arbitrate(test_cal,lt,mt,calibrated=True)
+            test_cal["method"]=method
+            test_cal["prediction"]=pred
+            test_cal["base_m9_prediction"]=base_pred
+            test_cal["baseline_low_threshold"]=base_lt
+            test_cal["baseline_medium_threshold"]=base_mt
+            test_cal["calibrated_low_threshold"]=lt
+            test_cal["calibrated_medium_threshold"]=mt
+            test_cal["calibration_fit_season"]=fit_season
+            test_cal["threshold_selection_season"]=threshold_season
+            outputs.append(test_cal)
+            # One-vs-rest probability quality for the three calibrated specialists.
+            prob_metrics={}
+            for c,col in zip(CLASSES,["cal_p_low","cal_p_medium","cal_p_high"]):
+                yy=(test_cal.actual_bucket==c).astype(int).to_numpy()
+                pp=test_cal[col].to_numpy(float)
+                prob_metrics[c]={"brier":float(brier_score_loss(yy,pp)),
+                                 "log_loss":float(log_loss(yy,pp,labels=[0,1]))}
+            folds.append({"test_season":test_season,"method":method,
+                "calibrator_fit_season":fit_season,"threshold_selection_season":threshold_season,
+                "test_games":len(test_cal),"baseline_m9":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
+                "calibrated_m9":metrics(test_cal.actual_bucket.to_numpy(),pred),
+                "specialist_probability_metrics":prob_metrics,
+                "thresholds":{"low":lt,"medium":mt,"high":0.50},
+                "threshold_season_macro_f1_pct":cal_f1*100})
+    pred=pd.concat(outputs,ignore_index=True)
+    pred.to_csv(PRED_PATH,index=False)
+    summary={}
+    for method,g in pred.groupby("method"):
+        summary[method]={"calibrated_m9":metrics(g.actual_bucket.to_numpy(),g.prediction.to_numpy()),
+                         "baseline_m9_same_fixtures":metrics(g.actual_bucket.to_numpy(),g.base_m9_prediction.to_numpy())}
+    report={"status":"research_only_no_production_changes",
+        "protocol":"Nested temporal calibration: fit on t-2, threshold selection on t-1, test on t. Compare raw M9 with isotonic and Platt one-vs-rest calibration.",
+        "seasons":[2024,2025,2026],"paired_games_per_method":int(pred.groupby("method").size().iloc[0]),
+        "methods":summary,"folds":folds,
+        "guardrails":["M4 and M8 source outputs are read-only","No odds or market features",
+        "No target-season fitting or threshold selection","No changes to production or M0",
+        "All three methods use identical held-out games","No claim of 98% without independent evidence"]}
+    REPORT_PATH.write_text(json.dumps(report,indent=2),encoding="utf-8")
+    print(json.dumps(report,indent=2))
+
+if __name__=="__main__":
+    main()
