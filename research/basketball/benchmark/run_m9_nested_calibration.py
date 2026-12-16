@@ -225,7 +225,12 @@ def calibrate_frame(frame, method, fit_season):
         y=(fit.actual_bucket==c).astype(int).to_numpy()
         fn=fit_calibrator(method,fit[raw_col].to_numpy(float),y)
         calibrators[c]=fn
-        out[f"cal_{raw_col}"]=fn(frame[raw_col].to_numpy(float))
+        calibrated_values=np.asarray(fn(frame[raw_col].to_numpy(float)),dtype=float)
+        if not np.isfinite(calibrated_values).all() or not np.logical_and(
+            calibrated_values>=0,calibrated_values<=1
+        ).all():
+            raise RuntimeError(f"{method} produced invalid calibrated probabilities for {c}")
+        out[f"cal_{raw_col}"]=calibrated_values
     return out, calibrators
 
 def arbitrate(f, low_t, med_t, high_t=0.50, calibrated=False):
@@ -411,7 +416,9 @@ def main():
     report={"status":"research_only_no_production_changes",
         "protocol":"For each test season, fit calibrators on t-2, select calibrated thresholds on t-1, and test on t. Report both a controlled raw M9 comparator tuned on t-1 and the historical raw M9 protocol tuned on t-2 plus t-1. Compare isotonic and Platt one-vs-rest calibration on identical held-out games.",
         "seasons":[2024,2025,2026],"paired_games_per_method":int(pred.groupby("method").size().iloc[0]),
-        "methods":summary,"folds":folds,"threshold_stability":threshold_stability,"multiple_testing":{"method":"Holm-Bonferroni","family_size":len(holm_items),"family":"all classification and one-vs-rest probability tests across both calibrators and all held-out seasons"},
+        "methods":summary,"folds":folds,"threshold_stability":threshold_stability,
+        "probability_interpretation":"LOW, MEDIUM, and HIGH specialist probabilities are calibrated one-vs-rest scores; they are independent and are not normalized to sum to 1. Do not interpret them as a coherent multiclass probability distribution.",
+        "multiple_testing":{"method":"Holm-Bonferroni","alpha":0.05,"family_size":len(holm_items),"family":"all classification and one-vs-rest probability tests across both calibrators and all held-out seasons"},
         "guardrails":["M4 and M8 source outputs are read-only","No odds or market features",
         "No target-season fitting or threshold selection","No changes to production or M0",
         "All three methods use identical held-out games","No claim of 98% without independent evidence"]}
