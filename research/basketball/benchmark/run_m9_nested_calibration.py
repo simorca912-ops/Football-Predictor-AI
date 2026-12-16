@@ -43,6 +43,70 @@ def metrics(y, pred):
         "confusion_matrix": cm.tolist()
     }
 
+def paired_swap_permutation_pvalue(y, candidate, reference, metric_name,
+                                     n_perm=2000, seed=20261216):
+    """Two-sided paired swap randomization test for a metric difference."""
+    y=np.asarray(y); candidate=np.asarray(candidate); reference=np.asarray(reference)
+    def score(a,b):
+        if metric_name=="accuracy":
+            return accuracy_score(y,a)-accuracy_score(y,b)
+        if metric_name=="balanced_accuracy":
+            return balanced_accuracy_score(y,a)-balanced_accuracy_score(y,b)
+        if metric_name=="macro_f1":
+            return (f1_score(y,a,labels=CLASSES,average="macro",zero_division=0)-
+                    f1_score(y,b,labels=CLASSES,average="macro",zero_division=0))
+        raise ValueError(metric_name)
+    observed=score(candidate,reference)
+    rng=np.random.default_rng(seed)
+    extreme=0
+    for _ in range(n_perm):
+        swap=rng.random(len(y))<0.5
+        left=np.where(swap,reference,candidate)
+        right=np.where(swap,candidate,reference)
+        extreme += abs(score(left,right)) >= abs(observed)-1e-15
+    return float((extreme+1)/(n_perm+1))
+
+
+def paired_loss_swap_pvalue(actual, target_class, raw_prob, calibrated_prob,
+                            loss_name, n_perm=2000, seed=20261216):
+    """Two-sided paired swap randomization test for one-vs-rest loss differences."""
+    actual=np.asarray(actual)
+    raw_prob=np.asarray(raw_prob,float)
+    calibrated_prob=np.asarray(calibrated_prob,float)
+    target=(actual==target_class).astype(int)
+    def loss(p):
+        if loss_name=="brier":
+            return brier_score_loss(target,p)
+        if loss_name=="log_loss":
+            return log_loss(target,p,labels=[0,1])
+        raise ValueError(loss_name)
+    observed=loss(calibrated_prob)-loss(raw_prob)
+    rng=np.random.default_rng(seed)
+    extreme=0
+    for _ in range(n_perm):
+        swap=rng.random(len(target))<0.5
+        left=np.where(swap,raw_prob,calibrated_prob)
+        right=np.where(swap,calibrated_prob,raw_prob)
+        delta=loss(left)-loss(right)
+        extreme += abs(delta) >= abs(observed)-1e-15
+    return float((extreme+1)/(n_perm+1))
+
+
+def holm_adjust(p_values):
+    """Holm-Bonferroni adjusted p-values, preserving input order."""
+    p=np.asarray(p_values,float)
+    if np.any(~np.isfinite(p)) or np.any((p<0)|(p>1)):
+        raise ValueError("Holm correction requires finite p-values in [0,1]")
+    order=np.argsort(p)
+    adjusted=np.empty(len(p),float)
+    running=0.0
+    m=len(p)
+    for rank,index in enumerate(order):
+        running=max(running,(m-rank)*p[index])
+        adjusted[index]=min(1.0,running)
+    return adjusted.tolist()
+
+
 def paired_stratified_bootstrap(y, candidate, reference, n_boot=2000, seed=20261216):
     """Paired class-stratified bootstrap CIs for candidate-minus-reference metrics."""
     y=np.asarray(y)
@@ -74,7 +138,11 @@ def paired_stratified_bootstrap(y, candidate, reference, n_boot=2000, seed=20261
             "ci_95_low_pct_points":float(np.quantile(values,0.025)*100),
             "ci_95_high_pct_points":float(np.quantile(values,0.975)*100),
             "bootstrap_replicates":n_boot,
-            "sampling":"paired, stratified by actual class"
+            "sampling":"paired, stratified by actual class",
+            "paired_swap_permutation_p_value":paired_swap_permutation_pvalue(
+                y,candidate,reference,name,n_perm=2000,
+                seed=seed+{"accuracy":1,"balanced_accuracy":2,"macro_f1":3}[name]
+            )
         } for name,values in samples.items()
     }
 
@@ -115,6 +183,12 @@ def paired_one_vs_rest_bootstrap(actual, target_class, raw_prob, calibrated_prob
             "ci_95_high":float(np.quantile(logloss_delta,0.975))
         },
         "bootstrap_replicates":n_boot,
+        "paired_swap_permutation_p_values":{
+            "brier":paired_loss_swap_pvalue(actual,target_class,raw_prob,calibrated_prob,
+                "brier",n_perm=2000,seed=seed+11),
+            "log_loss":paired_loss_swap_pvalue(actual,target_class,raw_prob,calibrated_prob,
+                "log_loss",n_perm=2000,seed=seed+12)
+        },
         "sampling":"paired, stratified by actual class"
     }
 
@@ -319,10 +393,25 @@ def main():
                 "range":float(vals.max()-vals.min()),
                 "std":float(vals.std(ddof=0))
             }
+    # Holm family: all classification and one-vs-rest probability comparisons
+    # across both calibrators and all three held-out seasons (54 tests total).
+    holm_items=[]
+    for fold in folds:
+        prefix=f"{fold['method']}:season={fold['test_season']}"
+        for metric_name,metric_result in fold["paired_bootstrap_vs_same_fold_raw_m9"].items():
+            holm_items.append((f"{prefix}:classification:{metric_name}",
+                metric_result["paired_swap_permutation_p_value"],metric_result))
+        for class_name,class_result in fold["specialist_probability_metrics"].items():
+            for loss_name,p_value in class_result["paired_bootstrap"]["paired_swap_permutation_p_values"].items():
+                holm_items.append((f"{prefix}:{class_name}:{loss_name}",p_value,
+                    class_result["paired_bootstrap"]["paired_swap_permutation_p_values"]))
+    adjusted=holm_adjust([item[1] for item in holm_items])
+    for (label,p_value,target),q_value in zip(holm_items,adjusted):
+        target.setdefault("holm_adjusted_p_values",{})[label]=float(q_value)
     report={"status":"research_only_no_production_changes",
         "protocol":"For each test season, fit calibrators on t-2, select calibrated thresholds on t-1, and test on t. Report both a controlled raw M9 comparator tuned on t-1 and the historical raw M9 protocol tuned on t-2 plus t-1. Compare isotonic and Platt one-vs-rest calibration on identical held-out games.",
         "seasons":[2024,2025,2026],"paired_games_per_method":int(pred.groupby("method").size().iloc[0]),
-        "methods":summary,"folds":folds,"threshold_stability":threshold_stability,
+        "methods":summary,"folds":folds,"threshold_stability":threshold_stability,"multiple_testing":{"method":"Holm-Bonferroni","family_size":len(holm_items),"family":"all classification and one-vs-rest probability tests across both calibrators and all held-out seasons"},
         "guardrails":["M4 and M8 source outputs are read-only","No odds or market features",
         "No target-season fitting or threshold selection","No changes to production or M0",
         "All three methods use identical held-out games","No claim of 98% without independent evidence"]}
