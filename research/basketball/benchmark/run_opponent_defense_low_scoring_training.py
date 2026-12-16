@@ -24,21 +24,24 @@ MIN_CONTEXT_GAMES = 500
 FAMILIES = ("strength", "opponent_defense", "opponent_scoring")
 
 def target_context_values(df: pd.DataFrame, target: str, family: str) -> pd.Series:
-    """Rank opponent profiles against the same-date league using pregame features only."""
+    """Rank opponent profiles against all teams playing that date, pregame-only."""
     work = df.copy()
     home_def = work["home_allowed_avg_10"].fillna(work["home_season_allowed_avg"])
     away_def = work["away_allowed_avg_10"].fillna(work["away_season_allowed_avg"])
     home_score = work["home_pts_avg_10"].fillna(work["home_season_pts_avg"])
     away_score = work["away_pts_avg_10"].fillna(work["away_season_pts_avg"])
 
-    # Cross-sectional ranks use only each team's already-completed-game averages.
-    def league_pct(values: pd.Series, ascending: bool = True) -> pd.Series:
-        return values.groupby(work["game_date"]).rank(pct=True, ascending=ascending)
+    def paired_league_pct(home_values: pd.Series, away_values: pd.Series):
+        dates = pd.concat([work["game_date"], work["game_date"]], ignore_index=True)
+        vals = pd.concat([home_values.reset_index(drop=True),
+                          away_values.reset_index(drop=True)], ignore_index=True)
+        ranks = vals.groupby(dates).rank(pct=True, ascending=True)
+        n = len(work)
+        return (pd.Series(ranks.iloc[:n].to_numpy(), index=work.index),
+                pd.Series(ranks.iloc[n:].to_numpy(), index=work.index))
 
-    home_def_pct = league_pct(home_def, ascending=True)
-    away_def_pct = league_pct(away_def, ascending=True)
-    home_score_pct = league_pct(home_score, ascending=True)
-    away_score_pct = league_pct(away_score, ascending=True)
+    home_def_pct, away_def_pct = paired_league_pct(home_def, away_def)
+    home_score_pct, away_score_pct = paired_league_pct(home_score, away_score)
 
     if target == "home_points":
         return away_def_pct if family == "opponent_defense" else away_score_pct
