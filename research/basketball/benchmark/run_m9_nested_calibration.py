@@ -312,9 +312,9 @@ def main():
     for method,g in pred.groupby("method"):
         threshold_stability[method]={}
         for key in ("calibrated_low_threshold","calibrated_medium_threshold"):
-            vals=g.groupby("calibration_fit_season")[key].first().to_numpy(float)
+            vals=g.groupby("season")[key].first().to_numpy(float)
             threshold_stability[method][key]={
-                "values_by_test_season":g.groupby("calibration_fit_season")[key].first().to_dict(),
+                "values_by_test_season":{int(k):float(v) for k,v in g.groupby("season")[key].first().items()},
                 "min":float(vals.min()),"max":float(vals.max()),
                 "range":float(vals.max()-vals.min()),
                 "std":float(vals.std(ddof=0))
