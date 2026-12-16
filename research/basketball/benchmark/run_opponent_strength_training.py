@@ -53,13 +53,13 @@ def build_prior_standings(df: pd.DataFrame) -> pd.DataFrame:
                     points=("pts_for", "sum"), point_diff=("pts_for", lambda x: 0.0)))
     # Recompute daily point differential from both sides without using target-date games.
     tg["diff"] = tg.pts_for - tg.pts_against
-    diff = tg.groupby(["season", "team_id", "game_date"], as_index=False).diff.sum()
+    diff = tg.groupby(["season", "team_id", "game_date"], as_index=False)["diff"].sum()
     daily = daily.drop(columns=["point_diff"]).merge(diff, on=["season", "team_id", "game_date"])
     daily = daily.sort_values(["season", "team_id", "game_date"])
     daily["prior_games"] = daily.groupby(["season", "team_id"]).games.cumsum() - daily.games
     daily["prior_wins"] = daily.groupby(["season", "team_id"]).wins.cumsum() - daily.wins
     daily["prior_points"] = daily.groupby(["season", "team_id"]).points.cumsum() - daily.points
-    daily["prior_diff"] = daily.groupby(["season", "team_id"]).diff.cumsum() - daily["diff"]
+    daily["prior_diff"] = daily.groupby(["season", "team_id"])["diff"].cumsum() - daily["diff"]
     daily["prior_win_pct"] = daily.prior_wins / daily.prior_games.replace(0, np.nan)
     daily["prior_scoring_avg"] = daily.prior_points / daily.prior_games.replace(0, np.nan)
     daily["prior_point_diff_avg"] = daily.prior_diff / daily.prior_games.replace(0, np.nan)
