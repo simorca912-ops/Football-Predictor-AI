@@ -262,6 +262,29 @@ def select_thresholds(frame, calibrated, grid=GRID):
                 best=(score,distance,float(lt),float(mt))
     return best[2],best[3],best[0]
 
+def threshold_surface_diagnostics(frame, calibrated, grid=GRID, near_optimal_gap=0.0025):
+    """Describe threshold plateaus and near-optimal threshold stability on t-1."""
+    y=frame.actual_bucket.to_numpy()
+    rows=[]
+    for lt in grid:
+        for mt in grid:
+            pred=arbitrate(frame,float(lt),float(mt),calibrated=calibrated)
+            score=float(f1_score(y,pred,labels=CLASSES,average="macro",zero_division=0))
+            rows.append((float(lt),float(mt),score))
+    best=max(row[2] for row in rows)
+    plateau=[row for row in rows if abs(row[2]-best)<=1e-12]
+    near=[row for row in rows if row[2]>=best-near_optimal_gap-1e-12]
+    return {
+        "grid_combinations":len(rows),
+        "best_macro_f1":best,
+        "exact_best_combination_count":len(plateau),
+        "near_optimal_gap_macro_f1":near_optimal_gap,
+        "near_optimal_combination_count":len(near),
+        "near_optimal_low_threshold_range":[min(r[0] for r in near),max(r[0] for r in near)],
+        "near_optimal_medium_threshold_range":[min(r[1] for r in near),max(r[1] for r in near)],
+        "selection_rule":"maximize macro-F1; ties choose the smallest Manhattan distance to (0.50, 0.50); remaining ties follow ascending grid order"
+    }
+
 def main():
     m4=pd.read_csv(M4_PATH); m8=pd.read_csv(M8_PATH)
     m4=m4[(m4.classifier=="xgboost") & m4.season.between(2022,2026)].copy()
@@ -333,6 +356,8 @@ def main():
                 threshold_cal,True,grid=GRID_COARSE
             )
             coarse_pred=arbitrate(test_cal,coarse_lt,coarse_mt,calibrated=True)
+            fine_surface=threshold_surface_diagnostics(threshold_cal,True,grid=GRID)
+            coarse_surface=threshold_surface_diagnostics(threshold_cal,True,grid=GRID_COARSE)
             test_cal["method"]=method
             test_cal["prediction"]=pred
             test_cal["base_m9_prediction"]=base_pred
@@ -382,6 +407,7 @@ def main():
                     "grid_points_per_threshold":int(len(GRID_COARSE)),
                     "threshold_combinations":int(len(GRID_COARSE)**2),
                     "thresholds":{"low":coarse_lt,"medium":coarse_mt,"high":0.50},
+                    "threshold_surface_diagnostics":coarse_surface,
                     "threshold_season_macro_f1_pct":coarse_f1*100,
                     "heldout_metrics":metrics(test_cal.actual_bucket.to_numpy(),coarse_pred),
                     "difference_vs_fine_grid_macro_f1_percentage_points":float(
@@ -395,6 +421,7 @@ def main():
                 ),
                 "specialist_probability_metrics":prob_metrics,
                 "thresholds":{"low":lt,"medium":mt,"high":0.50},
+                "fine_grid_threshold_surface_diagnostics":fine_surface,
                 "raw_comparator_thresholds":{"low":base_lt,"medium":base_mt,"high":0.50},
                 "original_m9_two_season_thresholds":{"low":original_lt,"medium":original_mt,"high":0.50},
                 "original_m9_calibration_seasons":[fit_season,threshold_season],
