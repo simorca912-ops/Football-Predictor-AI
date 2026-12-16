@@ -111,13 +111,15 @@ def main():
         test=df[df.season==test_season].copy()
         oof_seasons=list(range(OOF_START_SEASON,test_season))
         if len(test)!=1230: raise RuntimeError(f"Expected 1230 test games in {test_season}, got {len(test)}")
-        fold={"test_season":test_season,"oof_seasons":oof_seasons,"test_games":len(test),"models":{}}
+        fold={"test_season":test_season,"oof_seasons":oof_seasons,"oof_validation_game_counts":{str(s):int((df.season==s).sum()) for s in oof_seasons},"test_games":len(test),"models":{}}
         for name in MODELS:
             oof_parts=[]
             for val_season in oof_seasons:
                 train=df[df.season<val_season]
                 val=df[df.season==val_season]
-                if len(train)<10000 or len(val)!=1230:
+                # 2021 is the shortened 2020-21 NBA season (1,080 games), not a data-loss defect.
+                # Accept complete shortened seasons while rejecting clearly incomplete validation folds.
+                if len(train)<10000 or len(val)<1000:
                     raise RuntimeError(f"Invalid OOF fold {name}/{val_season}: train={len(train)}, val={len(val)}")
                 model=fit_model(name,cols,train)
                 pv=prob_over(model,val[cols])
@@ -157,7 +159,7 @@ def main():
       "target":"UNDER_225 means combined game points <225; OVER_225 means >=225; exactly 225 is OVER.",
       "test_seasons":list(TEST_SEASONS),"games_per_test_season":1230,"total_test_games":len(predictions)//len(MODELS),
       "feature_count":len(cols),"oof_start_season":OOF_START_SEASON,
-      "protocol":"For each test season and model, generate rolling OOF probabilities for every season from 2021 to test_season-1. Each OOF model is trained only on seasons earlier than its validation season. Select one threshold from the pooled OOF predictions by balanced accuracy, tie-break macro-F1 then closeness to 0.50. Refit on all pre-test seasons and evaluate untouched test season.",
+      "protocol":"For each test season and model, generate rolling OOF probabilities for every season from 2021 to test_season-1 (including the shortened 1,080-game 2020-21 season). Each OOF model is trained only on seasons earlier than its validation season. Select one threshold from the pooled OOF predictions by balanced accuracy, tie-break macro-F1 then closeness to 0.50. Refit on all pre-test seasons and evaluate untouched test season.",
       "threshold_grid":[float(x) for x in THRESHOLDS],"results_by_test_season":folds,
       "guardrails":["No odds, spreads, lines or implied probabilities as features.",
         "No target-season data used for threshold selection or model fitting.",
