@@ -1,9 +1,9 @@
 name: NBA M9 Calibration Syntax Check
 
 on:
-  pull_request:
+  push:
     branches:
-      - research/nba-closing-line-value-test-20261216
+      - research/nba-m9-calibration-nested-20261216
     paths:
       - "research/basketball/benchmark/run_m9_nested_calibration.py"
       - ".github/workflows/nba-m9-calibration-syntax.yml"
