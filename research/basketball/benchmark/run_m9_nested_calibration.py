@@ -43,6 +43,41 @@ def metrics(y, pred):
         "confusion_matrix": cm.tolist()
     }
 
+def paired_stratified_bootstrap(y, candidate, reference, n_boot=2000, seed=20261216):
+    """Paired class-stratified bootstrap CIs for candidate-minus-reference metrics."""
+    y=np.asarray(y)
+    candidate=np.asarray(candidate)
+    reference=np.asarray(reference)
+    if not (len(y)==len(candidate)==len(reference)):
+        raise ValueError("Bootstrap inputs must have identical lengths")
+    indices_by_class=[np.flatnonzero(y==label) for label in CLASSES]
+    if any(len(idx)==0 for idx in indices_by_class):
+        raise RuntimeError("Cannot stratify bootstrap: a class is absent from the test fold")
+    rng=np.random.default_rng(seed)
+    samples={"accuracy":[],"balanced_accuracy":[],"macro_f1":[]}
+    for _ in range(n_boot):
+        sampled=np.concatenate([
+            rng.choice(idx,size=len(idx),replace=True) for idx in indices_by_class
+        ])
+        yy=y[sampled]; cp=candidate[sampled]; rp=reference[sampled]
+        samples["accuracy"].append(accuracy_score(yy,cp)-accuracy_score(yy,rp))
+        samples["balanced_accuracy"].append(
+            balanced_accuracy_score(yy,cp)-balanced_accuracy_score(yy,rp)
+        )
+        samples["macro_f1"].append(
+            f1_score(yy,cp,labels=CLASSES,average="macro",zero_division=0)-
+            f1_score(yy,rp,labels=CLASSES,average="macro",zero_division=0)
+        )
+    return {
+        name:{
+            "delta_candidate_minus_reference_pct_points":float(np.mean(values)*100),
+            "ci_95_low_pct_points":float(np.quantile(values,0.025)*100),
+            "ci_95_high_pct_points":float(np.quantile(values,0.975)*100),
+            "bootstrap_replicates":n_boot,
+            "sampling":"paired, stratified by actual class"
+        } for name,values in samples.items()
+    }
+
 def fit_calibrator(method, x, y):
     x=np.asarray(x,float); y=np.asarray(y,int)
     if len(np.unique(y)) != 2 or y.sum() < 30 or (len(y)-y.sum()) < 30:
@@ -211,6 +246,10 @@ def main():
                 "test_games":len(test_cal),"baseline_m9_same_threshold_fold":metrics(test_cal.actual_bucket.to_numpy(),base_pred),
                 "original_m9_two_prior_seasons":metrics(test_cal.actual_bucket.to_numpy(),original_pred),
                 "calibrated_m9":metrics(test_cal.actual_bucket.to_numpy(),pred),
+                "paired_bootstrap_vs_same_fold_raw_m9":paired_stratified_bootstrap(
+                    test_cal.actual_bucket.to_numpy(),pred,base_pred,
+                    seed=20261216+test_season+(0 if method=="isotonic" else 100)
+                ),
                 "specialist_probability_metrics":prob_metrics,
                 "thresholds":{"low":lt,"medium":mt,"high":0.50},
                 "raw_comparator_thresholds":{"low":base_lt,"medium":base_mt,"high":0.50},
