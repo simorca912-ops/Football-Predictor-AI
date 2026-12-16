@@ -121,3 +121,14 @@ Sources:
 4. Compute realized unit-stake net ROI from the actual selected side price, with pushes voided and overtime settlement matching the source market.
 5. Report coverage, missingness, bets, hit rate, mean odds, no-vig probability, ROI, and day-cluster 95% confidence intervals. Compare against market-only baseline and the three research engines.
 6. Keep the 2025-26 season as a holdout if any tuning uses earlier price-bearing observations; do not tune and evaluate on the same season.
+
+
+### Third-party cross-check: public NBA closing-line consensus file
+
+A separate Hugging Face dataset, `minmaxxxer/nba-closing-lines-ats-2025-26`, documents 1,315 games from the 2025-26 season and reports consensus closing totals plus a no-vig `close_over_prob`. Its README reports 49.5% Over at the close and a median of 23 bookmakers. This could support an independent market-probability benchmark and a cross-check of game totals, but it does **not** expose the actual paired Over/Under prices in its published columns. Therefore it cannot by itself produce realized price-based ROI.
+
+A further GitHub data index, `nickth3man/basketball-data-index`, documents `nba_detailed_odds.csv` as timestamped market-level Total selections with Odds, matchup and timestamp columns, which would be suitable in principle. However, the repository Contents fetch returned 404 for the indexed CSV path and for its companion main-lines CSV in this run. The schema dictionary was retrievable, but not the odds rows. Treat this as a lead requiring independent file availability verification, not as acquired data.
+
+Sources:
+- https://huggingface.co/datasets/minmaxxxer/nba-closing-lines-ats-2025-26
+- https://github.com/nickth3man/basketball-data-index
