@@ -253,8 +253,8 @@ def arbitrate(f, low_t, med_t, high_t=0.50, calibrated=False):
 def select_thresholds(frame, calibrated, grid=GRID):
     y=frame.actual_bucket.to_numpy()
     best=(-1.0,float("inf"),0.5,0.5)
-    for lt in GRID:
-        for mt in GRID:
+    for lt in grid:
+        for mt in grid:
             p=arbitrate(frame,float(lt),float(mt),calibrated=calibrated)
             score=float(f1_score(y,p,labels=CLASSES,average="macro",zero_division=0))
             distance=abs(float(lt)-.5)+abs(float(mt)-.5)
