@@ -134,9 +134,16 @@ def paired_stratified_bootstrap(y, candidate, reference, n_boot=2000, seed=20261
             f1_score(yy,cp,labels=CLASSES,average="macro",zero_division=0)-
             f1_score(yy,rp,labels=CLASSES,average="macro",zero_division=0)
         )
+    point_estimates={
+        "accuracy":accuracy_score(y,candidate)-accuracy_score(y,reference),
+        "balanced_accuracy":balanced_accuracy_score(y,candidate)-balanced_accuracy_score(y,reference),
+        "macro_f1":f1_score(y,candidate,labels=CLASSES,average="macro",zero_division=0)-
+                   f1_score(y,reference,labels=CLASSES,average="macro",zero_division=0)
+    }
     return {
         name:{
-            "delta_candidate_minus_reference_pct_points":float(np.mean(values)*100),
+            "delta_candidate_minus_reference_pct_points":float(point_estimates[name]*100),
+            "bootstrap_mean_delta_pct_points":float(np.mean(values)*100),
             "ci_95_low_pct_points":float(np.quantile(values,0.025)*100),
             "ci_95_high_pct_points":float(np.quantile(values,0.975)*100),
             "bootstrap_replicates":n_boot,
@@ -173,14 +180,18 @@ def paired_one_vs_rest_bootstrap(actual, target_class, raw_prob, calibrated_prob
         logloss_delta.append(
             log_loss(yy,cal,labels=[0,1])-log_loss(yy,raw,labels=[0,1])
         )
+    observed_brier_delta=brier_score_loss(target,calibrated_prob)-brier_score_loss(target,raw_prob)
+    observed_logloss_delta=log_loss(target,calibrated_prob,labels=[0,1])-log_loss(target,raw_prob,labels=[0,1])
     return {
         "brier_delta_calibrated_minus_raw":{
-            "mean":float(np.mean(brier_delta)),
+            "observed_delta":float(observed_brier_delta),
+            "bootstrap_mean_delta":float(np.mean(brier_delta)),
             "ci_95_low":float(np.quantile(brier_delta,0.025)),
             "ci_95_high":float(np.quantile(brier_delta,0.975))
         },
         "log_loss_delta_calibrated_minus_raw":{
-            "mean":float(np.mean(logloss_delta)),
+            "observed_delta":float(observed_logloss_delta),
+            "bootstrap_mean_delta":float(np.mean(logloss_delta)),
             "ci_95_low":float(np.quantile(logloss_delta,0.025)),
             "ci_95_high":float(np.quantile(logloss_delta,0.975))
         },
