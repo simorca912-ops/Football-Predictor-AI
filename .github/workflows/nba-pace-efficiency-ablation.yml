@@ -3,7 +3,7 @@ name: NBA Pace Efficiency and Player Ablation Research
 on:
   push:
     branches:
-      - research/nba-pace-efficiency-ablation-20261212
+      - research/nba-player-pace-additions-20261216
     paths:
       - research/basketball/benchmark/build_pace_efficiency_dataset.py
       - research/basketball/benchmark/audit_pace_efficiency_dataset.py
