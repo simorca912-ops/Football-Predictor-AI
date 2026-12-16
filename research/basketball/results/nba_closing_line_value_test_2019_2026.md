@@ -16,6 +16,7 @@ Evaluate the Baseline, Ridge, and Hybrid total-points engines against each game'
 - Predictions are generated chronologically. All games on a date are predicted before that date's results enter team history.
 - Residual probability distributions use only prior walk-forward prediction errors.
 - The market line is the dataset's `total` field. It is treated as the listed closing total, not as an independently timestamp-verified closing quote.
+- Baseline uses team-history features only. Ridge and Hybrid also include `market_total` as a feature, so they are market-informed comparators, not pure market-blind forecasts; this distinction must be retained in interpretation.
 - Pushes are excluded from win-rate scoring. The market-line probability is conditioned on a settled Over/Under outcome.
 - The 2025-26 season (season key 2026) is reported as the untouched final holdout.
 - Confidence intervals are 95% percentile intervals from 10,000 day-cluster bootstrap resamples.
