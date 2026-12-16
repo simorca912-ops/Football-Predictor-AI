@@ -131,10 +131,9 @@ def main():
     if len(joined)!=6150: raise RuntimeError(f"Expected 6150 paired games, got {len(joined)}")
     if not (joined.actual_bucket==joined.actual_low).all() or not (joined.actual_bucket==joined.actual_medium).all():
         raise RuntimeError("Actual labels differ across source models")
+    joined=joined.rename(columns={"predicted_bucket":"m4_prediction","prob_high_225_plus":"p_high"})
     if not set(joined.actual_bucket.unique()).issubset(set(CLASSES)): raise RuntimeError("Joined source data contains labels outside the three declared buckets")
     if not set(joined.m4_prediction.unique()).issubset(set(CLASSES)): raise RuntimeError("M4 fallback predictions contain labels outside the three declared buckets")
-    joined=joined.rename(columns={"predicted_bucket":"m4_prediction","prob_high_225_plus":"p_high"})
-    joined=joined.rename(columns={"p_low":"p_low","p_medium":"p_medium"})
     for c in ["p_low","p_medium","p_high"]:
         if not np.isfinite(joined[c]).all() or not joined[c].between(0,1).all(): raise RuntimeError(f"Invalid {c}")
     outputs=[]; folds=[]
@@ -144,7 +143,7 @@ def main():
         fit=joined[joined.season==fit_season].copy()
         threshold=joined[joined.season==threshold_season].copy()
         test=joined[joined.season==test_season].copy()
-        if min(len(fit),len(threshold),len(test))!=1230: raise RuntimeError("Unexpected 1230-game temporal fold")
+        if any(len(frame)!=1230 for frame in (fit,threshold,test)): raise RuntimeError(f"Unexpected temporal fold sizes: fit={len(fit)} threshold={len(threshold)} test={len(test)}")
         # Controlled raw comparator: same t-1 threshold-selection fold as calibrated variants.
         base_lt,base_mt,_=select_thresholds(threshold,False)
         base_pred=arbitrate(test,base_lt,base_mt,calibrated=False)
