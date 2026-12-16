@@ -46,7 +46,11 @@ def metrics(y, pred):
 def fit_calibrator(method, x, y):
     x=np.asarray(x,float); y=np.asarray(y,int)
     if len(np.unique(y)) != 2 or y.sum() < 30 or (len(y)-y.sum()) < 30:
-        raise RuntimeError("Insufficient positive/negative calibration support")
+        raise RuntimeError(
+            f"Insufficient positive/negative calibration support: "
+            f"positives={int(y.sum())}, negatives={int(len(y)-y.sum())}, "
+            "minimum_required=30_each"
+        )
     if method == "isotonic":
         model=IsotonicRegression(out_of_bounds="clip")
         model.fit(x,y)
@@ -161,10 +165,9 @@ def main():
         original_pred=arbitrate(test,original_lt,original_mt,calibrated=False)
         for method in ("isotonic","platt"):
             # Fit calibration only on t-2. Select thresholds only on t-1.
-            threshold_cal,_=calibrate_frame(joined,method,fit_season)
-            threshold_cal=threshold_cal[threshold_cal.season==threshold_season].copy()
-            test_cal,_=calibrate_frame(joined,method,fit_season)
-            test_cal=test_cal[test_cal.season==test_season].copy()
+            calibrated_all,_=calibrate_frame(joined,method,fit_season)
+            threshold_cal=calibrated_all[calibrated_all.season==threshold_season].copy()
+            test_cal=calibrated_all[calibrated_all.season==test_season].copy()
             lt,mt,cal_f1=select_thresholds(threshold_cal,True)
             pred=arbitrate(test_cal,lt,mt,calibrated=True)
             test_cal["method"]=method
