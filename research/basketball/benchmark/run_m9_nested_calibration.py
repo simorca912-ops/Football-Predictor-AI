@@ -21,6 +21,8 @@ M8_PATH = ROOT / "nba_m8_m0_guided_specialist_predictions.csv"
 PRED_PATH = ROOT / "nba_m9_calibrated_arbitration_predictions.csv"
 REPORT_PATH = ROOT / "nba_m9_calibrated_arbitration_report.json"
 CLASSES = ["low_under_200", "medium_200_224", "high_225_plus"]
+EXPECTED_CLASSIFIERS = {"histgb", "extratrees", "randomforest", "xgboost", "catboost"}
+EXPECTED_SEASONS = {2022, 2023, 2024, 2025, 2026}
 GRID = np.round(np.arange(0.10, 0.901, 0.02), 2)
 
 def normalize_ids(s):
@@ -107,16 +109,30 @@ def main():
     for f in (m4,low,med):
         f["season"]=f.season.astype(int); f["game_id"]=normalize_ids(f.game_id)
     if m4.duplicated(["season","game_id"]).any(): raise RuntimeError("Duplicate M4 keys")
+    if set(m4.season.unique()) != EXPECTED_SEASONS: raise RuntimeError(f"Unexpected M4 seasons: {sorted(m4.season.unique())}")
+    season_sizes=m4.groupby("season").size().to_dict()
+    if any(season_sizes.get(season) != 1230 for season in EXPECTED_SEASONS): raise RuntimeError(f"Unexpected M4 season sizes: {season_sizes}")
+    valid_labels=set(CLASSES)
+    if not set(m4.actual_bucket.unique()).issubset(valid_labels): raise RuntimeError("M4 contains unknown actual_bucket labels")
+    if not set(m4.predicted_bucket.unique()).issubset(valid_labels): raise RuntimeError("M4 contains unknown predicted_bucket labels")
     for f,label in ((low,"LOW"),(med,"MEDIUM")):
         if f.duplicated(["classifier","season","game_id"]).any(): raise RuntimeError(f"Duplicate M8 {label} keys")
+        found=set(f.classifier.unique())
+        if found != EXPECTED_CLASSIFIERS: raise RuntimeError(f"M8 {label} classifier set mismatch: expected={sorted(EXPECTED_CLASSIFIERS)} found={sorted(found)}")
+        if not set(f.actual_bucket.unique()).issubset(valid_labels): raise RuntimeError(f"M8 {label} contains unknown actual_bucket labels")
+        per_game=f.groupby(["season","game_id"])["classifier"].agg(lambda values: set(values))
+        if not per_game.map(lambda ids: ids == EXPECTED_CLASSIFIERS).all(): raise RuntimeError(f"M8 {label} does not contain the exact five expected classifiers for every game")
     low=low.groupby(["season","game_id"]).agg(p_low=("probability","mean"),actual_low=("actual_bucket","first"),n=("classifier","nunique")).reset_index()
     med=med.groupby(["season","game_id"]).agg(p_medium=("probability","mean"),actual_medium=("actual_bucket","first"),n=("classifier","nunique")).reset_index()
     if not (low.n==5).all() or not (med.n==5).all(): raise RuntimeError("Expected all five M8 classifiers")
+    if low.duplicated(["season","game_id"]).any() or med.duplicated(["season","game_id"]).any(): raise RuntimeError("Duplicate aggregated M8 season/game_id keys")
     m4=m4[["season","game_id","actual_bucket","predicted_bucket","prob_high_225_plus"]]
     joined=m4.merge(low,on=["season","game_id"],validate="one_to_one").merge(med,on=["season","game_id"],validate="one_to_one")
     if len(joined)!=6150: raise RuntimeError(f"Expected 6150 paired games, got {len(joined)}")
     if not (joined.actual_bucket==joined.actual_low).all() or not (joined.actual_bucket==joined.actual_medium).all():
         raise RuntimeError("Actual labels differ across source models")
+    if not set(joined.actual_bucket.unique()).issubset(set(CLASSES)): raise RuntimeError("Joined source data contains labels outside the three declared buckets")
+    if not set(joined.m4_prediction.unique()).issubset(set(CLASSES)): raise RuntimeError("M4 fallback predictions contain labels outside the three declared buckets")
     joined=joined.rename(columns={"predicted_bucket":"m4_prediction","prob_high_225_plus":"p_high"})
     joined=joined.rename(columns={"p_low":"p_low","p_medium":"p_medium"})
     for c in ["p_low","p_medium","p_high"]:
