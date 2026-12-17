@@ -96,8 +96,18 @@ def main():
                     test_context = test_values.astype(str)
                     cuts = {"definition": "prior standings/scoring composite; +/-0.10 gap"}
                 else:
-                    train_context, cuts = assign_bins(train_values, train_values, family)
-                    test_context, _ = assign_bins(train_values, test_values, family)
+                    # NBA scoring/defense environments drift across eras. Estimate
+                    # context cutoffs from only the latest three completed training
+                    # seasons, not the full 1996-to-present history. The model itself
+                    # still trains on the full permitted historical training set.
+                    recent_threshold_train = train[train["season"] >= season - 3]
+                    if len(recent_threshold_train) < 500:
+                        recent_threshold_train = train
+                    threshold_values = target_context_values(recent_threshold_train, target_key, family)
+                    train_context, cuts = assign_bins(threshold_values, train_values, family)
+                    test_context, _ = assign_bins(threshold_values, test_values, family)
+                    cuts["threshold_window"] = "latest_three_completed_training_seasons"
+                    cuts["threshold_seasons"] = sorted(int(x) for x in recent_threshold_train["season"].unique())
                     cuts["definition"] = (
                         "opponent points allowed; lower means stronger defense"
                         if family == "opponent_defense" else
