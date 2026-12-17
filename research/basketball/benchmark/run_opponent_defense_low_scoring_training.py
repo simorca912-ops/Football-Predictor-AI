@@ -117,8 +117,8 @@ def main():
                 for context in sorted(str(x) for x in train_context.dropna().unique()):
                     subset_mask = train_context.astype(str) == context
                     if int(subset_mask.sum()) >= MIN_CONTEXT_GAMES:
-                        model = make_model(num_cols, cat_cols, 20261216)
-                        model.fit(train.loc[subset_mask, features], train.loc[subset_mask, label])
+                        model = make_model(season_num_cols, season_cat_cols, 20261216)
+                        model.fit(train.loc[subset_mask, season_features], train.loc[subset_mask, label])
                         models[context] = model
                 for pos, (idx, row) in enumerate(test.iterrows()):
                     context = str(test_context.loc[idx])
