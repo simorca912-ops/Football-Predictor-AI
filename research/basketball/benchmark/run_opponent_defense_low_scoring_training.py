@@ -52,19 +52,25 @@ def target_context_values(df: pd.DataFrame, target: str, family: str) -> pd.Seri
     return pd.concat([home_score_pct, away_score_pct], axis=1).mean(axis=1)
 
 def assign_bins(train_values: pd.Series, values: pd.Series, family: str):
-    # Values are same-date league percentiles, so the bands are era-adjusted
-    # and cannot collapse when league scoring trends upward across seasons.
+    # Same-date league percentiles remove era-level scoring drift. For team
+    # totals, the context is the mean of two team percentiles, so its own
+    # training distribution must define the quartile cutoffs rather than
+    # reusing fixed 0.25/0.75 cutoffs on that averaged value.
+    train_numeric = pd.to_numeric(train_values, errors="coerce")
+    values_numeric = pd.to_numeric(values, errors="coerce")
+    q25, q75 = train_numeric.quantile([0.25, 0.75]).tolist()
     if family == "opponent_defense":
-        labels = np.select([values <= 0.25, values >= 0.75],
+        labels = np.select([values_numeric <= q25, values_numeric >= q75],
                            ["strong_defense", "weak_defense"], default="average_defense")
     else:
-        labels = np.select([values <= 0.25, values >= 0.75],
+        labels = np.select([values_numeric <= q25, values_numeric >= q75],
                            ["low_scoring_opponent", "high_scoring_opponent"],
                            default="average_scoring_opponent")
-    labels[pd.isna(values)] = "unknown_context"
-    return pd.Series(labels, index=values.index), {
-        "lower_percentile": 0.25, "upper_percentile": 0.75,
-        "definition": "same-date league percentile of pregame team averages"
+    labels = pd.Series(labels, index=values.index, dtype="object")
+    labels.loc[values_numeric.isna()] = "unknown_context"
+    return labels, {
+        "q25": float(q25), "q75": float(q75),
+        "definition": "training-only quartiles of same-date league-relative context"
     }
 
 def main():
@@ -84,10 +90,18 @@ def main():
         if len(train) < 1500 or test.empty:
             continue
         season_meta[str(season)] = {"train_games": int(len(train)), "test_games": int(len(test))}
+        # Do not feed columns that are entirely missing in this training fold.
+        # In particular, archived injury statuses are sparse in early seasons;
+        # a status absent from training cannot be learned by the model.
+        season_features = [c for c in features if train[c].notna().any()]
+        season_cat_cols = [c for c in season_features if not is_numeric_dtype(train[c].dtype)]
+        season_num_cols = [c for c in season_features if is_numeric_dtype(train[c].dtype)]
+        season_meta[str(season)]["features_used"] = len(season_features)
+        season_meta[str(season)]["all_missing_features_dropped"] = len(features) - len(season_features)
         for target_key, label in TARGETS.items():
-            pooled = make_model(num_cols, cat_cols, 20261216)
-            pooled.fit(train[features], train[label])
-            pooled_pred = pooled.predict(test[features])
+            pooled = make_model(season_num_cols, season_cat_cols, 20261216)
+            pooled.fit(train[season_features], train[label])
+            pooled_pred = pooled.predict(test[season_features])
             for family in FAMILIES:
                 train_values = target_context_values(train, target_key, family)
                 test_values = target_context_values(test, target_key, family)
@@ -96,27 +110,12 @@ def main():
                     test_context = test_values.astype(str)
                     cuts = {"definition": "prior standings/scoring composite; +/-0.10 gap"}
                 else:
-                    # NBA scoring/defense environments drift across eras. Estimate
-                    # context cutoffs from only the latest three completed training
-                    # seasons, not the full 1996-to-present history. The model itself
-                    # still trains on the full permitted historical training set.
-                    recent_threshold_train = train[train["season"] >= season - 3]
-                    if len(recent_threshold_train) < 500:
-                        recent_threshold_train = train
-                    threshold_values = target_context_values(recent_threshold_train, target_key, family)
-                    train_context, cuts = assign_bins(threshold_values, train_values, family)
-                    test_context, _ = assign_bins(threshold_values, test_values, family)
-                    cuts["threshold_window"] = "latest_three_completed_training_seasons"
-                    cuts["threshold_seasons"] = sorted(int(x) for x in recent_threshold_train["season"].unique())
-                    cuts["definition"] = (
-                        "opponent points allowed; lower means stronger defense"
-                        if family == "opponent_defense" else
-                        "opponent pregame scoring average"
-                    )
+                    train_context, cuts = assign_bins(train_values, train_values, family)
+                    test_context, _ = assign_bins(train_values, test_values, family)
                 threshold_log[f"{season}_{target_key}_{family}"] = cuts
                 models = {}
-                for context in sorted(train_context.unique()):
-                    subset_mask = train_context == context
+                for context in sorted(str(x) for x in train_context.dropna().unique()):
+                    subset_mask = train_context.astype(str) == context
                     if int(subset_mask.sum()) >= MIN_CONTEXT_GAMES:
                         model = make_model(num_cols, cat_cols, 20261216)
                         model.fit(train.loc[subset_mask, features], train.loc[subset_mask, label])
@@ -124,7 +123,7 @@ def main():
                 for pos, (idx, row) in enumerate(test.iterrows()):
                     context = str(test_context.loc[idx])
                     model = models.get(context)
-                    context_pred = float(model.predict(test.loc[[idx], features])[0]) if model else float(pooled_pred[pos])
+                    context_pred = float(model.predict(test.loc[[idx], season_features])[0]) if model else float(pooled_pred[pos])
                     output.append({
                         "season": int(season), "game_id": str(row.game_id),
                         "game_date": str(pd.Timestamp(row.game_date).date()),
