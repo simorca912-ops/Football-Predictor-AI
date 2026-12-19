@@ -58,6 +58,9 @@ async function main(){
    let summary:Json|null=null,fetchedAt='',digest='',label:any=null,reason='';
    try{const got=await get(`${BASE}/${league}/summary?event=${encodeURIComponent(id)}`);summary=got.data;fetchedAt=got.fetchedAt;digest=createHash('sha256').update(JSON.stringify(summary)).digest('hex');label=parseLabel(summary,String(home.id),String(away.id),hs,as);if(!label)reason='missing_or_unreconciled_half_time_data';}
    catch(e){reason='summary_fetch_failed: '+String(e);failed++;}
+   // Do not persist a failed summary fetch as a completed archive row. Leaving the
+   // event unrecorded makes it eligible for a clean retry on the next run.
+   if(!summary)continue;
    if(label)verified++;else missing++;
    const season=String(ev.season?.year??ev.season?.displayName??'');
    const r:EventRow={provider:'ESPN',provider_event_id:id,league_slug:league,season,kickoff_utc:String(ev.date??''),home_team_id:String(home?.id??''),away_team_id:String(away?.id??''),home_team_name:String(home?.team?.displayName??''),away_team_name:String(away?.team?.displayName??''),final_home_goals:String(hs),final_away_goals:String(as),ht_home_goals:label?String(label.hh):'',ht_away_goals:label?String(label.ah):'',second_half_home_goals:label?String(label.sh):'',second_half_away_goals:label?String(label.sa):'',ht_total_goals:label?String(label.hh+label.ah):'',ht_goal_label_1plus:label?String(Number(label.hh+label.ah>0)):'',match_status:st,summary_fetched_at_utc:fetchedAt,scoreboard_fetched_at_utc:board.fetchedAt,summary_sha256:digest,label_source:label?.source??'',label_validation_status:label?'verified':'missing',missing_reason:reason};
