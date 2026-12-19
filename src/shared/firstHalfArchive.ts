@@ -105,3 +105,65 @@ export function sameFixtureIdentity(
     left.homeTeamId === right.homeTeamId &&
     left.awayTeamId === right.awayTeamId;
 }
+
+
+export interface FirstHalfPredictionRecord extends FirstHalfFixtureIdentity {
+  engineId: string;
+  engineVersion: string;
+  predictionCreatedAtUtc: string;
+  featureDataCutoffUtc: string;
+  featureSnapshotSha256: string;
+  lambdaHome1H: number;
+  lambdaAway1H: number;
+  probabilityGoalOrMore: number;
+  probabilityZeroZero: number;
+  predictedClass: 'goal_or_more' | 'zero_zero' | 'abstain';
+  abstained: boolean;
+}
+
+/**
+ * Validate a complete frozen prediction before it is admitted to the research
+ * ledger. This is a pure guard; callers must invoke it at the write boundary.
+ */
+export function validateFirstHalfPredictionRecord(
+  record: FirstHalfPredictionRecord,
+  existingRecords: FirstHalfPredictionRecord[] = [],
+): boolean {
+  if (!record || typeof record !== 'object') return false;
+  if (!validateFixtureIdentity(record)) return false;
+  if (
+    typeof record.engineId !== 'string' || !record.engineId.trim() ||
+    typeof record.engineVersion !== 'string' || !record.engineVersion.trim() ||
+    !validatePredictionTiming(
+      record.predictionCreatedAtUtc,
+      record.featureDataCutoffUtc,
+      record.kickoffUtc,
+    ) ||
+    typeof record.featureSnapshotSha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/i.test(record.featureSnapshotSha256) ||
+    !Number.isFinite(record.lambdaHome1H) || record.lambdaHome1H <= 0 ||
+    !Number.isFinite(record.lambdaAway1H) || record.lambdaAway1H <= 0 ||
+    !Number.isFinite(record.probabilityGoalOrMore) ||
+    !Number.isFinite(record.probabilityZeroZero) ||
+    record.probabilityGoalOrMore < 0 || record.probabilityGoalOrMore > 1 ||
+    record.probabilityZeroZero < 0 || record.probabilityZeroZero > 1 ||
+    Math.abs(record.probabilityGoalOrMore + record.probabilityZeroZero - 1) > 1e-9 ||
+    typeof record.abstained !== 'boolean' ||
+    !['goal_or_more', 'zero_zero', 'abstain'].includes(record.predictedClass)
+  ) return false;
+  if (record.abstained !== (record.predictedClass === 'abstain')) return false;
+  return !hasDuplicateFirstHalfPrediction(record, existingRecords);
+}
+
+/** One immutable prediction is allowed per provider event and engine version. */
+export function hasDuplicateFirstHalfPrediction(
+  record: FirstHalfPredictionRecord,
+  existingRecords: FirstHalfPredictionRecord[],
+): boolean {
+  return existingRecords.some(existing =>
+    existing.provider === record.provider &&
+    existing.providerEventId === record.providerEventId &&
+    existing.engineId === record.engineId &&
+    existing.engineVersion === record.engineVersion
+  );
+}
