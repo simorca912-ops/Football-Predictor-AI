@@ -47,7 +47,7 @@ export interface FirstHalfFixtureIdentity {
 
 function parseUtcInstant(value: string): number | null {
   if (typeof value !== 'string' ||
-      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) return null;
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) return null;
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return null;
   const datePart = value.slice(0, 10);
@@ -75,6 +75,7 @@ export function validatePredictionTiming(
 }
 
 export function validateFixtureIdentity(identity: FirstHalfFixtureIdentity): boolean {
+  if (!identity || typeof identity !== 'object') return false;
   const required = [
     identity?.provider,
     identity?.providerEventId,
