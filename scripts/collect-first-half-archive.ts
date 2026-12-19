@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { parseTwoHalfScores, reconcileHalfScores, validateIsoDate } from '../src/shared/firstHalfArchive.ts';
+import { parseNonNegativeInteger, parseTwoHalfScores, reconcileHalfScores, validateIsoDate } from '../src/shared/firstHalfArchive.ts';
 
 type Json = Record<string, any>;
 type EventRow = {
@@ -29,7 +29,7 @@ function day(s:string){return validateIsoDate(s);}
 function dates(from:string,to:string){const out:string[]=[];for(let d=new Date(from+'T00:00:00Z');d<=new Date(to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10).replaceAll('-',''));return out;}
 async function get(url:string){const response=await fetch(url,{headers:{'user-agent':'SimoKora-FirstHalfResearch/1.0','accept':'application/json'}});if(response.status===403||response.status===429)throw new Error('ESPN access denied/rate limited; stop collection and review permissions/rate limits.');if(!response.ok)throw new Error('HTTP '+response.status+' for '+url);return {data:await response.json() as Json,fetchedAt:new Date().toISOString()};}
 function status(e:Json){return String(e.status?.type?.state??e.competitions?.[0]?.status?.type?.state??'unknown');}
-function score(c:Json):number|null{const n=Number(c.score);return Number.isInteger(n)&&n>=0?n:null;}
+function score(c:Json):number|null{return parseNonNegativeInteger(c?.score);}
 function parseLabel(summary:Json,homeId:string,awayId:string,fh:number,fa:number){
  const cs=summary.header?.competitions?.[0]?.competitors??[];
  const h=cs.find((x:Json)=>String(x.id)===homeId),a=cs.find((x:Json)=>String(x.id)===awayId);
