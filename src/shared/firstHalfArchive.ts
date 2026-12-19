@@ -167,3 +167,47 @@ export function hasDuplicateFirstHalfPrediction(
     existing.engineVersion === record.engineVersion
   );
 }
+
+
+export interface FirstHalfEvaluationRecord extends FirstHalfFixtureIdentity {
+  predictionId: string;
+  htHomeGoals: number;
+  htAwayGoals: number;
+  htTotalGoals: number;
+  htGoalLabel1Plus: 0 | 1;
+  labelSource: string;
+  labelValidationStatus: 'verified' | 'missing' | 'ambiguous' | 'unreconciled';
+  evaluatedAtUtc: string;
+}
+
+/**
+ * Validate a post-match label before attaching it to its immutable prediction.
+ * Only independently verified half-time scores are eligible for evaluation.
+ */
+export function validateFirstHalfEvaluationRecord(
+  evaluation: FirstHalfEvaluationRecord,
+  prediction: FirstHalfPredictionRecord,
+): boolean {
+  if (!evaluation || typeof evaluation !== 'object' || !prediction || typeof prediction !== 'object') return false;
+  if (
+    typeof evaluation.predictionId !== 'string' || !evaluation.predictionId.trim() ||
+    evaluation.labelValidationStatus !== 'verified' ||
+    typeof evaluation.labelSource !== 'string' || !evaluation.labelSource.trim() ||
+    !validateFixtureIdentity(evaluation) ||
+    !validateFirstHalfPredictionRecord(prediction) ||
+    !sameFixtureIdentity(evaluation, prediction) ||
+    evaluation.predictionId !== prediction.predictionId
+  ) return false;
+  const evaluatedAt = parseUtcInstant(evaluation.evaluatedAtUtc);
+  const kickoff = parseUtcInstant(evaluation.kickoffUtc);
+  if (evaluatedAt === null || kickoff === null || evaluatedAt <= kickoff) return false;
+  const home = evaluation.htHomeGoals;
+  const away = evaluation.htAwayGoals;
+  const total = evaluation.htTotalGoals;
+  if (
+    !Number.isSafeInteger(home) || home < 0 ||
+    !Number.isSafeInteger(away) || away < 0 ||
+    !Number.isSafeInteger(total) || total !== home + away
+  ) return false;
+  return evaluation.htGoalLabel1Plus === (total > 0 ? 1 : 0);
+}
