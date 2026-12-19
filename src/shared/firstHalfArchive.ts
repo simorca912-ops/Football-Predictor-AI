@@ -46,8 +46,10 @@ export interface FirstHalfFixtureIdentity {
 }
 
 function parseUtcInstant(value: string): number | null {
-  if (typeof value !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) return null;
+  if (typeof value !== 'string') return null;
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/);
+  if (!match) return null;
+  if (Number(match[4]) > 23 || Number(match[5]) > 59 || Number(match[6]) > 59) return null;
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return null;
   const datePart = value.slice(0, 10);
