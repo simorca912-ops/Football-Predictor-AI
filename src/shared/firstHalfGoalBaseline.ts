@@ -67,8 +67,8 @@ export function calculateFirstHalfGoalBaseline(params: {
 
   const homeShare = Math.max(0.24, Math.min(0.64, 0.65 * homeAttackShare + 0.35 * awayConcedeShare));
   const awayShare = Math.max(0.24, Math.min(0.64, 0.65 * awayAttackShare + 0.35 * homeConcedeShare));
-  const lambdaHome1H = Math.max(0.08, lambdaHomeFullTime * homeShare);
-  const lambdaAway1H = Math.max(0.08, lambdaAwayFullTime * awayShare);
+  const lambdaHome1H = Number(Math.max(0.08, lambdaHomeFullTime * homeShare).toFixed(2));
+  const lambdaAway1H = Number(Math.max(0.08, lambdaAwayFullTime * awayShare).toFixed(2));
   const lambdaTotal1H = lambdaHome1H + lambdaAway1H;
   const probabilityZeroZero = Math.exp(-lambdaTotal1H);
 
