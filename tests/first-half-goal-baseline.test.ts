@@ -31,3 +31,20 @@ test('rejects invalid full-time lambdas', () => {
     lambdaAwayFullTime: 1.1,
   }));
 });
+
+test('falls back to the neutral share for invalid split summaries', () => {
+  const invalidCases = [
+    { matchesWithHalfData: -1, avg1HGoalsFor: 2, avg2HGoalsFor: 3, avg1HGoalsAgainst: 2, avg2HGoalsAgainst: 3 },
+    { matchesWithHalfData: 2.5, avg1HGoalsFor: 2, avg2HGoalsFor: 3, avg1HGoalsAgainst: 2, avg2HGoalsAgainst: 3 },
+    { matchesWithHalfData: 5, avg1HGoalsFor: -1, avg2HGoalsFor: 3, avg1HGoalsAgainst: 2, avg2HGoalsAgainst: 3 },
+    { matchesWithHalfData: 5, avg1HGoalsFor: 2, avg2HGoalsFor: Number.POSITIVE_INFINITY, avg1HGoalsAgainst: 2, avg2HGoalsAgainst: 3 },
+  ];
+  for (const stats of invalidCases) {
+    const result = calculateFirstHalfGoalBaseline({
+      lambdaHomeFullTime: 1.4,
+      lambdaAwayFullTime: 1.1,
+      homeStats: stats,
+    });
+    assert.equal(result.lambdaHome1H, 0.62);
+  }
+});
