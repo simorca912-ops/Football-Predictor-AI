@@ -33,12 +33,14 @@ function shrunkFirstHalfShare(
     secondHalfAvg == null ||
     !Number.isFinite(firstHalfAvg) ||
     !Number.isFinite(secondHalfAvg) ||
-    !Number.isFinite(sampleMatches) ||
+    firstHalfAvg < 0 ||
+    secondHalfAvg < 0 ||
+    !Number.isSafeInteger(sampleMatches) ||
     sampleMatches < 0
   ) return priorShare;
 
   const total = firstHalfAvg + secondHalfAvg;
-  if (total <= 0) return priorShare;
+  if (!Number.isFinite(total) || total <= 0) return priorShare;
   const empiricalShare = firstHalfAvg / total;
   const weight = sampleMatches / (sampleMatches + 4);
   return weight * empiricalShare + (1 - weight) * priorShare;
