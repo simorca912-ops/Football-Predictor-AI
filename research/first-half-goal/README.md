@@ -76,6 +76,10 @@ Keep pre-kickoff predictions separate from post-match labels:
 - Validate the complete fixture identity on both prediction and evaluation records: provider, event ID, league, season, kickoff, home team ID and away team ID. A result may only be attached when every identity field matches the frozen prediction.
 - One fixture may have one prediction per engine/version, but the same exact fixture cohort and information cutoff must be used for every engine in a comparison.
 
+## Ledger validation status
+
+Pure validators now cover the complete frozen prediction record, duplicate fixture/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. These functions are testable guards only: no production or research persistence writer currently calls them. Do not treat the ledger as operational or start prospective collection until a dedicated research-only writer invokes the validators immediately before append, handles concurrent duplicate writes safely, and preserves append-only records.
+
 ## Additional label integrity guard
 
 The archive validator accepts exactly two score segments per team. Rows containing extra-time or penalty score segments are not silently interpreted as the two regulation halves. They must be reviewed separately or excluded. A summary request that fails is not written as a completed archive row, so the next collector run can retry it without creating a false missing-label record.
