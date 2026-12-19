@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { parseTwoHalfScores, reconcileHalfScores, validateIsoDate } from '../src/shared/firstHalfArchive.ts';
 
 type Json = Record<string, any>;
 type EventRow = {
@@ -24,7 +25,7 @@ type EventRow = {
 const BASE='https://site.api.espn.com/apis/site/v2/sports/soccer';
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 function args(){const a=process.argv.slice(2);const m=new Map<string,string>();for(let i=0;i<a.length;i+=2)m.set(a[i],a[i+1]??'');return m;}
-function day(s:string){if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(s))throw new Error('Dates must be YYYY-MM-DD');const d=new Date(s+'T00:00:00Z');if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==s)throw new Error('Invalid calendar date: '+s);return s;}
+function day(s:string){return validateIsoDate(s);}
 function dates(from:string,to:string){const out:string[]=[];for(let d=new Date(from+'T00:00:00Z');d<=new Date(to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10).replaceAll('-',''));return out;}
 async function get(url:string){const response=await fetch(url,{headers:{'user-agent':'SimoKora-FirstHalfResearch/1.0','accept':'application/json'}});if(response.status===403||response.status===429)throw new Error('ESPN access denied/rate limited; stop collection and review permissions/rate limits.');if(!response.ok)throw new Error('HTTP '+response.status+' for '+url);return {data:await response.json() as Json,fetchedAt:new Date().toISOString()};}
 function status(e:Json){return String(e.status?.type?.state??e.competitions?.[0]?.status?.type?.state??'unknown');}
@@ -32,9 +33,8 @@ function score(c:Json):number|null{const n=Number(c.score);return Number.isInteg
 function parseLabel(summary:Json,homeId:string,awayId:string,fh:number,fa:number){
  const cs=summary.header?.competitions?.[0]?.competitors??[];
  const h=cs.find((x:Json)=>String(x.id)===homeId),a=cs.find((x:Json)=>String(x.id)===awayId);
- const read=(c:Json)=>{const ls=c?.linescores??[];if(ls.length<2)return null;const x=ls.slice(0,2).map((v:Json)=>Number(v.value??v.displayValue));return x.every((n:number)=>Number.isSafeInteger(n)&&n>=0)?x:null;};
- const hl=read(h),al=read(a);
- if(hl&&al&&hl[0]+hl[1]===fh&&al[0]+al[1]===fa)return {hh:hl[0],ah:al[0],sh:hl[1],sa:al[1],source:'linescores'};
+ const hl=parseTwoHalfScores(h?.linescores),al=parseTwoHalfScores(a?.linescores);
+ if(reconcileHalfScores(hl,al,fh,fa))return {hh:hl![0],ah:al![0],sh:hl![1],sa:al![1],source:'linescores'};
  const ev=(summary.keyEvents??[]).filter((x:Json)=>x.scoringPlay&&(x.period?.number===1||x.period?.number===2));
  if(ev.length===fh+fa){let hh=0,ah=0,sh=0,sa=0;for(const x of ev){const id=String(x.team?.id??'');if(id===homeId){if(x.period.number===1)hh++;else sh++;}else if(id===awayId){if(x.period.number===1)ah++;else sa++;}else return null;}if(hh+sh===fh&&ah+sa===fa)return {hh,ah,sh,sa,source:'keyEvents_reconciled'};}
  return null;
