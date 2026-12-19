@@ -33,3 +33,72 @@ export function reconcileHalfScores(
     home[0] + home[1] === finalHome &&
     away[0] + away[1] === finalAway;
 }
+
+
+export interface FirstHalfFixtureIdentity {
+  provider: string;
+  providerEventId: string;
+  leagueId: string;
+  season: string;
+  kickoffUtc: string;
+  homeTeamId: string;
+  awayTeamId: string;
+}
+
+function parseUtcInstant(value: string): number | null {
+  if (typeof value !== 'string' ||
+      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) return null;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return null;
+  const datePart = value.slice(0, 10);
+  try {
+    validateIsoDate(datePart);
+  } catch {
+    return null;
+  }
+  return timestamp;
+}
+
+export function validatePredictionTiming(
+  predictionCreatedAtUtc: string,
+  featureDataCutoffUtc: string,
+  kickoffUtc: string,
+): boolean {
+  const predictionTime = parseUtcInstant(predictionCreatedAtUtc);
+  const featureCutoff = parseUtcInstant(featureDataCutoffUtc);
+  const kickoffTime = parseUtcInstant(kickoffUtc);
+  return predictionTime !== null &&
+    featureCutoff !== null &&
+    kickoffTime !== null &&
+    predictionTime < kickoffTime &&
+    featureCutoff <= predictionTime;
+}
+
+export function validateFixtureIdentity(identity: FirstHalfFixtureIdentity): boolean {
+  const required = [
+    identity?.provider,
+    identity?.providerEventId,
+    identity?.leagueId,
+    identity?.season,
+    identity?.homeTeamId,
+    identity?.awayTeamId,
+  ];
+  return required.every(value => typeof value === 'string' && value.trim().length > 0) &&
+    identity.homeTeamId !== identity.awayTeamId &&
+    parseUtcInstant(identity.kickoffUtc) !== null;
+}
+
+export function sameFixtureIdentity(
+  left: FirstHalfFixtureIdentity,
+  right: FirstHalfFixtureIdentity,
+): boolean {
+  return validateFixtureIdentity(left) &&
+    validateFixtureIdentity(right) &&
+    left.provider === right.provider &&
+    left.providerEventId === right.providerEventId &&
+    left.leagueId === right.leagueId &&
+    left.season === right.season &&
+    left.kickoffUtc === right.kickoffUtc &&
+    left.homeTeamId === right.homeTeamId &&
+    left.awayTeamId === right.awayTeamId;
+}
