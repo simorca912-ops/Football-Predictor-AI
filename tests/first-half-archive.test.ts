@@ -23,6 +23,7 @@ test('parses only two non-negative integer half scores', () => {
   assert.equal(parseTwoHalfScores([{ value: 'x' }, { value: 0 }]), null);
   assert.equal(parseTwoHalfScores([{ value: '' }, { value: 0 }]), null);
   assert.equal(parseTwoHalfScores([{ value: 1 }]), null);
+  assert.equal(parseTwoHalfScores([{ value: 1 }, { value: 0 }, { value: 2 }]), null);
 });
 
 test('requires both teams halves to reconcile exactly with full-time score', () => {
