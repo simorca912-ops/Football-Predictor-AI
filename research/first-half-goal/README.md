@@ -72,7 +72,8 @@ Research-only. No app UI restoration, no production engine changes, no activatio
 Keep pre-kickoff predictions separate from post-match labels:
 - `prediction-ledger-schema.csv` records fixture identity, engine/version, prediction timestamp, feature cutoff, feature snapshot hash, first-half lambdas and the two complementary probabilities. It contains no outcome or price fields.
 - `evaluation-ledger-schema.csv` stores the verified half-time label separately, keyed to the frozen prediction ID. Never edit the original prediction row after kickoff.
-- Require `prediction_created_at_utc < kickoff_utc` and `feature_data_cutoff_utc <= prediction_created_at_utc`. Reject any prediction whose snapshot cannot be proven to predate kickoff.
+- Enforce in code: `prediction_created_at_utc < kickoff_utc` and `feature_data_cutoff_utc <= prediction_created_at_utc`. Timestamps must be valid UTC instants in strict ISO format. Reject any prediction whose snapshot cannot be proven to predate kickoff.
+- Validate the complete fixture identity on both prediction and evaluation records: provider, event ID, league, season, kickoff, home team ID and away team ID. A result may only be attached when every identity field matches the frozen prediction.
 - One fixture may have one prediction per engine/version, but the same exact fixture cohort and information cutoff must be used for every engine in a comparison.
 
 ## Additional label integrity guard
