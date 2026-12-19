@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseNonNegativeInteger, parseTwoHalfScores, reconcileHalfScores, validateIsoDate, validatePredictionTiming, validateFixtureIdentity, sameFixtureIdentity } from '../src/shared/firstHalfArchive.ts';
+import { parseNonNegativeInteger, parseTwoHalfScores, reconcileHalfScores, validateIsoDate, validatePredictionTiming, validateFixtureIdentity, sameFixtureIdentity, validateFirstHalfPredictionRecord, hasDuplicateFirstHalfPrediction } from '../src/shared/firstHalfArchive.ts';
 
 test('rejects blank and malformed score values instead of coercing them to zero', () => {
   assert.equal(parseNonNegativeInteger(''), null);
@@ -65,4 +65,36 @@ test('rejects out-of-range UTC clock components', () => {
   assert.equal(validatePredictionTiming('2025-01-01T24:00:00Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
   assert.equal(validatePredictionTiming('2025-01-01T10:60:00Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
   assert.equal(validatePredictionTiming('2025-01-01T10:00:60Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
+});
+
+
+test('validates frozen first-half prediction records and rejects duplicate engine versions', () => {
+  const record = {
+    provider: 'provider-x',
+    providerEventId: 'evt-123',
+    leagueId: 'league-1',
+    season: '2025',
+    kickoffUtc: '2025-01-01T11:00:00Z',
+    homeTeamId: 'team-a',
+    awayTeamId: 'team-b',
+    engineId: 'poisson-original',
+    engineVersion: '1.0.0',
+    predictionCreatedAtUtc: '2025-01-01T10:00:00Z',
+    featureDataCutoffUtc: '2025-01-01T09:59:00Z',
+    featureSnapshotSha256: 'a'.repeat(64),
+    lambdaHome1H: 0.62,
+    lambdaAway1H: 0.48,
+    probabilityGoalOrMore: 0.667,
+    probabilityZeroZero: 0.333,
+    predictedClass: 'goal_or_more' as const,
+    abstained: false,
+  };
+  assert.equal(validateFirstHalfPredictionRecord(record), true);
+  assert.equal(hasDuplicateFirstHalfPrediction(record, [record]), true);
+  assert.equal(validateFirstHalfPredictionRecord(record, [record]), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, predictionCreatedAtUtc: record.kickoffUtc }), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, featureSnapshotSha256: 'not-a-hash' }), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, probabilityZeroZero: 0.4 }), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, predictedClass: 'abstain' }), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, engineVersion: '1.0.1' }, [record]), true);
 });
