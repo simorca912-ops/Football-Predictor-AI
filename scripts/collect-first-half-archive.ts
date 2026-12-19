@@ -57,7 +57,7 @@ async function main(){
    const hs=home?score(home):null,as=away?score(away):null;const st=status(ev);if(st!=='post'||hs===null||as===null)continue;completed++;
    const season=String(ev.season?.year??ev.season?.displayName??'');
    const identity={provider:'ESPN',providerEventId:id,leagueId:league,season,kickoffUtc:String(ev.date??''),homeTeamId:String(home?.id??''),awayTeamId:String(away?.id??'')};
-   if(!validateFixtureIdentity(identity)){failed++;process.stderr.write('Skipping completed event with incomplete or invalid fixture identity: '+id+'\\n');continue;}
+   if(!validateFixtureIdentity(identity)){failed++;process.stderr.write('Skipping completed event with incomplete or invalid fixture identity: '+id+'\n');continue;}
    let summary:Json|null=null,fetchedAt='',digest='',label:any=null,reason='';
    try{const got=await get(`${BASE}/${league}/summary?event=${encodeURIComponent(id)}`);summary=got.data;fetchedAt=got.fetchedAt;digest=createHash('sha256').update(JSON.stringify(summary)).digest('hex');label=parseLabel(summary,String(home.id),String(away.id),hs,as);if(!label)reason='missing_or_unreconciled_half_time_data';}
    catch(e){reason='summary_fetch_failed: '+String(e);failed++;}
