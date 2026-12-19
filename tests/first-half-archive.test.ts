@@ -70,6 +70,7 @@ test('rejects out-of-range UTC clock components', () => {
 
 test('validates frozen first-half prediction records and rejects duplicate engine versions', () => {
   const record = {
+    predictionId: 'pred-duplicate-check',
     provider: 'provider-x',
     providerEventId: 'evt-123',
     leagueId: 'league-1',
