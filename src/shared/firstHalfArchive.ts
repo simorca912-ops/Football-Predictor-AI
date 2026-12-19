@@ -108,6 +108,7 @@ export function sameFixtureIdentity(
 
 
 export interface FirstHalfPredictionRecord extends FirstHalfFixtureIdentity {
+  predictionId: string;
   engineId: string;
   engineVersion: string;
   predictionCreatedAtUtc: string;
@@ -132,6 +133,7 @@ export function validateFirstHalfPredictionRecord(
   if (!record || typeof record !== 'object') return false;
   if (!validateFixtureIdentity(record)) return false;
   if (
+    typeof record.predictionId !== 'string' || !record.predictionId.trim() ||
     typeof record.engineId !== 'string' || !record.engineId.trim() ||
     typeof record.engineVersion !== 'string' || !record.engineVersion.trim() ||
     !validatePredictionTiming(
