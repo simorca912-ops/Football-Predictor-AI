@@ -15,7 +15,7 @@ export function validateIsoDate(value: string): string {
 }
 
 export function parseTwoHalfScores(linescores: unknown): [number, number] | null {
-  if (!Array.isArray(linescores) || linescores.length < 2) return null;
+  if (!Array.isArray(linescores) || linescores.length !== 2) return null;
   const values = linescores.slice(0, 2).map((item: any) => parseNonNegativeInteger(item?.value ?? item?.displayValue));
   if (!values.every((n: number | null) => n !== null)) return null;
   return [values[0] as number, values[1] as number];
