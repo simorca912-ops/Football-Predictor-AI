@@ -60,3 +60,9 @@ test('requires complete and consistent fixture identity', () => {
   assert.equal(validateFixtureIdentity({ ...fixture, homeTeamId: 'team-b', awayTeamId: 'team-b' }), false);
   assert.equal(validateFixtureIdentity({ ...fixture, leagueId: '' }), false);
 });
+
+test('rejects out-of-range UTC clock components', () => {
+  assert.equal(validatePredictionTiming('2025-01-01T24:00:00Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
+  assert.equal(validatePredictionTiming('2025-01-01T10:60:00Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
+  assert.equal(validatePredictionTiming('2025-01-01T10:00:60Z', '2025-01-01T09:00:00Z', '2025-01-01T11:00:00Z'), false);
+});
