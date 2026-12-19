@@ -66,3 +66,15 @@ Metrics: accuracy, precision/recall for both classes (1+ goal and 0-0), confusio
 
 ## Safety / release
 Research-only. No app UI restoration, no production engine changes, no activation, merge, or deployment without explicit approval and credible out-of-sample and prospective evidence.
+
+## Immutable prediction and evaluation ledgers
+
+Keep pre-kickoff predictions separate from post-match labels:
+- `prediction-ledger-schema.csv` records fixture identity, engine/version, prediction timestamp, feature cutoff, feature snapshot hash, first-half lambdas and the two complementary probabilities. It contains no outcome or price fields.
+- `evaluation-ledger-schema.csv` stores the verified half-time label separately, keyed to the frozen prediction ID. Never edit the original prediction row after kickoff.
+- Require `prediction_created_at_utc < kickoff_utc` and `feature_data_cutoff_utc <= prediction_created_at_utc`. Reject any prediction whose snapshot cannot be proven to predate kickoff.
+- One fixture may have one prediction per engine/version, but the same exact fixture cohort and information cutoff must be used for every engine in a comparison.
+
+## Additional label integrity guard
+
+The archive validator accepts exactly two score segments per team. Rows containing extra-time or penalty score segments are not silently interpreted as the two regulation halves. They must be reviewed separately or excluded. A summary request that fails is not written as a completed archive row, so the next collector run can retry it without creating a false missing-label record.
