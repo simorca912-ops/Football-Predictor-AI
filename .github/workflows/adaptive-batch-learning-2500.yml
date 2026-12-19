@@ -1,0 +1,71 @@
+name: Sequential Adaptive Engine 2500 Match Benchmark
+
+on:
+  push:
+    branches:
+      - research/adaptive-batch-learning-2500-20261211
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: adaptive-batch-learning-2500
+  cancel-in-progress: true
+
+jobs:
+  sequential-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical dependency
+        run: python -m pip install --disable-pip-version-check numpy
+      - name: Download the reviewed 2,500-match cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48129921101
+          path: artifacts/cohort
+      - name: Download exact pre-match feature snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: simou-hybrid-2500-v2-v3-nb-dixon-coles-rho-tuning-research
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48175718489
+          path: artifacts/features
+      - name: Restore and verify the immutable cohort
+        run: |
+          mkdir -p artifacts
+          cp artifacts/cohort/historical-2500-walk-forward-dataset.json artifacts/
+          cp artifacts/features/historical-2500-feature-snapshots.json artifacts/
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          d=json.loads(Path('artifacts/historical-2500-walk-forward-dataset.json').read_text())
+          f=json.loads(Path('artifacts/historical-2500-feature-snapshots.json').read_text())
+          ids=[x['fixtureId'] for x in d['matches']]
+          h=hashlib.sha256(json.dumps(ids,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+          assert len(ids)==2500 and len(set(ids))==2500 and len(f['snapshots'])==2500
+          assert h=='46580a2b639399b5fcf0eb72339e56a3cfbf199ece81c7e0afde6753118d1589'
+          assert f['metadata']['canonicalCohortSha256']==h
+          print('[FROZEN_INPUTS_OK] matches=2500 sha256='+h)
+          PY
+      - name: Compile and run the 25-round sequential benchmark
+        run: |
+          python -m py_compile scripts/adaptiveBatchLearning2500.py
+          python scripts/adaptiveBatchLearning2500.py
+      - name: Upload paired predictions and evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-batch-learning-2500-results
+          path: artifacts/adaptive-batch-learning-2500-report.json
+          if-no-files-found: error
+          retention-days: 90
