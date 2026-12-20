@@ -90,3 +90,10 @@ The archive validator accepts exactly two score segments per team. Rows containi
 The research collector parses existing CSV records with quoted-field, escaped-quote and embedded-newline handling. Before appending, it validates every stored fixture identity and refuses to proceed if the header, row shape, identity or provider-event mapping is inconsistent. Deduplication uses the complete fixture identity (provider, event ID, league, season, kickoff and both team IDs). Reuse of one provider event ID for a different identity is reported as a conflict and skipped. Coverage counts are based on unique completed fixtures, not duplicate scoreboard appearances.
 
 This remains a single-process append workflow, not a concurrency-safe ledger writer. Do not run overlapping collector instances against the same output file. A separate locked, append-only persistence writer with retry/idempotency tests is still required before operational collection.
+
+
+## Append-only ledger writer status
+
+A research-only writer now exists at `scripts/first-half-ledger-store.ts`. Prediction and evaluation appends share an atomic directory lock; the writer validates incoming records and all existing rows, enforces unique prediction IDs and fixture/engine/version keys, and treats an exact retry as idempotent. Evaluation writes require exactly one matching frozen prediction and a verified post-kickoff HT label. Both files are append-only; the evaluation writer never edits the prediction ledger.
+
+The lock is fail-closed: if another writer is active, or a prior process crashed and left the lock directory, the call refuses to write. A stale lock requires manual inspection and removal. This is intentionally safer than automatically stealing a lock. The writer has not been executed against any real archive and is not wired into app or production paths.
