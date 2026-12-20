@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseNonNegativeInteger, parseTwoHalfScores, reconcileHalfScores, validateIsoDate, validatePredictionTiming, validateFixtureIdentity, sameFixtureIdentity, validateFirstHalfPredictionRecord, hasDuplicateFirstHalfPrediction, validateFirstHalfEvaluationRecord } from '../src/shared/firstHalfArchive.ts';
+import { parseNonNegativeInteger, parseTwoHalfScores, reconcileHalfScores, validateIsoDate, validatePredictionTiming, validateFixtureIdentity, sameFixtureIdentity, validateFirstHalfPredictionRecord, hasDuplicateFirstHalfPrediction, validateFirstHalfEvaluationRecord, parseCsvRecords, fixtureIdentityKey } from '../src/shared/firstHalfArchive.ts';
 
 test('rejects blank and malformed score values instead of coercing them to zero', () => {
   assert.equal(parseNonNegativeInteger(''), null);
@@ -147,4 +147,30 @@ test('accepts only a verified post-kickoff half-time label matching its frozen p
   assert.equal(validateFirstHalfEvaluationRecord({ ...evaluation, htGoalLabel1Plus: 0 }, prediction), false);
   assert.equal(validateFirstHalfEvaluationRecord({ ...evaluation, labelValidationStatus: 'missing' }, prediction), false);
   assert.equal(validateFirstHalfEvaluationRecord({ ...evaluation, evaluatedAtUtc: prediction.kickoffUtc }, prediction), false);
+});
+
+
+test('parses quoted CSV fields, escaped quotes, and embedded newlines safely', () => {
+  assert.deepEqual(parseCsvRecords('id,name,note\\r\\n1,"Home, FC","said ""go""\\nagain"\\n'), [
+    ['id', 'name', 'note'],
+    ['1', 'Home, FC', 'said "go"\\nagain'],
+  ]);
+  assert.equal(parseCsvRecords('id,name\\n1,"unterminated'), null);
+  assert.equal(parseCsvRecords('id,name\\n1,broken"quote\\n'), null);
+});
+
+test('deduplication key includes every fixture identity field', () => {
+  const fixture = {
+    provider: 'provider-x',
+    providerEventId: 'evt-123',
+    leagueId: 'league-1',
+    season: '2025',
+    kickoffUtc: '2025-01-01T11:00:00Z',
+    homeTeamId: 'team-a',
+    awayTeamId: 'team-b',
+  };
+  assert.equal(typeof fixtureIdentityKey(fixture), 'string');
+  assert.notEqual(fixtureIdentityKey(fixture), fixtureIdentityKey({ ...fixture, leagueId: 'league-2' }));
+  assert.notEqual(fixtureIdentityKey(fixture), fixtureIdentityKey({ ...fixture, kickoffUtc: '2025-01-01T12:00:00Z' }));
+  assert.equal(fixtureIdentityKey({ ...fixture, homeTeamId: 'team-b', awayTeamId: 'team-b' }), null);
 });
