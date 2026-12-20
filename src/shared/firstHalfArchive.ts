@@ -213,3 +213,88 @@ export function validateFirstHalfEvaluationRecord(
   ) return false;
   return evaluation.htGoalLabel1Plus === (total > 0 ? 1 : 0);
 }
+
+
+/** Parse RFC-4180-style CSV records, including quoted commas and escaped quotes. */
+export function parseCsvRecords(input: string): string[][] | null {
+  if (typeof input !== 'string') return null;
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let afterQuote = false;
+
+  const finishRow = () => {
+    row.push(field);
+    if (row.some(value => value.length > 0)) rows.push(row);
+    row = [];
+    field = '';
+    afterQuote = false;
+  };
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (input[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+          afterQuote = true;
+        }
+      } else {
+        field += char;
+      }
+      continue;
+    }
+    if (afterQuote) {
+      if (char === ',') {
+        row.push(field);
+        field = '';
+        afterQuote = false;
+      } else if (char === '\n') {
+        finishRow();
+      } else if (char === '\r' && input[i + 1] === '\n') {
+        i++;
+        finishRow();
+      } else {
+        return null;
+      }
+      continue;
+    }
+    if (char === '"' && field.length === 0) {
+      inQuotes = true;
+    } else if (char === ',') {
+      row.push(field);
+      field = '';
+    } else if (char === '\n') {
+      finishRow();
+    } else if (char === '\r' && input[i + 1] === '\n') {
+      i++;
+      finishRow();
+    } else if (char === '"') {
+      return null;
+    } else {
+      field += char;
+    }
+  }
+
+  if (inQuotes) return null;
+  if (field.length > 0 || row.length > 0 || afterQuote) finishRow();
+  return rows;
+}
+
+/** Stable key for deduplicating a fixture using its complete provider identity. */
+export function fixtureIdentityKey(identity: FirstHalfFixtureIdentity): string | null {
+  if (!validateFixtureIdentity(identity)) return null;
+  return JSON.stringify([
+    identity.provider,
+    identity.providerEventId,
+    identity.leagueId,
+    identity.season,
+    identity.kickoffUtc,
+    identity.homeTeamId,
+    identity.awayTeamId,
+  ]);
+}
