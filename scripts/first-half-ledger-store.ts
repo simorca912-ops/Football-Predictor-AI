@@ -106,6 +106,26 @@ function predictionFromRow(row: Record<string, string>): FirstHalfPredictionReco
   };
 }
 
+function evaluationFromRow(row: Record<string, string>): FirstHalfEvaluationRecord {
+  return {
+    predictionId: row.prediction_id,
+    provider: row.provider,
+    providerEventId: row.provider_event_id,
+    leagueId: row.league_slug,
+    season: row.season,
+    kickoffUtc: row.kickoff_utc,
+    homeTeamId: row.home_team_id,
+    awayTeamId: row.away_team_id,
+    htHomeGoals: Number(row.ht_home_goals),
+    htAwayGoals: Number(row.ht_away_goals),
+    htTotalGoals: Number(row.ht_total_goals),
+    htGoalLabel1Plus: Number(row.ht_goal_label_1plus) as 0 | 1,
+    labelSource: row.label_source,
+    labelValidationStatus: row.label_validation_status as FirstHalfEvaluationRecord['labelValidationStatus'],
+    evaluatedAtUtc: row.evaluated_at_utc,
+  };
+}
+
 function predictionValues(record: FirstHalfPredictionRecord): unknown[] {
   return [
     record.predictionId,record.provider,record.providerEventId,record.leagueId,record.season,
@@ -133,7 +153,16 @@ export async function appendFirstHalfPrediction(
   const directory = dirname(resolve(predictionPath));
   return withLedgerLock(directory, async () => {
     const ledger = await readLedger(predictionPath, predictionColumns);
-    const existing = ledger.rows.map(predictionFromRow);
+    const existing: FirstHalfPredictionRecord[] = [];
+    const predictionIds = new Set<string>();
+    for (const storedRow of ledger.rows) {
+      const stored = predictionFromRow(storedRow);
+      if (predictionIds.has(stored.predictionId) || !validateFirstHalfPredictionRecord(stored, existing)) {
+        throw new Error('Existing prediction ledger contains a duplicate or invalid record.');
+      }
+      predictionIds.add(stored.predictionId);
+      existing.push(stored);
+    }
     const row = encodeCsv(predictionValues(record));
     const priorId = ledger.rows.find(item => item.prediction_id === record.predictionId);
     if (priorId) {
@@ -164,6 +193,16 @@ export async function appendFirstHalfEvaluation(
     if (matches.length !== 1) throw new Error('Evaluation requires exactly one frozen prediction with this ID.');
     const prediction = predictionFromRow(matches[0]);
     const evaluations = await readLedger(evaluationPath, evaluationColumns);
+    const seenEvaluationIds = new Set<string>();
+    for (const storedRow of evaluations.rows) {
+      const stored = evaluationFromRow(storedRow);
+      const storedPredictions = predictions.rows.filter(row => row.prediction_id === stored.predictionId);
+      if (seenEvaluationIds.has(stored.predictionId) || storedPredictions.length !== 1 ||
+          !validateFirstHalfEvaluationRecord(stored, predictionFromRow(storedPredictions[0]))) {
+        throw new Error('Existing evaluation ledger contains a duplicate or invalid record.');
+      }
+      seenEvaluationIds.add(stored.predictionId);
+    }
     const row = encodeCsv(evaluationValues(record));
     const prior = evaluations.rows.find(item => item.prediction_id === record.predictionId);
     if (prior) {
