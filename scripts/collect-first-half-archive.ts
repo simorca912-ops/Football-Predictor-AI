@@ -46,7 +46,7 @@ async function main(){
  const a=args(),from=day(a.get('--from')??''),to=day(a.get('--to')??'');if(from>to)throw new Error('--from must be <= --to');
  const leagues=(a.get('--leagues')??'').split(',').map(x=>x.trim()).filter(Boolean);if(!leagues.length||leagues.some(x=>!/^[a-z0-9._-]+$/i.test(x)))throw new Error('Provide --leagues as comma-separated ESPN slugs.');
  const out=resolve(a.get('--out')??'research/first-half-goal/data/archive.csv');await mkdir(dirname(out),{recursive:true});
- let existing='';try{existing=await readFile(out,'utf8')}catch{};if(!existing)await writeFile(out,header+'\n');
+ let existing='';try{existing=await readFile(out,'utf8')}catch{};if(!existing){existing=header+'\n';await writeFile(out,existing);}
  const parsedExisting=parseCsvRecords(existing);
  if(!parsedExisting||!parsedExisting.length||parsedExisting[0].join(',')!==header)throw new Error('Existing archive CSV is malformed or has an unexpected header; refusing to append.');
  const columns=parsedExisting[0],columnIndex=new Map(columns.map((name,index)=>[name,index]));
