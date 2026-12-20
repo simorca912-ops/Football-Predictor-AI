@@ -110,3 +110,8 @@ This collector remains a single-process append workflow, not a concurrency-safe 
 A research-only writer now exists at `scripts/first-half-ledger-store.ts`. Prediction and evaluation appends share an atomic directory lock; the writer validates incoming records and all existing rows, enforces unique prediction IDs and fixture/engine/version keys, and treats an exact retry as idempotent. Evaluation writes require exactly one matching frozen prediction and a verified post-kickoff HT label. Both files are append-only; the evaluation writer never edits the prediction ledger.
 
 The lock is fail-closed: if another writer is active, or a prior process crashed and left the lock directory, the call refuses to write. A stale lock requires manual inspection and removal. This is intentionally safer than automatically stealing a lock. The writer has not been executed against any real archive and is not wired into app or production paths.
+
+
+### Snapshot integrity and write ordering
+
+The feature snapshot SHA-256 binds the prediction ID, exact prediction creation timestamp, and canonicalized feature rows. Each feature also requires source availability to be no earlier than source observation, and both timestamps must be no later than the prediction timestamp. `scripts/first-half-prediction-with-snapshot.ts` is the research-only write coordinator: it persists the snapshot first, then writes the immutable prediction with the returned digest. A snapshot validation/write failure therefore prevents prediction persistence. If prediction persistence fails after a successful snapshot write, an orphan snapshot may remain; an exact retry is idempotent and can complete the prediction write. This is intentionally fail-closed, not a cross-file atomic transaction.
