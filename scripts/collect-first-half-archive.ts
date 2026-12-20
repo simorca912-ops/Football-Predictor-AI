@@ -71,10 +71,10 @@ async function main(){
    const hs=home?score(home):null,as=away?score(away):null;const st=status(ev);if(st!=='post'||hs===null||as===null)continue;
    const season=String(ev.season?.year??ev.season?.displayName??'');
    const identity={provider:'ESPN',providerEventId:id,leagueId:league,season,kickoffUtc:String(ev.date??''),homeTeamId:String(home?.id??''),awayTeamId:String(away?.id??'')};
-   if(!validateFixtureIdentity(identity)){failed++;process.stderr.write('Skipping completed event with incomplete or invalid fixture identity: '+id+'\\n');continue;}
+   if(!validateFixtureIdentity(identity)){failed++;process.stderr.write('Skipping completed event with incomplete or invalid fixture identity: '+id+'\n');continue;}
    const identityKey=fixtureIdentityKey(identity);
    const priorIdentityKey=seenByProviderEventId.get(id);
-   if(priorIdentityKey&&priorIdentityKey!==identityKey){identityConflicts++;failed++;process.stderr.write('Provider event ID maps to conflicting fixture identity; skipping: '+id+'\\n');continue;}
+   if(priorIdentityKey&&priorIdentityKey!==identityKey){identityConflicts++;failed++;process.stderr.write('Provider event ID maps to conflicting fixture identity; skipping: '+id+'\n');continue;}
    if(priorIdentityKey===identityKey||seenFixtureKeys.has(identityKey!)){duplicates++;continue;}
    completed++;
    let summary:Json|null=null,fetchedAt='',digest='',label:any=null,reason='';
