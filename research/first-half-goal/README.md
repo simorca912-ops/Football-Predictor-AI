@@ -78,7 +78,7 @@ Keep pre-kickoff predictions separate from post-match labels:
 
 ## Ledger validation status
 
-Pure validators now cover the complete frozen prediction record, duplicate fixture/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. These functions are testable guards only: no production or research persistence writer currently calls them. Do not treat the ledger as operational or start prospective collection until a dedicated research-only writer invokes the validators immediately before append, handles concurrent duplicate writes safely, and preserves append-only records.
+Pure validators cover the complete frozen prediction record, duplicate fixture/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. The dedicated research-only writer described below invokes these validators before appending and protects both ledgers with one atomic directory lock. It has accompanying unit tests, but those tests have not yet been executed in this environment. Do not treat the ledger as operational until the tests are run successfully and the writer receives a separate code review.
 
 ## Additional label integrity guard
 
