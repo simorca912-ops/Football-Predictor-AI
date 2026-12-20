@@ -55,6 +55,7 @@ test('requires complete and consistent fixture identity', () => {
   };
   assert.equal(validateFixtureIdentity(fixture), true);
   assert.equal(sameFixtureIdentity(fixture, { ...fixture }), true);
+  assert.equal(sameFixtureIdentity(fixture, { ...fixture, kickoffUtc: '2025-01-01T11:00:00.000Z' }), true);
   assert.equal(sameFixtureIdentity(fixture, { ...fixture, awayTeamId: 'team-c' }), false);
   assert.equal(sameFixtureIdentity(fixture, { ...fixture, kickoffUtc: '2025-01-01T11:01:00Z' }), false);
   assert.equal(validateFixtureIdentity({ ...fixture, homeTeamId: 'team-b', awayTeamId: 'team-b' }), false);
@@ -175,5 +176,6 @@ test('deduplication key includes every fixture identity field', () => {
   assert.equal(typeof fixtureIdentityKey(fixture), 'string');
   assert.notEqual(fixtureIdentityKey(fixture), fixtureIdentityKey({ ...fixture, leagueId: 'league-2' }));
   assert.notEqual(fixtureIdentityKey(fixture), fixtureIdentityKey({ ...fixture, kickoffUtc: '2025-01-01T12:00:00Z' }));
+  assert.equal(fixtureIdentityKey(fixture), fixtureIdentityKey({ ...fixture, kickoffUtc: '2025-01-01T11:00:00.000Z' }));
   assert.equal(fixtureIdentityKey({ ...fixture, homeTeamId: 'team-b', awayTeamId: 'team-b' }), null);
 });
