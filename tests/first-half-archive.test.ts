@@ -155,13 +155,13 @@ test('accepts only a verified post-kickoff half-time label matching its frozen p
 
 
 test('parses quoted CSV fields, escaped quotes, and embedded newlines safely', () => {
-  const csv = 'id,name,note\\r\\n1,"Home, FC","said ""go""\\nagain"\\r\\n';
+  const csv = 'id,name,note\r\n1,"Home, FC","said ""go""\nagain"\r\n';
   assert.deepEqual(parseCsvRecords(csv), [
     ['id', 'name', 'note'],
-    ['1', 'Home, FC', 'said "go"\\nagain'],
+    ['1', 'Home, FC', 'said "go"\nagain'],
   ]);
-  assert.equal(parseCsvRecords('id,name\\n1,"unterminated'), null);
-  assert.equal(parseCsvRecords('id,name\\n1,broken"quote\\n'), null);
+  assert.equal(parseCsvRecords('id,name\n1,"unterminated'), null);
+  assert.equal(parseCsvRecords('id,name\n1,broken"quote\n'), null);
 });
 
 test('deduplication key includes every fixture identity field', () => {
