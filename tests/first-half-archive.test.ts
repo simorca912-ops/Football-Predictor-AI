@@ -155,7 +155,8 @@ test('accepts only a verified post-kickoff half-time label matching its frozen p
 
 
 test('parses quoted CSV fields, escaped quotes, and embedded newlines safely', () => {
-  assert.deepEqual(parseCsvRecords('id,name,note\\r\\n1,"Home, FC","said ""go""\\nagain"\\n'), [
+  const csv = 'id,name,note\\r\\n1,"Home, FC","said ""go""\\nagain"\\r\\n';
+  assert.deepEqual(parseCsvRecords(csv), [
     ['id', 'name', 'note'],
     ['1', 'Home, FC', 'said "go"\\nagain'],
   ]);
