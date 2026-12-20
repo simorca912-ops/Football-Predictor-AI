@@ -64,6 +64,19 @@ Compare:
 
 Metrics: accuracy, precision/recall for both classes (1+ goal and 0-0), confusion matrix, Brier, log loss, ECE, coverage/abstention and confidence intervals. Threshold selection uses validation only and is frozen before test. Report per-league and per-season results, not only one pooled percentage.
 
+
+## Replayable pre-kickoff feature snapshots
+
+A SHA-256 digest alone proves whether two snapshots match; it cannot reconstruct the model inputs. Before training or comparing candidate engines, persist the actual feature values in the separate `feature-snapshot-schema.csv` ledger:
+- One row per `prediction_id` and `feature_key`, with exactly one typed value field populated (numeric, text, or boolean).
+- Record the source provider/record, when the source observation occurred, when it became available, and the historical window used.
+- Every source availability timestamp must be no later than the prediction timestamp; every observation/window endpoint must also be no later than the prediction timestamp.
+- Canonicalize and sort the complete feature rows, then compute the SHA-256 digest stored in the prediction ledger. Recompute it before every replay and reject mismatches.
+- Do not store odds, implied probabilities, prices, final scores, half-time scores, events or post-kickoff statistics as model features.
+- Use the same feature snapshot for every engine on the same fixture and information cutoff. Engine-specific derived values must be reproducible from that shared frozen input.
+
+The schema is a specification only. No feature snapshot archive or historical pre-match feature collection exists yet, and the prediction writer does not currently write or verify this feature ledger. Implement and test that linkage before claiming reproducible model replay.
+
 ## Safety / release
 Research-only. No app UI restoration, no production engine changes, no activation, merge, or deployment without explicit approval and credible out-of-sample and prospective evidence.
 
