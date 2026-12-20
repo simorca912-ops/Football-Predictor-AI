@@ -75,7 +75,7 @@ A SHA-256 digest alone proves whether two snapshots match; it cannot reconstruct
 - Do not store odds, implied probabilities, prices, final scores, half-time scores, events or post-kickoff statistics as model features.
 - Use the same feature snapshot for every engine on the same fixture and information cutoff. Engine-specific derived values must be reproducible from that shared frozen input.
 
-The schema is a specification only. No feature snapshot archive or historical pre-match feature collection exists yet, and the prediction writer does not currently write or verify this feature ledger. Implement and test that linkage before claiming reproducible model replay.
+The research-only `scripts/first-half-feature-snapshot-store.ts` now implements canonical sorting, SHA-256 generation, typed-value and provenance checks, pre-prediction timestamp/window guards, append-only CSV persistence, digest matching and idempotent retry handling. Dedicated tests cover stable ordering, future-data leakage, invalid provenance, duplicate keys, conflicting typed values, invalid windows, digest mismatch, conflicting retries and stale locks. This writer remains separate from the prediction-ledger writer: it is not automatically called by `appendFirstHalfPrediction`, and no populated feature archive exists. A future orchestration step must write the snapshot first and then persist the returned digest with the frozen prediction. No historical feature collection or model replay has yet been performed.
 
 ## Safety / release
 Research-only. No app UI restoration, no production engine changes, no activation, merge, or deployment without explicit approval and credible out-of-sample and prospective evidence.
