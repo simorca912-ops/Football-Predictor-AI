@@ -59,7 +59,8 @@ export function canonicalizeFirstHalfFeatureSnapshot(
         typeof row.sourceProvider !== 'string' || !row.sourceProvider.trim() ||
         typeof row.sourceRecordId !== 'string' || !row.sourceRecordId.trim() ||
         !validUtcAtOrBefore(row.sourceObservedAtUtc, predictionCreatedAtUtc) ||
-        !validUtcAtOrBefore(row.sourceAvailableAtUtc, predictionCreatedAtUtc)) {
+        !validUtcAtOrBefore(row.sourceAvailableAtUtc, predictionCreatedAtUtc) ||
+        Date.parse(row.sourceAvailableAtUtc) < Date.parse(row.sourceObservedAtUtc)) {
       throw new Error('Feature snapshot contains a duplicate, untyped, unprovenanced or post-prediction feature.');
     }
     seen.add(row.featureKey);
@@ -88,7 +89,7 @@ export function canonicalizeFirstHalfFeatureSnapshot(
       featureWindowEndUtc: row.featureWindowEndUtc ?? null,
     };
   }).sort((a, b) => a.featureKey.localeCompare(b.featureKey));
-  return JSON.stringify(normalized);
+  return JSON.stringify({ predictionId, predictionCreatedAtUtc, features: normalized });
 }
 
 export function hashFirstHalfFeatureSnapshot(
