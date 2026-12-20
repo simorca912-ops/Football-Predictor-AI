@@ -95,13 +95,12 @@ export function sameFixtureIdentity(
   left: FirstHalfFixtureIdentity,
   right: FirstHalfFixtureIdentity,
 ): boolean {
-  return validateFixtureIdentity(left) &&
-    validateFixtureIdentity(right) &&
-    left.provider === right.provider &&
+  if (!validateFixtureIdentity(left) || !validateFixtureIdentity(right)) return false;
+  return left.provider === right.provider &&
     left.providerEventId === right.providerEventId &&
     left.leagueId === right.leagueId &&
     left.season === right.season &&
-    left.kickoffUtc === right.kickoffUtc &&
+    parseUtcInstant(left.kickoffUtc) === parseUtcInstant(right.kickoffUtc) &&
     left.homeTeamId === right.homeTeamId &&
     left.awayTeamId === right.awayTeamId;
 }
@@ -293,12 +292,14 @@ export function parseCsvRecords(input: string): string[][] | null {
 /** Stable key for deduplicating a fixture using its complete provider identity. */
 export function fixtureIdentityKey(identity: FirstHalfFixtureIdentity): string | null {
   if (!validateFixtureIdentity(identity)) return null;
+  const kickoffTimestamp = parseUtcInstant(identity.kickoffUtc);
+  if (kickoffTimestamp === null) return null;
   return JSON.stringify([
     identity.provider,
     identity.providerEventId,
     identity.leagueId,
     identity.season,
-    identity.kickoffUtc,
+    new Date(kickoffTimestamp).toISOString(),
     identity.homeTeamId,
     identity.awayTeamId,
   ]);
