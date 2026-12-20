@@ -5,13 +5,8 @@
  */
 import { mkdir, open, readFile, rmdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import {
-  FirstHalfEvaluationRecord,
-  FirstHalfPredictionRecord,
-  parseCsvRecords,
-  validateFirstHalfEvaluationRecord,
-  validateFirstHalfPredictionRecord,
-} from '../src/shared/firstHalfArchive.ts';
+import { parseCsvRecords, validateFirstHalfEvaluationRecord, validateFirstHalfPredictionRecord } from '../src/shared/firstHalfArchive.ts';
+import type { FirstHalfEvaluationRecord, FirstHalfPredictionRecord } from '../src/shared/firstHalfArchive.ts';
 
 const predictionColumns = [
   'prediction_id','provider','provider_event_id','league_slug','season','kickoff_utc',
@@ -49,7 +44,7 @@ async function readLedger(path: string, columns: readonly string[]) {
     }
     return { exists: true, rows: rows.slice(1).map(row => rowObject(columns, row)) };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false, rows: [] as Record<string, string>[] };
+    if ((error as { code?: string }).code === 'ENOENT') return { exists: false, rows: [] as Record<string, string>[] };
     throw error;
   }
 }
@@ -80,6 +75,21 @@ async function appendLine(path: string, header: string, line: string, existed: b
   }
 }
 
+function numericField(value: string): number {
+  if (!/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return Number.NaN;
+  return Number(value);
+}
+
+function integerField(value: string): number {
+  if (!/^\d+$/.test(value)) return Number.NaN;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : Number.NaN;
+}
+
+function booleanField(value: string): boolean {
+  return value === 'true' ? true : value === 'false' ? false : (null as unknown as boolean);
+}
+
 function predictionFromRow(row: Record<string, string>): FirstHalfPredictionRecord {
   return {
     predictionId: row.prediction_id,
@@ -96,14 +106,28 @@ function predictionFromRow(row: Record<string, string>): FirstHalfPredictionReco
     predictionCreatedAtUtc: row.prediction_created_at_utc,
     featureDataCutoffUtc: row.feature_data_cutoff_utc,
     featureSnapshotSha256: row.feature_snapshot_sha256,
-    lambdaHome1H: Number(row.lambda_home_1h),
-    lambdaAway1H: Number(row.lambda_away_1h),
-    probabilityGoalOrMore: Number(row.probability_ht_goal_1plus),
-    probabilityZeroZero: Number(row.probability_ht_0_0),
+    lambdaHome1H: numericField(row.lambda_home_1h),
+    lambdaAway1H: numericField(row.lambda_away_1h),
+    probabilityGoalOrMore: numericField(row.probability_ht_goal_1plus),
+    probabilityZeroZero: numericField(row.probability_ht_0_0),
     predictedClass: row.predicted_class as FirstHalfPredictionRecord['predictedClass'],
-    abstained: row.abstained === 'true',
+    abstained: booleanField(row.abstained),
     abstentionReason: row.abstention_reason || undefined,
   };
+}
+
+function validatedPredictions(rows: Record<string, string>[]): FirstHalfPredictionRecord[] {
+  const predictions: FirstHalfPredictionRecord[] = [];
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const prediction = predictionFromRow(row);
+    if (ids.has(prediction.predictionId) || !validateFirstHalfPredictionRecord(prediction, predictions)) {
+      throw new Error('Existing prediction ledger contains a duplicate or invalid record.');
+    }
+    ids.add(prediction.predictionId);
+    predictions.push(prediction);
+  }
+  return predictions;
 }
 
 function evaluationFromRow(row: Record<string, string>): FirstHalfEvaluationRecord {
@@ -116,10 +140,10 @@ function evaluationFromRow(row: Record<string, string>): FirstHalfEvaluationReco
     kickoffUtc: row.kickoff_utc,
     homeTeamId: row.home_team_id,
     awayTeamId: row.away_team_id,
-    htHomeGoals: Number(row.ht_home_goals),
-    htAwayGoals: Number(row.ht_away_goals),
-    htTotalGoals: Number(row.ht_total_goals),
-    htGoalLabel1Plus: Number(row.ht_goal_label_1plus) as 0 | 1,
+    htHomeGoals: integerField(row.ht_home_goals),
+    htAwayGoals: integerField(row.ht_away_goals),
+    htTotalGoals: integerField(row.ht_total_goals),
+    htGoalLabel1Plus: integerField(row.ht_goal_label_1plus) as 0 | 1,
     labelSource: row.label_source,
     labelValidationStatus: row.label_validation_status as FirstHalfEvaluationRecord['labelValidationStatus'],
     evaluatedAtUtc: row.evaluated_at_utc,
@@ -153,16 +177,7 @@ export async function appendFirstHalfPrediction(
   const directory = dirname(resolve(predictionPath));
   return withLedgerLock(directory, async () => {
     const ledger = await readLedger(predictionPath, predictionColumns);
-    const existing: FirstHalfPredictionRecord[] = [];
-    const predictionIds = new Set<string>();
-    for (const storedRow of ledger.rows) {
-      const stored = predictionFromRow(storedRow);
-      if (predictionIds.has(stored.predictionId) || !validateFirstHalfPredictionRecord(stored, existing)) {
-        throw new Error('Existing prediction ledger contains a duplicate or invalid record.');
-      }
-      predictionIds.add(stored.predictionId);
-      existing.push(stored);
-    }
+    const existing = validatedPredictions(ledger.rows);
     const row = encodeCsv(predictionValues(record));
     const priorId = ledger.rows.find(item => item.prediction_id === record.predictionId);
     if (priorId) {
@@ -189,16 +204,17 @@ export async function appendFirstHalfEvaluation(
   }
   return withLedgerLock(predictionDirectory, async () => {
     const predictions = await readLedger(predictionPath, predictionColumns);
-    const matches = predictions.rows.filter(row => row.prediction_id === record.predictionId);
+    const validPredictions = validatedPredictions(predictions.rows);
+    const matches = validPredictions.filter(row => row.predictionId === record.predictionId);
     if (matches.length !== 1) throw new Error('Evaluation requires exactly one frozen prediction with this ID.');
-    const prediction = predictionFromRow(matches[0]);
+    const prediction = matches[0];
     const evaluations = await readLedger(evaluationPath, evaluationColumns);
     const seenEvaluationIds = new Set<string>();
     for (const storedRow of evaluations.rows) {
       const stored = evaluationFromRow(storedRow);
-      const storedPredictions = predictions.rows.filter(row => row.prediction_id === stored.predictionId);
+      const storedPredictions = validPredictions.filter(row => row.predictionId === stored.predictionId);
       if (seenEvaluationIds.has(stored.predictionId) || storedPredictions.length !== 1 ||
-          !validateFirstHalfEvaluationRecord(stored, predictionFromRow(storedPredictions[0]))) {
+          !validateFirstHalfEvaluationRecord(stored, storedPredictions[0])) {
         throw new Error('Existing evaluation ledger contains a duplicate or invalid record.');
       }
       seenEvaluationIds.add(stored.predictionId);
