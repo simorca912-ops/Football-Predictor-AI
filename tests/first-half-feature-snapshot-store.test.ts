@@ -41,6 +41,10 @@ test('snapshot hash is stable regardless of input row order', () => {
     hashFirstHalfFeatureSnapshot([a, b], predictionId, predictionAt),
     hashFirstHalfFeatureSnapshot([b, a], predictionId, predictionAt),
   );
+  assert.notEqual(
+    hashFirstHalfFeatureSnapshot([a, b], predictionId, predictionAt),
+    hashFirstHalfFeatureSnapshot([a, b], predictionId, '2025-01-01T10:01:00Z'),
+  );
 });
 
 test('snapshot rejects future data, invalid provenance, duplicate keys and conflicting typed values', () => {
@@ -49,6 +53,10 @@ test('snapshot rejects future data, invalid provenance, duplicate keys and confl
   ));
   assert.throws(() => canonicalizeFirstHalfFeatureSnapshot(
     [feature({ sourceProvider: '' })], predictionId, predictionAt,
+  ));
+  assert.throws(() => canonicalizeFirstHalfFeatureSnapshot(
+    [feature({ sourceObservedAtUtc: '2024-12-31T20:10:00Z', sourceAvailableAtUtc: '2024-12-31T20:05:00Z' })],
+    predictionId, predictionAt,
   ));
   assert.throws(() => canonicalizeFirstHalfFeatureSnapshot(
     [feature(), feature()], predictionId, predictionAt,
