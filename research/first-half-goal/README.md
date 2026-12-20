@@ -78,7 +78,7 @@ Keep pre-kickoff predictions separate from post-match labels:
 
 ## Ledger validation status
 
-Pure validators cover the complete frozen prediction record, duplicate fixture/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. The dedicated research-only writer described below invokes these validators before appending and protects both ledgers with one atomic directory lock. It has accompanying unit tests, but those tests have not yet been executed in this environment. Do not treat the ledger as operational until the tests are run successfully and the writer receives a separate code review.
+Pure validators cover the complete frozen prediction record, duplicate provider-event/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. The dedicated research-only writer invokes these validators before appending and protects both ledgers with one atomic directory lock. Its unit tests, along with the repository regression suite, type-check and build, passed on commit `0adc9b507c74b3888f39845680c34c9ae44dd0fa` in GitHub Actions. This is code-level validation only: the writer has not been exercised against a real archive and still requires a separate code review before operational use.
 
 ## Additional label integrity guard
 
@@ -89,7 +89,7 @@ The archive validator accepts exactly two score segments per team. Rows containi
 
 The research collector parses existing CSV records with quoted-field, escaped-quote and embedded-newline handling. Before appending, it validates every stored fixture identity and refuses to proceed if the header, row shape, identity or provider-event mapping is inconsistent. Deduplication uses the complete fixture identity (provider, event ID, league, season, kickoff and both team IDs). Reuse of one provider event ID for a different identity is reported as a conflict and skipped. Coverage counts are based on unique completed fixtures, not duplicate scoreboard appearances.
 
-This remains a single-process append workflow, not a concurrency-safe ledger writer. Do not run overlapping collector instances against the same output file. A separate locked, append-only persistence writer with retry/idempotency tests is still required before operational collection.
+This collector remains a single-process append workflow, not a concurrency-safe archive writer. Do not run overlapping collector instances against the same output file. The separate prediction/evaluation ledger writer has its own lock and retry/idempotency tests, but it does not make the archive collector concurrency-safe.
 
 
 ## Append-only ledger writer status
