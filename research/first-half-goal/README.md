@@ -83,3 +83,10 @@ Pure validators now cover the complete frozen prediction record, duplicate fixtu
 ## Additional label integrity guard
 
 The archive validator accepts exactly two score segments per team. Rows containing extra-time or penalty score segments are not silently interpreted as the two regulation halves. They must be reviewed separately or excluded. A summary request that fails is not written as a completed archive row, so the next collector run can retry it without creating a false missing-label record.
+
+
+## Archive duplicate and CSV safeguards
+
+The research collector parses existing CSV records with quoted-field, escaped-quote and embedded-newline handling. Before appending, it validates every stored fixture identity and refuses to proceed if the header, row shape, identity or provider-event mapping is inconsistent. Deduplication uses the complete fixture identity (provider, event ID, league, season, kickoff and both team IDs). Reuse of one provider event ID for a different identity is reported as a conflict and skipped. Coverage counts are based on unique completed fixtures, not duplicate scoreboard appearances.
+
+This remains a single-process append workflow, not a concurrency-safe ledger writer. Do not run overlapping collector instances against the same output file. A separate locked, append-only persistence writer with retry/idempotency tests is still required before operational collection.
