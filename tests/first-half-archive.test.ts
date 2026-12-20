@@ -80,6 +80,7 @@ test('validates frozen first-half prediction records and rejects duplicate engin
     awayTeamId: 'team-b',
     engineId: 'poisson-original',
     engineVersion: '1.0.0',
+    featureSetVersion: 'prematch-v1',
     predictionCreatedAtUtc: '2025-01-01T10:00:00Z',
     featureDataCutoffUtc: '2025-01-01T09:59:00Z',
     featureSnapshotSha256: 'a'.repeat(64),
@@ -97,6 +98,7 @@ test('validates frozen first-half prediction records and rejects duplicate engin
   assert.equal(validateFirstHalfPredictionRecord({ ...record, featureSnapshotSha256: 'not-a-hash' }), false);
   assert.equal(validateFirstHalfPredictionRecord({ ...record, probabilityZeroZero: 0.4 }), false);
   assert.equal(validateFirstHalfPredictionRecord({ ...record, predictedClass: 'abstain' }), false);
+  assert.equal(validateFirstHalfPredictionRecord({ ...record, predictedClass: 'abstain', abstained: true, abstentionReason: 'insufficient pre-match data' }), true);
   assert.equal(validateFirstHalfPredictionRecord({ ...record, engineVersion: '1.0.1' }, [record]), true);
 });
 
@@ -112,6 +114,7 @@ test('accepts only a verified post-kickoff half-time label matching its frozen p
     awayTeamId: 'team-b',
     engineId: 'poisson-original',
     engineVersion: '1.0.0',
+    featureSetVersion: 'prematch-v1',
     predictionCreatedAtUtc: '2025-01-01T10:00:00Z',
     featureDataCutoffUtc: '2025-01-01T09:59:00Z',
     featureSnapshotSha256: 'b'.repeat(64),
