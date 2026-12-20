@@ -111,6 +111,8 @@ export interface FirstHalfPredictionRecord extends FirstHalfFixtureIdentity {
   predictionId: string;
   engineId: string;
   engineVersion: string;
+  featureSetVersion: string;
+  abstentionReason?: string;
   predictionCreatedAtUtc: string;
   featureDataCutoffUtc: string;
   featureSnapshotSha256: string;
@@ -136,6 +138,8 @@ export function validateFirstHalfPredictionRecord(
     typeof record.predictionId !== 'string' || !record.predictionId.trim() ||
     typeof record.engineId !== 'string' || !record.engineId.trim() ||
     typeof record.engineVersion !== 'string' || !record.engineVersion.trim() ||
+    typeof record.featureSetVersion !== 'string' || !record.featureSetVersion.trim() ||
+    (record.abstentionReason !== undefined && typeof record.abstentionReason !== 'string') ||
     !validatePredictionTiming(
       record.predictionCreatedAtUtc,
       record.featureDataCutoffUtc,
@@ -154,6 +158,7 @@ export function validateFirstHalfPredictionRecord(
     !['goal_or_more', 'zero_zero', 'abstain'].includes(record.predictedClass)
   ) return false;
   if (record.abstained !== (record.predictedClass === 'abstain')) return false;
+  if (record.abstained && !record.abstentionReason?.trim()) return false;
   return !hasDuplicateFirstHalfPrediction(record, existingRecords);
 }
 
