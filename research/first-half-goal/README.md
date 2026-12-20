@@ -78,7 +78,7 @@ Keep pre-kickoff predictions separate from post-match labels:
 
 ## Ledger validation status
 
-Pure validators cover the complete frozen prediction record, duplicate provider-event/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. The dedicated research-only writer invokes these validators before appending and protects both ledgers with one atomic directory lock. Its unit tests, along with the repository regression suite, type-check and build, passed on commit `0adc9b507c74b3888f39845680c34c9ae44dd0fa` in GitHub Actions. This is code-level validation only: the writer has not been exercised against a real archive and still requires a separate code review before operational use.
+Pure validators cover the complete frozen prediction record, duplicate provider-event/engine/version keys, and verified post-kickoff evaluation labels matched to the prediction ID and full fixture identity. The dedicated research-only writer invokes these validators before appending and protects both ledgers with one atomic directory lock. The original ledger unit tests, repository regression suite, type-check and build passed on commit `0adc9b507c74b3888f39845680c34c9ae44dd0fa` in GitHub Actions. Additional tests for stale locks, corrupted persisted values and mismatched evaluation identity were then added on commit `bf5793107e6b529f61b7f8517d349757608f2e0b`; that latest test change has not yet received a CI result. This is code-level validation only: the writer has not been exercised against a real archive and still requires a separate code review before operational use.
 
 ## Additional label integrity guard
 
