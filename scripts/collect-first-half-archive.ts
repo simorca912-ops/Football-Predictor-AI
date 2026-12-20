@@ -59,7 +59,7 @@ async function main(){
   const key=fixtureIdentityKey(identity);
   if(!key)throw new Error('Existing archive CSV contains an invalid fixture identity; refusing to append.');
   const prior=seenByProviderEventId.get(identity.providerEventId);
-  if(prior&&prior!==key)throw new Error('Existing archive CSV contains a provider event ID identity conflict: '+identity.providerEventId);
+  if(prior)throw new Error('Existing archive CSV contains a repeated provider event ID (duplicate or identity conflict): '+identity.providerEventId);
   seenByProviderEventId.set(identity.providerEventId,key);seenFixtureKeys.add(key);
  }
  let listed=0,completed=0,verified=0,missing=0,failed=0,duplicates=0,identityConflicts=0;
