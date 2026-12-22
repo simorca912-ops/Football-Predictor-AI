@@ -72,19 +72,29 @@ jobs:
           const candidates = [];
           for (const slug of leagues) {
             try {
-              const data = await get(`${base}/${slug}/scoreboard?limit=100`);
-              const upcoming = (data.events ?? [])
-                .filter(e => {
-                  const state = e.competitions?.[0]?.status?.type?.state;
-                  return Date.parse(e.date) >= now && state !== 'post';
-                })
-                .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-              if (!upcoming.length) continue;
-              const ev = upcoming[0];
+              const data = await get(`${base}/${slug}/teams`);
+              const teamRows = data.sports?.[0]?.leagues?.[0]?.teams ?? [];
+              const foundFixtures = await Promise.all(teamRows.map(async row => {
+                const team = row.team ?? row;
+                if (!team.id) return null;
+                try {
+                  const schedule = await get(`${base}/${slug}/teams/${team.id}/schedule?fixture=true`);
+                  const ev = (schedule.events ?? [])
+                    .filter(e => Date.parse(e.date) >= now && e.competitions?.[0]?.status?.type?.state !== 'post')
+                    .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+                  return ev ? {event:ev,team} : null;
+                } catch { return null; }
+              }));
+              const found = foundFixtures.find(Boolean);
+              if (!found) {
+                console.log('NO_UPCOMING_TEAM_FIXTURE',slug,'teamsChecked',teamRows.length);
+                continue;
+              }
+              const ev = found.event;
               const comp = ev.competitions?.[0];
               const home = comp?.competitors?.find(c=>c.homeAway==='home');
               const away = comp?.competitors?.find(c=>c.homeAway==='away');
-              if (home?.id && away?.id) candidates.push({slug,event:ev,home,away,leagueSeason:data.leagues?.[0]?.season ?? ev.season ?? null});
+              if (home?.id && away?.id) candidates.push({slug,event:ev,home,away,leagueSeason:ev.season ?? null});
             } catch (e) {
               console.log('LEAGUE_SKIP',slug,String(e));
             }
