@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isCompetitiveRecentFormEvent, isFriendlyCompetition } from '../src/shared/competitionFilter.ts';
+import { isCompetitiveRecentFormEvent, isFriendlyCompetition, selectCompetitiveRecentFormEvents } from '../src/shared/competitionFilter.ts';
 
 test('excludes ESPN club friendlies from competitive recent form', () => {
   assert.equal(isFriendlyCompetition({
@@ -28,4 +28,21 @@ test('detects friendlies from event, league, and competition labels', () => {
 
 test('does not classify unknown competition labels as friendlies', () => {
   assert.equal(isCompetitiveRecentFormEvent({ league: { name: 'Swiss Super League' } }), true);
+});
+
+
+test('last-five and last-ten windows are formed after excluding friendlies', () => {
+  const events = Array.from({ length: 12 }, (_, index) => ({
+    id: String(index + 1),
+    competitions: [{
+      type: {
+        text: index === 4 || index === 9 ? 'Club Friendly' : 'Regular Season',
+        slug: index === 4 || index === 9 ? 'club-friendly' : 'regular-season',
+      },
+    }],
+  }));
+  const lastTen = selectCompetitiveRecentFormEvents(events, 10);
+  const lastFive = selectCompetitiveRecentFormEvents(events, 5);
+  assert.deepEqual(lastTen.map((event) => event.id), ['1', '2', '3', '4', '6', '7', '8', '9', '11', '12']);
+  assert.deepEqual(lastFive.map((event) => event.id), ['7', '8', '9', '11', '12']);
 });
