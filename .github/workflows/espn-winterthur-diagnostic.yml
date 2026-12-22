@@ -17,12 +17,15 @@ jobs:
           set -euo pipefail
           mkdir -p audit
           BASE="https://site.api.espn.com/apis/site/v2/sports/soccer/sui.1/teams/20996/schedule"
+          ALL_BASE="https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/20996/schedule"
           curl --fail --show-error --silent --location "$BASE" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-no-season.json
           curl --fail --show-error --silent --location "$BASE?season=2025" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-season-2025.json
+          curl --fail --show-error --silent --location "$ALL_BASE" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-all-competitions.json
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const noSeason = JSON.parse(fs.readFileSync('audit/winterthur-no-season.json','utf8'));
           const withSeason = JSON.parse(fs.readFileSync('audit/winterthur-season-2025.json','utf8'));
+          const allCompetitions = JSON.parse(fs.readFileSync('audit/winterthur-all-competitions.json','utf8'));
           const targetId = '743158';
           const target = (noSeason.events ?? []).find(e => String(e.id) === targetId);
           if (!target) throw new Error('Target event 743158 missing from no-season response');
@@ -49,6 +52,15 @@ jobs:
               requestedSeason: withSeason.requestedSeason ?? null,
               completedPriorBeforeCutoff: prior(withSeason.events).length,
               priorIds: prior(withSeason.events).map(e => ({id:String(e.id),date:e.date,seasonYear:seasonOf(e)}))
+            },
+            allCompetitions: {
+              returnedEvents: (allCompetitions.events ?? []).length,
+              completedPriorBeforeCutoff: prior(allCompetitions.events).length,
+              priorIds: prior(allCompetitions.events).map(e => ({
+                id:String(e.id),date:e.date,seasonYear:seasonOf(e),
+                leagueName:e.competitions?.[0]?.competitors?.[0]?.team?.displayName ?? null,
+                competition:e.competitions?.[0]?.series?.name ?? e.league?.name ?? null
+              }))
             }
           };
           fs.writeFileSync('audit/winterthur-season-comparison.json',JSON.stringify(report,null,2)+'\n');
