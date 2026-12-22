@@ -23,7 +23,7 @@ function record(index: number, homeLambda: number, awayLambda: number, homeGoals
     leagueNameEn: 'Test',
     eventId: String(index),
     matchDate: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
-    predictedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    predictedAt: new Date(Date.UTC(2026, 0, index + 1) - 6 * 60 * 60 * 1000).toISOString(),
     homeTeamId: '1',
     homeTeamNameAr: 'المضيف',
     homeTeamNameEn: 'Home',
@@ -64,6 +64,14 @@ test('learning ignores historical walk-forward rows and incomplete records', asy
   const rows = Array.from({ length: 45 }, (_, i) => record(i, 1.2, 1.0, 1, 1));
   rows[0].recordOrigin = 'historical_walk_forward';
   rows[1].status = 'pending';
+  const profile = await buildPoissonLearningProfile(rows);
+  assert.equal(profile.sampleSize, 43);
+});
+
+test('learning excludes completed rows whose prediction timestamp is not before kickoff', async () => {
+  const rows = Array.from({ length: 45 }, (_, i) => record(i, 1.2, 1.0, 1, 1));
+  rows[0].predictedAt = rows[0].matchDate;
+  rows[1].predictedAt = new Date(Date.parse(rows[1].matchDate) + 60 * 60 * 1000).toISOString();
   const profile = await buildPoissonLearningProfile(rows);
   assert.equal(profile.sampleSize, 43);
 });
