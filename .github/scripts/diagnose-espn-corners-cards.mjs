@@ -19,7 +19,7 @@ async function getJson(url) {
 function slugFromRef(ref) {
   try {
     const url = new URL(ref);
-    const match = url.pathname.match(/\\/leagues\\/([^/]+)\\/?$/);
+    const match = url.pathname.match(/\/leagues\/([^/]+)\/?$/);
     return match?.[1] ?? null;
   } catch {
     return null;
