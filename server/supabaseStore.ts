@@ -1,4 +1,5 @@
 const TABLE = 'app_data';
+const SUPABASE_PAGE_SIZE = 1000;
 
 function config() {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
@@ -95,7 +96,11 @@ export async function deleteExpiredSupabaseDailyData(currentDate: string): Promi
   }
 }
 
-
+/**
+ * Reads every matching row using PostgREST Range pagination.
+ * Supabase's default response cap is commonly 1,000 rows, so a single GET
+ * silently omitted older rows from migrations once a bucket exceeded that cap.
+ */
 export async function listSupabaseValuesByKeyPattern<T>(
   bucket: string,
   keyPattern: string
@@ -104,10 +109,37 @@ export async function listSupabaseValuesByKeyPattern<T>(
     bucket: `eq.${bucket}`,
     key: `like.${keyPattern}`,
     select: 'key,value',
-    limit: '1000',
+    limit: String(SUPABASE_PAGE_SIZE),
   });
-  const response = await request(`?${query.toString()}`, { method: 'GET' });
-  return (await response.json()) as Array<{ key: string; value: T }>;
+  const rows: Array<{ key: string; value: T }> = [];
+  const seenKeys = new Set<string>();
+
+  for (let offset = 0; ; offset += SUPABASE_PAGE_SIZE) {
+    const response = await request(`?${query.toString()}`, {
+      method: 'GET',
+      headers: {
+        'Range-Unit': 'items',
+        Range: `${offset}-${offset + SUPABASE_PAGE_SIZE - 1}`,
+      },
+    });
+    const page = (await response.json()) as Array<{ key: string; value: T }>;
+    if (!Array.isArray(page)) {
+      throw new Error('Supabase returned an invalid paginated row collection.');
+    }
+
+    for (const row of page) {
+      if (!row || typeof row.key !== 'string') {
+        throw new Error('Supabase returned a row without a valid key during pagination.');
+      }
+      if (seenKeys.has(row.key)) {
+        throw new Error('Supabase pagination did not advance; duplicate keys were returned across pages.');
+      }
+      seenKeys.add(row.key);
+      rows.push(row);
+    }
+
+    if (page.length < SUPABASE_PAGE_SIZE) return rows;
+  }
 }
 
 export async function checkSupabaseStorageConnection() {
