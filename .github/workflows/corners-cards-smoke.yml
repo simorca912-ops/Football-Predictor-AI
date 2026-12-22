@@ -1,0 +1,26 @@
+name: ESPN corners and cards live smoke
+on:
+  pull_request:
+    paths:
+      - 'server/cornersCards.ts'
+      - '.github/scripts/smoke-corners-cards.mjs'
+      - '.github/workflows/corners-cards-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corners-cards-smoke-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  live-espn-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - name: Test live ESPN fixture and predictions
+        run: npx tsx .github/scripts/smoke-corners-cards.mjs
