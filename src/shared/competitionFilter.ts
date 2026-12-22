@@ -37,3 +37,11 @@ export function isFriendlyCompetition(event: CompetitionIdentity): boolean {
 export function isCompetitiveRecentFormEvent(event: CompetitionIdentity): boolean {
   return !isFriendlyCompetition(event);
 }
+
+export function selectCompetitiveRecentFormEvents<T extends CompetitionIdentity>(
+  events: T[],
+  limit?: number
+): T[] {
+  const competitive = events.filter(isCompetitiveRecentFormEvent);
+  return typeof limit === 'number' ? competitive.slice(-Math.max(0, limit)) : competitive;
+}
