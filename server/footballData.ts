@@ -808,8 +808,9 @@ interface EspnScheduleEvent {
   date: string;
   name?: string;
   shortName?: string;
-  league?: { name?: string; slug?: string; abbreviation?: string };
-  season?: { name?: string };
+  league?: { name?: string; slug?: string; abbreviation?: string; shortName?: string; midsizeName?: string };
+  season?: { name?: string; displayName?: string };
+  seasonType?: { name?: string; abbreviation?: string };
   competitions?: Array<{
     name?: string;
     type?: { text?: string; slug?: string; abbreviation?: string };
