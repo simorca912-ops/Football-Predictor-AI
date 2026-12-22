@@ -7,6 +7,11 @@ const targets = [
   { key: 'corners', field: 'corners', threshold: 9.5, market: 'Over 9.5 corners' },
   { key: 'yellowCards', field: 'yellowCards', threshold: 3.5, market: 'Over 3.5 yellow cards' },
 ];
+const rawCornerAudit = JSON.parse(await fs.readFile('artifacts/epl-corners-raw-alias-audit.json', 'utf8'));
+const suspiciousUnpopulatedBoxscoreEventIds = new Set(rawCornerAudit.suspiciousRecords
+  .filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0
+    && row.sides.home.nonCornerDisplayAllZeroOrMissing && row.sides.away.nonCornerDisplayAllZeroOrMissing)
+  .map(row => String(row.eventId)));
 const mean = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 const ensure = (map, key) => { if (!map.has(key)) map.set(key, []); return map.get(key); };
 
@@ -61,11 +66,12 @@ function simulate(seasonMatches, target, prior, recentWeight, start, end) {
   const history = new Map(), records = [];
   for (let index = 0; index < end; index++) {
     const match = seasonMatches[index], stats = match.fields[target.field];
-    if (index >= start && stats?.complete) {
+    const suspiciousUnpopulatedBoxscore = suspiciousUnpopulatedBoxscoreEventIds.has(String(match.eventId));
+    if (index >= start && stats?.complete && !suspiciousUnpopulatedBoxscore) {
       const prediction = predict(history, match.homeTeamId, match.awayTeamId, prior, recentWeight);
       if (prediction) records.push({ match, actual: stats.home + stats.away, prediction });
     }
-    if (stats?.complete) addToHistory(history, match, target.field);
+    if (stats?.complete && !suspiciousUnpopulatedBoxscore) addToHistory(history, match, target.field);
   }
   return records;
 }
@@ -125,7 +131,7 @@ for (const [year, seasonMatches] of [...bySeason.entries()].sort((a, b) => a[0] 
   if (seasonMatches.length < 40) continue;
   const split = Math.floor(seasonMatches.length * 0.7);
   if (split < 30 || seasonMatches.length - split < 20) continue;
-  const row = { seasonYear: year, season: year + '-' + String(year + 1).slice(-2), matches: seasonMatches.length, trainingMatches: split, holdoutMatches: seasonMatches.length - split, markets: {} };
+  const row = { seasonYear: year, season: year + '-' + String(year + 1).slice(-2), matches: seasonMatches.length, trainingMatches: split, holdoutMatches: seasonMatches.length - split, qualityExcludedSuspiciousBoxscoreFixtures: seasonMatches.filter(match => suspiciousUnpopulatedBoxscoreEventIds.has(String(match.eventId))).length, markets: {} };
   for (const target of targets) {
     const { bestVenue, bestBlend } = tune(seasonMatches, target, split);
     const leagueRows = simulate(seasonMatches, target, 0, 0, split, seasonMatches.length);
@@ -202,6 +208,7 @@ const output = {
     'ESPN public API only; no paid data',
     'No odds or implied odds',
     'Missing statistics remain null and are excluded, never zero',
+    'High-confidence suspicious unpopulated ESPN boxscore fixtures are excluded from both model history and evaluation for both markets',
     'Same exact 1,000 fixtures for all engines and both markets',
     'Hyperparameters are selected only on each season training segment',
     'No team history crosses season boundaries',
@@ -236,10 +243,10 @@ for (const result of results) {
   const m = result.metrics;
   lines.push('| ' + result.market + ' | ' + result.engine + ' | ' + m.correct + '/' + m.n + ' | ' + m.accuracy + '% | ' + m.accuracy95CI.lowerPct + '%-' + m.accuracy95CI.upperPct + '% | ' + m.mae + ' | ' + m.rmse + ' | ' + m.brier + ' | ' + m.logLoss + ' |');
 }
-lines.push('', '## Per-season training and holdout', '| Season | Matches | Training | Holdout | Corners B prior | Corners C prior/weight | Cards B prior | Cards C prior/weight |', '|---|---:|---:|---:|---:|---:|---:|---:|');
+lines.push('', '## Per-season training and holdout', '| Season | Matches | Training | Holdout | Suspicious boxscores excluded | Corners B prior | Corners C prior/weight | Cards B prior | Cards C prior/weight |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
 for (const row of seasonRuns) {
   const c = row.markets.corners.trainingSelection, y = row.markets.yellowCards.trainingSelection;
-  lines.push('| ' + row.season + ' | ' + row.matches + ' | ' + row.trainingMatches + ' | ' + row.holdoutMatches + ' | ' + c.engineB.prior + ' | ' + c.engineC.prior + '/' + c.engineC.recentWeight + ' | ' + y.engineB.prior + ' | ' + y.engineC.prior + '/' + y.engineC.recentWeight + ' |');
+  lines.push('| ' + row.season + ' | ' + row.matches + ' | ' + row.trainingMatches + ' | ' + row.holdoutMatches + ' | ' + row.qualityExcludedSuspiciousBoxscoreFixtures + ' | ' + c.engineB.prior + ' | ' + c.engineC.prior + '/' + c.engineC.recentWeight + ' | ' + y.engineB.prior + ' | ' + y.engineC.prior + '/' + y.engineC.recentWeight + ' |');
 }
 lines.push('', '**Caution:** ' + output.caution, '', 'No production engine or Poisson code is changed.');
 await fs.writeFile('artifacts/epl-corners-cards-engine-comparison.json', JSON.stringify(output, null, 2));
