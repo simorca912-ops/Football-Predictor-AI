@@ -96,13 +96,26 @@ async function inspectLeague(league) {
     return { slug: league.slug, name: league.name, status: 'league_root_failed', error: String(error) };
   }
 
-  const start = root.season_start_date ? new Date(root.season_start_date) : null;
-  const end = root.season_end_date ? new Date(root.season_end_date) : null;
+  let season = root.season && typeof root.season === 'object' ? root.season : {};
+  const seasonRef = season.$ref || root.season_$ref;
+  if (seasonRef) {
+    try { season = await getJson(seasonRef); } catch { /* retain any embedded season metadata */ }
+  }
+  const startRaw = root.season_start_date || root.seasonStartDate || season.startDate || season.start_date || season.start;
+  const endRaw = root.season_end_date || root.seasonEndDate || season.endDate || season.end_date || season.end;
+  const start = startRaw ? new Date(startRaw) : null;
+  const end = endRaw ? new Date(endRaw) : null;
   const now = NOW.getTime();
   if (!start || Number.isNaN(start.getTime())) {
-    return { slug: league.slug, name: root.display_name || league.name, status: 'season_window_missing' };
+    return {
+      slug: league.slug, name: root.display_name || root.displayName || league.name,
+      status: 'season_window_missing',
+      rootKeys: Object.keys(root).sort(),
+      seasonKeys: Object.keys(season || {}).sort(),
+      seasonRef: seasonRef || null,
+    };
   }
-  const seasonLabel = root.season_display_name || String(root.season_year || start.getUTCFullYear());
+  const seasonLabel = root.season_display_name || root.seasonDisplayName || season.displayName || season.name || String(root.season_year || season.year || start.getUTCFullYear());
   const seasonEnd = end && !Number.isNaN(end.getTime()) ? end : null;
   if (start.getTime() > now || (seasonEnd && seasonEnd.getTime() < now)) {
     return {
