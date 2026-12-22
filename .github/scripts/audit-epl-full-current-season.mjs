@@ -54,6 +54,12 @@ function statValue(stats, aliases) {
 }
 function seasonYear(dateString) {
   const date = new Date(dateString);
+  const time = date.getTime();
+  // The COVID-delayed 2019-20 EPL season resumed in July 2020 and finished
+  // before the 2020-21 season began on 12 September 2020.
+  const covidRestartStart = Date.parse('2020-06-01T00:00:00Z');
+  const covidRestartEnd = Date.parse('2020-09-12T00:00:00Z');
+  if (time >= covidRestartStart && time < covidRestartEnd) return 2019;
   return date.getUTCMonth() >= 6 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
 }
 
@@ -65,9 +71,12 @@ const startRaw = root.season_start_date || root.seasonStartDate || currentSeason
 const endRaw = root.season_end_date || root.seasonEndDate || currentSeason.endDate || currentSeason.end_date || currentSeason.end;
 const start = startRaw ? new Date(startRaw) : null;
 const end = endRaw ? new Date(endRaw) : null;
-if (!start || Number.isNaN(start.getTime())) throw new Error('ESPN current-season start date is unavailable');
-const activeSeasonYear = seasonYear(start.toISOString());
-if (activeSeasonYear > NOW.getUTCFullYear()) throw new Error('Invalid active EPL season year');
+const currentSeasonLabel = root.season_display_name || root.seasonDisplayName || currentSeason.displayName || currentSeason.name || '';
+const labelYear = String(currentSeasonLabel).match(/\\b(20\\d{2})\\s*[-/]/);
+const activeSeasonYear = labelYear ? Number(labelYear[1]) : (start && !Number.isNaN(start.getTime()) ? seasonYear(start.toISOString()) : null);
+if (!Number.isInteger(activeSeasonYear) || activeSeasonYear > NOW.getUTCFullYear()) {
+  throw new Error('ESPN current-season year is unavailable or invalid; label=' + currentSeasonLabel + ', start=' + startRaw);
+}
 
 const eventMap = new Map();
 for (let year = FIRST_SEASON; year <= NOW.getUTCFullYear(); year++) {
@@ -133,14 +142,22 @@ for (let year = FIRST_SEASON; year <= activeSeasonYear; year++) {
     bothMarketsComplete: rows.filter(row => row.fields.corners.complete && row.fields.yellowCards.complete).length,
   });
 }
+const season2019 = seasonSummary.find(row => row.seasonYear === 2019);
+const season2020 = seasonSummary.find(row => row.seasonYear === 2020);
+if (season2019 && season2019.completedMatches && season2019.completedMatches !== 380) {
+  throw new Error('2019-20 EPL season boundary check failed: expected 380 completed fixtures, found ' + season2019.completedMatches);
+}
+if (season2020 && season2020.completedMatches && season2020.completedMatches !== 380) {
+  throw new Error('2020-21 EPL season boundary check failed: expected 380 completed fixtures, found ' + season2020.completedMatches);
+}
 const payload = {
   source: 'ESPN public API only',
   league: LEAGUE,
-  currentSeason: root.season_display_name || root.seasonDisplayName || currentSeason.displayName || currentSeason.name || (activeSeasonYear + '-' + (activeSeasonYear + 1)),
+  currentSeason: currentSeasonLabel || (activeSeasonYear + '-' + (activeSeasonYear + 1)),
   activeSeasonYear,
   historicalWindowStartSeason: FIRST_SEASON,
   generatedAt: NOW.toISOString(),
-  rule: 'EPL league scoreboard only. Historical seasons are isolated: team histories reset at every season boundary. Each prediction is made before kickoff and team history updates only after a completed fixture. Missing values remain null and never become zero. No odds or implied odds.',
+  rule: 'EPL league scoreboard only. The COVID-delayed 2019-20 season includes its July-August 2020 restart fixtures and ends before the 2020-21 season begins on 2020-09-12. Historical seasons are isolated: team histories reset at every season boundary. Each prediction is made before kickoff and team history updates only after a completed fixture. Missing values remain null and never become zero. No odds or implied odds.',
   summaryFetchFailures: matches.filter(match => match.summaryError).length,
   totalCompletedMatches: matches.length,
   totalBothMarketsComplete: matches.filter(match => match.fields.corners.complete && match.fields.yellowCards.complete).length,
