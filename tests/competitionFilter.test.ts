@@ -46,3 +46,16 @@ test('last-five and last-ten windows are formed after excluding friendlies', () 
   assert.deepEqual(lastTen.map((event) => event.id), ['1', '2', '3', '4', '6', '7', '8', '9', '11', '12']);
   assert.deepEqual(lastFive.map((event) => event.id), ['7', '8', '9', '11', '12']);
 });
+
+
+test('matches the real ESPN Winterthur Club Friendly payload shape', () => {
+  const winterthurFriendly = {
+    name: 'FC Basel at Winterthur',
+    season: { year: 2026, displayName: '2026 Club Friendly' },
+    seasonType: { name: '2026 Club Friendly', abbreviation: '2026 Club Friendly' },
+    league: { name: 'Club Friendly', abbreviation: 'Club Friendly', midsizeName: 'CLUB.FRIENDLY', slug: 'club.friendly' },
+    competitions: [{ status: { type: { completed: true } } }],
+  };
+  assert.equal(isFriendlyCompetition(winterthurFriendly), true);
+  assert.equal(isCompetitiveRecentFormEvent(winterthurFriendly), false);
+});
