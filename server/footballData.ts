@@ -35,7 +35,7 @@ import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKT
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
-import { isCompetitiveRecentFormEvent } from '../src/shared/competitionFilter.ts';
+import { isCompetitiveRecentFormEvent, selectCompetitiveRecentFormEvents } from '../src/shared/competitionFilter.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import { captureLearningPrediction } from './learningPredictionStore.ts';
 import {
@@ -1669,7 +1669,6 @@ async function collectTeamData(params: {
     upcomingLineup,
     upcomingLineupFetchedAt,
     upcomingMatchNews,
-    summaryLastFiveGames,
   } = params;
 
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
@@ -1736,7 +1735,7 @@ async function collectTeamData(params: {
 
   // Keep every competition in completedEvents for workload/congestion calculations.
   // Competitive form and dependent player/half-time samples exclude friendlies.
-  const competitiveCompletedEvents = completedEvents.filter(isCompetitiveRecentFormEvent);
+  const competitiveCompletedEvents = selectCompetitiveRecentFormEvents(completedEvents);
   const last5Events = competitiveCompletedEvents.slice(-5);
 
   const summaryResults = await Promise.all(
@@ -2280,6 +2279,7 @@ function buildHeadToHeadSummary(params: {
   const h2hMap = new Map<string, HeadToHeadMatch>();
 
   for (const ev of [...homeEvents, ...awayEvents]) {
+    if (!isCompetitiveRecentFormEvent(ev)) continue;
     const evId = String(ev.id || '');
     if (!evId || h2hMap.has(evId)) continue;
     const comp = ev.competitions?.[0];
