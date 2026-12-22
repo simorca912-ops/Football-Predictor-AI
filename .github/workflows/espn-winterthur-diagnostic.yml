@@ -1,0 +1,69 @@
+name: ESPN Winterthur and historical audit
+on:
+  push:
+    branches:
+      - diagnostics/espn-winterthur-600-audit
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  espn-winterthur:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch original ESPN Winterthur schedule and audit historical inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          URL="https://site.api.espn.com/apis/site/v2/sports/soccer/sui.1/teams/20996/schedule"
+          curl --fail --show-error --silent --location "$URL" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-schedule-original.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const raw = JSON.parse(fs.readFileSync('audit/winterthur-schedule-original.json','utf8'));
+          const events = Array.isArray(raw.events) ? raw.events : [];
+          const targetId = '743158';
+          const target = events.find(e => String(e.id) === targetId);
+          if (!target) {
+            console.error('TARGET_NOT_FOUND', targetId);
+            console.error('Returned events:', events.length);
+            process.exit(2);
+          }
+          const kickoff = Date.parse(target.date);
+          const cutoff = kickoff - 6 * 60 * 60 * 1000;
+          const selected = events
+            .filter(e => e.competitions?.[0]?.status?.type?.completed === true)
+            .filter(e => Number.isFinite(Date.parse(e.date)) && Date.parse(e.date) < cutoff)
+            .sort((a,b) => Date.parse(a.date)-Date.parse(b.date));
+          const seasonOf = e => e.season ?? e.competitions?.[0]?.season ?? e.league?.season ?? null;
+          const report = {
+            source: 'ESPN original response',
+            team: 'Winterthur',
+            teamId: '20996',
+            league: 'sui.1',
+            target: { id: targetId, date: target.date, season: seasonOf(target) },
+            sixHourCutoff: new Date(cutoff).toISOString(),
+            responseEventCount: events.length,
+            selectedPriorCount: selected.length,
+            selectedPrior: selected.map(e => ({
+              id: String(e.id),
+              date: e.date,
+              season: seasonOf(e),
+              status: e.competitions?.[0]?.status?.type ?? null,
+              home: e.competitions?.[0]?.competitors?.find(c=>c.homeAway==='home')?.team?.displayName ?? null,
+              away: e.competitions?.[0]?.competitors?.find(c=>c.homeAway==='away')?.team?.displayName ?? null,
+              homeAway: e.competitions?.[0]?.competitors?.find(c=>String(c.id)==='20996')?.homeAway ?? null
+            }))
+          };
+          fs.writeFileSync('audit/winterthur-selected-priors.json', JSON.stringify(report,null,2)+'\n');
+          console.log(JSON.stringify(report,null,2));
+          NODE
+      - name: Upload unmodified ESPN response and selected-input report
+        uses: actions/upload-artifact@v4
+        with:
+          name: winterthur-espn-original-and-audit
+          path: |
+            audit/winterthur-schedule-original.json
+            audit/winterthur-selected-priors.json
+          if-no-files-found: error
+          retention-days: 30
