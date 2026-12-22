@@ -38,7 +38,7 @@ async function getJson<T>(url: string): Promise<T> {
   return value;
 }
 
-function readStat(stats: EspnSummary['boxscore'] extends infer _T ? Array<{ name?: string; displayValue?: string; value?: number }> | undefined : never, accepted: string[]): number | null {
+function readStat(stats: Array<{ name?: string; displayValue?: string; value?: number }> | undefined, accepted: string[]): number | null {
   for (const stat of stats ?? []) {
     const name = String(stat.name ?? '').toLowerCase();
     if (!accepted.includes(name)) continue;
@@ -72,7 +72,14 @@ async function collectLeagueRows(slug: string, limit = 60): Promise<MatchRow[]> 
       const competitors = event.competitions?.[0]?.competitors ?? [];
       const home = competitors.find((team) => team.homeAway === 'home');
       const away = competitors.find((team) => team.homeAway === 'away');
-      if (!home?.id || !away?.id) return null;
+      if (!home?.id || !away?.id) {
+        return {
+          eventId: String(event.id), date: event.date,
+          homeTeamId: String(home?.id ?? ''), awayTeamId: String(away?.id ?? ''),
+          homeCorners: null, awayCorners: null,
+          homeYellowCards: null, awayYellowCards: null,
+        } satisfies MatchRow;
+      }
       try {
         const summary = await getJson<EspnSummary>(`${SITE}/${slug}/summary?event=${event.id}`);
         const boxes = summary.boxscore?.teams ?? [];
