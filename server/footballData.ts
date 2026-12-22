@@ -29,12 +29,11 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import { buildDixonColesMarketModel } from '../src/shared/dixonColes.ts';
-import { applyOptionalPlattOvr1X2, fitPlattOvr1X2, selectPlattOvr1X2TrainingSamples } from '../src/shared/probabilityCalibration.ts';
 import { getAiProviderLabel } from '../src/shared/marketDisplay.ts';
 import { getEspnSoccerTeamLogoUrl } from '../src/shared/teamLogo.ts';
 import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKTEST_PRIOR_MATCH_COMPLETION_BUFFER_MS } from '../src/shared/backtestAsOf.ts';
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
-import { applyPoissonLearningProfile, buildPoissonLearningProfile } from './poissonLearning.ts';
+import { buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import { captureLearningPrediction } from './learningPredictionStore.ts';
@@ -2646,21 +2645,11 @@ export async function analyzeMatchPrediction(
 
   const rawAdjustedPoisson = adjustedPoisson;
   const calibrationBacktestRecords = loadBacktestStore().records;
+  // Build diagnostics only. The profile builder is shadow-only and cannot persist
+  // or activate a correction; production always uses the original Poisson result.
   const learningProfile = await buildPoissonLearningProfile(calibrationBacktestRecords);
-  let poisson = applyPoissonLearningProfile(rawAdjustedPoisson, learningProfile);
-  // Freeze the post-learning, pre-Platt Poisson snapshot for historical training records.
-  // Never persist calibrated output as a future calibration input.
-  const prePlattPoisson = poisson;
-
-  // Optional, isolated 1X2 calibration. Disabled unless explicitly enabled by the server feature flag.
-  if (process.env.FOOTBALL_PLATT_1X2_ENABLED === 'true' && upcomingMatchDate) {
-    const calibrationSamples = selectPlattOvr1X2TrainingSamples(
-      calibrationBacktestRecords,
-      Date.parse(upcomingMatchDate)
-    );
-    const calibrator = fitPlattOvr1X2(calibrationSamples);
-    poisson = applyOptionalPlattOvr1X2(poisson, true, calibrator);
-  }
+  const poisson = rawAdjustedPoisson;
+  const prePlattPoisson = rawAdjustedPoisson;
 
   const recalcReasons: string[] = [];
   if (home.absenceImpact.keyAbsencesImpactNotes.length > 0) {

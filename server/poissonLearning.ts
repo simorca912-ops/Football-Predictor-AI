@@ -104,37 +104,6 @@ async function withProfileStoreLock<T>(operation: () => Promise<T>): Promise<T> 
   return pending;
 }
 
-async function getStoredActiveProfile(): Promise<PoissonLearningProfile | null> {
-  const store = await loadProfileStore();
-  return store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
-}
-async function persistValidatedProfile(profile: PoissonLearningProfile): Promise<PoissonLearningProfile> {
-  return withProfileStoreLock(async () => {
-    const store = await loadProfileStore();
-    const active = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
-    if (active && store.rollbackLockedUntilSampleSize && profile.sampleSize < store.rollbackLockedUntilSampleSize) return active;
-    if (store.rollbackLockedUntilSampleSize && profile.sampleSize >= store.rollbackLockedUntilSampleSize) store.rollbackLockedUntilSampleSize = null;
-    if (active && active.homeFactor === profile.homeFactor && active.awayFactor === profile.awayFactor) return active;
-    const nextVersion = Math.max(0, ...store.history.map((p) => p.profileVersion)) + 1;
-    const versioned = { ...profile, profileVersion: nextVersion, createdAt: new Date().toISOString() };
-    store.history.push(versioned);
-    store.activeProfileVersion = nextVersion;
-    try {
-      await saveProfileStore(store);
-      return versioned;
-    } catch (error) {
-      console.error('[Poisson Learning] Durable profile save failed; refusing to activate an unpersisted calibration:', error);
-      return {
-        ...profile,
-        active: false,
-        profileVersion: 0,
-        homeFactor: 1,
-        awayFactor: 1,
-        note: 'تعذر حفظ إصدار التصحيح بشكل دائم في Supabase؛ بقي Poisson الأصلي فعالاً دون تغيير.',
-      };
-    }
-  });
-}
 export async function rollbackPoissonLearningProfile(profileVersion: number): Promise<PoissonLearningProfile | null> {
   if (!Number.isInteger(profileVersion) || profileVersion < 1) return null;
   return withProfileStoreLock(async () => {
@@ -149,10 +118,6 @@ export async function rollbackPoissonLearningProfile(profileVersion: number): Pr
   });
 }
 async function inactive(note: string, sampleSize: number): Promise<PoissonLearningProfile> {
-  const previous = await getStoredActiveProfile();
-  if (previous) {
-    return { ...previous, sampleSize, note: `${note} كيبقى آخر إصدار مصادق عليه ${previous.profileVersion} فعالاً حتى يثبت بديل أفضل.` };
-  }
   return {
     active: false, version: 1, profileVersion: 0, createdAt: null, sampleSize,
     trainingSize: 0, validationSize: 0, homeFactor: 1, awayFactor: 1,
@@ -160,6 +125,7 @@ async function inactive(note: string, sampleSize: number): Promise<PoissonLearni
     baselineMarkets: null, calibratedMarkets: null, note,
   };
 }
+
 function getTrainingFactor(records: BacktestPredictionRecord[], side: 'home' | 'away'): number {
   if (records.length === 0) return 1;
   const goalsKey = side === 'home' ? 'homeGoals' : 'awayGoals';
@@ -214,15 +180,22 @@ function marketsDoNotRegress(baseline: MarketValidationMetrics, candidate: Marke
     candidate.brierBtts <= baseline.brierBtts * tolerance + 0.0001;
 }
 
-/** Uses a chronological holdout. The exact factors tested on the holdout are the factors deployed. */
+/** Evaluates a candidate with a chronological holdout; passing factors remain shadow-only. */
 export async function buildPoissonLearningProfile(records: BacktestPredictionRecord[]): Promise<PoissonLearningProfile> {
-  const completed = records.filter((record) =>
-    record.recordOrigin === 'pre_kickoff_saved' && record.status === 'completed' &&
-    record.actualResult !== null &&
-    Number.isFinite(record.actualResult.homeGoals) && Number.isFinite(record.actualResult.awayGoals) &&
-    Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaHome) &&
-    Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaAway)
-  ).sort((a, b) => new Date(a.predictedAt).getTime() - new Date(b.predictedAt).getTime());
+  const completed = records.filter((record) => {
+    const kickoffMs = Date.parse(record.matchDate);
+    const predictionMs = Date.parse(record.predictedAt);
+    return record.recordOrigin === 'pre_kickoff_saved' && record.status === 'completed' &&
+      record.actualResult !== null &&
+      Number.isFinite(record.actualResult.homeGoals) && Number.isFinite(record.actualResult.awayGoals) &&
+      Number.isFinite(kickoffMs) && Number.isFinite(predictionMs) && predictionMs < kickoffMs &&
+      Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaHome) &&
+      Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaAway);
+  }).sort((a, b) =>
+    Date.parse(a.predictedAt) - Date.parse(b.predictedAt) ||
+    Date.parse(a.matchDate) - Date.parse(b.matchDate) ||
+    a.id.localeCompare(b.id)
+  );
 
   if (completed.length < MIN_COMPLETED_RECORDS) {
     return await inactive(`التعلم متوقف احترازياً: خاص على الأقل ${MIN_COMPLETED_RECORDS} مباراة مكتملة بتوقعات حقيقية قبل الانطلاق؛ المتوفر حالياً ${completed.length}.`, completed.length);
@@ -251,16 +224,16 @@ export async function buildPoissonLearningProfile(records: BacktestPredictionRec
     return await inactive('التصحيح المقترح لم يحقق تحسناً كافياً في خطأ الأهداف مع الحفاظ على Brier Score وLog Loss لأسواق 1X2 وBTTS وOver 2.5؛ لم يتم تفعيل تصحيح جديد.', completed.length);
   }
 
-  // Do not refit on the holdout: production uses exactly the coefficients that passed validation.
-  const validated = await persistValidatedProfile({
-    active: true, version: 1, profileVersion: 0, createdAt: null, sampleSize: completed.length,
+  // A passing candidate remains shadow-only. Production activation requires a
+  // separate explicit approval path; this builder must never persist or activate it.
+  return {
+    active: false, version: 1, profileVersion: 0, createdAt: null, sampleSize: completed.length,
     trainingSize: training.length, validationSize: validation.length, homeFactor, awayFactor,
     baselineValidationMae: Number(baselineMae.toFixed(4)),
     calibratedValidationMae: Number(candidateMae.toFixed(4)),
     baselineMarkets, calibratedMarkets,
-    note: `تم اعتماد الإصدار بعد اختبار مستقل. MAE للأهداف: ${baselineMae.toFixed(3)} ← ${candidateMae.toFixed(3)}. تم التحقق كذلك من Brier وLog Loss للأسواق الأربعة. معاملات الاختبار نفسها هي المعتمدة.`,
-  });
-  return validated;
+    note: `مرشح Shadow فقط: تحسن MAE من ${baselineMae.toFixed(3)} إلى ${candidateMae.toFixed(3)} واجتاز فحوص الأسواق، لكنه غير مفعّل ولم يُحفظ كإصدار إنتاجي. يتطلب التفعيل موافقة صريحة منفصلة.`,
+  };
 }
 
 export function applyPoissonLearningProfile(prediction: PoissonPrediction, profile: PoissonLearningProfile): PoissonPrediction {

@@ -35,7 +35,7 @@ import { fetchLiveMatchRadar } from './server/liveMatchRadar.ts';
 import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
-import { buildPoissonLearningProfile, rollbackPoissonLearningProfile } from './server/poissonLearning.ts';
+import { buildPoissonLearningProfile } from './server/poissonLearning.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
@@ -1448,7 +1448,7 @@ async function startServer() {
     }
   });
 
-  // Explain the current automatic Poisson learning state and its evidence.
+  // Report a shadow-only Poisson learning candidate without activating it.
   app.get('/api/poisson-learning', async (_req, res) => {
     try {
       const profile = await buildPoissonLearningProfile(loadBacktestStore().records);
@@ -1459,20 +1459,11 @@ async function startServer() {
     }
   });
 
-  // Roll back to a previously validated Poisson calibration profile.
-  app.post('/api/poisson-learning/rollback', requireAdminApiToken, adminRateLimit, async (req, res) => {
-    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
-    const profileVersion = Number(body.profileVersion);
-    if (!Number.isInteger(profileVersion) || profileVersion < 1) {
-      res.status(400).json({ error: 'يجب تحديد رقم إصدار تصحيح صالح للرجوع إليه.' });
-      return;
-    }
-    const profile = await rollbackPoissonLearningProfile(profileVersion);
-    if (!profile) {
-      res.status(404).json({ error: 'الإصدار المطلوب غير موجود في سجل تصحيحات Poisson.' });
-      return;
-    }
-    res.json({ success: true, profile, message: 'تم تفعيل إصدار Poisson السابق.' });
+  // Learned-profile activation remains disabled until a separate manual approval flow exists.
+  app.post('/api/poisson-learning/rollback', requireAdminApiToken, adminRateLimit, async (_req, res) => {
+    res.status(409).json({
+      error: 'تصحيحات التعلم في وضع Shadow فقط. لم يتم تفعيل أي إصدار، وتوقعات الإنتاج تستعمل Poisson الأصلي.',
+    });
   });
 
   // Read only the immutable genuine prediction saved before kickoff.
