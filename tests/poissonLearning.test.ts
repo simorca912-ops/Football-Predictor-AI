@@ -68,14 +68,15 @@ test('learning ignores historical walk-forward rows and incomplete records', asy
   assert.equal(profile.sampleSize, 43);
 });
 
-test('learned correction is gated by chronological holdout improvement', async () => {
+test('a passing learned correction remains shadow-only after chronological holdout validation', async () => {
   const rows = Array.from({ length: 60 }, (_, i) => record(i, 1.1, 0.9, 1.8, 1.5));
   const profile = await buildPoissonLearningProfile(rows);
-  assert.equal(profile.active, true);
+  assert.equal(profile.active, false);
   assert.ok(profile.homeFactor > 1);
   assert.ok(profile.awayFactor > 1);
   assert.ok((profile.calibratedValidationMae ?? Infinity) < (profile.baselineValidationMae ?? 0));
-  assert.ok(profile.profileVersion >= 1);
+  assert.equal(profile.profileVersion, 0);
+  assert.match(profile.note, /Shadow/);
   assert.ok(profile.baselineMarkets && profile.calibratedMarkets);
   assert.ok(profile.calibratedMarkets!.brier1X2 <= profile.baselineMarkets!.brier1X2 * 1.01 + 0.0001);
   assert.ok(profile.calibratedMarkets!.logLoss1X2 <= profile.baselineMarkets!.logLoss1X2 * 1.01 + 0.0001);
