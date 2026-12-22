@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BacktestTrackerPage } from './components/BacktestTrackerPage.tsx';
+import { CornersCardsPage } from './components/CornersCardsPage.tsx';
 import { BettingAnalysisPage } from './components/BettingAnalysisPage.tsx';
 import { LiveMatchRadar } from './components/LiveMatchRadar.tsx';
 import { BettingMarketsPage } from './components/BettingMarketsPage.tsx';
@@ -652,6 +653,8 @@ export default function App() {
               </>
             )}
           </div>
+        ) : activeTab === 'corners-cards' ? (
+          <CornersCardsPage initialDate={selectedDate} />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
           <BettingSlipPage
