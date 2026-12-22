@@ -136,8 +136,11 @@ async function collectLeague(league) {
 }
 
 function buildTeamFactors(train, fieldHome, fieldAway, weighted) {
-  const leagueHome = train.reduce((sum, m) => sum + m[fieldHome], 0) / train.length;
-  const leagueAway = train.reduce((sum, m) => sum + m[fieldAway], 0) / train.length;
+  const rawLeagueHome = train.reduce((sum, m) => sum + m[fieldHome], 0) / train.length;
+  const rawLeagueAway = train.reduce((sum, m) => sum + m[fieldAway], 0) / train.length;
+  // ESPN can report complete numeric zeroes for a whole small competition. Keep rates finite.
+  const leagueHome = Math.max(0.05, rawLeagueHome);
+  const leagueAway = Math.max(0.05, rawLeagueAway);
   const teams = new Map();
   const decay = 0.90;
   const get = id => {
@@ -182,7 +185,8 @@ function expectedTotal(match, model) {
   const awayDefense = away.awayDefense ?? 1;
   const lambdaHome = model.leagueHome * homeAttack * awayDefense;
   const lambdaAway = model.leagueAway * awayAttack * homeDefense;
-  return Math.max(0.05, lambdaHome + lambdaAway);
+  const total = lambdaHome + lambdaAway;
+  return Number.isFinite(total) ? Math.max(0.05, total) : model.leagueTotal;
 }
 
 function estimateAlpha(train, model, fieldHome, fieldAway) {
@@ -190,9 +194,11 @@ function estimateAlpha(train, model, fieldHome, fieldAway) {
   for (const match of train) {
     const y = match[fieldHome] + match[fieldAway];
     const mu = expectedTotal(match, model);
+    if (!Number.isFinite(y) || !Number.isFinite(mu) || mu <= 0) continue;
     total += ((y - mu) * (y - mu) - mu) / (mu * mu);
   }
-  return Math.max(0.01, Math.min(2, total / train.length));
+  const alpha = total / train.length;
+  return Number.isFinite(alpha) ? Math.max(0.01, Math.min(2, alpha)) : 0.01;
 }
 
 function buildRefereeFactors(train, leagueMean) {
@@ -214,6 +220,7 @@ function buildRefereeFactors(train, leagueMean) {
 }
 
 function poissonOver(mu, line) {
+  if (!Number.isFinite(mu) || mu < 0) return 0;
   const cutoff = Math.floor(line);
   let p = Math.exp(-mu);
   let cdf = p;
@@ -225,7 +232,8 @@ function poissonOver(mu, line) {
 }
 
 function negativeBinomialOver(mu, alpha, line) {
-  if (!alpha || alpha < 0.0001) return poissonOver(mu, line);
+  if (!Number.isFinite(mu) || mu < 0) return 0;
+  if (!Number.isFinite(alpha) || !alpha || alpha < 0.0001) return poissonOver(mu, line);
   const cutoff = Math.floor(line);
   const r = 1 / alpha;
   const pSuccess = 1 / (1 + alpha * mu);
@@ -330,7 +338,7 @@ function evaluateMetric(leagueData, fieldHome, fieldAway, lines, metric) {
   }
 
   const ranking = Object.entries(results.models)
-    .filter(([, value]) => value.testMatches > 0)
+    .filter(([, value]) => value.testMatches > 0 && value.lines.length > 0 && value.lines.every(line => Number.isFinite(line.brier)))
     .map(([name, value]) => ({
       name,
       meanBrier: value.lines.reduce((sum, line) => sum + line.brier, 0) / value.lines.length,
