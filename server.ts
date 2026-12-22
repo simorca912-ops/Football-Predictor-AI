@@ -1448,7 +1448,7 @@ async function startServer() {
     }
   });
 
-  // Explain the current automatic Poisson learning state and its evidence.
+  // Report a shadow-only Poisson learning candidate without activating it.
   app.get('/api/poisson-learning', async (_req, res) => {
     try {
       const profile = await buildPoissonLearningProfile(loadBacktestStore().records);
