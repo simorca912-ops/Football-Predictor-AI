@@ -1,6 +1,9 @@
 name: ESPN Corners and Yellow Cards Coverage Diagnostic
 
 on:
+  push:
+    branches:
+      - 'feature/corners-cards-espn-diagnostic'
   workflow_dispatch:
   pull_request:
     paths:
