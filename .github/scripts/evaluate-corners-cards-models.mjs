@@ -442,12 +442,12 @@ const lines = [
   '## Yellow cards',
   'Training: ' + cards.trainingMatches + '; test: ' + cards.testMatches + '; leagues: ' + cards.leaguesEvaluated + '; test matches with referee identified: ' + cards.refereePresentInTestMatches + '.',
   '',
-  '| Model | Mean bias (pred-actual) | Direction | MAE | Within ±1 | Within ±2 | Mean Brier | Mean O/U accuracy |',
-  '|---|---:|---|---:|---:|---:|---:|---:|',
+  '| Model | Mean predicted | Mean actual | Mean bias | Direction | MAE | Within ±1 | Within ±2 | Mean Brier | Mean O/U accuracy |',
+  '|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|',
   ...Object.entries(cards.models).map(([name, m]) => {
     const meanBrier = m.lines.reduce((s, x) => s + x.brier, 0) / (m.lines.length || 1);
     const meanAccuracy = m.lines.reduce((s, x) => s + x.overUnderAccuracyPct, 0) / (m.lines.length || 1);
-    return '| ' + name + ' | ' + fmt(m.meanBias) + ' | ' + fmt(m.direction) + ' | ' + fmt(m.mae) + ' | ' + fmt(m.within1Pct) + '% | ' + fmt(m.within2Pct) + '% | ' + meanBrier.toFixed(4) + ' | ' + meanAccuracy.toFixed(1) + '% |';
+    return '| ' + name + ' | ' + fmt(m.meanPredicted) + ' | ' + fmt(m.meanActual) + ' | ' + fmt(m.meanBias) + ' | ' + fmt(m.direction) + ' | ' + fmt(m.mae) + ' | ' + fmt(m.within1Pct) + '% | ' + fmt(m.within2Pct) + '% | ' + meanBrier.toFixed(4) + ' | ' + meanAccuracy.toFixed(1) + '% |';
   }),
   '',
   '### Yellow cards Over/Under by line',
