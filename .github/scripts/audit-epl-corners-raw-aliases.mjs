@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 const LEAGUE = 'eng.1';
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const TARGET_SEASONS = new Set([2012, 2013, 2016, 2022]);
-const CALENDAR_YEARS = [2012, 2013, 2016, 2017, 2022, 2023];
+const CALENDAR_YEARS = [2012, 2013, 2014, 2016, 2017, 2022, 2023];
 const CONCURRENCY = 5;
 
 async function getJson(url, attempts = 4) {
@@ -76,6 +76,11 @@ const outcomes = await mapLimit(events, CONCURRENCY, async event => {
     sides[key] = {
       totalcorners: readAlias(box?.statistics, 'totalcorners'),
       woncorners: readAlias(box?.statistics, 'woncorners'),
+      statCount: (box?.statistics ?? []).length,
+      populatedNonCornerStats: (box?.statistics ?? []).filter(item => !/corner/i.test(String(item?.name ?? '')) && (item?.value !== null && item?.value !== undefined || item?.displayValue !== null && item?.displayValue !== undefined)).length,
+      sampleNonCornerStats: (box?.statistics ?? []).filter(item => !/corner/i.test(String(item?.name ?? ''))).slice(0, 8).map(item => ({
+        name: item.name, value: item.value ?? null, displayValue: item.displayValue ?? null,
+      })),
       rawCornerStats: (box?.statistics ?? []).filter(item => /corner/i.test(String(item?.name ?? ''))).map(item => ({
         name: item.name, value: item.value ?? null, displayValue: item.displayValue ?? null,
       })),
@@ -94,6 +99,8 @@ const summary = [];
 for (const year of [...TARGET_SEASONS].sort()) {
   const rows = records.filter(item => item.seasonYear === year);
   const sides = rows.flatMap(row => Object.values(row.sides));
+  const bothSidesCornerZeroFixtures = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0).length;
+  const bothSidesCornerZeroWithOtherStats = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0 && row.sides.home.populatedNonCornerStats > 0 && row.sides.away.populatedNonCornerStats > 0).length;
   const total = sides.filter(side => side.totalcorners !== null);
   const won = sides.filter(side => side.woncorners !== null);
   summary.push({
@@ -103,6 +110,8 @@ for (const year of [...TARGET_SEASONS].sort()) {
     totalcornersZero: total.filter(side => side.totalcorners === 0).length,
     wonCornersPresent: won.length,
     wonCornersZero: won.filter(side => side.woncorners === 0).length,
+    bothSidesCornerZeroFixtures,
+    bothSidesCornerZeroWithOtherStats,
     bothPresent: sides.filter(side => side.totalcorners !== null && side.woncorners !== null).length,
     disagreements: sides.filter(side => side.totalcorners !== null && side.woncorners !== null && side.totalcorners !== side.woncorners).length,
     bothZero: sides.filter(side => side.totalcorners === 0 && side.woncorners === 0).length,
@@ -132,9 +141,9 @@ const lines = [
   'Fetch failures: ' + failures.length,
   'Both aliases are read independently; missing values remain null.',
   '',
-  '| Season | Fixtures | totalcorners present | totalcorners zero | wonCorners present | wonCorners zero | Both present | Disagreements | total=0 / won>0 |',
-  '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
-  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.totalcornersZero + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothPresent + ' | ' + row.disagreements + ' | ' + row.totalZeroWonPositive + ' |'),
+  '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, other stats present |',
+  '|---|---:|---:|---:|---:|---:|---:|',
+  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithOtherStats + ' |'),
   '',
   'This is a source-field diagnostic, not a prediction-accuracy test.',
 ];
