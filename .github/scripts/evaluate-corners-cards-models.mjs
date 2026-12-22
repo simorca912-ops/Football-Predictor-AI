@@ -251,11 +251,15 @@ function summarizePredictions(rows, lines, distribution) {
   const errors = rows.map(row => row.prediction - row.actual);
   const meanBias = errors.reduce((a, b) => a + b, 0) / errors.length;
   const mae = errors.reduce((a, b) => a + Math.abs(b), 0) / errors.length;
+  const meanActual = rows.reduce((sum, row) => sum + row.actual, 0) / rows.length;
+  const meanPredicted = rows.reduce((sum, row) => sum + row.prediction, 0) / rows.length;
   const within1 = errors.filter(value => Math.abs(value) <= 1).length / rows.length * 100;
   const within2 = errors.filter(value => Math.abs(value) <= 2).length / rows.length * 100;
   return {
     testMatches: rows.length,
     meanBias: Number(meanBias.toFixed(3)),
+    meanActual: Number(meanActual.toFixed(3)),
+    meanPredicted: Number(meanPredicted.toFixed(3)),
     direction: meanBias > 0.05 ? 'overpredicts' : meanBias < -0.05 ? 'underpredicts' : 'near-neutral',
     mae: Number(mae.toFixed(3)),
     within1Pct: Number(within1.toFixed(1)),
@@ -263,15 +267,21 @@ function summarizePredictions(rows, lines, distribution) {
     lines: lines.map(line => {
       let correct = 0;
       let brier = 0;
+      let actualOvers = 0;
+      let predictedOvers = 0;
       for (const row of rows) {
         const pOver = distribution(row.prediction, row.alpha || 0, line);
         const actualOver = row.actual > line ? 1 : 0;
         const predictedOver = pOver > 0.5 ? 1 : 0;
+        actualOvers += actualOver;
+        predictedOvers += predictedOver;
         if (predictedOver === actualOver) correct++;
         brier += (pOver - actualOver) * (pOver - actualOver);
       }
       return {
         line,
+        actualOverPct: Number((actualOvers / rows.length * 100).toFixed(1)),
+        predictedOverPct: Number((predictedOvers / rows.length * 100).toFixed(1)),
         overUnderAccuracyPct: Number((correct / rows.length * 100).toFixed(1)),
         brier: Number((brier / rows.length).toFixed(4)),
       };
@@ -416,18 +426,18 @@ const lines = [
   '## Corners',
   'Training: ' + corners.trainingMatches + '; test: ' + corners.testMatches + '; leagues: ' + corners.leaguesEvaluated + '.',
   '',
-  '| Model | Mean bias (pred-actual) | Direction | MAE | Within ±1 | Within ±2 | Mean Brier | Mean O/U accuracy |',
-  '|---|---:|---|---:|---:|---:|---:|---:|',
+  '| Model | Mean predicted | Mean actual | Mean bias | Direction | MAE | Within ±1 | Within ±2 | Mean Brier | Mean O/U accuracy |',
+  '|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|',
   ...Object.entries(corners.models).map(([name, m]) => {
     const meanBrier = m.lines.reduce((s, x) => s + x.brier, 0) / (m.lines.length || 1);
     const meanAccuracy = m.lines.reduce((s, x) => s + x.overUnderAccuracyPct, 0) / (m.lines.length || 1);
-    return '| ' + name + ' | ' + fmt(m.meanBias) + ' | ' + fmt(m.direction) + ' | ' + fmt(m.mae) + ' | ' + fmt(m.within1Pct) + '% | ' + fmt(m.within2Pct) + '% | ' + meanBrier.toFixed(4) + ' | ' + meanAccuracy.toFixed(1) + '% |';
+    return '| ' + name + ' | ' + fmt(m.meanPredicted) + ' | ' + fmt(m.meanActual) + ' | ' + fmt(m.meanBias) + ' | ' + fmt(m.direction) + ' | ' + fmt(m.mae) + ' | ' + fmt(m.within1Pct) + '% | ' + fmt(m.within2Pct) + '% | ' + meanBrier.toFixed(4) + ' | ' + meanAccuracy.toFixed(1) + '% |';
   }),
   '',
   '### Corners Over/Under by line',
-  '| Model | ' + CORNER_LINES.map(x => 'O/U ' + x).join(' | ') + ' |',
+  '| Model | ' + CORNER_LINES.map(x => 'O/U ' + x + ' acc (actual over / predicted over)') .join(' | ') + ' |',
   '|---|' + CORNER_LINES.map(() => '---:').join('|') + '|',
-  ...Object.entries(corners.models).map(([name, m]) => '| ' + name + ' | ' + m.lines.map(x => x.overUnderAccuracyPct + '% (Brier ' + x.brier + ')').join(' | ') + ' |'),
+  ...Object.entries(corners.models).map(([name, m]) => '| ' + name + ' | ' + m.lines.map(x => x.overUnderAccuracyPct + '% (' + x.actualOverPct + '/' + x.predictedOverPct + '; Brier ' + x.brier + ')').join(' | ') + ' |'),
   '',
   '## Yellow cards',
   'Training: ' + cards.trainingMatches + '; test: ' + cards.testMatches + '; leagues: ' + cards.leaguesEvaluated + '; test matches with referee identified: ' + cards.refereePresentInTestMatches + '.',
@@ -441,9 +451,9 @@ const lines = [
   }),
   '',
   '### Yellow cards Over/Under by line',
-  '| Model | ' + CARD_LINES.map(x => 'O/U ' + x).join(' | ') + ' |',
+  '| Model | ' + CARD_LINES.map(x => 'O/U ' + x + ' acc (actual over / predicted over)') .join(' | ') + ' |',
   '|---|' + CARD_LINES.map(() => '---:').join('|') + '|',
-  ...Object.entries(cards.models).map(([name, m]) => '| ' + name + ' | ' + m.lines.map(x => x.overUnderAccuracyPct + '% (Brier ' + x.brier + ')').join(' | ') + ' |'),
+  ...Object.entries(cards.models).map(([name, m]) => '| ' + name + ' | ' + m.lines.map(x => x.overUnderAccuracyPct + '% (' + x.actualOverPct + '/' + x.predictedOverPct + '; Brier ' + x.brier + ')').join(' | ') + ' |'),
   '',
   '## Ranking',
   'Corners winner by lowest mean Brier: ' + corners.winner + '.',
