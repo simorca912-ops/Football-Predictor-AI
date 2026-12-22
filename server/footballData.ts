@@ -35,6 +35,7 @@ import { isEligibleCompletedPriorFixture, selectHistoricalContextFixtures, BACKT
 import { shouldDiscoverUpcomingFixture } from '../src/shared/predictionGuards.ts';
 import { buildPoissonLearningProfile } from './poissonLearning.ts';
 import { getMoroccoDateKey } from './dailyHomeStore.ts';
+import { isCompetitiveRecentFormEvent, selectCompetitiveRecentFormEvents } from '../src/shared/competitionFilter.ts';
 import { parseEspnMatchStatus, type MatchStatusSnapshot } from '../src/shared/matchStatus.ts';
 import { captureLearningPrediction } from './learningPredictionStore.ts';
 import {
@@ -805,7 +806,15 @@ interface EspnTeamDetailResponse {
 interface EspnScheduleEvent {
   id: string;
   date: string;
+  name?: string;
+  shortName?: string;
+  league?: { name?: string; slug?: string; abbreviation?: string; shortName?: string; midsizeName?: string };
+  season?: { name?: string; displayName?: string };
+  seasonType?: { name?: string; abbreviation?: string };
   competitions?: Array<{
+    name?: string;
+    type?: { text?: string; slug?: string; abbreviation?: string };
+    notes?: Array<{ headline?: string; type?: string }>;
     status?: { type?: { completed?: boolean; detail?: string; shortDetail?: string } };
     competitors?: Array<{
       id: string;
@@ -1661,7 +1670,6 @@ async function collectTeamData(params: {
     upcomingLineup,
     upcomingLineupFetchedAt,
     upcomingMatchNews,
-    summaryLastFiveGames,
   } = params;
 
   const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
@@ -1717,44 +1725,8 @@ async function collectTeamData(params: {
     }
   }
 
-  // If < 5 completed matches (e.g. lower-division cup team), backfill real historical games from summary.lastFiveGames
-  if (mergedEventsMap.size < 5 && Array.isArray(summaryLastFiveGames)) {
-    for (const lg of summaryLastFiveGames) {
-      const evId = lg.id ? String(lg.id) : '';
-      if (!evId || mergedEventsMap.has(evId) || !lg.gameDate || !lg.opponent?.id) continue;
-      const weAreHome = String(lg.homeTeamId) === String(teamId);
-      const ourScore = Number(weAreHome ? lg.homeTeamScore : lg.awayTeamScore);
-      const oppScore = Number(weAreHome ? lg.awayTeamScore : lg.homeTeamScore);
-      if (!Number.isFinite(ourScore) || !Number.isFinite(oppScore)) continue;
-      mergedEventsMap.set(evId, {
-        id: evId,
-        date: lg.gameDate,
-        competitions: [
-          {
-            status: { type: { completed: true } },
-            competitors: [
-              {
-                id: String(teamId),
-                homeAway: weAreHome ? 'home' : 'away',
-                score: { value: ourScore, displayValue: String(ourScore) },
-                team: rawTeam,
-              },
-              {
-                id: String(lg.opponent.id),
-                homeAway: weAreHome ? 'away' : 'home',
-                score: { value: oppScore, displayValue: String(oppScore) },
-                team: {
-                  id: String(lg.opponent.id),
-                  displayName: lg.opponent.displayName || 'Unknown',
-                  logos: lg.opponent.logos ?? (lg.opponent.logo ? [{ href: lg.opponent.logo }] : []),
-                },
-              },
-            ],
-          },
-        ],
-      });
-    }
-  }
+  // summary.lastFiveGames has no reliable competition identity. Do not use it
+  // to backfill competitive form, because that could silently reintroduce friendlies.
 
   const completedEvents = Array.from(mergedEventsMap.values()).sort(
     (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
@@ -1762,7 +1734,10 @@ async function collectTeamData(params: {
   const scheduleFetchedAt =
     allScheduleRes?.fetchedAt || leagueScheduleRes?.fetchedAt || new Date().toISOString();
 
-  const last5Events = completedEvents.slice(-5);
+  // Keep every competition in completedEvents for workload/congestion calculations.
+  // Competitive form and dependent player/half-time samples exclude friendlies.
+  const competitiveCompletedEvents = selectCompetitiveRecentFormEvents(completedEvents);
+  const last5Events = competitiveCompletedEvents.slice(-5);
 
   const summaryResults = await Promise.all(
     last5Events.map((ev) =>
@@ -2092,7 +2067,7 @@ async function collectTeamData(params: {
   const last5Away = computeSplitStats(awayMatchesLast5);
 
   const last5ById = new Map(last5Matches.map((m) => [m.id, m]));
-  const last10Events = completedEvents.slice(-10);
+  const last10Events = competitiveCompletedEvents.slice(-10);
   const last10Matches: MatchRecord[] = [];
   for (const ev of last10Events) {
     const detailed = last5ById.get(String(ev.id));
@@ -2305,6 +2280,7 @@ function buildHeadToHeadSummary(params: {
   const h2hMap = new Map<string, HeadToHeadMatch>();
 
   for (const ev of [...homeEvents, ...awayEvents]) {
+    if (!isCompetitiveRecentFormEvent(ev)) continue;
     const evId = String(ev.id || '');
     if (!evId || h2hMap.has(evId)) continue;
     const comp = ev.competitions?.[0];
