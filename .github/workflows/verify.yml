@@ -42,3 +42,17 @@ jobs:
       - run: npm install
       - name: Build
         run: npm run build
+
+  live-espn-smoke:
+    name: Live ESPN corners and cards smoke
+    if: startsWith(github.head_ref, 'feature/corners-cards')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Test live ESPN fixture and predictions
+        run: npx tsx .github/scripts/smoke-corners-cards.mjs
