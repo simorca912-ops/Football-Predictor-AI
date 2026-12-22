@@ -182,13 +182,20 @@ function marketsDoNotRegress(baseline: MarketValidationMetrics, candidate: Marke
 
 /** Uses a chronological holdout. The exact factors tested on the holdout are the factors deployed. */
 export async function buildPoissonLearningProfile(records: BacktestPredictionRecord[]): Promise<PoissonLearningProfile> {
-  const completed = records.filter((record) =>
-    record.recordOrigin === 'pre_kickoff_saved' && record.status === 'completed' &&
-    record.actualResult !== null &&
-    Number.isFinite(record.actualResult.homeGoals) && Number.isFinite(record.actualResult.awayGoals) &&
-    Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaHome) &&
-    Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaAway)
-  ).sort((a, b) => new Date(a.predictedAt).getTime() - new Date(b.predictedAt).getTime());
+  const completed = records.filter((record) => {
+    const kickoffMs = Date.parse(record.matchDate);
+    const predictionMs = Date.parse(record.predictedAt);
+    return record.recordOrigin === 'pre_kickoff_saved' && record.status === 'completed' &&
+      record.actualResult !== null &&
+      Number.isFinite(record.actualResult.homeGoals) && Number.isFinite(record.actualResult.awayGoals) &&
+      Number.isFinite(kickoffMs) && Number.isFinite(predictionMs) && predictionMs < kickoffMs &&
+      Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaHome) &&
+      Number.isFinite((record.rawAdjustedPoisson ?? record.adjustedPoisson).lambdaAway);
+  }).sort((a, b) =>
+    Date.parse(a.predictedAt) - Date.parse(b.predictedAt) ||
+    Date.parse(a.matchDate) - Date.parse(b.matchDate) ||
+    a.id.localeCompare(b.id)
+  );
 
   if (completed.length < MIN_COMPLETED_RECORDS) {
     return await inactive(`التعلم متوقف احترازياً: خاص على الأقل ${MIN_COMPLETED_RECORDS} مباراة مكتملة بتوقعات حقيقية قبل الانطلاق؛ المتوفر حالياً ${completed.length}.`, completed.length);
