@@ -33,7 +33,7 @@ test('Supabase key-pattern listing reads every page beyond the 1,000-row cap', a
     const rows = await listSupabaseValuesByKeyPattern<{ id: number }>('match_analysis', '*');
     assert.equal(rows.length, total);
     assert.equal(rows[0].key, 'match:0');
-    assert.equal(rows.at(-1)?.key, 'match:2504');
+    assert.equal(rows[rows.length - 1]?.key, 'match:2504');
     assert.deepEqual(requestedRanges, ['0-999', '1000-1999', '2000-2999']);
   } finally {
     globalThis.fetch = previousFetch;
