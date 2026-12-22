@@ -270,7 +270,9 @@ function summarizePredictions(rows, lines, distribution) {
       let actualOvers = 0;
       let predictedOvers = 0;
       for (const row of rows) {
-        const pOver = distribution(row.prediction, row.alpha || 0, line);
+        const pOver = distribution === negativeBinomialOver
+          ? distribution(row.prediction, row.alpha || 0, line)
+          : distribution(row.prediction, line);
         const actualOver = row.actual > line ? 1 : 0;
         const predictedOver = pOver > 0.5 ? 1 : 0;
         actualOvers += actualOver;
