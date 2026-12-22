@@ -1,0 +1,142 @@
+import fs from 'node:fs/promises';
+
+const LEAGUE = 'eng.1';
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const TARGET_SEASONS = new Set([2012, 2013, 2016, 2022]);
+const CALENDAR_YEARS = [2012, 2013, 2016, 2017, 2022, 2023];
+const CONCURRENCY = 5;
+
+async function getJson(url, attempts = 4) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'SimoKora-EPL-Corners-Field-Audit/1.0' },
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+    }
+  }
+  throw lastError;
+}
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      try { out[index] = await fn(items[index], index); }
+      catch (error) { out[index] = { error: String(error) }; }
+    }
+  }));
+  return out;
+}
+function seasonYear(dateString) {
+  const date = new Date(dateString);
+  const time = date.getTime();
+  if (time >= Date.parse('2020-06-01T00:00:00Z') && time < Date.parse('2020-09-12T00:00:00Z')) return 2019;
+  return date.getUTCMonth() >= 6 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
+}
+function normalizedName(stat) {
+  return String(stat?.name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function readAlias(stats, alias) {
+  const stat = (stats ?? []).find(item => normalizedName(item) === alias);
+  if (!stat) return null;
+  const raw = stat.value ?? stat.displayValue;
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const value = Number(String(raw).replace('%', '').trim());
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+const eventsById = new Map();
+for (const year of CALENDAR_YEARS) {
+  const board = await getJson(SITE + '/' + LEAGUE + '/scoreboard?limit=1000&dates=' + year);
+  for (const event of board.events ?? []) {
+    if (!event.id || !event.date || !event.competitions?.[0]?.status?.type?.completed) continue;
+    if (TARGET_SEASONS.has(seasonYear(event.date))) eventsById.set(String(event.id), event);
+  }
+}
+const events = [...eventsById.values()].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+const outcomes = await mapLimit(events, CONCURRENCY, async event => {
+  const summary = await getJson(SITE + '/' + LEAGUE + '/summary?event=' + event.id);
+  const competitors = event.competitions?.[0]?.competitors ?? [];
+  const home = competitors.find(item => item.homeAway === 'home');
+  const away = competitors.find(item => item.homeAway === 'away');
+  const boxes = summary.boxscore?.teams ?? [];
+  const homeBox = boxes.find(item => String(item.team?.id) === String(home?.id));
+  const awayBox = boxes.find(item => String(item.team?.id) === String(away?.id));
+  const sides = {};
+  for (const [key, box] of [['home', homeBox], ['away', awayBox]]) {
+    sides[key] = {
+      totalcorners: readAlias(box?.statistics, 'totalcorners'),
+      woncorners: readAlias(box?.statistics, 'woncorners'),
+      rawCornerStats: (box?.statistics ?? []).filter(item => /corner/i.test(String(item?.name ?? ''))).map(item => ({
+        name: item.name, value: item.value ?? null, displayValue: item.displayValue ?? null,
+      })),
+    };
+  }
+  return {
+    eventId: String(event.id), date: event.date, seasonYear: seasonYear(event.date),
+    homeTeam: home?.team?.displayName ?? home?.team?.name ?? null,
+    awayTeam: away?.team?.displayName ?? away?.team?.name ?? null,
+    sides,
+  };
+});
+const failures = outcomes.filter(item => item?.error);
+const records = outcomes.filter(item => !item?.error);
+const summary = [];
+for (const year of [...TARGET_SEASONS].sort()) {
+  const rows = records.filter(item => item.seasonYear === year);
+  const sides = rows.flatMap(row => Object.values(row.sides));
+  const total = sides.filter(side => side.totalcorners !== null);
+  const won = sides.filter(side => side.woncorners !== null);
+  summary.push({
+    season: year + '-' + String(year + 1).slice(-2),
+    fixtures: rows.length,
+    totalcornersPresent: total.length,
+    totalcornersZero: total.filter(side => side.totalcorners === 0).length,
+    wonCornersPresent: won.length,
+    wonCornersZero: won.filter(side => side.woncorners === 0).length,
+    bothPresent: sides.filter(side => side.totalcorners !== null && side.woncorners !== null).length,
+    disagreements: sides.filter(side => side.totalcorners !== null && side.woncorners !== null && side.totalcorners !== side.woncorners).length,
+    bothZero: sides.filter(side => side.totalcorners === 0 && side.woncorners === 0).length,
+    totalZeroWonPositive: sides.filter(side => side.totalcorners === 0 && side.woncorners > 0).length,
+    totalPositiveWonZero: sides.filter(side => side.totalcorners > 0 && side.woncorners === 0).length,
+  });
+}
+const suspicious = records.filter(row => Object.values(row.sides).some(side =>
+  side.totalcorners === 0 || side.woncorners === 0 || (side.totalcorners !== null && side.woncorners !== null && side.totalcorners !== side.woncorners)
+));
+const output = {
+  source: 'ESPN public API only',
+  method: 'Re-fetch raw boxscore team statistics for suspicious seasons and inspect totalcorners and woncorners independently. Null remains missing; no alias fallback is used in this diagnostic.',
+  seasons: summary,
+  eventCount: events.length,
+  fetchFailures: failures.length,
+  failures,
+  suspiciousRecords: suspicious,
+};
+await fs.mkdir('artifacts', { recursive: true });
+await fs.writeFile('artifacts/epl-corners-raw-alias-audit.json', JSON.stringify(output, null, 2));
+const lines = [
+  '# EPL raw corners alias audit',
+  '',
+  'Source: ESPN public API only',
+  'Events inspected: ' + events.length,
+  'Fetch failures: ' + failures.length,
+  'Both aliases are read independently; missing values remain null.',
+  '',
+  '| Season | Fixtures | totalcorners present | totalcorners zero | wonCorners present | wonCorners zero | Both present | Disagreements | total=0 / won>0 |',
+  '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.totalcornersZero + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothPresent + ' | ' + row.disagreements + ' | ' + row.totalZeroWonPositive + ' |'),
+  '',
+  'This is a source-field diagnostic, not a prediction-accuracy test.',
+];
+await fs.writeFile('artifacts/epl-corners-raw-alias-audit.md', lines.join('\n'));
+console.log(lines.join('\n'));
