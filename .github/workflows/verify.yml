@@ -59,6 +59,8 @@ jobs:
         run: node .github/scripts/audit-epl-full-current-season.mjs
       - name: Compare isolated corners and yellow-card engines on 1,000 holdout fixtures
         run: node .github/scripts/evaluate-epl-corners-cards-engines.mjs
+      - name: Audit raw ESPN corners aliases in suspicious seasons
+        run: node .github/scripts/audit-epl-corners-raw-aliases.mjs
       - name: Upload historical audit, comparison and row-level predictions
         uses: actions/upload-artifact@v4
         with:
@@ -67,4 +69,5 @@ jobs:
             artifacts/espn-epl-full-current-season-audit.*
             artifacts/epl-corners-cards-engine-comparison.*
             artifacts/epl-corners-cards-engine-prediction-records.json
+            artifacts/epl-corners-raw-alias-audit.*
           if-no-files-found: error
