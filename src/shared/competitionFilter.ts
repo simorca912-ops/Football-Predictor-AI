@@ -1,8 +1,9 @@
 export interface CompetitionIdentity {
   name?: string | null;
   shortName?: string | null;
-  league?: { name?: string | null; slug?: string | null; abbreviation?: string | null } | null;
-  season?: { name?: string | null } | null;
+  league?: { name?: string | null; slug?: string | null; abbreviation?: string | null; shortName?: string | null; midsizeName?: string | null } | null;
+  season?: { name?: string | null; displayName?: string | null } | null;
+  seasonType?: { name?: string | null; abbreviation?: string | null } | null;
   competitions?: Array<{
     name?: string | null;
     type?: { text?: string | null; slug?: string | null; abbreviation?: string | null } | null;
@@ -17,7 +18,12 @@ export function isFriendlyCompetition(event: CompetitionIdentity): boolean {
     event.league?.name,
     event.league?.slug,
     event.league?.abbreviation,
+    event.league?.shortName,
+    event.league?.midsizeName,
     event.season?.name,
+    event.season?.displayName,
+    event.seasonType?.name,
+    event.seasonType?.abbreviation,
     ...(event.competitions ?? []).flatMap((competition) => [
       competition.name,
       competition.type?.text,
