@@ -72,7 +72,7 @@ const endRaw = root.season_end_date || root.seasonEndDate || currentSeason.endDa
 const start = startRaw ? new Date(startRaw) : null;
 const end = endRaw ? new Date(endRaw) : null;
 const currentSeasonLabel = root.season_display_name || root.seasonDisplayName || currentSeason.displayName || currentSeason.name || '';
-const labelYear = String(currentSeasonLabel).match(/\\b(20\\d{2})\\s*[-/]/);
+const labelYear = String(currentSeasonLabel).match(/\b(20\d{2})\s*[-/]/);
 const activeSeasonYear = labelYear ? Number(labelYear[1]) : (start && !Number.isNaN(start.getTime()) ? seasonYear(start.toISOString()) : null);
 if (!Number.isInteger(activeSeasonYear) || activeSeasonYear > NOW.getUTCFullYear()) {
   throw new Error('ESPN current-season year is unavailable or invalid; label=' + currentSeasonLabel + ', start=' + startRaw);
