@@ -20,6 +20,7 @@ type EspnEvent = {
   }>;
 };
 type EspnSummary = {
+  header?: { id?: string; competitions?: Array<{ competitors?: Array<{ id?: string; homeAway?: string }> }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: Array<{ name?: string; displayValue?: string; value?: number }> }> };
 };
 
@@ -53,10 +54,14 @@ async function collectLeagueRows(slug: string, limit = 60): Promise<MatchRow[]> 
   const events = new Map<string, EspnEvent>();
   const currentYear = new Date().getUTCFullYear();
   for (let year = currentYear; year >= currentYear - 3 && events.size < limit; year--) {
-    const data = await getJson<{ events?: EspnEvent[] }>(`${SITE}/${slug}/scoreboard?limit=1000&dates=${year}`);
-    for (const event of data.events ?? []) {
-      const completed = event.competitions?.[0]?.status?.type?.completed;
-      if (completed && event.id && event.date) events.set(String(event.id), event);
+    try {
+      const data = await getJson<{ events?: EspnEvent[] }>(`${SITE}/${slug}/scoreboard?limit=1000&dates=${year}`);
+      for (const event of data.events ?? []) {
+        const completed = event.competitions?.[0]?.status?.type?.completed;
+        if (completed && event.id && event.date) events.set(String(event.id), event);
+      }
+    } catch {
+      // Keep other seasons usable; missing seasons reduce the available sample rather than becoming zeroes.
     }
   }
   const ordered = [...events.values()].sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(-limit);
@@ -84,7 +89,13 @@ async function collectLeagueRows(slug: string, limit = 60): Promise<MatchRow[]> 
           homeYellowCards: cardsHome, awayYellowCards: cardsAway,
         } satisfies MatchRow;
       } catch {
-        return null;
+        // Preserve the scheduled match with missing values so coverage cannot silently improve.
+        return {
+          eventId: String(event.id), date: event.date,
+          homeTeamId: String(home.id), awayTeamId: String(away.id),
+          homeCorners: null, awayCorners: null,
+          homeYellowCards: null, awayYellowCards: null,
+        } satisfies MatchRow;
       }
     }));
     rows.push(...results.filter((row): row is MatchRow => row !== null));
@@ -166,12 +177,17 @@ export async function getCornersCardsPrediction(params: {
   if (!isValidLeagueSlug(league) || !isValidNumericId(eventId) || !isValidNumericId(homeId) || !isValidNumericId(awayId) || homeId === awayId) {
     throw new Error('معطيات المباراة غير صالحة');
   }
+  const fixture = await getJson<EspnSummary>(`${SITE}/${league}/summary?event=${eventId}`);
+  const fixtureCompetitors = fixture.header?.competitions?.[0]?.competitors ?? [];
+  const fixtureHome = fixtureCompetitors.find((team) => team.homeAway === 'home');
+  const fixtureAway = fixtureCompetitors.find((team) => team.homeAway === 'away');
+  if (String(fixture.header?.id ?? eventId) !== eventId || String(fixtureHome?.id ?? '') !== homeId || String(fixtureAway?.id ?? '') !== awayId) {
+    throw new Error('معلومات المباراة لا تتطابق مع بيانات ESPN الرسمية');
+  }
   const rows = await collectLeagueRows(league, 60);
   const latest20 = rows.slice(-20);
   const cornersCoverage = latest20.filter((row) => row.homeCorners !== null && row.awayCorners !== null).length;
   const cardsCoverage = latest20.filter((row) => row.homeYellowCards !== null && row.awayYellowCards !== null).length;
-  const verifiedFixture = rows.some((row) => row.eventId === eventId) ? null : undefined;
-  void verifiedFixture;
   if (latest20.length < 20 || cornersCoverage / 20 < 0.9 || cardsCoverage / 20 < 0.9) {
     return {
       status: 'unavailable' as const,
