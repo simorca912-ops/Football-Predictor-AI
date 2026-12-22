@@ -180,7 +180,7 @@ function marketsDoNotRegress(baseline: MarketValidationMetrics, candidate: Marke
     candidate.brierBtts <= baseline.brierBtts * tolerance + 0.0001;
 }
 
-/** Uses a chronological holdout. The exact factors tested on the holdout are the factors deployed. */
+/** Evaluates a candidate with a chronological holdout; passing factors remain shadow-only. */
 export async function buildPoissonLearningProfile(records: BacktestPredictionRecord[]): Promise<PoissonLearningProfile> {
   const completed = records.filter((record) => {
     const kickoffMs = Date.parse(record.matchDate);
