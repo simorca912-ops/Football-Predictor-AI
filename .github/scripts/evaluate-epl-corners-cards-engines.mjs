@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 
 const input = JSON.parse(await fs.readFile('artifacts/espn-epl-full-current-season-audit.json', 'utf8'));
 const matches = [...input.matches].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-const split = Math.floor(matches.length * 0.7);
+const TARGET_TEST_MATCHES = 1000;
 const targets = [
   { key: 'corners', field: 'corners', threshold: 9.5, market: 'Over 9.5 corners' },
   { key: 'yellowCards', field: 'yellowCards', threshold: 3.5, market: 'Over 3.5 yellow cards' },
@@ -54,125 +54,194 @@ function predict(history, homeTeam, awayTeam, prior, recentWeight) {
 }
 function addToHistory(history, match, field) {
   const home = match.fields[field].home, away = match.fields[field].away;
-  ensure(history, match.homeTeam).push({ venue: 'home', for: home, against: away });
-  ensure(history, match.awayTeam).push({ venue: 'away', for: away, against: home });
+  ensure(history, match.homeTeamId).push({ venue: 'home', for: home, against: away });
+  ensure(history, match.awayTeamId).push({ venue: 'away', for: away, against: home });
 }
-function simulate(target, prior, recentWeight, start, end) {
+function simulate(seasonMatches, target, prior, recentWeight, start, end) {
   const history = new Map(), records = [];
   for (let index = 0; index < end; index++) {
-    const match = matches[index], stats = match.fields[target.field];
-    if (index >= start && stats?.home !== null && stats?.away !== null) {
-      const prediction = predict(history, match.homeTeam, match.awayTeam, prior, recentWeight);
-      if (prediction) records.push({
-        eventId: match.eventId, date: match.date,
-        actual: stats.home + stats.away, prediction,
-      });
+    const match = seasonMatches[index], stats = match.fields[target.field];
+    if (index >= start && stats?.complete) {
+      const prediction = predict(history, match.homeTeamId, match.awayTeamId, prior, recentWeight);
+      if (prediction) records.push({ match, actual: stats.home + stats.away, prediction });
     }
-    if (stats?.home !== null && stats?.away !== null) addToHistory(history, match, target.field);
+    if (stats?.complete) addToHistory(history, match, target.field);
   }
   return records;
 }
-function score(records, key, threshold) {
-  if (!records.length) return { n: 0, mae: null, rmse: null, brier: null, logLoss: null, actualMean: null, predictedMean: null, overObservedPct: null, overPredictedPct: null };
-  const errors = records.map(row => row.actual - row.prediction[key]);
-  const probabilities = records.map(row => poissonOver(row.prediction[key], threshold));
-  const outcomes = records.map(row => row.actual > threshold ? 1 : 0);
-  const brier = mean(probabilities.map((p, i) => (p - outcomes[i]) ** 2));
-  return {
-    n: records.length,
-    mae: Number(mean(errors.map(Math.abs)).toFixed(3)),
-    rmse: Number(Math.sqrt(mean(errors.map(error => error ** 2))).toFixed(3)),
-    brier: Number(brier.toFixed(4)),
-    logLoss: Number(mean(probabilities.map((p, i) => logLoss(p, outcomes[i]))).toFixed(4)),
-    actualMean: Number(mean(records.map(row => row.actual)).toFixed(3)),
-    predictedMean: Number(mean(records.map(row => row.prediction[key])).toFixed(3)),
-    overObservedPct: Number((mean(outcomes) * 100).toFixed(1)),
-    overPredictedPct: Number((mean(probabilities) * 100).toFixed(1)),
-  };
+function mae(records, key) {
+  return records.length ? mean(records.map(row => Math.abs(row.actual - row.prediction[key]))) : Infinity;
 }
-function tune(target) {
+function tune(seasonMatches, target, split) {
   const candidates = [];
   for (const prior of [0, 2, 4, 8, 12]) for (const recentWeight of [0, 0.25, 0.5, 0.75]) {
-    const records = simulate(target, prior, recentWeight, 20, split);
-    candidates.push({
-      prior, recentWeight,
-      venue: score(records, 'venue', target.threshold),
-      blended: score(records, 'blended', target.threshold),
-    });
+    const rows = simulate(seasonMatches, target, prior, recentWeight, 20, split);
+    candidates.push({ prior, recentWeight, venueMae: mae(rows, 'venue'), blendedMae: mae(rows, 'blended') });
   }
-  const bestVenue = [...candidates].sort((a, b) => a.venue.mae - b.venue.mae)[0];
-  const bestBlend = [...candidates].sort((a, b) => a.blended.mae - b.blended.mae)[0];
+  const bestVenue = [...candidates].sort((a, b) => a.venueMae - b.venueMae)[0];
+  const bestBlend = [...candidates].sort((a, b) => a.blendedMae - b.blendedMae)[0];
   return { bestVenue, bestBlend };
 }
+function wilson(correct, n) {
+  if (!n) return { lowerPct: null, upperPct: null };
+  const z = 1.96, p = correct / n, denominator = 1 + z * z / n;
+  const center = (p + z * z / (2 * n)) / denominator;
+  const margin = z * Math.sqrt((p * (1 - p) / n) + (z * z / (4 * n * n))) / denominator;
+  return { lowerPct: Number(((center - margin) * 100).toFixed(1)), upperPct: Number(((center + margin) * 100).toFixed(1)) };
+}
+function metrics(records, marketKey, engineKey) {
+  const rows = records.map(row => row.markets[marketKey]);
+  const errors = rows.map(row => row.actual - row.engines[engineKey].lambda);
+  const outcomes = rows.map(row => row.actualOver);
+  const probabilities = rows.map(row => row.engines[engineKey].probabilityOver);
+  const correct = rows.filter(row => row.engines[engineKey].correct).length;
+  return {
+    n: rows.length,
+    accuracy: Number((correct / rows.length * 100).toFixed(1)),
+    correct,
+    accuracy95CI: wilson(correct, rows.length),
+    mae: Number(mean(errors.map(Math.abs)).toFixed(3)),
+    rmse: Number(Math.sqrt(mean(errors.map(error => error ** 2))).toFixed(3)),
+    brier: Number(mean(probabilities.map((p, i) => (p - outcomes[i]) ** 2)).toFixed(4)),
+    logLoss: Number(mean(probabilities.map((p, i) => logLoss(p, outcomes[i]))).toFixed(4)),
+    actualMean: Number(mean(rows.map(row => row.actual)).toFixed(3)),
+    predictedMean: Number(mean(rows.map(row => row.engines[engineKey].lambda)).toFixed(3)),
+    observedOverPct: Number((mean(outcomes) * 100).toFixed(1)),
+    predictedOverPct: Number((mean(probabilities) * 100).toFixed(1)),
+  };
+}
 
-if (matches.length < 80) throw new Error('Insufficient current-season sample: at least 80 completed EPL matches are required.');
-if (matches.some(match => targets.some(target => !match.fields[target.field]?.complete))) {
-  throw new Error('Incomplete corner/card rows detected. Missing values must not be treated as zero.');
+const bySeason = new Map();
+for (const match of matches) {
+  if (!Number.isInteger(match.seasonYear) || !match.homeTeamId || !match.awayTeamId) continue;
+  if (!bySeason.has(match.seasonYear)) bySeason.set(match.seasonYear, []);
+  bySeason.get(match.seasonYear).push(match);
+}
+const fixtureResults = new Map();
+const seasonRuns = [];
+for (const [year, seasonMatches] of [...bySeason.entries()].sort((a, b) => a[0] - b[0])) {
+  seasonMatches.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  if (seasonMatches.length < 40) continue;
+  const split = Math.floor(seasonMatches.length * 0.7);
+  if (split < 30 || seasonMatches.length - split < 20) continue;
+  const row = { seasonYear: year, season: year + '-' + String(year + 1).slice(-2), matches: seasonMatches.length, trainingMatches: split, holdoutMatches: seasonMatches.length - split, markets: {} };
+  for (const target of targets) {
+    const { bestVenue, bestBlend } = tune(seasonMatches, target, split);
+    const leagueRows = simulate(seasonMatches, target, 0, 0, split, seasonMatches.length);
+    const venueRows = simulate(seasonMatches, target, bestVenue.prior, 0, split, seasonMatches.length);
+    const blendRows = simulate(seasonMatches, target, bestBlend.prior, bestBlend.recentWeight, split, seasonMatches.length);
+    const venueById = new Map(venueRows.map(item => [item.match.eventId, item]));
+    const blendById = new Map(blendRows.map(item => [item.match.eventId, item]));
+    for (const item of leagueRows) {
+      const venue = venueById.get(item.match.eventId), blend = blendById.get(item.match.eventId);
+      if (!venue || !blend) continue;
+      const actualOver = item.actual > target.threshold ? 1 : 0;
+      const engines = {
+        A: { lambda: item.prediction.league },
+        B: { lambda: venue.prediction.venue },
+        C: { lambda: blend.prediction.blended },
+      };
+      for (const engine of Object.values(engines)) {
+        engine.probabilityOver = poissonOver(engine.lambda, target.threshold);
+        engine.predictedOver = engine.probabilityOver >= 0.5 ? 1 : 0;
+        engine.correct = engine.predictedOver === actualOver;
+      }
+      const marketRow = {
+        actual: item.actual,
+        actualOver,
+        threshold: target.threshold,
+        engines,
+      };
+      if (!fixtureResults.has(item.match.eventId)) fixtureResults.set(item.match.eventId, {
+        eventId: item.match.eventId,
+        date: item.match.date,
+        season: row.season,
+        homeTeam: item.match.homeTeam,
+        awayTeam: item.match.awayTeam,
+        markets: {},
+      });
+      fixtureResults.get(item.match.eventId).markets[target.key] = marketRow;
+    }
+    row.markets[target.key] = {
+      trainingSelection: {
+        engineB: { prior: bestVenue.prior, trainingMAE: Number(bestVenue.venueMae.toFixed(3)) },
+        engineC: { prior: bestBlend.prior, recentWeight: bestBlend.recentWeight, trainingMAE: Number(bestBlend.blendedMae.toFixed(3)) },
+      },
+      holdoutRows: leagueRows.length,
+    };
+  }
+  seasonRuns.push(row);
+}
+
+const common = [...fixtureResults.values()]
+  .filter(row => targets.every(target => row.markets[target.key]))
+  .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+if (common.length < TARGET_TEST_MATCHES) {
+  throw new Error('Only ' + common.length + ' common out-of-sample fixtures with both complete markets are available; ' + TARGET_TEST_MATCHES + ' required. No missing values were converted to zero.');
+}
+const testRecords = common.slice(-TARGET_TEST_MATCHES);
+const results = [];
+for (const target of targets) {
+  for (const engine of ['A', 'B', 'C']) results.push({
+    market: target.market,
+    engine,
+    metrics: metrics(testRecords, target.key, engine),
+  });
 }
 const output = {
   source: 'ESPN public API only',
   league: 'eng.1',
-  season: input.season,
-  matchCount: matches.length,
-  split: {
-    method: 'chronological 70/30',
-    trainingMatches: split,
-    holdoutMatches: matches.length - split,
-    holdoutStart: matches[split]?.date ?? null,
-    holdoutEnd: matches.at(-1)?.date ?? null,
-  },
+  targetTestMatches: TARGET_TEST_MATCHES,
+  actualTestMatches: testRecords.length,
+  selection: 'Latest 1,000 chronological common holdout fixtures with complete corners and yellow-card labels',
+  seasonIsolation: 'Team history resets at each EPL season boundary; no prior-season team profile is carried into a new season.',
+  temporalMethod: 'Within each season, first 70% is the training/tuning segment and final 30% is walk-forward holdout. Each prediction uses only completed fixtures strictly before kickoff. Holdout results update the same-season history only after their own kickoff.',
+  accuracyDefinition: 'Binary accuracy: predict Over when Poisson P(Over) >= 0.50, otherwise Under. This threshold is fixed before evaluation.',
   safeguards: [
-    'Current EPL season only; no previous seasons, cups, friendlies, or internationals',
-    'Each fixture prediction uses only matches completed strictly before its kickoff',
-    'Team profiles update only after a fixture prediction',
+    'ESPN public API only; no paid data',
     'No odds or implied odds',
-    'Missing stats remain null and are excluded, never zero',
-    'Hyperparameters selected on the chronological training segment; final metrics use the untouched last 30%',
+    'Missing statistics remain null and are excluded, never zero',
+    'Same exact 1,000 fixtures for all engines and both markets',
+    'Hyperparameters are selected only on each season training segment',
+    'No team history crosses season boundaries',
+    'Row-level prediction, probability, binary class, actual and correctness are saved',
+    'Original production Poisson code and production paths are untouched',
   ],
-  markets: [],
-};
-for (const target of targets) {
-  const { bestVenue, bestBlend } = tune(target);
-  const holdoutLeague = simulate(target, 0, 0, split, matches.length);
-  const holdoutVenue = simulate(target, bestVenue.prior, 0, split, matches.length);
-  const holdoutBlend = simulate(target, bestBlend.prior, bestBlend.recentWeight, split, matches.length);
-  output.markets.push({
-    market: target.market,
-    threshold: target.threshold,
-    trainingSelection: {
-      engineB: { prior: bestVenue.prior, trainingMAE: bestVenue.venue.mae },
-      engineC: { prior: bestBlend.prior, recentWeight: bestBlend.recentWeight, trainingMAE: bestBlend.blended.mae },
+  availableCommonHoldoutBeforeSelection: common.length,
+  seasonRuns,
+  results,
+  records: testRecords.map(row => ({
+    ...row,
+    markets: {
+      corners: row.markets.corners,
+      yellowCards: row.markets.yellowCards,
     },
-    holdout: [
-      { engine: 'A: League expanding baseline', parameters: 'Expanding league mean', metrics: score(holdoutLeague, 'league', target.threshold) },
-      { engine: 'B: Home/away team profile', parameters: 'prior=' + bestVenue.prior, metrics: score(holdoutVenue, 'venue', target.threshold) },
-      { engine: 'C: Team profile + recent form', parameters: 'prior=' + bestBlend.prior + ', recentWeight=' + bestBlend.recentWeight, metrics: score(holdoutBlend, 'blended', target.threshold) },
-    ],
-  });
-}
-output.warning = 'Small single-season holdout. Results are preliminary and cannot establish reliable high accuracy or justify production activation.';
+  })),
+  caution: 'Historical out-of-sample results do not guarantee future performance. Accuracy is reported alongside MAE, RMSE, Brier and Log Loss.',
+};
 const lines = [
-  '# EPL corners and yellow-cards engine comparison',
+  '# EPL corners and yellow-cards: 1,000-match chronological test',
   '',
-  'Season: ' + input.season,
-  'Matches: ' + matches.length,
-  'Chronological training: ' + split + '; untouched holdout: ' + (matches.length - split),
-  'Holdout dates: ' + output.split.holdoutStart + ' to ' + output.split.holdoutEnd,
+  'Test fixtures: ' + output.actualTestMatches,
+  'Common eligible holdout fixtures before selection: ' + output.availableCommonHoldoutBeforeSelection,
+  'Selection: ' + output.selection,
+  'Accuracy definition: ' + output.accuracyDefinition,
+  'Season isolation: ' + output.seasonIsolation,
   '',
-  '| Market | Engine | Parameters | N | MAE | RMSE | Brier | Log Loss | Actual mean | Predicted mean |',
-  '|---|---|---|---:|---:|---:|---:|---:|---:|---:|',
+  '| Market | Engine | Correct | Accuracy | 95% Wilson CI | MAE | RMSE | Brier | Log Loss |',
+  '|---|---|---:|---:|---:|---:|---:|---:|---:|',
 ];
-for (const market of output.markets) for (const row of market.holdout) {
-  const metric = row.metrics;
-  lines.push('| ' + market.market + ' | ' + row.engine + ' | ' + row.parameters + ' | ' + metric.n + ' | ' + metric.mae + ' | ' + metric.rmse + ' | ' + metric.brier + ' | ' + metric.logLoss + ' | ' + metric.actualMean + ' | ' + metric.predictedMean + ' |');
+for (const result of results) {
+  const m = result.metrics;
+  lines.push('| ' + result.market + ' | ' + result.engine + ' | ' + m.correct + '/' + m.n + ' | ' + m.accuracy + '% | ' + m.accuracy95CI.lowerPct + '%-' + m.accuracy95CI.upperPct + '% | ' + m.mae + ' | ' + m.rmse + ' | ' + m.brier + ' | ' + m.logLoss + ' |');
 }
-lines.push('', '## Training selections');
-for (const market of output.markets) lines.push(
-  '- ' + market.market + ': B prior=' + market.trainingSelection.engineB.prior
-  + '; C prior=' + market.trainingSelection.engineC.prior
-  + ', recentWeight=' + market.trainingSelection.engineC.recentWeight + '.',
-);
-lines.push('', '**Caution:** ' + output.warning, '', 'No production engine or Poisson code is changed.');
+lines.push('', '## Per-season training and holdout', '| Season | Matches | Training | Holdout | Corners B prior | Corners C prior/weight | Cards B prior | Cards C prior/weight |', '|---|---:|---:|---:|---:|---:|---:|---:|');
+for (const row of seasonRuns) {
+  const c = row.markets.corners.trainingSelection, y = row.markets.yellowCards.trainingSelection;
+  lines.push('| ' + row.season + ' | ' + row.matches + ' | ' + row.trainingMatches + ' | ' + row.holdoutMatches + ' | ' + c.engineB.prior + ' | ' + c.engineC.prior + '/' + c.engineC.recentWeight + ' | ' + y.engineB.prior + ' | ' + y.engineC.prior + '/' + y.engineC.recentWeight + ' |');
+}
+lines.push('', '**Caution:** ' + output.caution, '', 'No production engine or Poisson code is changed.');
 await fs.writeFile('artifacts/epl-corners-cards-engine-comparison.json', JSON.stringify(output, null, 2));
 await fs.writeFile('artifacts/epl-corners-cards-engine-comparison.md', lines.join('\n'));
+await fs.writeFile('artifacts/epl-corners-cards-engine-prediction-records.json', JSON.stringify(output.records, null, 2));
 console.log(lines.join('\n'));
