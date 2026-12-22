@@ -91,6 +91,7 @@ const outcomes = await mapLimit(events, CONCURRENCY, async event => {
       nonCornerNumericDisplayCount: numericDisplay.length,
       nonCornerNonZeroNumericCount: numericDisplay.filter(value => value !== 0).length,
       nonCornerZeroNumericCount: numericDisplay.filter(value => value === 0).length,
+      nonCornerDisplayAllZeroOrMissing: numericDisplay.every(value => value === 0),
       nonCornerStats: nonCornerStats.map(item => ({
         name: item.name ?? null,
         value: item.value ?? null,
@@ -116,11 +117,11 @@ for (const year of [...TARGET_SEASONS].sort()) {
   const sides = rows.flatMap(row => Object.values(row.sides));
   const bothSidesCornerZeroRows = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0);
   const bothSidesCornerZeroFixtures = bothSidesCornerZeroRows.length;
-  const bothSidesCornerZeroWithNonZeroOtherStats = bothSidesCornerZeroRows.filter(row =>
-    row.sides.home.nonCornerNonZeroNumericCount > 0 && row.sides.away.nonCornerNonZeroNumericCount > 0
+  const bothSidesCornerZeroWithAnyNonZeroOtherStats = bothSidesCornerZeroRows.filter(row =>
+    row.sides.home.nonCornerNonZeroNumericCount > 0 || row.sides.away.nonCornerNonZeroNumericCount > 0
   ).length;
-  const bothSidesCornerZeroWithAllOtherStatsZeroOrMissing = bothSidesCornerZeroRows.filter(row =>
-    row.sides.home.nonCornerNonZeroNumericCount === 0 && row.sides.away.nonCornerNonZeroNumericCount === 0
+  const bothSidesCornerZeroWithBothSidesOtherStatsAllZeroOrMissing = bothSidesCornerZeroRows.filter(row =>
+    row.sides.home.nonCornerDisplayAllZeroOrMissing && row.sides.away.nonCornerDisplayAllZeroOrMissing
   ).length;
   const total = sides.filter(side => side.totalcorners !== null);
   const won = sides.filter(side => side.woncorners !== null);
@@ -132,8 +133,8 @@ for (const year of [...TARGET_SEASONS].sort()) {
     wonCornersPresent: won.length,
     wonCornersZero: won.filter(side => side.woncorners === 0).length,
     bothSidesCornerZeroFixtures,
-    bothSidesCornerZeroWithNonZeroOtherStats,
-    bothSidesCornerZeroWithAllOtherStatsZeroOrMissing,
+    bothSidesCornerZeroWithAnyNonZeroOtherStats,
+    bothSidesCornerZeroWithBothSidesOtherStatsAllZeroOrMissing,
     bothPresent: sides.filter(side => side.totalcorners !== null && side.woncorners !== null).length,
     disagreements: sides.filter(side => side.totalcorners !== null && side.woncorners !== null && side.totalcorners !== side.woncorners).length,
     bothZero: sides.filter(side => side.totalcorners === 0 && side.woncorners === 0).length,
@@ -163,11 +164,11 @@ const lines = [
   'Fetch failures: ' + failures.length,
   'Both aliases are read independently; missing values remain null. All non-corner statistics are retained and audited for raw/display values and non-zero numeric values.',
   '',
-  '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, both sides have nonzero other stats | both zero, all other stats zero/missing |',
+  '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, any other stat nonzero | both zero, both sides other stats all zero/missing |',
   '|---|---:|---:|---:|---:|---:|---:|---:|',
-  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithNonZeroOtherStats + ' | ' + row.bothSidesCornerZeroWithAllOtherStatsZeroOrMissing + ' |'),
+  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithAnyNonZeroOtherStats + ' | ' + row.bothSidesCornerZeroWithBothSidesOtherStatsAllZeroOrMissing + ' |'),
   '',
-  'A display zero is not treated as evidence of a real zero count. Non-corner stats are examined across the full team statistics array. This is a source-field diagnostic, not a prediction-accuracy test.',
+  'A display zero is not treated as evidence of a real zero count. A fixture where both teams have zero corners and every non-corner display statistic is zero or missing is flagged as suspicious, not automatically relabeled as missing. Non-corner stats are examined across the full team statistics array. This is a source-field diagnostic, not a prediction-accuracy test.',
 ];
 await fs.writeFile('artifacts/epl-corners-raw-alias-audit.md', lines.join('\n'));
 console.log(lines.join('\n'));
