@@ -20,7 +20,7 @@ type EspnEvent = {
   }>;
 };
 type EspnSummary = {
-  header?: { id?: string; competitions?: Array<{ competitors?: Array<{ id?: string; homeAway?: string }> }> };
+  header?: { id?: string; competitions?: Array<{ status?: { type?: { completed?: boolean; state?: string } }; competitors?: Array<{ id?: string; homeAway?: string }> }> };
   boxscore?: { teams?: Array<{ team?: { id?: string }; statistics?: Array<{ name?: string; displayValue?: string; value?: number }> }> };
 };
 
@@ -157,9 +157,8 @@ function poissonOver(mu: number, line: number): number {
 function predict(rows: MatchRow[], homeId: string, awayId: string, metric: Metric) {
   const model = weightedTeamFactors(rows, metric);
   if (!model) return null;
-  const home = model.factors.get(homeId);
-  const away = model.factors.get(awayId);
-  if (!home || !away) return null;
+  const home = model.factors.get(homeId) ?? { homeAttack: 1, homeDefense: 1, awayAttack: 1, awayDefense: 1 };
+  const away = model.factors.get(awayId) ?? { homeAttack: 1, homeDefense: 1, awayAttack: 1, awayDefense: 1 };
   const lambdaHome = model.leagueHome * home.homeAttack * away.awayDefense;
   const lambdaAway = model.leagueAway * away.awayAttack * home.homeDefense;
   const expectedTotal = lambdaHome + lambdaAway;
@@ -185,7 +184,12 @@ export async function getCornersCardsPrediction(params: {
     throw new Error('معطيات المباراة غير صالحة');
   }
   const fixture = await getJson<EspnSummary>(`${SITE}/${league}/summary?event=${eventId}`);
-  const fixtureCompetitors = fixture.header?.competitions?.[0]?.competitors ?? [];
+  const fixtureCompetition = fixture.header?.competitions?.[0];
+  const fixtureState = fixtureCompetition?.status?.type?.state;
+  if (fixtureState !== 'pre' || fixtureCompetition?.status?.type?.completed !== false) {
+    throw new Error('التوقع متاح غير للمباريات اللي مازال ما بداتش');
+  }
+  const fixtureCompetitors = fixtureCompetition?.competitors ?? [];
   const fixtureHome = fixtureCompetitors.find((team) => team.homeAway === 'home');
   const fixtureAway = fixtureCompetitors.find((team) => team.homeAway === 'away');
   if (String(fixture.header?.id ?? eventId) !== eventId || String(fixtureHome?.id ?? '') !== homeId || String(fixtureAway?.id ?? '') !== awayId) {
