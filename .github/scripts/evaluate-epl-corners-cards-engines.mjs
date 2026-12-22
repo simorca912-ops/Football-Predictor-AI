@@ -107,7 +107,8 @@ function metrics(records, marketKey, engineKey) {
     actualMean: Number(mean(rows.map(row => row.actual)).toFixed(3)),
     predictedMean: Number(mean(rows.map(row => row.engines[engineKey].lambda)).toFixed(3)),
     observedOverPct: Number((mean(outcomes) * 100).toFixed(1)),
-    predictedOverPct: Number((mean(probabilities) * 100).toFixed(1)),
+    predictedOverPct: Number((mean(rows.map(row => row.engines[engineKey].predictedOver)) * 100).toFixed(1)),
+    meanProbabilityOverPct: Number((mean(probabilities) * 100).toFixed(1)),
   };
 }
 
