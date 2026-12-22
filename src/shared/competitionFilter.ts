@@ -5,6 +5,7 @@ export interface CompetitionIdentity {
   season?: { name?: string | null; displayName?: string | null } | null;
   seasonType?: { name?: string | null; abbreviation?: string | null } | null;
   competitions?: Array<{
+    status?: { type?: { completed?: boolean | null } | null } | null;
     name?: string | null;
     type?: { text?: string | null; slug?: string | null; abbreviation?: string | null } | null;
     notes?: Array<{ headline?: string | null; type?: string | null }> | null;
