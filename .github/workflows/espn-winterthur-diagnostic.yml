@@ -131,6 +131,7 @@ jobs:
                 if (ev.id && ev.competitions?.[0]?.status?.type?.completed) merged.set(String(ev.id),ev);
               }
               const completed = [...merged.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+              const leagueCompleted = (league?.events ?? []).filter(ev=>ev.competitions?.[0]?.status?.type?.completed === true);
               const entry = entries.find(x=>String(x.team?.id)===teamId);
               const stat = (arr, keys) => {
                 const found=(arr??[]).find(s=>keys.includes(s.name)||keys.includes(s.abbreviation)||keys.includes(s.displayName));
@@ -155,7 +156,9 @@ jobs:
                 homeAway:side.homeAway,
                 productionInputs:{
                   allScheduleReturned:(all?.events??[]).length,
+                  allScheduleCompletedEvents:(all?.events??[]).filter(ev=>ev.competitions?.[0]?.status?.type?.completed === true).length,
                   leagueScheduleReturned:(league?.events??[]).length,
+                  leagueScheduleCompletedEvents:leagueCompleted.length,
                   fixtureScheduleReturned:(fixtures?.events??[]).length,
                   uniqueCompletedScheduleEvents:completed.length,
                   currentSeasonCompletedEvents:seasonEvents.length,
