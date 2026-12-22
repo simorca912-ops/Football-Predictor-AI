@@ -146,7 +146,7 @@ const suspicious = records.filter(row => Object.values(row.sides).some(side =>
 ));
 const output = {
   source: 'ESPN public API only',
-  method: 'Re-fetch raw boxscore team statistics for suspicious seasons and inspect totalcorners and woncorners independently. Null remains missing; no alias fallback is used in this diagnostic.',
+  method: 'Re-fetch raw boxscore team statistics for suspicious seasons. Inspect totalcorners and woncorners independently, retain every non-corner stat, and summarize raw/display presence and numeric zero/non-zero values. Null remains missing; no alias fallback is used.',
   seasons: summary,
   eventCount: events.length,
   fetchFailures: failures.length,
@@ -163,7 +163,7 @@ const lines = [
   'Fetch failures: ' + failures.length,
   'Both aliases are read independently; missing values remain null. All non-corner statistics are retained and audited for raw/display values and non-zero numeric values.',
   '',
-  '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, other stats present |',
+  '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, both sides have nonzero other stats | both zero, all other stats zero/missing |',
   '|---|---:|---:|---:|---:|---:|---:|---:|',
   ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithNonZeroOtherStats + ' | ' + row.bothSidesCornerZeroWithAllOtherStatsZeroOrMissing + ' |'),
   '',
