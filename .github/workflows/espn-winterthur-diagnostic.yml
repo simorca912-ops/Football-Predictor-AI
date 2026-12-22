@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const leagues = ['eng.1','esp.1','por.1','ksa.1','ind.1','egy.1','alg.1','tur.1','fra.1','ger.1','ned.1','bel.1','sui.1','usa.1'];
+          const leagues = ['eng.1','esp.1','por.1','ksa.1','ind.1','tur.1','fra.1','ger.1','ned.1','bel.1','sui.1','usa.1'];
           const base = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
           const get = async (url) => {
             const res = await fetch(url, {headers:{'User-Agent':'FootballPredictorAI-Diagnostic/1.0','Accept':'application/json'}});
