@@ -1,0 +1,30 @@
+name: ESPN Corners and Yellow Cards Coverage Diagnostic
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/espn-corners-cards-diagnostic.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Inspect 20 latest completed matches per supported league
+        run: node .github/scripts/diagnose-espn-corners-cards.mjs
+      - name: Upload diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-corners-cards-coverage
+          path: |
+            artifacts/espn-corners-cards-coverage.json
+            artifacts/espn-corners-cards-coverage.md
+          if-no-files-found: error
