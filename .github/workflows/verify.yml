@@ -2,7 +2,7 @@ name: Verify
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "research/**"]
   pull_request:
     branches: [main]
 
@@ -47,7 +47,7 @@ jobs:
         run: npm run build
 
   epl-full-season-profile-audit:
-    name: ESPN EPL full current-season audit and engine comparison
+    name: ESPN EPL historical 1,000-match corners/cards test
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -55,15 +55,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Audit all completed EPL matches in current season
+      - name: Audit completed EPL matches across seasons
         run: node .github/scripts/audit-epl-full-current-season.mjs
-      - name: Compare isolated corners and yellow-card engines
+      - name: Compare isolated corners and yellow-card engines on 1,000 holdout fixtures
         run: node .github/scripts/evaluate-epl-corners-cards-engines.mjs
-      - name: Upload EPL season audit and engine comparison
+      - name: Upload historical audit, comparison and row-level predictions
         uses: actions/upload-artifact@v4
         with:
           name: espn-epl-corners-cards-engine-comparison
           path: |
             artifacts/espn-epl-full-current-season-audit.*
             artifacts/epl-corners-cards-engine-comparison.*
+            artifacts/epl-corners-cards-engine-prediction-records.json
           if-no-files-found: error
