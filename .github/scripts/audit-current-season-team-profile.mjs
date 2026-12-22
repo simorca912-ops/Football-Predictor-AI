@@ -131,7 +131,7 @@ async function inspectLeague(league) {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, SAMPLE_SIZE);
 
-  const matches = await mapLimit(events, 5, async event => {
+  const rawMatches = await mapLimit(events, 5, async event => {
     const competitors = event.competitions?.[0]?.competitors ?? [];
     const home = competitors.find(x => x.homeAway === 'home');
     const away = competitors.find(x => x.homeAway === 'away');
@@ -155,6 +155,11 @@ async function inspectLeague(league) {
     }
     return row;
   });
+
+  const emptyFields = Object.fromEntries(Object.keys(FIELDS).map(field => [field, { home: null, away: null, complete: false }]));
+  const matches = rawMatches.map((match, index) => match?.error
+    ? { eventId: String(events[index]?.id ?? ''), date: events[index]?.date ?? null, fields: emptyFields, summaryError: match.error }
+    : match);
 
   let standings = null;
   let standingsError = null;
@@ -193,6 +198,7 @@ async function inspectLeague(league) {
     seasonEnd: seasonEnd?.toISOString() ?? null,
     status: events.length === SAMPLE_SIZE ? 'measured' : events.length ? 'short_current_season_sample' : 'no_completed_matches_current_season',
     sampledMatches: events.length,
+    summaryFetchFailures: matches.filter(match => match.summaryError).length,
     standings,
     standingsError,
     fieldCoverage,
