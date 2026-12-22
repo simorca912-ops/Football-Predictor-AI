@@ -49,5 +49,7 @@ export function selectCompetitiveRecentFormEvents<T extends CompetitionIdentity>
   limit?: number
 ): T[] {
   const competitive = events.filter(isCompetitiveRecentFormEvent);
-  return typeof limit === 'number' ? competitive.slice(-Math.max(0, limit)) : competitive;
+  if (typeof limit !== 'number') return competitive;
+  if (limit <= 0) return [];
+  return competitive.slice(-limit);
 }
