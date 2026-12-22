@@ -1,30 +1,52 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
 
-const leagues = [
-  ['eng.1', 'English Premier League'],
-  ['esp.1', 'Spanish LaLiga'],
-  ['ita.1', 'Italian Serie A'],
-  ['ger.1', 'German Bundesliga'],
-  ['fra.1', 'French Ligue 1'],
-  ['uefa.champions', 'UEFA Champions League'],
-  ['ksa.1', 'Saudi Pro League'],
-  ['ned.1', 'Dutch Eredivisie'],
-  ['por.1', 'Portuguese Primeira Liga'],
-  ['tur.1', 'Turkish Super Lig'],
-];
-
-const today = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-const from = '20240101';
-const base = slug => `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}`;
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer';
+const now = new Date();
+const currentYear = now.getUTCFullYear();
+const oldestYear = currentYear - 3;
+const SAMPLE_SIZE = 20;
 
 async function getJson(url) {
   const response = await fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': 'FootballPredictorAI-CoverageAudit/1.0' },
-    signal: AbortSignal.timeout(20000),
+    headers: { Accept: 'application/json', 'User-Agent': 'FootballPredictorAI-CoverageAudit/1.1' },
+    signal: AbortSignal.timeout(25000),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
   return response.json();
+}
+
+function slugFromRef(ref) {
+  try {
+    const url = new URL(ref);
+    const match = url.pathname.match(/\\/leagues\\/([^/]+)\\/?$/);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function getAllEspnSoccerLeagues() {
+  const firstUrl = `${CORE}/leagues?limit=200&page=1`;
+  const first = await getJson(firstUrl);
+  const pageCount = Math.max(1, Number(first.pageCount) || 1);
+  const pages = [first];
+  for (let page = 2; page <= pageCount; page++) {
+    pages.push(await getJson(`${CORE}/leagues?limit=200&page=${page}`));
+  }
+
+  const bySlug = new Map();
+  for (const page of pages) {
+    for (const item of page.items ?? []) {
+      const slug = slugFromRef(item.$ref);
+      if (slug) bySlug.set(slug, { slug, name: slug });
+    }
+  }
+  return {
+    leagues: [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug)),
+    catalogCount: Number(first.count) || bySlug.size,
+    catalogPages: pageCount,
+  };
 }
 
 function numericStat(statistics, names) {
@@ -53,22 +75,35 @@ async function mapLimit(items, limit, fn) {
   return output;
 }
 
-const report = [];
-for (const [slug, leagueName] of leagues) {
-  let scheduleError = null;
-  let events = [];
-  try {
-    const schedule = await getJson(`${base(slug)}/scoreboard?limit=1000&dates=${from}-${today}`);
-    events = (schedule.events ?? [])
-      .filter(event => event.competitions?.[0]?.status?.type?.completed)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 20);
-  } catch (error) {
-    scheduleError = String(error);
+async function inspectLeague(league) {
+  const errors = [];
+  const eventsById = new Map();
+
+  // ESPN's Site scoreboard rejects date ranges. Query one calendar year at a time.
+  for (let year = currentYear; year >= oldestYear && eventsById.size < SAMPLE_SIZE; year--) {
+    const url = `${SITE}/${league.slug}/scoreboard?limit=1000&dates=${year}`;
+    try {
+      const scoreboard = await getJson(url);
+      const discoveredName = scoreboard.leagues?.[0]?.name;
+      if (discoveredName) league.name = discoveredName;
+      for (const event of scoreboard.events ?? []) {
+        const completed = event.competitions?.[0]?.status?.type?.completed ??
+          event.status?.type?.completed;
+        if (!completed || !event.id) continue;
+        eventsById.set(String(event.id), event);
+      }
+    } catch (error) {
+      errors.push({ year, error: String(error), url });
+    }
   }
 
-  const matches = await mapLimit(events, 5, async event => {
-    const summary = await getJson(`${base(slug)}/summary?event=${event.id}`);
+  const events = [...eventsById.values()]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, SAMPLE_SIZE);
+
+  const matches = await mapLimit(events, 6, async event => {
+    const summaryUrl = `${SITE}/${league.slug}/summary?event=${event.id}`;
+    const summary = await getJson(summaryUrl);
     const competitors = event.competitions?.[0]?.competitors ?? [];
     const home = competitors.find(team => team.homeAway === 'home');
     const away = competitors.find(team => team.homeAway === 'away');
@@ -85,69 +120,98 @@ for (const [slug, leagueName] of leagues) {
       eventId: String(event.id),
       date: event.date,
       match: event.name ?? event.shortName ?? String(event.id),
-      home: home?.team?.displayName ?? null,
-      away: away?.team?.displayName ?? null,
       homeCornerStat: homeCorners,
       awayCornerStat: awayCorners,
       homeYellowCardStat: homeYellow,
       awayYellowCardStat: awayYellow,
-      cornersComplete: Boolean(homeCorners && awayCorners),
-      yellowCardsComplete: Boolean(homeYellow && awayYellow),
-      cornersPartial: Boolean(homeCorners || awayCorners),
-      yellowCardsPartial: Boolean(homeYellow || awayYellow),
+      cornersComplete: homeCorners !== null && awayCorners !== null,
+      yellowCardsComplete: homeYellow !== null && awayYellow !== null,
+      cornersPartial: homeCorners !== null || awayCorners !== null,
+      yellowCardsPartial: homeYellow !== null || awayYellow !== null,
     };
   });
 
-  const validMatches = matches.filter(match => match && !match.error);
-  const denominator = 20;
-  const cornersComplete = validMatches.filter(match => match.cornersComplete).length;
-  const yellowComplete = validMatches.filter(match => match.yellowCardsComplete).length;
-  const cornersPartial = validMatches.filter(match => match.cornersPartial).length;
-  const yellowPartial = validMatches.filter(match => match.yellowCardsPartial).length;
-  report.push({
-    slug, leagueName, sampleTarget: 20, sampled: events.length,
-    summaryFetchFailures: matches.filter(match => match?.error).length,
-    scheduleError,
+  const inspected = matches.filter(match => match && !match.error);
+  const cornersComplete = inspected.filter(match => match.cornersComplete).length;
+  const yellowComplete = inspected.filter(match => match.yellowCardsComplete).length;
+  const cornersPartial = inspected.filter(match => match.cornersPartial).length;
+  const yellowPartial = inspected.filter(match => match.yellowCardsPartial).length;
+  const summaryFailures = matches.filter(match => match?.error).length;
+  const denominator = inspected.length;
+
+  return {
+    slug: league.slug,
+    leagueName: league.name,
+    sampleTarget: SAMPLE_SIZE,
+    sampledMatches: events.length,
+    inspectedMatches: denominator,
+    summaryFetchFailures: summaryFailures,
+    scheduleErrors: errors,
     corners: {
       completeMatches: cornersComplete,
-      coveragePct: Number((cornersComplete / denominator * 100).toFixed(1)),
+      coveragePct: denominator ? Number((cornersComplete / denominator * 100).toFixed(1)) : null,
       partialMatches: cornersPartial,
-      partialCoveragePct: Number((cornersPartial / denominator * 100).toFixed(1)),
     },
     yellowCards: {
       completeMatches: yellowComplete,
-      coveragePct: Number((yellowComplete / denominator * 100).toFixed(1)),
+      coveragePct: denominator ? Number((yellowComplete / denominator * 100).toFixed(1)) : null,
       partialMatches: yellowPartial,
-      partialCoveragePct: Number((yellowPartial / denominator * 100).toFixed(1)),
     },
+    status: denominator === 0
+      ? (errors.length ? 'fetch_failed' : 'no_completed_matches')
+      : events.length < SAMPLE_SIZE || summaryFailures > 0 ? 'partial_sample' : 'measured',
+    eligibleForLaterExperiment:
+      events.length === SAMPLE_SIZE &&
+      denominator === SAMPLE_SIZE &&
+      cornersComplete / SAMPLE_SIZE >= 0.9 &&
+      yellowComplete / SAMPLE_SIZE >= 0.9,
     matches,
-    eligibleForFeature: events.length === 20 && cornersComplete / denominator >= 0.9 && yellowComplete / denominator >= 0.9,
-  });
+  };
 }
 
-await fs.mkdir('artifacts', { recursive: true });
-await fs.writeFile('artifacts/espn-corners-cards-coverage.json', JSON.stringify({
-  source: 'ESPN public soccer API',
-  generatedAt: new Date().toISOString(),
-  definition: 'A metric counts as covered only when a numeric stat is present for BOTH teams. Missing stats are never treated as zero. Corners accepts totalCorners or wonCorners.',
-  leagues: report,
-}, null, 2));
+let catalog;
+let catalogError = null;
+try {
+  catalog = await getAllEspnSoccerLeagues();
+} catch (error) {
+  catalogError = String(error);
+  catalog = { leagues: [], catalogCount: null, catalogPages: 0 };
+}
 
+const report = await mapLimit(catalog.leagues, 8, inspectLeague);
+await fs.mkdir('artifacts', { recursive: true });
+
+const payload = {
+  source: 'ESPN public soccer API only',
+  generatedAt: new Date().toISOString(),
+  catalogCount: catalog.catalogCount,
+  catalogPagesFetched: catalog.catalogPages,
+  catalogError,
+  definition: 'League list is discovered from ESPN Core soccer league catalog. Latest completed fixtures are queried by single calendar year because ESPN Site scoreboard rejects date ranges. A metric is complete only when numeric values exist for BOTH teams. Missing values are never treated as zero. Corners accepts totalCorners or wonCorners. Coverage percentage uses successfully inspected summaries as denominator; API fetch failures are reported separately and never counted as zero coverage.',
+  leagues: report,
+};
+await fs.writeFile('artifacts/espn-corners-cards-coverage.json', JSON.stringify(payload, null, 2));
+
+const pct = value => value === null ? 'غير قابل للقياس' : `${value}%`;
 const lines = [
   '# ESPN Corners and Yellow Cards Coverage',
   '',
-  `Generated: ${new Date().toISOString()}`,
+  `Generated: ${payload.generatedAt}`,
+  `ESPN soccer catalog: ${catalog.catalogCount ?? 'unavailable'} leagues across ${catalog.catalogPages} page(s).`,
+  catalogError ? `Catalog error: ${catalogError}` : '',
   '',
-  'Coverage requires a numeric statistic for BOTH teams. Missing statistics are not zero. Corners accepts totalCorners or wonCorners.',
+  'Coverage uses successfully inspected match summaries only. Fetch failures are separate and never counted as zero coverage.',
   '',
-  '| League | Sample | Corners complete | Corners partial | Yellow cards complete | Yellow cards partial | Feature gate |',
+  '| League | Matches sampled | Summaries inspected | Corners coverage | Yellow cards coverage | API errors | Status |',
   '|---|---:|---:|---:|---:|---:|---|',
-  ...report.map(item => `| ${item.leagueName} (${item.slug}) | ${item.sampled}/20 | ${item.corners.completeMatches}/20 (${item.corners.coveragePct}%) | ${item.corners.partialMatches}/20 | ${item.yellowCards.completeMatches}/20 (${item.yellowCards.coveragePct}%) | ${item.yellowCards.partialMatches}/20 | ${item.eligibleForFeature ? 'Eligible' : 'Insufficient'} |`),
+  ...report.map(item =>
+    `| ${item.leagueName} (${item.slug}) | ${item.sampledMatches}/20 | ${item.inspectedMatches}/20 | ${item.corners.completeMatches}/${item.inspectedMatches} (${pct(item.corners.coveragePct)}) | ${item.yellowCards.completeMatches}/${item.inspectedMatches} (${pct(item.yellowCards.coveragePct)}) | ${item.scheduleErrors.length + item.summaryFetchFailures} | ${item.status} |`
+  ),
   '',
-  '## Match-level details',
+  '## Errors and match-level details',
   ...report.flatMap(item => [
     `### ${item.leagueName} (${item.slug})`,
-    ...(item.scheduleError ? [`Schedule error: ${item.scheduleError}`] : []),
+    ...item.scheduleErrors.map(error => `- Schedule fetch failed for ${error.year}: ${error.error} [${error.url}]`),
     ...item.matches.map(match => match.error
       ? `- Summary fetch failed: ${match.error}`
       : `- ${match.date} | ${match.match} | corners: ${match.cornersComplete ? 'complete' : match.cornersPartial ? 'partial' : 'missing'} | yellow cards: ${match.yellowCardsComplete ? 'complete' : match.yellowCardsPartial ? 'partial' : 'missing'}`),
