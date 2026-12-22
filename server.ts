@@ -19,6 +19,7 @@ import {
   runHistoricalWalkForwardBacktest,
   syncCompletedBacktestResults,
 } from './server/footballData.ts';
+import { getCornersCardsPrediction } from './server/cornersCards.ts';
 import { verifyGeminiConnection } from './server/geminiAnalyst.ts';
 import { verifyGroqConnection } from './server/groqAnalyst.ts';
 import { verifyCloudflareConnection } from './server/cloudflareAnalyst.ts';
@@ -1195,6 +1196,26 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : 'تعذر توليد ورقة الرهانات';
       console.error('[GET /api/betting-slip] Failed:', { date: requestedDate, message: msg, err });
       res.status(500).json({ error: `فشل توليد ورقة الرهانات: ${msg}` });
+    }
+  });
+
+  // Independent ESPN Recent Form predictions for corners and yellow cards.
+  app.get('/api/corners-cards', topFivePollingRateLimit, async (req, res) => {
+    const league = typeof req.query.league === 'string' ? req.query.league.trim() : '';
+    const eventId = typeof req.query.eventId === 'string' ? req.query.eventId.trim() : '';
+    const homeId = typeof req.query.homeId === 'string' ? req.query.homeId.trim() : '';
+    const awayId = typeof req.query.awayId === 'string' ? req.query.awayId.trim() : '';
+    if (!isValidLeagueSlug(league) || !isValidNumericId(eventId) || !isValidNumericId(homeId) || !isValidNumericId(awayId) || homeId === awayId) {
+      res.status(400).json({ error: 'معطيات المباراة غير صالحة' });
+      return;
+    }
+    try {
+      const report = await getCornersCardsPrediction({ league, eventId, homeId, awayId });
+      res.json(report);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر حساب الركنيات والبطاقات';
+      console.error('[GET /api/corners-cards] Failed:', { league, eventId, message });
+      res.status(502).json({ error: message });
     }
   });
 
