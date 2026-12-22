@@ -73,15 +73,30 @@ const outcomes = await mapLimit(events, CONCURRENCY, async event => {
   const awayBox = boxes.find(item => String(item.team?.id) === String(away?.id));
   const sides = {};
   for (const [key, box] of [['home', homeBox], ['away', awayBox]]) {
+    const statistics = box?.statistics ?? [];
+    const nonCornerStats = statistics.filter(item => !/corner/i.test(String(item?.name ?? '')));
+    const numericDisplay = nonCornerStats.map(item => {
+      const raw = item?.displayValue ?? item?.value;
+      if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+      const value = Number(String(raw).replace('%', '').trim());
+      return Number.isFinite(value) ? value : null;
+    }).filter(value => value !== null);
     sides[key] = {
-      totalcorners: readAlias(box?.statistics, 'totalcorners'),
-      woncorners: readAlias(box?.statistics, 'woncorners'),
-      statCount: (box?.statistics ?? []).length,
-      populatedNonCornerStats: (box?.statistics ?? []).filter(item => !/corner/i.test(String(item?.name ?? '')) && (item?.value !== null && item?.value !== undefined || item?.displayValue !== null && item?.displayValue !== undefined)).length,
-      sampleNonCornerStats: (box?.statistics ?? []).filter(item => !/corner/i.test(String(item?.name ?? ''))).slice(0, 8).map(item => ({
-        name: item.name, value: item.value ?? null, displayValue: item.displayValue ?? null,
+      totalcorners: readAlias(statistics, 'totalcorners'),
+      woncorners: readAlias(statistics, 'woncorners'),
+      statCount: statistics.length,
+      nonCornerStatCount: nonCornerStats.length,
+      nonCornerRawValuePresent: nonCornerStats.filter(item => item?.value !== null && item?.value !== undefined).length,
+      nonCornerDisplayValuePresent: nonCornerStats.filter(item => item?.displayValue !== null && item?.displayValue !== undefined).length,
+      nonCornerNumericDisplayCount: numericDisplay.length,
+      nonCornerNonZeroNumericCount: numericDisplay.filter(value => value !== 0).length,
+      nonCornerZeroNumericCount: numericDisplay.filter(value => value === 0).length,
+      nonCornerStats: nonCornerStats.map(item => ({
+        name: item.name ?? null,
+        value: item.value ?? null,
+        displayValue: item.displayValue ?? null,
       })),
-      rawCornerStats: (box?.statistics ?? []).filter(item => /corner/i.test(String(item?.name ?? ''))).map(item => ({
+      rawCornerStats: statistics.filter(item => /corner/i.test(String(item?.name ?? ''))).map(item => ({
         name: item.name, value: item.value ?? null, displayValue: item.displayValue ?? null,
       })),
     };
@@ -99,8 +114,14 @@ const summary = [];
 for (const year of [...TARGET_SEASONS].sort()) {
   const rows = records.filter(item => item.seasonYear === year);
   const sides = rows.flatMap(row => Object.values(row.sides));
-  const bothSidesCornerZeroFixtures = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0).length;
-  const bothSidesCornerZeroWithOtherStats = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0 && row.sides.home.populatedNonCornerStats > 0 && row.sides.away.populatedNonCornerStats > 0).length;
+  const bothSidesCornerZeroRows = rows.filter(row => row.sides.home.woncorners === 0 && row.sides.away.woncorners === 0);
+  const bothSidesCornerZeroFixtures = bothSidesCornerZeroRows.length;
+  const bothSidesCornerZeroWithNonZeroOtherStats = bothSidesCornerZeroRows.filter(row =>
+    row.sides.home.nonCornerNonZeroNumericCount > 0 && row.sides.away.nonCornerNonZeroNumericCount > 0
+  ).length;
+  const bothSidesCornerZeroWithAllOtherStatsZeroOrMissing = bothSidesCornerZeroRows.filter(row =>
+    row.sides.home.nonCornerNonZeroNumericCount === 0 && row.sides.away.nonCornerNonZeroNumericCount === 0
+  ).length;
   const total = sides.filter(side => side.totalcorners !== null);
   const won = sides.filter(side => side.woncorners !== null);
   summary.push({
@@ -111,7 +132,8 @@ for (const year of [...TARGET_SEASONS].sort()) {
     wonCornersPresent: won.length,
     wonCornersZero: won.filter(side => side.woncorners === 0).length,
     bothSidesCornerZeroFixtures,
-    bothSidesCornerZeroWithOtherStats,
+    bothSidesCornerZeroWithNonZeroOtherStats,
+    bothSidesCornerZeroWithAllOtherStatsZeroOrMissing,
     bothPresent: sides.filter(side => side.totalcorners !== null && side.woncorners !== null).length,
     disagreements: sides.filter(side => side.totalcorners !== null && side.woncorners !== null && side.totalcorners !== side.woncorners).length,
     bothZero: sides.filter(side => side.totalcorners === 0 && side.woncorners === 0).length,
@@ -139,13 +161,13 @@ const lines = [
   'Source: ESPN public API only',
   'Events inspected: ' + events.length,
   'Fetch failures: ' + failures.length,
-  'Both aliases are read independently; missing values remain null.',
+  'Both aliases are read independently; missing values remain null. All non-corner statistics are retained and audited for raw/display values and non-zero numeric values.',
   '',
   '| Season | Fixtures | totalcorners present | wonCorners present | wonCorners zero | both teams zero | both zero, other stats present |',
-  '|---|---:|---:|---:|---:|---:|---:|',
-  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithOtherStats + ' |'),
+  '|---|---:|---:|---:|---:|---:|---:|---:|',
+  ...summary.map(row => '| ' + row.season + ' | ' + row.fixtures + ' | ' + row.totalcornersPresent + ' | ' + row.wonCornersPresent + ' | ' + row.wonCornersZero + ' | ' + row.bothSidesCornerZeroFixtures + ' | ' + row.bothSidesCornerZeroWithNonZeroOtherStats + ' | ' + row.bothSidesCornerZeroWithAllOtherStatsZeroOrMissing + ' |'),
   '',
-  'This is a source-field diagnostic, not a prediction-accuracy test.',
+  'A display zero is not treated as evidence of a real zero count. Non-corner stats are examined across the full team statistics array. This is a source-field diagnostic, not a prediction-accuracy test.',
 ];
 await fs.writeFile('artifacts/epl-corners-raw-alias-audit.md', lines.join('\n'));
 console.log(lines.join('\n'));
