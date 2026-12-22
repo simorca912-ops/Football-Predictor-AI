@@ -104,37 +104,6 @@ async function withProfileStoreLock<T>(operation: () => Promise<T>): Promise<T> 
   return pending;
 }
 
-async function getStoredActiveProfile(): Promise<PoissonLearningProfile | null> {
-  const store = await loadProfileStore();
-  return store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
-}
-async function persistValidatedProfile(profile: PoissonLearningProfile): Promise<PoissonLearningProfile> {
-  return withProfileStoreLock(async () => {
-    const store = await loadProfileStore();
-    const active = store.history.find((p) => p.profileVersion === store.activeProfileVersion && p.active) ?? null;
-    if (active && store.rollbackLockedUntilSampleSize && profile.sampleSize < store.rollbackLockedUntilSampleSize) return active;
-    if (store.rollbackLockedUntilSampleSize && profile.sampleSize >= store.rollbackLockedUntilSampleSize) store.rollbackLockedUntilSampleSize = null;
-    if (active && active.homeFactor === profile.homeFactor && active.awayFactor === profile.awayFactor) return active;
-    const nextVersion = Math.max(0, ...store.history.map((p) => p.profileVersion)) + 1;
-    const versioned = { ...profile, profileVersion: nextVersion, createdAt: new Date().toISOString() };
-    store.history.push(versioned);
-    store.activeProfileVersion = nextVersion;
-    try {
-      await saveProfileStore(store);
-      return versioned;
-    } catch (error) {
-      console.error('[Poisson Learning] Durable profile save failed; refusing to activate an unpersisted calibration:', error);
-      return {
-        ...profile,
-        active: false,
-        profileVersion: 0,
-        homeFactor: 1,
-        awayFactor: 1,
-        note: 'تعذر حفظ إصدار التصحيح بشكل دائم في Supabase؛ بقي Poisson الأصلي فعالاً دون تغيير.',
-      };
-    }
-  });
-}
 export async function rollbackPoissonLearningProfile(profileVersion: number): Promise<PoissonLearningProfile | null> {
   if (!Number.isInteger(profileVersion) || profileVersion < 1) return null;
   return withProfileStoreLock(async () => {
@@ -149,10 +118,6 @@ export async function rollbackPoissonLearningProfile(profileVersion: number): Pr
   });
 }
 async function inactive(note: string, sampleSize: number): Promise<PoissonLearningProfile> {
-  const previous = await getStoredActiveProfile();
-  if (previous) {
-    return { ...previous, sampleSize, note: `${note} كيبقى آخر إصدار مصادق عليه ${previous.profileVersion} فعالاً حتى يثبت بديل أفضل.` };
-  }
   return {
     active: false, version: 1, profileVersion: 0, createdAt: null, sampleSize,
     trainingSize: 0, validationSize: 0, homeFactor: 1, awayFactor: 1,
@@ -160,6 +125,7 @@ async function inactive(note: string, sampleSize: number): Promise<PoissonLearni
     baselineMarkets: null, calibratedMarkets: null, note,
   };
 }
+
 function getTrainingFactor(records: BacktestPredictionRecord[], side: 'home' | 'away'): number {
   if (records.length === 0) return 1;
   const goalsKey = side === 'home' ? 'homeGoals' : 'awayGoals';
@@ -251,16 +217,16 @@ export async function buildPoissonLearningProfile(records: BacktestPredictionRec
     return await inactive('التصحيح المقترح لم يحقق تحسناً كافياً في خطأ الأهداف مع الحفاظ على Brier Score وLog Loss لأسواق 1X2 وBTTS وOver 2.5؛ لم يتم تفعيل تصحيح جديد.', completed.length);
   }
 
-  // Do not refit on the holdout: production uses exactly the coefficients that passed validation.
-  const validated = await persistValidatedProfile({
-    active: true, version: 1, profileVersion: 0, createdAt: null, sampleSize: completed.length,
+  // A passing candidate remains shadow-only. Production activation requires a
+  // separate explicit approval path; this builder must never persist or activate it.
+  return {
+    active: false, version: 1, profileVersion: 0, createdAt: null, sampleSize: completed.length,
     trainingSize: training.length, validationSize: validation.length, homeFactor, awayFactor,
     baselineValidationMae: Number(baselineMae.toFixed(4)),
     calibratedValidationMae: Number(candidateMae.toFixed(4)),
     baselineMarkets, calibratedMarkets,
-    note: `تم اعتماد الإصدار بعد اختبار مستقل. MAE للأهداف: ${baselineMae.toFixed(3)} ← ${candidateMae.toFixed(3)}. تم التحقق كذلك من Brier وLog Loss للأسواق الأربعة. معاملات الاختبار نفسها هي المعتمدة.`,
-  });
-  return validated;
+    note: `مرشح Shadow فقط: تحسن MAE من ${baselineMae.toFixed(3)} إلى ${candidateMae.toFixed(3)} واجتاز فحوص الأسواق، لكنه غير مفعّل ولم يُحفظ كإصدار إنتاجي. يتطلب التفعيل موافقة صريحة منفصلة.`,
+  };
 }
 
 export function applyPoissonLearningProfile(prediction: PoissonPrediction, profile: PoissonLearningProfile): PoissonPrediction {
