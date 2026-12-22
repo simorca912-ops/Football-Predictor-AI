@@ -15,7 +15,7 @@ permissions:
 jobs:
   diagnose:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +23,16 @@ jobs:
           node-version: '20'
       - name: Inspect 20 latest completed matches per supported league
         run: node .github/scripts/diagnose-espn-corners-cards.mjs
+      - name: Train and evaluate isolated corners/cards models on chronological holdout
+        run: node .github/scripts/evaluate-corners-cards-models.mjs
+      - name: Upload model evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-corners-cards-model-evaluation
+          path: |
+            artifacts/espn-corners-cards-model-evaluation.json
+            artifacts/espn-corners-cards-model-evaluation.md
+          if-no-files-found: error
       - name: Upload diagnostic report
         uses: actions/upload-artifact@v4
         with:
