@@ -111,7 +111,7 @@ def main():
         # Update only after all fixtures on the UTC date have been evaluated.
         leaguehist[league].extend(group)
     results=[]
-    for market,label,_ in MARKETS:
+    for market,market_label,_ in MARKETS:
         results.append({"market":market,"label":market_label,"metrics":metric(rows[market],market)})
     adjusted=holm([x["metrics"]["mcnemar_p_improvement"] for x in results])
     for item,padj in zip(results,adjusted):
