@@ -8,6 +8,8 @@ on:
       - ".github/scripts/test-per-match-best-market-selector.py"
       - ".github/workflows/per-match-best-market-selector.yml"
       - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
+  pull_request:
+    branches: ["research/football-market-discovery-20261223"]
   workflow_dispatch:
 
 permissions:
