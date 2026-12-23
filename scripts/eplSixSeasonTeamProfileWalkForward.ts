@@ -471,8 +471,107 @@ function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
     };
   });
   return {
-    oneXtwo, over25, bttsYes, holdoutBySeason,
+    oneXtwo, over25, bttsYes, holdoutBySeason, walkForward: calibrationWalkForward(dev, holdout),
     multipleTesting: { method: 'Paired date-cluster sign-flip permutation test; 10,000 permutations; 2,000 date-cluster bootstrap confidence-interval resamples; Holm adjustment across 14 Brier/LogLoss tests.', familywiseAlpha: 0.05, tests },
+  };
+}
+
+function calibrationWalkForward(dev: Prediction[], holdout: Prediction[]) {
+  const temporal = [...dev, ...holdout].sort((a, b) => Date.parse(a.fixture.date) - Date.parse(b.fixture.date));
+  const testSeasons = [2023, 2024, 2025, 2026];
+  const evaluated: Prediction[] = [];
+  const oneXtwo: Record<string, Prob1X2[]> = { baseline: [], classBias: [], temperature: [], plattOvr: [] };
+  const binary: Record<string, Record<string, number[]>> = {
+    over25: { baseline: [], platt: [], isotonic: [] },
+    bttsYes: { baseline: [], platt: [], isotonic: [] },
+  };
+  const bySeason: Array<Record<string, unknown>> = [];
+  for (const season of testSeasons) {
+    const train = temporal.filter(x => x.season < season);
+    const test = temporal.filter(x => x.season === season);
+    if (train.length < 500 || test.length === 0) throw new Error(`Walk-forward calibration has insufficient prior data for ${season}: train=${train.length}, test=${test.length}`);
+    const classBias = fitClassBias(train);
+    const temperature = fitTemperature(train);
+    const ovr = fitPlattOvr1X2(train.map(x => ({ probabilities: probTriplet(x.baseline), outcome: outcome(x.fixture) })));
+    if (!ovr) throw new Error(`Walk-forward 1X2 Platt fit failed for ${season}`);
+    const base1 = test.map(x => probTriplet(x.baseline));
+    const cb1 = classBias.apply(test);
+    const temp1 = temperature.apply(test);
+    const ovr1 = test.map(x => applyPlattOvr1X2(probTriplet(x.baseline), ovr));
+    oneXtwo.baseline.push(...base1); oneXtwo.classBias.push(...cb1);
+    oneXtwo.temperature.push(...temp1); oneXtwo.plattOvr.push(...ovr1);
+    const seasonReport: Record<string, unknown> = {
+      season, trainingSeasons: [...new Set(train.map(x => x.season))].sort((a, b) => a - b),
+      trainingN: train.length, testN: test.length,
+      oneXtwo: {
+        baseline: metrics1x2WithProbabilities(test, base1),
+        classBias: metrics1x2WithProbabilities(test, cb1),
+        temperature: metrics1x2WithProbabilities(test, temp1),
+        plattOvr: metrics1x2WithProbabilities(test, ovr1),
+      },
+    };
+    for (const market of ['over25', 'bttsYes'] as const) {
+      const samples = train.map(x => ({
+        probability: x.baseline[market],
+        outcome: (market === 'over25'
+          ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3)
+          : Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0)) as 0 | 1,
+      }));
+      const platt = fitPlattCalibrator(samples);
+      const isotonic = fitIsotonicCalibrator(samples);
+      if (!platt || !isotonic) throw new Error(`Walk-forward ${market} calibration fit failed for ${season}`);
+      const base = test.map(x => x.baseline[market]);
+      const p = base.map(v => applyPlattCalibrator(v, platt));
+      const iso = base.map(v => applyIsotonicCalibrator(v, isotonic));
+      binary[market].baseline.push(...base); binary[market].platt.push(...p); binary[market].isotonic.push(...iso);
+      (seasonReport as any)[market] = {
+        baseline: metricsBinaryWithProbabilities(test, base, market),
+        platt: metricsBinaryWithProbabilities(test, p, market),
+        isotonic: metricsBinaryWithProbabilities(test, iso, market),
+      };
+    }
+    bySeason.push(seasonReport);
+    evaluated.push(...test);
+  }
+  const summarize1x2 = (key: string) => {
+    const baseline = oneXtwo.baseline, candidate = oneXtwo[key];
+    return {
+      baseline: metrics1x2WithProbabilities(evaluated, baseline),
+      candidate: metrics1x2WithProbabilities(evaluated, candidate),
+      pairedEvidence: pairedClusterBootstrap(evaluated, lossArrays1x2(evaluated, baseline), lossArrays1x2(evaluated, candidate), `walkforward-1x2-${key}`),
+    };
+  };
+  const summarizeBinary = (market: 'over25' | 'bttsYes', key: 'platt' | 'isotonic') => {
+    const baseline = binary[market].baseline, candidate = binary[market][key];
+    return {
+      baseline: metricsBinaryWithProbabilities(evaluated, baseline, market),
+      candidate: metricsBinaryWithProbabilities(evaluated, candidate, market),
+      pairedEvidence: pairedClusterBootstrap(evaluated, lossArraysBinary(evaluated, baseline, market), lossArraysBinary(evaluated, candidate, market), `walkforward-${market}-${key}`),
+    };
+  };
+  const tests: Array<{ id: string; p: number }> = [];
+  const results: Record<string, any> = { oneXtwo: {}, over25: {}, bttsYes: {} };
+  for (const key of ['classBias', 'temperature', 'plattOvr']) {
+    const value = summarize1x2(key);
+    results.oneXtwo[key] = value;
+    tests.push({ id: `1X2-${key}:brier`, p: value.pairedEvidence.brierOneSidedP }, { id: `1X2-${key}:logLoss`, p: value.pairedEvidence.logLossOneSidedP });
+  }
+  for (const market of ['over25', 'bttsYes'] as const) for (const key of ['platt', 'isotonic'] as const) {
+    const value = summarizeBinary(market, key);
+    results[market][key] = value;
+    tests.push({ id: `${market}-${key}:brier`, p: value.pairedEvidence.brierOneSidedP }, { id: `${market}-${key}:logLoss`, p: value.pairedEvidence.logLossOneSidedP });
+  }
+  const adjusted = holmAdjust(tests);
+  for (const [market, methods] of Object.entries(results)) for (const [method, value] of Object.entries(methods as Record<string, any>)) {
+    value.pairedEvidence.holmAdjustedP = {
+      brier: adjusted[`${market === 'oneXtwo' ? '1X2' : market}-${method}:brier`],
+      logLoss: adjusted[`${market === 'oneXtwo' ? '1X2' : market}-${method}:logLoss`],
+    };
+  }
+  return {
+    protocol: 'Expanding-window calibration: fit only on earlier seasons, test next season; 2023-26 test predictions; no same-season label access.',
+    testSeasons, n: evaluated.length, bySeason, results,
+    multipleTesting: { method: 'Paired date-cluster sign-flip permutation; 10,000 permutations; Holm adjustment across 14 tests.', familywiseAlpha: 0.05, tests },
   };
 }
 
