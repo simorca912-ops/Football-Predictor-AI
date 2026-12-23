@@ -8,7 +8,7 @@ on:
       - ".github/scripts/evaluate-production-poisson-fourth-confirmation.py"
       - ".github/scripts/evaluate-production-poisson-markets.ts"
       - ".github/workflows/market-discovery-fourth-confirmation.yml"
-      - "research/PRODUCTION_POISSON_THIRD_CONFIRMATION_PREREGISTRATION.md"
+      - "research/PRODUCTION_POISSON_FOURTH_CONFIRMATION_PREREGISTRATION.md"
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Collect third independent ESPN competition cohort
+      - name: Collect fourth independent ESPN competition cohort
         run: node .github/scripts/collect-fourth-market-confirmation.mjs
       - name: Generate predictions with unchanged production Poisson
         run: MARKET_DATASET_PATH=artifacts/market-discovery-fourth-confirmation-matches.json PRODUCTION_POISSON_OUTPUT_PATH=artifacts/production-poisson-fourth-confirmation-predictions.json npx --yes tsx@4.21.0 .github/scripts/evaluate-production-poisson-markets.ts
@@ -46,7 +46,7 @@ jobs:
       - name: Upload fourth confirmation evidence
         uses: actions/upload-artifact@v4
         with:
-          name: production-poisson-third-independent-confirmation
+          name: production-poisson-fourth-independent-confirmation
           path: |
             artifacts/market-discovery-fourth-confirmation-matches.json
             artifacts/market-discovery-fourth-confirmation-matches.md
