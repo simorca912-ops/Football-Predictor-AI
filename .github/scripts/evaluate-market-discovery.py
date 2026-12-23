@@ -381,11 +381,24 @@ def main():
         per_league={}
         for league in sorted(set(r["league"] for r in cf)):
             ix=[i for i,r in enumerate(cf) if r["league"]==league]
-            if len(ix)<10: continue
+            league_train=[r for r in tr if r["league"]==league]
+            if len(ix)<10 or not league_train: continue
+            league_train_prev=float(np.mean([r["labels"][market] for r in league_train]))
+            league_base=int(league_train_prev>=.5)
+            league_base_acc=float(np.mean(ycf[ix]==league_base))
             per_league[league]={"n":len(ix),"actual_rate":round(float(ycf[ix].mean()),4),
+              "train_positive_rate":round(league_train_prev,4),
               "models":{model:{"accuracy":round(float(np.mean((pair["confirmation"][ix]>=.5)==ycf[ix])),4),
+                "majority_baseline_accuracy":round(league_base_acc,4),
+                "accuracy_lift_pp":round((float(np.mean((pair["confirmation"][ix]>=.5)==ycf[ix]))-league_base_acc)*100,2),
                 "brier":round(float(np.mean((pair["confirmation"][ix]-ycf[ix])**2)),5)}
                 for model,pair in market_preds.items()}}
+        for model in market_preds:
+            lifts=[entry["models"][model]["accuracy_lift_pp"] for entry in per_league.values()]
+            positive=sum(x>0 for x in lifts)
+            per_model[model]["confirmation"]["leagues_evaluated"]=len(lifts)
+            per_model[model]["confirmation"]["leagues_positive_lift"]=positive
+            per_model[model]["confirmation"]["positive_league_lift_rate"]=round(positive/len(lifts),4) if lifts else None
         results.append({"market":market,"label":label,"family":family,"train_n":len(tr),
           "development_n":len(dv),"confirmation_n":len(cf),
           "train_positive_rate":round(prev,4),
@@ -424,15 +437,20 @@ def main():
         for item,padj in zip(indexed,adjusted):
             met=item["models"][model]["confirmation"]
             met["holm_p_shortlist_confirmation"]=round(padj,6)
+            stability=met.get("positive_league_lift_rate")
+            stability_ok=(stability is not None and stability>=0.60 and met.get("leagues_evaluated",0)>=15)
             passed=(met["accuracy"]>met["majority_baseline_accuracy"] and
               met["brier_skill_vs_train_rate"] is not None and met["brier_skill_vs_train_rate"]>0 and padj<0.05 and
-              item["confirmation_n"]>=1000)
+              item["confirmation_n"]>=1000 and stability_ok)
             for candidate in shortlist:
                 if candidate["model"]==model and candidate["market"]==item["market"]:
                     candidate["confirmation_holm_p"]=round(padj,6)
                     candidate["confirmation_accuracy"]=met["accuracy"]
                     candidate["confirmation_majority_baseline"]=met["majority_baseline_accuracy"]
                     candidate["confirmation_brier_skill"]=met["brier_skill_vs_train_rate"]
+                    candidate["positive_league_lift_rate"]=stability
+                    candidate["leagues_positive_lift"]=met.get("leagues_positive_lift")
+                    candidate["leagues_evaluated"]=met.get("leagues_evaluated")
                     candidate["confirmation_passes_predeclared_gate"]=bool(passed)
     # Predeclared best-market-per-fixture policy is evaluated separately on development and confirmation.
     best_pick={}
@@ -501,13 +519,14 @@ def main():
       "",
       "## Development shortlist (selection uses development only)",
       "",
-      "| Engine | Market | Development Brier skill | Accuracy lift (pp) | Confirmation accuracy | Confirmation majority | Confirmation Brier skill | Holm p on shortlist | Gate pass |",
-      "|---|---|---:|---:|---:|---:|---:|---:|---|"]
+      "| Engine | Market | Development Brier skill | Accuracy lift (pp) | Confirmation accuracy | Confirmation majority | Confirmation Brier skill | Holm p | Positive leagues | Gate pass |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
     for c in shortlist:
         lines.append("| "+c["model"]+" | "+c["label"]+" | "+str(c["development_brier_skill"])+" | "+
           str(c["development_accuracy_lift_pp"])+" | "+str(c.get("confirmation_accuracy"))+" | "+
           str(c.get("confirmation_majority_baseline"))+" | "+str(c.get("confirmation_brier_skill"))+" | "+
-          str(c.get("confirmation_holm_p"))+" | "+str(c.get("confirmation_passes_predeclared_gate"))+" |")
+          str(c.get("confirmation_holm_p"))+" | "+str(c.get("leagues_positive_lift"))+"/"+str(c.get("leagues_evaluated"))+" | "+
+          str(c.get("confirmation_passes_predeclared_gate"))+" |")
     lines += ["","## All-market development and untouched confirmation results","",
       "| Market | Train | Dev | Confirm | Engine | Dev Acc / Base | Dev Brier skill | Dev Holm p | Confirm Acc / Base | Confirm Brier | Confirm LogLoss | Confirm ECE |",
       "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
@@ -533,6 +552,7 @@ def main():
             str(met["mcnemar_p_vs_selected_market_baseline"])+" | "+str(met["ci95"])+" |")
     lines += ["","## Interpretation rules","","- The development cohort alone selects the shortlist; the latest confirmation cohort is untouched by candidate selection.",
       "- Confirmation Holm correction is performed across the preselected candidates within each engine.",
+      "- A candidate must also beat its training-majority baseline in at least 60% of competitions with sufficient confirmation data (at least 15 competitions evaluated).",
       "- Accuracy is compared with the majority-class baseline learned from the training cohort.",
       "- Brier, LogLoss and ECE evaluate probability quality; a high raw hit rate is not sufficient.",
       "- Confidence-filtered results must be read with coverage and sample count.",
