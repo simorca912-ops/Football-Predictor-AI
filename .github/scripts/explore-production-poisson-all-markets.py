@@ -104,7 +104,7 @@ def main():
                     if not m["validTwoPeriods"] or len(market_prior)<20:continue
                 else:market_prior=prior
                 prior_rate=float(np.mean([fn(x) for x in market_prior]))
-                rows[market].append({"eventId":m["eventId"],"league":league,"label":fn(m),
+                rows[market].append({"eventId":m["eventId"],"market":market,"league":league,"label":fn(m),
                   "probability":pp["markets"][market],"prior_rate":prior_rate})
         leaguehist[league].extend(group)
     results=[]
