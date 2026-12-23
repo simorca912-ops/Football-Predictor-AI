@@ -3,6 +3,7 @@ import {
   calculateShrunkPoissonPrediction,
   buildUnifiedPoissonMatrix,
   computeSplitStats,
+  computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import type { MatchRecord } from '../src/shared/types.ts';
 
