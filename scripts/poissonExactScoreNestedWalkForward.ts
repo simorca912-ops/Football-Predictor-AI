@@ -180,6 +180,8 @@ async function main() {
     policyRows.push(...chosenRows);
     nestedSelections.push({fold:foldIndex+1,trainingMatches,selectedWeight,reason});
   }
+  policyRows.sort((a, b) => Date.parse(a.predictedAt) - Date.parse(b.predictedAt) || a.eventId.localeCompare(b.eventId));
+  if (policyRows.some((row, index) => row.eventId !== baselineRows[index]?.eventId)) abort('nested policy fixture ordering mismatch before paired bootstrap');
   const policy = aggregate(policyRows);
   const baselineMetrics = baseline.metrics;
   const policyVsBaseline: Record<string, unknown> = {};
