@@ -119,6 +119,35 @@ def main():
           m["brier_skill"] is not None and m["brier_skill"]>0 and padj<.05 and
           m["positive_competition_rate"] is not None and m["positive_competition_rate"]>=.60 and
           m["competitions_evaluated"]>=15)
+    # Predeclared max-confidence market selector, compared with the rolling baseline for the exact market it selects.
+    by_event=defaultdict(list)
+    for market_rows in rows.values():
+        for row in market_rows:
+            confidence=max(row["probability"],1-row["probability"])
+            by_event[row["eventId"]].append((confidence,row))
+    selector=[]
+    for event,items in by_event.items():
+        confidence,row=max(items,key=lambda x:x[0])
+        correct=((row["probability"]>=.5)==bool(row["label"]))
+        base_correct=((row["prior_rate"]>=.5)==bool(row["label"]))
+        selector.append({"eventId":event,"market":row["market"],"confidence":confidence,
+          "correct":bool(correct),"base_correct":bool(base_correct)})
+    sy=np.asarray([int(x["correct"]) for x in selector],dtype=int)
+    sb=np.asarray([int(x["base_correct"]) for x in selector],dtype=int)
+    sn01=int(np.sum((sy==1)&(sb==0)));sn10=int(np.sum((sy==0)&(sb==1)))
+    selector_p=float(binomtest(sn01,sn01+sn10,.5,alternative="greater").pvalue) if sn01+sn10 else 1.0
+    selector_metrics={"n":len(selector),"accuracy":round(float(sy.mean()),4) if len(sy) else None,
+      "same_selected_market_baseline_accuracy":round(float(sb.mean()),4) if len(sb) else None,
+      "lift_pp":round(float((sy.mean()-sb.mean())*100),2) if len(sy) else None,
+      "mcnemar_p_improvement":selector_p,"model_correct_baseline_wrong":sn01,
+      "model_wrong_baseline_correct":sn10,
+      "ci95":wilson(int(sy.sum()),len(sy))}
+    selector_metrics["confidence"]={}
+    for threshold in (.7,.8,.9):
+        ix=[i for i,x in enumerate(selector) if x["confidence"]>=threshold]
+        selector_metrics["confidence"][str(threshold)]={"n":len(ix),
+          "coverage":round(len(ix)/len(selector),4) if selector else None,
+          "accuracy":round(float(sy[ix].mean()),4) if ix else None}
     report={"generatedAt":datetime.utcnow().isoformat()+"Z","source":"ESPN public soccer API only",
       "engine":"Existing production Poisson source functions; same fixed engine, no refit",
       "independentCohort":True,"exploratoryOnly":True,"noOddsUsed":True,
@@ -126,7 +155,8 @@ def main():
       "dataset":{"collection":raw["totals"],"productionPredictions":pred["counts"],
         "competitions":len(set(x["league"] for x in matches)),"dateMin":min(x["date"] for x in matches),
         "dateMax":max(x["date"] for x in matches)},
-      "markets":sorted(results,key=lambda x:(x["metrics"]["brier_skill"] or -9),reverse=True)}
+      "markets":sorted(results,key=lambda x:(x["metrics"]["brier_skill"] or -9),reverse=True),
+      "bestMarketPerFixtureSelector":selector_metrics}
     os.makedirs("artifacts",exist_ok=True)
     json.dump(report,open(OUT_JSON,"w"),indent=2)
     lines=["# Production Poisson: 27-Market Independent-Cohort Exploration","",
@@ -141,10 +171,24 @@ def main():
           str(m["brier_skill"])+" | "+str(m["logloss_skill"])+" | "+str(m["ece10"])+" | "+
           str(m["positive_competitions"])+"/"+str(m["competitions_evaluated"])+" | "+
           str(m["holm_p_across_27_markets"])+" | "+str(x["exploratory_candidate"])+" |")
-    lines += ["","## Decision rule","",
+    sm=report["bestMarketPerFixtureSelector"]
+    lines += ["","## Predeclared best-market-per-fixture selector","",
+      "| N | Accuracy | Same-selected-market baseline | Lift (pp) | McNemar p | 95% CI |",
+      "|---:|---:|---:|---:|---:|---:|",
+      "| "+str(sm["n"])+" | "+str(sm["accuracy"])+" | "+str(sm["same_selected_market_baseline_accuracy"])+" | "+
+      str(sm["lift_pp"])+" | "+str(sm["mcnemar_p_improvement"])+" | "+str(sm["ci95"])+" |",
+      "",
+      "Confidence thresholds:",
+      "",
+      "| Threshold | N | Coverage | Accuracy |",
+      "|---:|---:|---:|---:|",
+      *["| "+t+" | "+str(v["n"])+" | "+str(v["coverage"])+" | "+str(v["accuracy"])+" |" for t,v in sm["confidence"].items()],
+      "",
+      "## Decision rule","",
       "- All 27 market p-values are adjusted together using Holm correction.",
       "- Exploratory candidates require N>=1,000, positive accuracy lift and Brier skill, Holm p<0.05, and positive lift in >=60% of >=15 competitions.",
       "- No market other than the two pre-registered markets can be promoted from this cohort; any exploratory candidate needs a fresh pre-registered confirmation.",
-      "- Period 1/2 labels remain ordered periods, not verified halves."]
+      "- Period 1/2 labels remain ordered periods, not verified halves.",
+      "- The best-market selector must beat the baseline for the exact market it selects; high raw accuracy alone is insufficient."]
     open(OUT_MD,"w").write("\n".join(lines));print("\n".join(lines))
 if __name__=="__main__":main()
