@@ -2,7 +2,7 @@ name: Poisson recency-season blend research
 
 on:
   push:
-    branches: [research/poisson-recency-season-blend-walkforward-20261223]
+    branches: [research/poisson-recency-season-blend-expanded-20261223]
   workflow_dispatch:
 
 permissions:
