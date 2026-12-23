@@ -286,18 +286,98 @@ function fitTemperature(dev: Prediction[]) {
   const selectedTemperature = grid[0].temperature;
   return { selectedTemperature, grid, apply: (rows: Prediction[]) => rows.map(x => applyTemperature(probTriplet(x.baseline), selectedTemperature)) };
 }
+
+function lossArrays1x2(rows: Prediction[], probabilities: Prob1X2[]) {
+  return {
+    brier: rows.map((x, i) => {
+      const p = probabilities[i], o = outcome(x.fixture);
+      return (p[0] - Number(o === '1')) ** 2 + (p[1] - Number(o === 'X')) ** 2 + (p[2] - Number(o === '2')) ** 2;
+    }),
+    logLoss: rows.map((x, i) => -Math.log(Math.max(EPS, probabilities[i][outcome(x.fixture) === '1' ? 0 : outcome(x.fixture) === 'X' ? 1 : 2]))),
+  };
+}
+function lossArraysBinary(rows: Prediction[], probabilities: number[], market: 'over25' | 'bttsYes') {
+  const actuals = rows.map(x => market === 'over25'
+    ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3)
+    : Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0));
+  return {
+    brier: probabilities.map((p, i) => (p - actuals[i]) ** 2),
+    logLoss: probabilities.map((p, i) => -Math.log(Math.max(EPS, actuals[i] ? p : 1 - p))),
+  };
+}
+function pairedClusterBootstrap(rows: Prediction[], base: { brier: number[]; logLoss: number[] }, candidate: { brier: number[]; logLoss: number[] }, seedText: string) {
+  const clusters = new Map<string, number[]>();
+  rows.forEach((x, i) => {
+    const day = x.fixture.date.slice(0, 10);
+    clusters.set(day, [...(clusters.get(day) ?? []), i]);
+  });
+  const groups = [...clusters.values()];
+  let seed = [...seedText].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 0x9e3779b9);
+  const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
+  const draws: Array<{ brier: number; logLoss: number }> = [];
+  for (let iteration = 0; iteration < 2000; iteration++) {
+    let n = 0, brier = 0, logLoss = 0;
+    for (let g = 0; g < groups.length; g++) {
+      const selected = groups[Math.floor(random() * groups.length)];
+      for (const index of selected) {
+        n++;
+        brier += base.brier[index] - candidate.brier[index];
+        logLoss += base.logLoss[index] - candidate.logLoss[index];
+      }
+    }
+    draws.push({ brier: brier / n, logLoss: logLoss / n });
+  }
+  const quantile = (values: number[], q: number) => {
+    const sorted = [...values].sort((x, y) => x - y);
+    return sorted[Math.floor((sorted.length - 1) * q)];
+  };
+  const brierValues = draws.map(x => x.brier), logValues = draws.map(x => x.logLoss);
+  const mean = (values: number[]) => values.reduce((s, x) => s + x, 0) / values.length;
+  return {
+    n: rows.length, dayClusters: groups.length, bootstrapReplicates: draws.length,
+    brierImprovement: mean(base.brier) - mean(candidate.brier),
+    brier95CI: [quantile(brierValues, 0.025), quantile(brierValues, 0.975)],
+    brierOneSidedP: (1 + brierValues.filter(x => x <= 0).length) / (draws.length + 1),
+    logLossImprovement: mean(base.logLoss) - mean(candidate.logLoss),
+    logLoss95CI: [quantile(logValues, 0.025), quantile(logValues, 0.975)],
+    logLossOneSidedP: (1 + logValues.filter(x => x <= 0).length) / (draws.length + 1),
+    positiveMeansBetter: true,
+  };
+}
+function holmAdjust(tests: Array<{ id: string; p: number }>) {
+  const sorted = [...tests].sort((a, b) => a.p - b.p);
+  const adjusted: Record<string, number> = {};
+  let running = 0;
+  sorted.forEach((item, index) => {
+    running = Math.max(running, Math.min(1, (sorted.length - index) * item.p));
+    adjusted[item.id] = running;
+  });
+  return adjusted;
+}
 function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
   const base1x2 = holdout.map(x => probTriplet(x.baseline));
+  const base1x2Loss = lossArrays1x2(holdout, base1x2);
   const classBias = fitClassBias(dev);
   const temperature = fitTemperature(dev);
   const ovr = fitPlattOvr1X2(dev.map(x => ({ probabilities: probTriplet(x.baseline), outcome: outcome(x.fixture) })));
   if (!ovr) throw new Error('OVR Platt calibration failed to fit on development sample.');
+  const classBiasValues = classBias.apply(holdout);
+  const temperatureValues = temperature.apply(holdout);
   const ovrHoldout = holdout.map(x => applyPlattOvr1X2(probTriplet(x.baseline), ovr));
-  const oneXtwo = {
+  const tests: Array<{ id: string; p: number }> = [];
+  const addOneXtwoEvidence = (id: string, values: Prob1X2[]) => {
+    const paired = pairedClusterBootstrap(holdout, base1x2Loss, lossArrays1x2(holdout, values), id);
+    tests.push({ id: `${id}:brier`, p: paired.brierOneSidedP }, { id: `${id}:logLoss`, p: paired.logLossOneSidedP });
+    return paired;
+  };
+  const oneXtwo: Record<string, any> = {
     baseline: metrics1x2WithProbabilities(holdout, base1x2),
-    classBias: { selectedGamma: classBias.selectedGamma, developmentGrid: classBias.grid, holdout: metrics1x2WithProbabilities(holdout, classBias.apply(holdout)) },
-    temperature: { selectedTemperature: temperature.selectedTemperature, developmentGrid: temperature.grid, holdout: metrics1x2WithProbabilities(holdout, temperature.apply(holdout)) },
-    plattOvr: { model: ovr, holdout: metrics1x2WithProbabilities(holdout, ovrHoldout) },
+    classBias: { selectedGamma: classBias.selectedGamma, developmentGrid: classBias.grid, holdout: metrics1x2WithProbabilities(holdout, classBiasValues),
+      pairedEvidence: addOneXtwoEvidence('1X2-class-bias', classBiasValues) },
+    temperature: { selectedTemperature: temperature.selectedTemperature, developmentGrid: temperature.grid, holdout: metrics1x2WithProbabilities(holdout, temperatureValues),
+      pairedEvidence: addOneXtwoEvidence('1X2-temperature', temperatureValues) },
+    plattOvr: { model: ovr, holdout: metrics1x2WithProbabilities(holdout, ovrHoldout),
+      pairedEvidence: addOneXtwoEvidence('1X2-platt-ovr', ovrHoldout) },
   };
   const binary = (market: 'over25' | 'bttsYes') => {
     const devSamples = dev.map(x => ({
@@ -308,17 +388,45 @@ function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
     const isotonic = fitIsotonicCalibrator(devSamples);
     if (!platt || !isotonic) throw new Error(`Binary calibration failed to fit for ${market}`);
     const base = holdout.map(x => x.baseline[market]);
+    const baseLoss = lossArraysBinary(holdout, base, market);
     const plattValues = base.map(p => applyPlattCalibrator(p, platt));
     const isotonicValues = base.map(p => applyIsotonicCalibrator(p, isotonic));
+    const plattEvidence = pairedClusterBootstrap(holdout, baseLoss, lossArraysBinary(holdout, plattValues, market), `${market}-platt`);
+    const isotonicEvidence = pairedClusterBootstrap(holdout, baseLoss, lossArraysBinary(holdout, isotonicValues, market), `${market}-isotonic`);
+    tests.push(
+      { id: `${market}-platt:brier`, p: plattEvidence.brierOneSidedP },
+      { id: `${market}-platt:logLoss`, p: plattEvidence.logLossOneSidedP },
+      { id: `${market}-isotonic:brier`, p: isotonicEvidence.brierOneSidedP },
+      { id: `${market}-isotonic:logLoss`, p: isotonicEvidence.logLossOneSidedP },
+    );
     return {
       baseline: metricsBinaryWithProbabilities(holdout, base, market),
       platt: { model: platt, holdout: metricsBinaryWithProbabilities(holdout, plattValues, market),
-        complementHoldout: metricsBinaryWithProbabilities(holdout, plattValues.map(p => 1 - p), market, true) },
+        complementHoldout: metricsBinaryWithProbabilities(holdout, plattValues.map(p => 1 - p), market, true), pairedEvidence: plattEvidence },
       isotonic: { model: isotonic, holdout: metricsBinaryWithProbabilities(holdout, isotonicValues, market),
-        complementHoldout: metricsBinaryWithProbabilities(holdout, isotonicValues.map(p => 1 - p), market, true) },
+        complementHoldout: metricsBinaryWithProbabilities(holdout, isotonicValues.map(p => 1 - p), market, true), pairedEvidence: isotonicEvidence },
     };
   };
-  return { oneXtwo, over25: binary('over25'), bttsYes: binary('bttsYes') };
+  const over25 = binary('over25');
+  const bttsYes = binary('bttsYes');
+  const adjusted = holmAdjust(tests);
+  const attachHolm = (entry: any, id: string) => {
+    entry.pairedEvidence.holmAdjustedP = {
+      brier: adjusted[`${id}:brier`] ?? adjusted[`${id}:brier`],
+      logLoss: adjusted[`${id}:logLoss`] ?? adjusted[`${id}:logLoss`],
+    };
+  };
+  attachHolm(oneXtwo.classBias, '1X2-class-bias');
+  attachHolm(oneXtwo.temperature, '1X2-temperature');
+  attachHolm(oneXtwo.plattOvr, '1X2-platt-ovr');
+  attachHolm(over25.platt, 'over25-platt');
+  attachHolm(over25.isotonic, 'over25-isotonic');
+  attachHolm(bttsYes.platt, 'bttsYes-platt');
+  attachHolm(bttsYes.isotonic, 'bttsYes-isotonic');
+  return {
+    oneXtwo, over25, bttsYes,
+    multipleTesting: { method: 'Paired date-cluster bootstrap; 2,000 resamples; one-sided improvement p-values; Holm adjustment across 14 Brier/LogLoss tests.', familywiseAlpha: 0.05, tests },
+  };
 }
 
 function classCalibration(rows: Prediction[]) {
