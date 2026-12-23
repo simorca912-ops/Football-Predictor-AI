@@ -43,11 +43,13 @@ def metrics(rows):
     acc=hits/n
     brier=statistics.mean((r["probability"]-r["label"])**2 for r in rows)
     ll=statistics.mean(logloss(r["label"],r["probability"]) for r in rows)
-    base_acc=statistics.mean((r["baseline_hit"]>=0.5)==bool(r["label"]) for r in rows)
+    # A selected market-side is the event being evaluated. The prior-only
+    # expected hit-rate baseline is mean(p_hit), not a 0.5 classifier.
+    base_acc=statistics.mean(r["baseline_hit"] for r in rows)
     base_brier=statistics.mean((r["baseline_hit"]-r["label"])**2 for r in rows)
     base_ll=statistics.mean(logloss(r["label"],r["baseline_hit"]) for r in rows)
     return {"n":n,"accuracy":round(acc,6),"accuracy_ci95_wilson":wilson(hits,n),
-      "selected_market_baseline_accuracy":round(base_acc,6),
+      "selected_market_baseline_expected_accuracy":round(base_acc,6),
       "accuracy_lift_pp":round((acc-base_acc)*100,4),
       "brier":round(brier,6),"baseline_brier":round(base_brier,6),
       "brier_skill":round(1-brier/base_brier,6) if base_brier else None,
@@ -69,6 +71,8 @@ def read_rows(path):
             for k in ("probability","lower95","baseline_hit"):
                 if not 0<=x[k]<=1: raise ValueError(f"Out-of-range {k} at row {line}")
             if x["label"] not in (0,1): raise ValueError(f"Label must be 0/1 at row {line}")
+            if not x["fixture_id"] or not x["market_key"] or not x["side"]:
+                raise ValueError(f"Missing fixture/market/side identity at row {line}")
             out.append(x)
     return out
 
