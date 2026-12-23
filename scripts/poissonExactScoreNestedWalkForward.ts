@@ -225,7 +225,8 @@ async function main() {
       noOdds: true,
       persist: false,
       productionChanged: false,
-      metrics: ['Exact Score Top-1', 'Top-5', 'negative log likelihood', 'multiclass Brier'],\n      nestedSelection: 'each test fold weight selected using pooled earlier folds only; minimum LogLoss, then Brier, then closest to 0.40',
+      metrics: ['Exact Score Top-1', 'Top-5', 'negative log likelihood', 'multiclass Brier'],
+      nestedSelection: 'each test fold weight selected using pooled earlier folds only; minimum LogLoss, then Brier, then closest to 0.40',
       bootstrap: 'paired date-cluster, 5000 resamples, 95% percentile interval',
     },
     original: baseline.metrics,
@@ -234,7 +235,7 @@ async function main() {
     guardrails: { productionChanged: false, persistedBacktestRecords: false, merged: false },
   };
   await mkdir('artifacts', { recursive: true });
-  await writeFile('artifacts/poisson-exact-score-nested-walkforward.json', JSON.stringify(report, null, 2) + '\\n');
+  await writeFile('artifacts/poisson-exact-score-nested-walkforward.json', JSON.stringify(report, null, 2) + '\n');
   console.log('[POISSON_EXACT_SCORE_NESTED_WALKFORWARD_REPORT]', JSON.stringify(report, null, 2));
 }
 
