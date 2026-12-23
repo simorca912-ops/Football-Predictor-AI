@@ -92,6 +92,15 @@ async function main() {
   for(const r of all) unique.set(r.leagueSlug+':'+r.eventId,r);
   const rows=[...unique.values()].sort((a,b)=>Date.parse(a.predictedAt)-Date.parse(b.predictedAt)||a.eventId.localeCompare(b.eventId));
   if(rows.length<100) stop('fewer than 100 complete fixtures with pre-kickoff strength snapshots: '+rows.length);
+  // Prior 12 is the current production shrinkage default. Reconstructing it must
+  // reproduce the saved pre-kickoff baseline before any alternative is compared.
+  let maxBaselineReconstructionError=0;
+  for(const row of rows) {
+    const reconstructed=prediction(row,12), saved=baseline(row);
+    const errors=[...reconstructed.p1.map((x,i)=>Math.abs(x-saved.p1[i])),Math.abs(reconstructed.over-saved.over),Math.abs(reconstructed.btts-saved.btts)];
+    maxBaselineReconstructionError=Math.max(maxBaselineReconstructionError,...errors);
+  }
+  if(maxBaselineReconstructionError>1e-7) stop('prior-12 baseline reconstruction mismatch: '+maxBaselineReconstructionError);
   const dates=[...new Set(rows.map(r=>r.matchDate.slice(0,10)))].sort();
   const warmup=Math.max(1,Math.floor(dates.length*.30));
   const testDates=dates.slice(warmup);
