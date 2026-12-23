@@ -85,3 +85,19 @@ Among eligible candidates, choose greatest lower95; ties resolve by greater cons
 
 ## Safety / decision
 This is an isolated research branch. Production Poisson source, production outputs, UI, slips, database and activation flags are out of scope. No PR merge, production integration, or automatic activation is authorized. A failed gate means no market/selector promotion.
+
+
+## Development calibration protocol freeze for later confirmation (2026-12-23)
+
+After the first 1,000-fixture development exploration, the following calibration method is frozen for the next untouched chronological confirmation. It must not be tuned after any confirmation outcomes are observed:
+
+- Calibration is empirical and exact-market-side specific, pooled across competitions.
+- Raw model probabilities are grouped into fixed 5-percentage-point bins.
+- A market-side/bin calibration estimate is unavailable until at least 100 earlier out-of-sample candidate forecasts exist in that exact bin.
+- Calibrated probability is the empirical hit rate in that earlier bin; lower95 is its Wilson 95% lower confidence bound.
+- Existing selector gates remain unchanged: calibrated probability >= 0.70, lower95 >= 0.65, and lower95 minus the exact market-side prior-only baseline >= 0.02.
+- Select greatest lower95; ties by conservative edge, then lexical market key; abstain if none qualify.
+- Same-UTC-date batch isolation remains mandatory for calibration and model history.
+- Report selected coverage, per-market samples, date-cluster bootstrap intervals, Holm-adjusted family tests and competition stability. The 1,000-fixture development result is not confirmation and must not be reused as confirmation.
+
+The 5-point bin width and 100-observation minimum are fixed for the next confirmation. Any later change requires a new preregistration and a new untouched confirmation cohort.
