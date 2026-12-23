@@ -6,8 +6,8 @@ import {
   computeSplitStats,
   computeTeamStrengths,
   poissonPmf,
-  type MatchRecord,
 } from '../../src/shared/poisson.ts';
+import type { MatchRecord } from '../../src/shared/types.ts';
 import { computeHalfTimeTeamStats } from '../../src/shared/bestBet.ts';
 
 type RawMatch = {
