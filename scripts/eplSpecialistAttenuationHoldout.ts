@@ -95,7 +95,8 @@ async function main(){
   const scored:Item[]=[];
   for(const r of unique){
     const cutoff=Date.parse(r.matchDate)-BUFFER_MS;
-    // Treat every UTC calendar day as one batch: never let an earlier same-day result enter a later same-day fixture.\n    const targetDay=r.matchDate.slice(0,10);\n    const prior=unique.filter(p=>p.matchDate.slice(0,10)<targetDay&&Date.parse(p.matchDate)<=cutoff&&p.eventId!==r.eventId);
+    // Treat every UTC calendar day as one batch: never let an earlier same-day result enter a later same-day fixture.
+    const targetDay=r.matchDate.slice(0,10);\n    const prior=unique.filter(p=>p.matchDate.slice(0,10)<targetDay&&Date.parse(p.matchDate)<=cutoff&&p.eventId!==r.eventId);
     if(prior.length<MIN_LEAGUE_HISTORY)continue;
     const candidates:Record<string,Prob>={};
     for(const alpha of ALPHAS)candidates[alpha.toFixed(2)]=adjusted(r,prior,alpha);
