@@ -3,8 +3,8 @@ import {
   calculateShrunkPoissonPrediction,
   buildUnifiedPoissonMatrix,
   computeSplitStats,
-  type MatchRecord,
 } from '../src/shared/poisson.ts';
+import type { MatchRecord } from '../src/shared/types.ts';
 
 type Fixture = {
   eventId: string; date: string; homeTeamId: string; homeTeam: string;
@@ -220,6 +220,9 @@ async function main() {
       f.homeTeamId && f.awayTeamId && f.homeTeamId !== f.awayTeamId
     ).sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.eventId.localeCompare(b.eventId));
     const unique = [...new Map(fixtures.map(f => [f.eventId, f])).values()];
+    const expected = season.requestedSeason < 2026 ? 380 : null;
+    if (expected !== null && unique.length !== expected) throw new Error(`Season ${season.requestedSeason} must contain exactly 380 unique scored fixtures; found ${unique.length}`);
+    if (season.requestedSeason === 2026 && unique.length < 100) throw new Error(`Current season archive unexpectedly small: ${unique.length}`);
     integrity.push({ season: season.requestedSeason, exported: season.fixtures.length, valid: fixtures.length, unique: unique.length, duplicateCount: fixtures.length - unique.length });
     const history: Prediction[] = [];
     const days = new Map<string, Fixture[]>();
