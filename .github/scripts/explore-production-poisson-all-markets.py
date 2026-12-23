@@ -14,6 +14,9 @@ def p2(m):return m["homePeriods"][1]["value"],m["awayPeriods"][1]["value"]
 def total(m):return m["homeFT"]+m["awayFT"]
 MARKETS=[
  ("ft_over_1_5","Full-time total Over 1.5","ft",lambda m:int(total(m)>=2)),
+ ("ft_over_2_5","Full-time total Over 2.5 (legacy control)","ft",lambda m:int(total(m)>=3)),
+ ("btts_yes","BTTS Yes (legacy control)","ft",lambda m:int(m["homeFT"]>=1 and m["awayFT"]>=1)),
+ ("btts_no","BTTS No (legacy control)","ft",lambda m:int(not (m["homeFT"]>=1 and m["awayFT"]>=1))),
  ("ft_over_3_5","Full-time total Over 3.5","ft",lambda m:int(total(m)>=4)),
  ("home_team_over_0_5","Home team scores 1+","ft",lambda m:int(m["homeFT"]>=1)),
  ("home_team_over_1_5","Home team scores 2+","ft",lambda m:int(m["homeFT"]>=2)),
@@ -57,6 +60,16 @@ def holm(pvals):
     for rank,i in enumerate(order):
         running=max(running,min(1.0,(len(pvals)-rank)*pvals[i]));out[i]=running
     return out
+def production_probability(m,prediction,market):
+    if market in ("ft_over_2_5","btts_yes","btts_no"):
+        lh=float(prediction["lambdaHome"]);la=float(prediction["lambdaAway"])
+        if market=="ft_over_2_5":
+            p=1-math.exp(-(lh+la))*(1+(lh+la)+(lh+la)**2/2)
+        else:
+            yes=(1-math.exp(-lh))*(1-math.exp(-la))
+            p=yes if market=="btts_yes" else 1-yes
+        return round(p*100,1)/100
+    return float(prediction["markets"][market])
 def metric(rows):
     y=np.asarray([x["label"] for x in rows],dtype=int)
     p=np.clip(np.asarray([x["probability"] for x in rows],dtype=float),1e-6,1-1e-6)
@@ -105,7 +118,7 @@ def main():
                 else:market_prior=prior
                 prior_rate=float(np.mean([fn(x) for x in market_prior]))
                 rows[market].append({"eventId":m["eventId"],"market":market,"league":league,"label":fn(m),
-                  "probability":pp["markets"][market],"prior_rate":prior_rate})
+                  "probability":production_probability(m,pp,market),"prior_rate":prior_rate})
         leaguehist[league].extend(group)
     results=[]
     for market,label,family,fn in MARKETS:
@@ -113,7 +126,7 @@ def main():
         results.append({"market":market,"label":label,"family":family,"metrics":met})
     adj=holm([x["metrics"]["mcnemar_p_improvement"] for x in results])
     for x,padj in zip(results,adj):
-        x["metrics"]["holm_p_across_27_markets"]=round(padj,6)
+        x["metrics"]["holm_p_across_30_markets"]=round(padj,6)
         m=x["metrics"]
         x["exploratory_candidate"]=(m["n"]>=1000 and m["accuracy_lift_pp"]>0 and
           m["brier_skill"] is not None and m["brier_skill"]>0 and padj<.05 and
@@ -151,7 +164,7 @@ def main():
     report={"generatedAt":datetime.utcnow().isoformat()+"Z","source":"ESPN public soccer API only",
       "engine":"Existing production Poisson source functions; same fixed engine, no refit",
       "independentCohort":True,"exploratoryOnly":True,"noOddsUsed":True,
-      "warning":"Only Home Team Over 1.5 and Full-time Home Win were pre-registered in this cohort. All other market results below are exploratory, subject to 27-market Holm correction, and require a new pre-registered confirmation before promotion.",
+      "warning":"Only Home Team Over 1.5 and Full-time Home Win were pre-registered in this cohort. All other market results below are exploratory, subject to 30-market Holm correction, and require a new pre-registered confirmation before promotion.",
       "dataset":{"collection":raw["totals"],"productionPredictions":pred["counts"],
         "competitions":len(set(x["league"] for x in matches)),"dateMin":min(x["date"] for x in matches),
         "dateMax":max(x["date"] for x in matches)},
@@ -170,7 +183,7 @@ def main():
           str(m["rolling_baseline_accuracy"])+" | "+str(m["accuracy_lift_pp"])+" | "+
           str(m["brier_skill"])+" | "+str(m["logloss_skill"])+" | "+str(m["ece10"])+" | "+
           str(m["positive_competitions"])+"/"+str(m["competitions_evaluated"])+" | "+
-          str(m["holm_p_across_27_markets"])+" | "+str(x["exploratory_candidate"])+" |")
+          str(m["holm_p_across_30_markets"])+" | "+str(x["exploratory_candidate"])+" |")
     sm=report["bestMarketPerFixtureSelector"]
     lines += ["","## Predeclared best-market-per-fixture selector","",
       "| N | Accuracy | Same-selected-market baseline | Lift (pp) | McNemar p | 95% CI |",
