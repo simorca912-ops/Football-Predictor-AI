@@ -25,11 +25,12 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(total, 2)
         self.assertEqual(picks, [])
 
-    def test_baseline_accuracy_uses_outcomes_not_probability_threshold_alone(self):
+    def test_baseline_hit_rate_is_expected_accuracy_not_half_threshold_classifier(self):
         rows = [{"probability": .8, "baseline_hit": .8, "label": 1},
                 {"probability": .8, "baseline_hit": .2, "label": 1}]
         result = metrics(rows)
-        self.assertEqual(result["selected_market_baseline_accuracy"], .5)
+        self.assertEqual(result["selected_market_baseline_expected_accuracy"], .5)
+        self.assertEqual(result["accuracy_lift_pp"], 50.0)
 
     def test_duplicate_fixture_market_side_is_rejected(self):
         rows = [self.row("m1", "same", .82, .74, .68, 1),
