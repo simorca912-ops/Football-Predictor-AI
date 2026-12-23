@@ -1,0 +1,39 @@
+name: ESPN Additional Seasons and Corners Coverage Audit
+
+on:
+  push:
+    branches: ["research/per-match-best-market-selector-20261223"]
+    paths:
+      - ".github/scripts/collect-espn-extended-seasons-and-audit-corners.py"
+      - ".github/workflows/espn-extended-seasons-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect prior ESPN seasons and audit corner-stat coverage
+        run: |
+          python .github/scripts/collect-espn-extended-seasons-and-audit-corners.py \
+            --leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" \
+            --years "2021,2022,2023,2024,2025" \
+            --before "2025-11-24" \
+            --sample-per-league-year 20 \
+            --output espn-extended-seasons.json \
+            --audit espn-corners-coverage-audit.json
+      - name: Upload expanded archive and coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-extended-seasons-and-corners-audit
+          path: |
+            espn-extended-seasons.json
+            espn-corners-coverage-audit.json
+          if-no-files-found: error

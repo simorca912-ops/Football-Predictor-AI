@@ -1,0 +1,95 @@
+name: Per-Match Best-Market Selector Research Checks
+
+on:
+  push:
+    branches: ["research/per-match-best-market-selector-20261223"]
+    paths:
+      - ".github/scripts/evaluate-per-match-best-market-selector.py"
+      - ".github/scripts/test-per-match-best-market-selector.py"
+      - ".github/scripts/run-per-match-rawmax-exploration.py"
+      - ".github/scripts/run-per-match-tail-model-comparison.py"
+      - ".github/scripts/run-dixon-coles-prior-only-comparison.py"
+      - ".github/scripts/run-per-market-platt-calibration.py"
+      - ".github/scripts/run-prior-only-confidence-bound-selector.py"
+      - ".github/workflows/per-match-best-market-selector.yml"
+      - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
+  pull_request:
+    branches: ["research/football-market-discovery-20261223"]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  selector-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile evaluator scripts
+        run: |
+          python -m py_compile .github/scripts/evaluate-per-match-best-market-selector.py
+          python -m py_compile .github/scripts/run-per-match-rawmax-exploration.py
+          python -m py_compile .github/scripts/run-per-match-tail-model-comparison.py
+          python -m py_compile .github/scripts/run-dixon-coles-prior-only-comparison.py
+          python -m py_compile .github/scripts/run-per-market-platt-calibration.py
+          python -m py_compile .github/scripts/run-prior-only-confidence-bound-selector.py
+      - name: Run selector unit tests
+        run: python .github/scripts/test-per-match-best-market-selector.py
+      - name: Download frozen historical ESPN archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51427045643
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: historical-input
+      - name: Run first 1,000 chronological exploratory fixtures
+        run: |
+          python .github/scripts/run-per-match-rawmax-exploration.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-match-rawmax-exploration.json
+      - name: Run Poisson vs negative-binomial tail comparison
+        run: |
+          python .github/scripts/run-per-match-tail-model-comparison.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-match-tail-model-comparison.json
+      - name: Run prior-only Dixon-Coles comparison
+        run: |
+          python .github/scripts/run-dixon-coles-prior-only-comparison.py historical-input/market-discovery-historical-matches.json --n 1000 --output dixon-coles-prior-only-comparison.json
+      - name: Run prior-only exact-market Platt calibration prototype
+        run: |
+          python .github/scripts/run-per-market-platt-calibration.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-market-platt-calibration.json
+      - name: Run prior-only confidence-bound selector with abstention
+        run: |
+          python .github/scripts/run-prior-only-confidence-bound-selector.py historical-input/market-discovery-historical-matches.json --n 1000 --bootstrap 3000 --output confidence-bound-selector.json
+      - name: Upload confidence-bound selector report
+        uses: actions/upload-artifact@v4
+        with:
+          name: confidence-bound-selector
+          path: confidence-bound-selector.json
+          if-no-files-found: error
+      - name: Upload prior-only calibration report
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-market-platt-calibration
+          path: per-market-platt-calibration.json
+          if-no-files-found: error
+      - name: Upload Dixon-Coles comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: dixon-coles-prior-only-comparison
+          path: dixon-coles-prior-only-comparison.json
+          if-no-files-found: error
+      - name: Upload tail-model comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-match-tail-model-comparison
+          path: per-match-tail-model-comparison.json
+          if-no-files-found: error
+      - name: Upload exploratory report
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-match-rawmax-exploratory-results
+          path: per-match-rawmax-exploration.json
+          if-no-files-found: error
