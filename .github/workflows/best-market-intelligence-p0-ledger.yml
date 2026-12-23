@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/scripts/build-best-market-p0-ledger.py"
       - ".github/scripts/test-best-market-p0-ledger.py"
+      - ".github/scripts/summarize-best-market-p0-ledger.py"
       - ".github/workflows/best-market-intelligence-p0-ledger.yml"
 permissions:
   actions: read
