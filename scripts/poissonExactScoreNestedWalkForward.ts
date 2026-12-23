@@ -3,8 +3,6 @@ import { runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 import { poissonPmf, poissonTailSafeMaxGoals } from '../src/shared/poisson.ts';
 
 const LEAGUES = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'] as const;
-const BASE_WEIGHT = 0.40;
-const CANDIDATE_WEIGHT = 0.00;
 const BUFFER_MS = 6 * 60 * 60 * 1000;
 const EPS = 1e-12;
 
@@ -156,8 +154,6 @@ async function main() {
   ).filter((group) => group.length > 0);
 
   const baseline = aggregate(baselineRows);
-  const dates = [...new Set(baselineRows.map((r) => r.matchDate.slice(0, 10)))].sort();
-  const foldDateGroups = Array.from({ length: 5 }, (_, index) => dates.slice(Math.floor(index * dates.length / 5), Math.floor((index + 1) * dates.length / 5))).filter((group) => group.length > 0);
   const foldIds = foldDateGroups.map((group) => new Set(group));
   const nestedSelections: Array<{fold:number; trainingMatches:number; selectedWeight:number; reason:string}> = [];
   const policyRows: Row[] = [];
