@@ -25,6 +25,7 @@ jobs:
         run: npm test
       - name: Production build check
         run: npm run build
+      # Same-day fixtures are batched in the research script; this workflow reruns all safeguards on each correction.
       - name: Run attenuation and chronological holdout experiment
         run: npx tsx scripts/eplSpecialistAttenuationHoldout.ts
       - name: Upload research report
