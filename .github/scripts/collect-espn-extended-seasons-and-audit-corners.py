@@ -17,9 +17,9 @@ def get_json(url):
         return json.load(r)
 
 def scoreboard(league, year):
-    start=f"{year}0101"
-    end=f"{year}1231"
-    url=BASE.format(league=urllib.parse.quote(league), resource="scoreboard")+"?"+urllib.parse.urlencode({"dates":f"{start}-{end}","limit":1000})
+    # ESPN's soccer scoreboard accepts a calendar year (YYYY). Its
+    # YYYYMMDD-YYYYMMDD range form is rejected with HTTP 400 on this endpoint.
+    url=BASE.format(league=urllib.parse.quote(league), resource="scoreboard")+"?"+urllib.parse.urlencode({"dates":str(year),"limit":500})
     data=get_json(url)
     return data.get("events", [])
 
