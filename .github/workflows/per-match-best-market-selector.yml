@@ -25,4 +25,4 @@ jobs:
       - name: Compile evaluator
         run: python -m py_compile .github/scripts/evaluate-per-match-best-market-selector.py
       - name: Run selector unit tests
-        run: python -m unittest .github/scripts/test-per-match-best-market-selector.py
+        run: python .github/scripts/test-per-match-best-market-selector.py
