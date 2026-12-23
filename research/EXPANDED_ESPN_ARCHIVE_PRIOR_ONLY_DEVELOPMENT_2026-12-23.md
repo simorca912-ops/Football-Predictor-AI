@@ -18,7 +18,7 @@ Status: DEVELOPMENT EXPLORATION ONLY / NOT CONFIRMATION / NO MARKET APPROVED
 ## Frozen method retained
 
 No thresholds or model rules were changed:
-- Prior-only Poisson goal model and same 27 exact market sides.
+- Prior-only Poisson goal model and same 34 exact market sides.
 - 5-percentage-point reliability bins, minimum 100 prior observations per exact market-side/bin.
 - Select only when calibrated probability >= 0.70, Wilson lower 95% bound >= 0.65, and lower bound exceeds the exact market-side prior baseline by >= 0.02.
 - Select the highest lower bound; otherwise abstain.
