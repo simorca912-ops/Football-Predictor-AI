@@ -6,6 +6,10 @@ import {
   computeTeamStrengths,
 } from '../src/shared/poisson.ts';
 import type { MatchRecord } from '../src/shared/types.ts';
+import {
+  fitPlattOvr1X2, applyPlattOvr1X2, fitPlattCalibrator, applyPlattCalibrator,
+  fitIsotonicCalibrator, applyIsotonicCalibrator,
+} from '../src/shared/probabilityCalibration.ts';
 
 type Fixture = {
   eventId: string; date: string; homeTeamId: string; homeTeam: string;
@@ -217,6 +221,106 @@ function compareMarket(dev: Prediction[], holdout: Prediction[], market: '1X2' |
   };
 }
 
+
+type Prob1X2 = [number, number, number];
+function probTriplet(p: Prob): Prob1X2 { return [p.home, p.draw, p.away]; }
+function metrics1x2WithProbabilities(rows: Prediction[], probabilities: Prob1X2[]) {
+  const hits = rows.map((x, i) => {
+    const p = probabilities[i];
+    const predicted: Outcome = p[0] >= p[1] && p[0] >= p[2] ? '1' : p[1] >= p[2] ? 'X' : '2';
+    return Number(predicted === outcome(x.fixture));
+  });
+  return {
+    n: rows.length, accuracyPct: 100 * mean(hits),
+    brier: mean(rows.map((x, i) => {
+      const p = probabilities[i], o = outcome(x.fixture);
+      return (p[0] - Number(o === '1')) ** 2 + (p[1] - Number(o === 'X')) ** 2 + (p[2] - Number(o === '2')) ** 2;
+    })),
+    logLoss: mean(rows.map((x, i) => -Math.log(Math.max(EPS, probabilities[i][outcome(x.fixture) === '1' ? 0 : outcome(x.fixture) === 'X' ? 1 : 2])))),
+    ece: ece(probabilities.map((p, i) => ({ confidence: Math.max(...p), hit: hits[i] }))),
+  };
+}
+function metricsBinaryWithProbabilities(rows: Prediction[], probabilities: number[], market: 'over25' | 'bttsYes', inverted = false) {
+  const actuals = rows.map(x => market === 'over25'
+    ? Number(inverted ? x.fixture.homeGoals + x.fixture.awayGoals <= 2 : x.fixture.homeGoals + x.fixture.awayGoals >= 3)
+    : Number(inverted ? x.fixture.homeGoals === 0 || x.fixture.awayGoals === 0 : x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0));
+  const hits = probabilities.map((p, i) => Number((p >= 0.5) === Boolean(actuals[i])));
+  return {
+    n: rows.length, accuracyPct: 100 * mean(hits),
+    brier: mean(probabilities.map((p, i) => (p - actuals[i]) ** 2)),
+    logLoss: mean(probabilities.map((p, i) => -Math.log(Math.max(EPS, actuals[i] ? p : 1 - p)))),
+    ece: ece(probabilities.map((p, i) => ({ confidence: Math.max(p, 1 - p), hit: hits[i] }))),
+  };
+}
+function applyTemperature(p: Prob1X2, temperature: number): Prob1X2 {
+  const values = p.map(v => Math.pow(Math.max(EPS, v), 1 / temperature));
+  const sum = values.reduce((a, b) => a + b, 0);
+  return values.map(v => v / sum) as Prob1X2;
+}
+function fitClassBias(dev: Prediction[]) {
+  const actualRates = [0, 1, 2].map(i => mean(dev.map(x => Number((outcome(x.fixture) === (i === 0 ? '1' : i === 1 ? 'X' : '2'))))));
+  const predictedRates = [0, 1, 2].map(i => mean(dev.map(x => probTriplet(x.baseline)[i])));
+  const offsets = actualRates.map((rate, i) => Math.log(Math.max(EPS, rate) / Math.max(EPS, predictedRates[i])));
+  const grid = Array.from({ length: 11 }, (_, i) => i / 10).map(gamma => {
+    const calibrated = dev.map(x => {
+      const raw = probTriplet(x.baseline).map((p, i) => p * Math.exp(gamma * offsets[i]));
+      const sum = raw.reduce((a, b) => a + b, 0);
+      return raw.map(v => v / sum) as Prob1X2;
+    });
+    return { gamma, metrics: metrics1x2WithProbabilities(dev, calibrated) };
+  }).sort((a, b) => a.metrics.logLoss - b.metrics.logLoss);
+  const selectedGamma = grid[0].gamma;
+  const apply = (rows: Prediction[]) => rows.map(x => {
+    const raw = probTriplet(x.baseline).map((p, i) => p * Math.exp(selectedGamma * offsets[i]));
+    const sum = raw.reduce((a, b) => a + b, 0);
+    return raw.map(v => v / sum) as Prob1X2;
+  });
+  return { selectedGamma, actualRates, predictedRates, offsets, grid, apply };
+}
+function fitTemperature(dev: Prediction[]) {
+  const temperatures = [0.60, 0.70, 0.80, 0.90, 1, 1.10, 1.20, 1.30, 1.40, 1.50, 1.75, 2.00];
+  const grid = temperatures.map(temperature => ({
+    temperature,
+    metrics: metrics1x2WithProbabilities(dev, dev.map(x => applyTemperature(probTriplet(x.baseline), temperature))),
+  })).sort((a, b) => a.metrics.logLoss - b.metrics.logLoss);
+  const selectedTemperature = grid[0].temperature;
+  return { selectedTemperature, grid, apply: (rows: Prediction[]) => rows.map(x => applyTemperature(probTriplet(x.baseline), selectedTemperature)) };
+}
+function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
+  const base1x2 = holdout.map(x => probTriplet(x.baseline));
+  const classBias = fitClassBias(dev);
+  const temperature = fitTemperature(dev);
+  const ovr = fitPlattOvr1X2(dev.map(x => ({ probabilities: probTriplet(x.baseline), outcome: outcome(x.fixture) })));
+  if (!ovr) throw new Error('OVR Platt calibration failed to fit on development sample.');
+  const ovrHoldout = holdout.map(x => applyPlattOvr1X2(probTriplet(x.baseline), ovr));
+  const oneXtwo = {
+    baseline: metrics1x2WithProbabilities(holdout, base1x2),
+    classBias: { selectedGamma: classBias.selectedGamma, developmentGrid: classBias.grid, holdout: metrics1x2WithProbabilities(holdout, classBias.apply(holdout)) },
+    temperature: { selectedTemperature: temperature.selectedTemperature, developmentGrid: temperature.grid, holdout: metrics1x2WithProbabilities(holdout, temperature.apply(holdout)) },
+    plattOvr: { model: ovr, holdout: metrics1x2WithProbabilities(holdout, ovrHoldout) },
+  };
+  const binary = (market: 'over25' | 'bttsYes') => {
+    const devSamples = dev.map(x => ({
+      probability: x.baseline[market],
+      outcome: (market === 'over25' ? x.fixture.homeGoals + x.fixture.awayGoals >= 3 : x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0) ? 1 : 0,
+    }));
+    const platt = fitPlattCalibrator(devSamples);
+    const isotonic = fitIsotonicCalibrator(devSamples);
+    if (!platt || !isotonic) throw new Error(`Binary calibration failed to fit for ${market}`);
+    const base = holdout.map(x => x.baseline[market]);
+    const plattValues = base.map(p => applyPlattCalibrator(p, platt));
+    const isotonicValues = base.map(p => applyIsotonicCalibrator(p, isotonic));
+    return {
+      baseline: metricsBinaryWithProbabilities(holdout, base, market),
+      platt: { model: platt, holdout: metricsBinaryWithProbabilities(holdout, plattValues, market),
+        complementHoldout: metricsBinaryWithProbabilities(holdout, plattValues.map(p => 1 - p), market, true) },
+      isotonic: { model: isotonic, holdout: metricsBinaryWithProbabilities(holdout, isotonicValues, market),
+        complementHoldout: metricsBinaryWithProbabilities(holdout, isotonicValues.map(p => 1 - p), market, true) },
+    };
+  };
+  return { oneXtwo, over25: binary('over25'), bttsYes: binary('bttsYes') };
+}
+
 function classCalibration(rows: Prediction[]) {
   const classes = [{ key: 'home' as const, label: 'Home' }, { key: 'draw' as const, label: 'Draw' }, { key: 'away' as const, label: 'Away' }];
   return classes.map(({ key, label }) => {
@@ -367,6 +471,7 @@ async function main() {
       productionChanged: false, activation: false,
     },
     markets: comparisons,
+    probabilityCalibrationResearch: calibrationResearch(dev, holdout),
     holdoutDiagnostics: {
       oneXtwoClassCalibration: classCalibration(holdout),
       oneXtwoConfusionMatrix: confusionMatrix(holdout),
