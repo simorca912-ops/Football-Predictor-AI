@@ -7,6 +7,7 @@ on:
       - ".github/scripts/evaluate-per-match-best-market-selector.py"
       - ".github/scripts/test-per-match-best-market-selector.py"
       - ".github/scripts/run-per-match-rawmax-exploration.py"
+      - ".github/scripts/run-per-match-tail-model-comparison.py"
       - ".github/workflows/per-match-best-market-selector.yml"
       - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
   pull_request:
@@ -30,6 +31,7 @@ jobs:
         run: |
           python -m py_compile .github/scripts/evaluate-per-match-best-market-selector.py
           python -m py_compile .github/scripts/run-per-match-rawmax-exploration.py
+          python -m py_compile .github/scripts/run-per-match-tail-model-comparison.py
       - name: Run selector unit tests
         run: python .github/scripts/test-per-match-best-market-selector.py
       - name: Download frozen historical ESPN archive
@@ -43,6 +45,15 @@ jobs:
       - name: Run first 1,000 chronological exploratory fixtures
         run: |
           python .github/scripts/run-per-match-rawmax-exploration.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-match-rawmax-exploration.json
+      - name: Run Poisson vs negative-binomial tail comparison
+        run: |
+          python .github/scripts/run-per-match-tail-model-comparison.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-match-tail-model-comparison.json
+      - name: Upload tail-model comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-match-tail-model-comparison
+          path: per-match-tail-model-comparison.json
+          if-no-files-found: error
       - name: Upload exploratory report
         uses: actions/upload-artifact@v4
         with:
