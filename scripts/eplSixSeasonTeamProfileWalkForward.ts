@@ -440,8 +440,38 @@ function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
   attachHolm(over25.isotonic, 'over25-isotonic');
   attachHolm(bttsYes.platt, 'bttsYes-platt');
   attachHolm(bttsYes.isotonic, 'bttsYes-isotonic');
+  const holdoutBySeason = [...new Set(holdout.map(x => x.season))].sort((a, b) => a - b).map(season => {
+    const rows = holdout.filter(x => x.season === season);
+    const base = rows.map(x => probTriplet(x.baseline));
+    const calibratedOvr = rows.map(x => applyPlattOvr1X2(probTriplet(x.baseline), ovr));
+    const overBase = rows.map(x => x.baseline.over25);
+    const bttsBase = rows.map(x => x.baseline.bttsYes);
+    const overPlatt = overBase.map(p => applyPlattCalibrator(p, over25.platt.model));
+    const overIso = overBase.map(p => applyIsotonicCalibrator(p, over25.isotonic.model));
+    const bttsPlatt = bttsBase.map(p => applyPlattCalibrator(p, bttsYes.platt.model));
+    const bttsIso = bttsBase.map(p => applyIsotonicCalibrator(p, bttsYes.isotonic.model));
+    return {
+      season, n: rows.length,
+      oneXtwo: {
+        baseline: metrics1x2WithProbabilities(rows, base),
+        classBias: metrics1x2WithProbabilities(rows, classBias.apply(rows)),
+        temperature: metrics1x2WithProbabilities(rows, temperature.apply(rows)),
+        plattOvr: metrics1x2WithProbabilities(rows, calibratedOvr),
+      },
+      over25: {
+        baseline: metricsBinaryWithProbabilities(rows, overBase, 'over25'),
+        platt: metricsBinaryWithProbabilities(rows, overPlatt, 'over25'),
+        isotonic: metricsBinaryWithProbabilities(rows, overIso, 'over25'),
+      },
+      bttsYes: {
+        baseline: metricsBinaryWithProbabilities(rows, bttsBase, 'bttsYes'),
+        platt: metricsBinaryWithProbabilities(rows, bttsPlatt, 'bttsYes'),
+        isotonic: metricsBinaryWithProbabilities(rows, bttsIso, 'bttsYes'),
+      },
+    };
+  });
   return {
-    oneXtwo, over25, bttsYes,
+    oneXtwo, over25, bttsYes, holdoutBySeason,
     multipleTesting: { method: 'Paired date-cluster sign-flip permutation test; 10,000 permutations; 2,000 date-cluster bootstrap confidence-interval resamples; Holm adjustment across 14 Brier/LogLoss tests.', familywiseAlpha: 0.05, tests },
   };
 }
