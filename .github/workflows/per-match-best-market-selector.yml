@@ -1,0 +1,28 @@
+name: Per-Match Best-Market Selector Research Checks
+
+on:
+  push:
+    branches: ["research/per-match-best-market-selector-20261223"]
+    paths:
+      - ".github/scripts/evaluate-per-match-best-market-selector.py"
+      - ".github/scripts/test-per-match-best-market-selector.py"
+      - ".github/workflows/per-match-best-market-selector.yml"
+      - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selector-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile evaluator
+        run: python -m py_compile .github/scripts/evaluate-per-match-best-market-selector.py
+      - name: Run selector unit tests
+        run: python -m unittest .github/scripts/test-per-match-best-market-selector.py
