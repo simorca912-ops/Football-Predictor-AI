@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: production-poisson-derived-market-exploration-\${{ github.ref }}
+  group: production-poisson-derived-market-exploration-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
         with:
           name: production-poisson-independent-confirmation
           run-id: 51431173128
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: artifacts
       - name: Set up Python
         uses: actions/setup-python@v5
