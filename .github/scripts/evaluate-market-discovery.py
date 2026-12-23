@@ -278,7 +278,7 @@ def metrics(y,p,train_prev):
           "accuracy":round(float(correct[mask].mean()),4) if mask.any() else None,
           "ci95":wilson(int(correct[mask].sum()),int(mask.sum()))}
     n01=int(np.sum(correct & ~base_correct)); n10=int(np.sum(~correct & base_correct))
-    pvalue=float(binomtest(n01,n01+n10,0.5).pvalue) if n01+n10 else 1.0
+    pvalue=float(binomtest(n01,n01+n10,0.5,alternative='greater').pvalue) if n01+n10 else 1.0
     return {"n":len(y),"accuracy":round(acc,4),"accuracy_ci95":wilson(int(correct.sum()),len(y)),
       "majority_baseline_accuracy":round(float(base_correct.mean()),4),
       "brier":round(brier,5),"logloss":round(ll,5),"ece10":round(ece(y,p),5),
@@ -380,7 +380,7 @@ def main():
             if selected:
                 n01=sum(x["correct"] and not x["base_correct"] for x in selected)
                 n10=sum((not x["correct"]) and x["base_correct"] for x in selected)
-                pval=float(binomtest(n01,n01+n10,.5).pvalue) if n01+n10 else 1.0
+                pval=float(binomtest(n01,n01+n10,.5,alternative='greater').pvalue) if n01+n10 else 1.0
                 acc=float(np.mean([x["correct"] for x in selected]))
                 base_acc=float(np.mean([x["base_correct"] for x in selected]))
             else:
