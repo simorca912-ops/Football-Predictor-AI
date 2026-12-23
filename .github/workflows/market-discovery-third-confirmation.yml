@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: market-discovery-third-confirmation-\${{ github.ref }}
+  group: market-discovery-third-confirmation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
