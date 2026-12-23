@@ -167,8 +167,11 @@ def make_features(matches):
     for r in rows: byleague[r["league"]].append(r)
     for league,items in byleague.items():
         items.sort(key=lambda x:(x["date"],x["eventId"]))
-        cut=int(len(items)*0.70)
-        for i,r in enumerate(items): r["split"]="train" if i<cut else "test"
+        unique_days=sorted({r["date"][:10] for r in items})
+        cut_index=max(1,min(len(unique_days)-1,int(len(unique_days)*0.70)))
+        cut_day=unique_days[cut_index]
+        for r in items:
+            r["split"]="train" if r["date"][:10]<cut_day else "test"
     return rows
 
 def fit_alpha(counts):
@@ -397,7 +400,7 @@ def main():
       "source":"ESPN public soccer API only",
       "noOddsUsed":True,
       "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
-      "split":"Chronological 70/30 within each competition. Features use only matches at least six hours before kickoff; all same-UTC-date fixtures are batched before histories are updated.",
+      "split":"Chronological 70/30 by UTC-date groups within each competition; no same-date fixtures straddle the split. Features use only matches at least six hours before kickoff; all same-UTC-date fixtures are batched before histories are updated.",
       "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; every feature source match must be at least six hours before kickoff; period-1/period-2 labels and features require valid exactly-two-period match records.",
       "periodInterpretation":"The ESPN response collected here exposes two ordered period values but no explicit period label in the returned linescore objects. Reports therefore call these period 1 and period 2, not verified half-time/second-half labels. No half-market adoption claim is allowed until period semantics are independently confirmed.",
       "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),"testRows":len(test),
