@@ -129,8 +129,8 @@ function buildMarketProbabilities(homeLambda:number,awayLambda:number,
     sh_over_1_5:prob(p2.over15Prob),
     sh_home_score:prob(p2.homeScore1PlusProb),
     sh_away_score:prob(p2.awayScore1PlusProb),
-    home_both_halves:prob(p1.homeScore1PlusProb)*prob(p2.homeScore1PlusProb),
-    away_both_halves:prob(p1.awayScore1PlusProb)*prob(p2.awayScore1PlusProb),
+    home_both_halves:(1-poissonPmf(0,homeHalf.lambdaHome1H))*(1-poissonPmf(0,homeHalf.lambdaHome2H)),
+    away_both_halves:(1-poissonPmf(0,homeHalf.lambdaAway1H))*(1-poissonPmf(0,homeHalf.lambdaAway2H)),
   };
 }
 
