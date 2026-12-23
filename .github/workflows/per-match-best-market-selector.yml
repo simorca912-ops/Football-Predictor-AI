@@ -10,6 +10,7 @@ on:
       - ".github/scripts/run-per-match-tail-model-comparison.py"
       - ".github/scripts/run-dixon-coles-prior-only-comparison.py"
       - ".github/scripts/run-per-market-platt-calibration.py"
+      - ".github/scripts/run-prior-only-confidence-bound-selector.py"
       - ".github/workflows/per-match-best-market-selector.yml"
       - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
   pull_request:
@@ -36,6 +37,7 @@ jobs:
           python -m py_compile .github/scripts/run-per-match-tail-model-comparison.py
           python -m py_compile .github/scripts/run-dixon-coles-prior-only-comparison.py
           python -m py_compile .github/scripts/run-per-market-platt-calibration.py
+          python -m py_compile .github/scripts/run-prior-only-confidence-bound-selector.py
       - name: Run selector unit tests
         run: python .github/scripts/test-per-match-best-market-selector.py
       - name: Download frozen historical ESPN archive
@@ -58,6 +60,15 @@ jobs:
       - name: Run prior-only exact-market Platt calibration prototype
         run: |
           python .github/scripts/run-per-market-platt-calibration.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-market-platt-calibration.json
+      - name: Run prior-only confidence-bound selector with abstention
+        run: |
+          python .github/scripts/run-prior-only-confidence-bound-selector.py historical-input/market-discovery-historical-matches.json --n 1000 --bootstrap 3000 --output confidence-bound-selector.json
+      - name: Upload confidence-bound selector report
+        uses: actions/upload-artifact@v4
+        with:
+          name: confidence-bound-selector
+          path: confidence-bound-selector.json
+          if-no-files-found: error
       - name: Upload prior-only calibration report
         uses: actions/upload-artifact@v4
         with:
