@@ -222,13 +222,13 @@ def event_prob(market, row, kind, alphas):
         ht_a=avg(val("away_htf10"),val("home_hta10"),val("league_away_ht_mean"))
         ph1=pmf(ht_h,alphas.get("homeHT",0),kind); pa1=pmf(ht_a,alphas.get("awayHT",0),kind)
         ph2=pmf(max(.05,lh-ht_h),alphas.get("homeSH",0),kind); pa2=pmf(max(.05,la-ht_a),alphas.get("awaySH",0),kind)
-        return float(np.sum(ph1[1:]*ph2[1:]))
+        return float(np.sum(ph1[1:])*np.sum(ph2[1:]))
     if market=="away_both_halves":
         ht_h=avg(val("home_htf10"),val("away_hta10"),val("league_home_ht_mean"))
         ht_a=avg(val("away_htf10"),val("home_hta10"),val("league_away_ht_mean"))
         ph1=pmf(ht_h,alphas.get("homeHT",0),kind); pa1=pmf(ht_a,alphas.get("awayHT",0),kind)
         ph2=pmf(max(.05,lh-ht_h),alphas.get("homeSH",0),kind); pa2=pmf(max(.05,la-ht_a),alphas.get("awaySH",0),kind)
-        return float(np.sum(pa1[1:]*pa2[1:]))
+        return float(np.sum(pa1[1:])*np.sum(pa2[1:]))
     mask=pred.get(market)
     return float(np.sum(mat[mask])) if mask is not None else np.nan
 
