@@ -48,7 +48,9 @@ function summarize(events: Event[]) {
     firstDate: validDates.sort()[0] ?? null, lastDate: validDates.sort().at(-1) ?? null,
     completed: completed.length, completedWithBothScores: validCompleted.length,
     seasonStartYearCounts: seasonCounts,
-    sampleIds: unique.slice(0, 3).map(e => e.id),
+    eventIds: unique.map(e => String(e.id)),
+    completedEventIds: completed.map(e => String(e.id)),
+    scoredEventIds: validCompleted.map(e => String(e.id)),
   };
 }
 async function main() {
@@ -67,15 +69,15 @@ async function main() {
   });
   const byRequestedSeason = SEASONS.map(season => {
     const rows = results.filter(x => x.requestedSeason === season);
-    const ids = new Set<string>();
-    for (const row of rows) for (const id of row.sampleIds ?? []) ids.add(String(id));
+    const ids = new Set(rows.flatMap(row => row.eventIds ?? []));
+    const completedIds = new Set(rows.flatMap(row => row.completedEventIds ?? []));
+    const scoredIds = new Set(rows.flatMap(row => row.scoredEventIds ?? []));
     const eventCount = rows.reduce((sum, row) => sum + row.uniqueEvents, 0);
     const completedCount = rows.reduce((sum, row) => sum + row.completed, 0);
     const scoredCount = rows.reduce((sum, row) => sum + row.completedWithBothScores, 0);
     const ranges = rows.map(row => ({ firstDate: row.firstDate, lastDate: row.lastDate })).filter(x => x.firstDate && x.lastDate);
-    return { season, teamRequests: rows.length, successfulTeamRequests: rows.filter(x => x.ok).length, summedTeamEventRows: eventCount, summedCompletedRows: completedCount, summedCompletedWithScores: scoredCount, minFirstDate: ranges.map(x => x.firstDate!).sort()[0] ?? null, maxLastDate: ranges.map(x => x.lastDate!).sort().at(-1) ?? null, uniqueSampleIdsOnly: ids.size };
+    return { season, teamRequests: rows.length, successfulTeamRequests: rows.filter(x => x.ok).length, summedTeamEventRows: eventCount, summedCompletedRows: completedCount, summedCompletedWithScores: scoredCount, uniqueFixtures: ids.size, uniqueCompletedFixtures: completedIds.size, uniqueCompletedWithBothScores: scoredIds.size, minFirstDate: ranges.map(x => x.firstDate!).sort()[0] ?? null, maxLastDate: ranges.map(x => x.lastDate!).sort().at(-1) ?? null };
   });
-  const allEvents = results.flatMap(row => (row as any).events ?? []);
   const report = {
     status: 'EPL_ESPN_MULTISEASON_AVAILABILITY_DIAGNOSTIC',
     source: 'ESPN public soccer team schedules',
