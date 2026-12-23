@@ -62,7 +62,7 @@ async function main() {
       const json = await getJson(url);
       return { teamId: team.id, team: team.displayName, requestedSeason: season, ok: true, ...summarize(json.events ?? []) };
     } catch (error) {
-      return { teamId: team.id, team: team.displayName, requestedSeason: season, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, completed: 0, completedWithBothScores: 0 };
+      return { teamId: team.id, team: team.displayName, requestedSeason: season, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, validDates: 0, firstDate: null, lastDate: null, completed: 0, completedWithBothScores: 0, eventIds: [] as string[], completedEventIds: [] as string[], scoredEventIds: [] as string[] };
     }
   });
   const byRequestedSeason = SEASONS.map(season => {
