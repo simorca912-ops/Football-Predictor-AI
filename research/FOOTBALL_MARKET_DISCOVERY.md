@@ -16,6 +16,19 @@ Discover which pre-match football betting markets the existing Poisson engine ca
 3. PR #140 reports 1,000 common chronological EPL fixtures: Over 9.5 corners Engine A accuracy 56.8%, Brier .2461, LogLoss .6856; Over 3.5 yellow cards Engine A accuracy 61.5%, Brier .2366, LogLoss .6658. The report cautions that accuracy intervals overlap and there is no decisive cards winner.
 4. The current UI contains many score-matrix markets and first-/second-half markets. First-half probabilities are currently inferred by splitting full-match lambdas using historical half-time team averages, with a 25%-75% clamp. That is a model assumption, not proof of first-half market calibration.
 
+## In-app catalogue inventory (main branch audit)
+The current `src/components/BettingMarketsPage.tsx` contains 31 distinct market keys:
+- 1X2: `home`, `draw`, `away`.
+- Full-time totals: `o15`, `u15`, `o25`, `u25`, `o35`, `u35`.
+- BTTS: `btts`, `nobtts`.
+- Result + total combinations: `hw-o25`, `hw-u25`, `hw-u35`, `aw-o25`, `aw-u25`, `aw-u35`.
+- First-half team scoring: `fh-home-score`, `fh-away-score`.
+- Team scores in both halves: `home-both-halves-yes/no`, `away-both-halves-yes/no`.
+- Team wins either half: `home-win-either-half-yes/no`, `away-win-either-half-yes/no`.
+- Second-half team scoring: `home-second-score-yes/no`, `away-second-score-yes/no`.
+
+These are 31 keys, not 31 statistically independent outcomes. Several are complements or derived combinations and must be grouped to avoid inflating the number of discoveries or multiple-testing burden. The UI's half-market calculations depend on a split of full-match lambdas and are not historical outcome labels.
+
 ## Candidate market inventory
 ### Directly derivable from full-time score distribution
 - Team total goals: Over/Under 0.5, 1.5, 2.5, 3.5 and higher lines where sample supports them.
