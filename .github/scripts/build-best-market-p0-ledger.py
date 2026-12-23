@@ -46,7 +46,7 @@ def main():
  allm.sort(key=lambda x:(x["date"],x["league"],str(x["eventId"])))
  dates=defaultdict(list)
  for m in allm:dates[m["date"][:10]].append(m)
- teams=defaultdict(list);leagues=defaultdict(list);cal=defaultdict(list)
+ teams=defaultdict(list);leagues=defaultdict(list);cal_count=defaultdict(int);cal_hits=defaultdict(int)
  league_label_windows=defaultdict(lambda:defaultdict(lambda:deque(maxlen=1000)));league_label_sums=defaultdict(lambda:defaultdict(int))
  manifest=os.path.join(a.out,"eligible-fixture-manifest.csv");ledger=os.path.join(a.out,"prior-only-candidate-ledger.jsonl.gz")
  eligible=selected=rows=0
@@ -66,9 +66,9 @@ def main():
     records=[]
     for key,p in sorted(markets(lh,la).items()):
      y=label(key,m["homeFT"],m["awayFT"]);q=league_label_windows[c][key];base=league_label_sums[c][key]/len(q)
-     bi=min(19,max(0,int(p*20)));prior=cal[(key,bi)];n=len(prior);pc=lo=edge=None;status="insufficient_prior_calibration_bin"
+     bi=min(19,max(0,int(p*20)));n=cal_count[(key,bi)];hits=cal_hits[(key,bi)];pc=lo=edge=None;status="insufficient_prior_calibration_bin"
      if n>=100:
-      pc=sum(prior)/n;lo=wilson(sum(prior),n)[0];edge=lo-base
+      pc=hits/n;lo=wilson(hits,n)[0];edge=lo-base
       status="qualified" if pc>=.70 and lo>=.65 and edge>=.02 else "failed_frozen_selector_gates"
       if status=="qualified":cand.append((key,pc,lo,base,edge,y))
      rec={"event_id":m["eventId"],"kickoff_utc":m["date"],"utc_date":day,"competition":c,"home_team_id":hid,"away_team_id":aid,"market_key":key,"family":key.split("_")[0],"raw_poisson_probability":round(p,12),"reliability_bin":bi,"prior_bin_n":n,"calibrated_probability":pc,"wilson_lower95":lo,"exact_side_prior_baseline":base,"conservative_edge":edge,"observed_label":y,"qualification_status":status,"selected":0}
@@ -80,7 +80,7 @@ def main():
      lf.write(json.dumps(rec,separators=(",",":"))+"\n")
     w.writerow(dict(event_id=m["eventId"],kickoff_utc=m["date"],utc_date=day,competition=c,home_team_id=hid,away_team_id=aid,home_team=m.get("homeTeam"),away_team=m.get("awayTeam"),home_ft=m["homeFT"],away_ft=m["awayFT"],eligible=1,exclusion_reason="",candidate_count=34,selected_market=pick[0] if pick else "",selected_label=pick[5] if pick else ""))
    # Outcomes from this UTC date become available only after all forecasts for that date.
-   for k,b,y in updates:cal[(k,b)].append(y)
+   for k,b,y in updates:cal_count[(k,b)]+=1;cal_hits[(k,b)]+=y
    for m in dates[day]:
     c=m["league"]
     for key in markets(1.0,1.0):
