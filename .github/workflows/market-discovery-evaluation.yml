@@ -55,5 +55,6 @@ jobs:
           path: |
             artifacts/market-discovery-walk-forward-results.json
             artifacts/market-discovery-walk-forward-results.md
+            artifacts/production-poisson-market-predictions.json
           if-no-files-found: error
           retention-days: 30
