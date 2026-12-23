@@ -156,6 +156,8 @@ async function main() {
   ).filter((group) => group.length > 0);
 
   const baseline = aggregate(baselineRows);
+  const dates = [...new Set(baselineRows.map((r) => r.matchDate.slice(0, 10)))].sort();
+  const foldDateGroups = Array.from({ length: 5 }, (_, index) => dates.slice(Math.floor(index * dates.length / 5), Math.floor((index + 1) * dates.length / 5))).filter((group) => group.length > 0);
   const foldIds = foldDateGroups.map((group) => new Set(group));
   const nestedSelections: Array<{fold:number; trainingMatches:number; selectedWeight:number; reason:string}> = [];
   const policyRows: Row[] = [];
@@ -227,8 +229,6 @@ async function main() {
       bootstrap: 'paired date-cluster, 5000 resamples, 95% percentile interval',
     },
     original: baseline.metrics,
-    results,
-    folds,
     nestedWalkForward: { selections: nestedSelections, foldMetrics: nestedFoldMetrics, aggregatePolicy: policy.metrics, comparisonVsOriginal: policyVsBaseline },
     failures,
     guardrails: { productionChanged: false, persistedBacktestRecords: false, merged: false },
