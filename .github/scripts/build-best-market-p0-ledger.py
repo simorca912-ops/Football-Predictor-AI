@@ -61,7 +61,7 @@ def main():
     hf=statistics.mean(x["gf"] for x in th);hc=statistics.mean(x["ga"] for x in th);af=statistics.mean(x["gf"] for x in ta);ac=statistics.mean(x["ga"] for x in ta)
     lh=max(.15,min(3.5,avh*(.5*hf/mid+.5)*(.5*ac/mid+.5)));la=max(.15,min(3.5,ava*(.5*af/mid+.5)*(.5*hc/mid+.5)))
     cand=[]
-    for key,p in sorted(markets(lh,la).items()):
+    records=[]\n    for key,p in sorted(markets(lh,la).items()):
      y=label(key,m["homeFT"],m["awayFT"]);base=statistics.mean(label(key,x["homeFT"],x["awayFT"]) for x in hist[-1000:])
      bi=min(19,max(0,int(p*20)));prior=cal[(key,bi)];n=len(prior);pc=lo=edge=None;status="insufficient_prior_calibration_bin"
      if n>=100:
