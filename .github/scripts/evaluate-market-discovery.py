@@ -341,7 +341,7 @@ def main():
             ix=[i for i,r in enumerate(te) if r["league"]==league]
             if len(ix)<10: continue
             per_league[league]={"n":len(ix),"actual_rate":round(float(yte[ix].mean()),4),
-              "models":{model:{"accuracy":round(float(np.mean((p[ix]>=.5)==yte[ix]),4),
+              "models":{model:{"accuracy":round(float(np.mean((p[ix]>=.5)==yte[ix])),4),
                 "brier":round(float(np.mean((p[ix]-yte[ix])**2)),5)} for model,p in market_preds.items()}}
         results.append({"market":market,"label":label,"family":family,"train_n":len(tr),
           "test_n":len(te),"train_positive_rate":round(prev,4),
