@@ -28,7 +28,7 @@ def metrics(rows):
   "brier":brier,"baseline_brier":bb,"brier_skill_pct":100*(1-brier/bb) if bb else None,
   "logloss":logloss,"baseline_logloss":bll,"logloss_skill_pct":100*(1-logloss/bll) if bll else None,"ece10":ece}
 def main():
- ap=argparse.ArgumentParser();ap.add_argument("--ledger",required=True);ap.add_argument("--manifest",required=True);ap.add_argument("--output",default="p0-ledger/summary.json");ap.add_argument("--bootstrap",type=int,default=3000);args=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument("--ledger",required=True);ap.add_argument("--manifest",required=True);ap.add_argument("--output",default="p0-ledger/summary.json");ap.add_argument("--error-csv",default="p0-ledger/selected-picks-error-intelligence.csv");ap.add_argument("--bootstrap",type=int,default=3000);args=ap.parse_args()
  with open(args.manifest,newline="",encoding="utf-8") as f:manifest=list(csv.DictReader(f))
  eligible=sum(x["eligible"]=="1" for x in manifest)
  selected_manifest={x["event_id"]:x["selected_market"] for x in manifest if x["selected_market"]}
@@ -41,6 +41,18 @@ def main():
  if len(selected_manifest)!=len(picks):raise SystemExit("Manifest/ledger selected-count mismatch")
  for x in picks:
   if selected_manifest.get(x["event_id"])!=x["market_key"]:raise SystemExit("Manifest/ledger selected-market mismatch")
+ fields=["fixture_id","kickoff_utc","competition","market_key","family","side","probability","baseline_hit","label","home_away_role","history_band","data_coverage_band","selected"]
+ with open(args.error_csv,"w",newline="",encoding="utf-8") as out:
+  w=csv.DictWriter(out,fieldnames=fields);w.writeheader()
+  for x in picks:
+   key=x["market_key"];parts=key.split("_")
+   if key.startswith(("H_","A_")):side=parts[1][0].lower();role="home" if key.startswith("H_") else "away"
+   elif key.startswith("TOTAL_"):side=parts[1][0].lower();role="match"
+   elif key.startswith("BTTS_"):side=parts[1].lower();role="match"
+   elif key.startswith("DC_"):side=parts[1];role="match"
+   elif key.startswith("1X2_"):side=parts[1].lower();role="match"
+   else:side=key;role="unknown"
+   w.writerow({"fixture_id":x["event_id"],"kickoff_utc":x["kickoff_utc"],"competition":x["competition"],"market_key":key,"family":parts[0],"side":side,"probability":x["calibrated_probability"],"baseline_hit":x["exact_side_prior_baseline"],"label":x["observed_label"],"home_away_role":role,"history_band":"unknown","data_coverage_band":"unknown","selected":1})
  per_market={k:metrics(v) for k,v in sorted(by_market.items())}
  per_comp={k:metrics(v) for k,v in sorted(by_comp.items())}
  dates=sorted(by_date);rng=random.Random(20261223);boot_acc=[];boot_lift=[]
