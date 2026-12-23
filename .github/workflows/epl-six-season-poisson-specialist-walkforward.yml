@@ -1,0 +1,42 @@
+name: EPL six-season Poisson specialist walk-forward research
+
+on:
+  push:
+    branches: [research/epl-six-season-poisson-specialist-walkforward-20261223]
+  pull_request:
+    branches: [research/epl-multiseason-espn-availability-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      - name: Fetch and validate season-specific ESPN archive
+        run: npx tsx scripts/eplEspnMultiseasonAvailability.ts
+      - name: Run six-season chronological Poisson comparison
+        run: npx tsx scripts/eplSixSeasonTeamProfileWalkForward.ts
+      - name: Upload source archive and research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: epl-six-season-poisson-specialist-walkforward
+          path: |
+            artifacts/epl-espn-multiseason-availability.json
+            artifacts/epl-six-season-team-profile-walkforward.json
+          if-no-files-found: error
+          retention-days: 30
