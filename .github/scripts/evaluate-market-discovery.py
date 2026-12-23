@@ -374,6 +374,7 @@ def main():
       "generatedAt":datetime.utcnow().isoformat()+"Z",
       "source":"ESPN public soccer API only",
       "noOddsUsed":True,
+      "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
       "split":"Chronological 70/30 within each competition. Features use only matches dated before the fixture's UTC date; same-date matches are batched before updating team histories.",
       "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; HT/2H labels and HT features require valid exactly-two-period match records.",
       "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),"testRows":len(test),
