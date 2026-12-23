@@ -341,7 +341,8 @@ def main():
             per_model[model]=met
             for r,yy,pp in zip(te,yte,p):
                 all_predictions.append({"model":model,"market":market,"label":int(yy),
-                    "probability":float(pp),"eventId":r["eventId"],"league":r["league"],"date":r["date"]})
+                    "probability":float(pp),"train_positive_rate":prev,
+                    "eventId":r["eventId"],"league":r["league"],"date":r["date"]})
         per_league={}
         for league in sorted(set(r["league"] for r in te)):
             ix=[i for i,r in enumerate(te) if r["league"]==league]
@@ -369,12 +370,27 @@ def main():
             chosen=max(items,key=lambda x:max(x["probability"],1-x["probability"]))
             confidence=max(chosen["probability"],1-chosen["probability"])
             correct=(chosen["probability"]>=.5)==bool(chosen["label"])
-            picks.append({"eventId":event,"confidence":confidence,"correct":bool(correct),"market":chosen["market"]})
+            base_prediction=int(chosen["train_positive_rate"]>=.5)
+            base_correct=(base_prediction==int(chosen["label"]))
+            picks.append({"eventId":event,"confidence":confidence,"correct":bool(correct),
+              "base_correct":bool(base_correct),"market":chosen["market"]})
         best_pick[model]={}
         for threshold in (.5,.7,.8,.9):
             selected=[x for x in picks if x["confidence"]>=threshold]
+            if selected:
+                n01=sum(x["correct"] and not x["base_correct"] for x in selected)
+                n10=sum((not x["correct"]) and x["base_correct"] for x in selected)
+                pval=float(binomtest(n01,n01+n10,.5).pvalue) if n01+n10 else 1.0
+                acc=float(np.mean([x["correct"] for x in selected]))
+                base_acc=float(np.mean([x["base_correct"] for x in selected]))
+            else:
+                n01=n10=0; pval=None; acc=base_acc=None
             best_pick[model][str(threshold)]={"n":len(selected),"coverage":round(len(selected)/len(picks),4) if picks else None,
-              "accuracy":round(float(np.mean([x["correct"] for x in selected])),4) if selected else None,
+              "accuracy":round(acc,4) if acc is not None else None,
+              "majority_baseline_accuracy":round(base_acc,4) if base_acc is not None else None,
+              "lift_vs_selected_market_baseline_pp":round((acc-base_acc)*100,2) if acc is not None else None,
+              "mcnemar_p_vs_selected_market_baseline":pval,
+              "model_correct_baseline_wrong":n01,"model_wrong_baseline_correct":n10,
               "ci95":wilson(sum(x["correct"] for x in selected),len(selected))}
     report={
       "generatedAt":datetime.utcnow().isoformat()+"Z",
@@ -414,12 +430,13 @@ def main():
           str(met["logloss"])+" | "+str(met["ece10"])+" | "+str(met["brier_skill_vs_train_rate"])+" | "+
           str(c["n"])+" / "+str(c["accuracy"])+" | "+str(met.get("holm_p_vs_majority"))+" |")
     lines += ["","## Best market per fixture by maximum confidence","",
-      "| Engine | Threshold | Selected fixtures | Coverage | Accuracy | 95% CI |",
-      "|---|---:|---:|---:|---:|---:|"]
+      "| Engine | Threshold | Selected fixtures | Coverage | Accuracy | Same-market majority | Lift (pp) | McNemar p | 95% CI |",
+      "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for model,levels in best_pick.items():
       for threshold,met in levels.items():
         lines.append("| "+model+" | "+threshold+" | "+str(met["n"])+" | "+str(met["coverage"])+" | "+
-          str(met["accuracy"])+" | "+str(met["ci95"])+" |")
+          str(met["accuracy"])+" | "+str(met["majority_baseline_accuracy"])+" | "+
+          str(met["lift_vs_selected_market_baseline_pp"])+" | "+str(met["mcnemar_p_vs_selected_market_baseline"])+" | "+str(met["ci95"])+" |")
     lines += ["","## Interpretation rules","","- Accuracy is always compared with the majority-class baseline learned from training data.",
       "- Brier, LogLoss and ECE evaluate probabilities, not just the selected side.",
       "- Holm-adjusted p-values correct the per-engine market comparisons against majority accuracy.",
