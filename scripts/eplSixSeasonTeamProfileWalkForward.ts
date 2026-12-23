@@ -312,6 +312,8 @@ function pairedClusterBootstrap(rows: Prediction[], base: { brier: number[]; log
     clusters.set(day, [...(clusters.get(day) ?? []), i]);
   });
   const groups = [...clusters.values()];
+  const brierDiff = base.brier.map((v, i) => v - candidate.brier[i]);
+  const logLossDiff = base.logLoss.map((v, i) => v - candidate.logLoss[i]);
   let seed = [...seedText].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 0x9e3779b9);
   const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
   const draws: Array<{ brier: number; logLoss: number }> = [];
@@ -321,8 +323,8 @@ function pairedClusterBootstrap(rows: Prediction[], base: { brier: number[]; log
       const selected = groups[Math.floor(random() * groups.length)];
       for (const index of selected) {
         n++;
-        brier += base.brier[index] - candidate.brier[index];
-        logLoss += base.logLoss[index] - candidate.logLoss[index];
+        brier += brierDiff[index];
+        logLoss += logLossDiff[index];
       }
     }
     draws.push({ brier: brier / n, logLoss: logLoss / n });
@@ -331,16 +333,31 @@ function pairedClusterBootstrap(rows: Prediction[], base: { brier: number[]; log
     const sorted = [...values].sort((x, y) => x - y);
     return sorted[Math.floor((sorted.length - 1) * q)];
   };
-  const brierValues = draws.map(x => x.brier), logValues = draws.map(x => x.logLoss);
   const mean = (values: number[]) => values.reduce((s, x) => s + x, 0) / values.length;
+  const brierImprovement = mean(brierDiff), logLossImprovement = mean(logLossDiff);
+  const brierPermutation: number[] = [], logLossPermutation: number[] = [];
+  const permutationReplicates = 10000;
+  for (let iteration = 0; iteration < permutationReplicates; iteration++) {
+    let brier = 0, logLoss = 0;
+    for (const group of groups) {
+      const sign = random() < 0.5 ? -1 : 1;
+      for (const index of group) {
+        brier += sign * brierDiff[index];
+        logLoss += sign * logLossDiff[index];
+      }
+    }
+    brierPermutation.push(brier / rows.length);
+    logLossPermutation.push(logLoss / rows.length);
+  }
   return {
-    n: rows.length, dayClusters: groups.length, bootstrapReplicates: draws.length,
-    brierImprovement: mean(base.brier) - mean(candidate.brier),
-    brier95CI: [quantile(brierValues, 0.025), quantile(brierValues, 0.975)],
-    brierOneSidedP: (1 + brierValues.filter(x => x <= 0).length) / (draws.length + 1),
-    logLossImprovement: mean(base.logLoss) - mean(candidate.logLoss),
-    logLoss95CI: [quantile(logValues, 0.025), quantile(logValues, 0.975)],
-    logLossOneSidedP: (1 + logValues.filter(x => x <= 0).length) / (draws.length + 1),
+    n: rows.length, dayClusters: groups.length, bootstrapReplicates: draws.length, permutationReplicates,
+    brierImprovement,
+    brier95CI: [quantile(draws.map(x => x.brier), 0.025), quantile(draws.map(x => x.brier), 0.975)],
+    brierOneSidedP: (1 + brierPermutation.filter(x => x >= brierImprovement).length) / (permutationReplicates + 1),
+    logLossImprovement,
+    logLoss95CI: [quantile(draws.map(x => x.logLoss), 0.025), quantile(draws.map(x => x.logLoss), 0.975)],
+    logLossOneSidedP: (1 + logLossPermutation.filter(x => x >= logLossImprovement).length) / (permutationReplicates + 1),
+    significanceMethod: 'Paired date-cluster sign-flip permutation under the zero-mean null; percentile date-cluster bootstrap intervals.',
     positiveMeansBetter: true,
   };
 }
@@ -425,7 +442,7 @@ function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
   attachHolm(bttsYes.isotonic, 'bttsYes-isotonic');
   return {
     oneXtwo, over25, bttsYes,
-    multipleTesting: { method: 'Paired date-cluster bootstrap; 2,000 resamples; one-sided improvement p-values; Holm adjustment across 14 Brier/LogLoss tests.', familywiseAlpha: 0.05, tests },
+    multipleTesting: { method: 'Paired date-cluster sign-flip permutation test; 10,000 permutations; 2,000 date-cluster bootstrap confidence-interval resamples; Holm adjustment across 14 Brier/LogLoss tests.', familywiseAlpha: 0.05, tests },
   };
 }
 
