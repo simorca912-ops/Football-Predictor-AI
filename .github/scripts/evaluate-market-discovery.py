@@ -382,7 +382,7 @@ def main():
       "noOddsUsed":True,
       "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
       "split":"Chronological 70/30 within each competition. Features use only matches at least six hours before kickoff; all same-UTC-date fixtures are batched before histories are updated.",
-      "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; period-1/period-2 labels and features require valid exactly-two-period match records.",
+      "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; every feature source match must be at least six hours before kickoff; period-1/period-2 labels and features require valid exactly-two-period match records.",
       "periodInterpretation":"The ESPN response collected here exposes two ordered period values but no explicit period label in the returned linescore objects. Reports therefore call these period 1 and period 2, not verified half-time/second-half labels. No half-market adoption claim is allowed until period semantics are independently confirmed.",
       "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),"testRows":len(test),
         "competitions":len(set(r["league"] for r in rows)),"featureCount":len(feature_names),
