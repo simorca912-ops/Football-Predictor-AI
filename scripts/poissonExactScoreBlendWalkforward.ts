@@ -146,10 +146,8 @@ async function main() {
   }
 
   const dates = [...new Set(common.map((pair) => pair.base.matchDate.slice(0, 10)))].sort();
-  const warmupCount = Math.max(1, Math.floor(dates.length * 0.30));
-  const testDates = dates.slice(warmupCount);
   const foldDateGroups = Array.from({ length: 5 }, (_, index) =>
-    testDates.slice(Math.floor(index * testDates.length / 5), Math.floor((index + 1) * testDates.length / 5))
+    dates.slice(Math.floor(index * dates.length / 5), Math.floor((index + 1) * dates.length / 5))
   ).filter((group) => group.length > 0);
 
   const folds: Array<Record<string, unknown>> = [];
@@ -158,12 +156,7 @@ async function main() {
   for (let index = 0; index < foldDateGroups.length; index++) {
     const group = new Set(foldDateGroups[index]);
     const testPairs = common.filter((pair) => group.has(pair.base.matchDate.slice(0, 10)));
-    const testStartMs = Math.min(...testPairs.map((pair) => Date.parse(pair.base.predictedAt) + BUFFER_MS));
-    const trainPairs = common.filter((pair) =>
-      !group.has(pair.base.matchDate.slice(0, 10)) &&
-      Date.parse(pair.base.predictedAt) + 2 * BUFFER_MS <= testStartMs
-    );
-    if (trainPairs.length < 40 || testPairs.length < 10) abort('fold ' + (index + 1) + ' too small');
+    if (testPairs.length < 10) abort('fold ' + (index + 1) + ' too small');
     const baseTest = testPairs.map((pair) => pair.base);
     const candidateTest = testPairs.map((pair) => pair.candidate);
     const base = aggregate(baseTest);
@@ -172,7 +165,6 @@ async function main() {
     candidateRows.push(...candidateTest);
     folds.push({
       fold: index + 1,
-      trainMatches: trainPairs.length,
       testMatches: testPairs.length,
       testStart: [...group].sort()[0],
       testEnd: [...group].sort().at(-1),
@@ -209,7 +201,7 @@ async function main() {
       chronologicalFiveDateFolds: true,
       sixHourCompletionBuffer: true,
       sameDayFixturesBatched: true,
-      trainingWarmup: 'first 30% of unique dates excluded from OOF scoring',
+      validation: 'all eligible dates partitioned into five chronological reporting folds; each fixture prediction is independently reconstructed using only prior matches',
       exactScoreMetrics: ['Top-1 hit rate', 'Top-5 hit rate', 'exact-score negative log likelihood', 'multiclass Brier'],
       probabilityGrid: 'same independent Poisson score grid and tail-safe expansion as production; no fixed score ceiling',
       oddsUsed: false,
