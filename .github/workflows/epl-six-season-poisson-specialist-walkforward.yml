@@ -3,6 +3,8 @@ name: EPL six-season Poisson specialist walk-forward research
 on:
   push:
     branches: [research/epl-six-season-poisson-specialist-walkforward-20261223]
+  pull_request:
+    branches: [research/epl-multiseason-espn-availability-20261223]
   workflow_dispatch:
 
 permissions:
