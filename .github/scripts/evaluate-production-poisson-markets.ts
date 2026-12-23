@@ -19,8 +19,8 @@ type RawMatch = {
   validTwoPeriods: boolean;
 };
 
-const INPUT='artifacts/market-discovery-historical-matches.json';
-const OUTPUT='artifacts/production-poisson-market-predictions.json';
+const INPUT=process.env.MARKET_DATASET_PATH??'artifacts/market-discovery-historical-matches.json';
+const OUTPUT=process.env.PRODUCTION_POISSON_OUTPUT_PATH??'artifacts/production-poisson-market-predictions.json';
 const GRID_MAX=14;
 
 function parseDate(value:string):number {
