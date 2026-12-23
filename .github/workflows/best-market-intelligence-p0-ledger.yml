@@ -43,6 +43,12 @@ jobs:
             --expanded expanded-input/espn-extended-seasons.json \
             --frozen frozen-input/market-discovery-historical-matches.json \
             --out p0-ledger
+      - name: Summarize and cross-check retained ledger
+        run: |
+          python .github/scripts/summarize-best-market-p0-ledger.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --manifest p0-ledger/eligible-fixture-manifest.csv \
+            --output p0-ledger/summary.json
       - name: Upload reproducibility package
         uses: actions/upload-artifact@v4
         with:
