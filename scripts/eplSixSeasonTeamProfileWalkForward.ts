@@ -302,7 +302,7 @@ function calibrationResearch(dev: Prediction[], holdout: Prediction[]) {
   const binary = (market: 'over25' | 'bttsYes') => {
     const devSamples = dev.map(x => ({
       probability: x.baseline[market],
-      outcome: (market === 'over25' ? x.fixture.homeGoals + x.fixture.awayGoals >= 3 : x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0) ? 1 : 0,
+      outcome: ((market === 'over25' ? x.fixture.homeGoals + x.fixture.awayGoals >= 3 : x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0) ? 1 : 0) as 0 | 1,
     }));
     const platt = fitPlattCalibrator(devSamples);
     const isotonic = fitIsotonicCalibrator(devSamples);
