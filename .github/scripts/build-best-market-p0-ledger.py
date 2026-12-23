@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Full-archive prior-only candidate ledger. Research-only; odds-free."""
 import argparse,csv,gzip,hashlib,json,math,os,statistics
+from collections import deque
 from collections import defaultdict
 from datetime import datetime
 
@@ -46,6 +47,7 @@ def main():
  dates=defaultdict(list)
  for m in allm:dates[m["date"][:10]].append(m)
  teams=defaultdict(list);leagues=defaultdict(list);cal=defaultdict(list)
+ league_label_windows=defaultdict(lambda:defaultdict(lambda:deque(maxlen=1000)));league_label_sums=defaultdict(lambda:defaultdict(int))
  manifest=os.path.join(a.out,"eligible-fixture-manifest.csv");ledger=os.path.join(a.out,"prior-only-candidate-ledger.jsonl.gz")
  eligible=selected=rows=0
  with open(manifest,"w",newline="",encoding="utf-8") as mf,gzip.open(ledger,"wt",encoding="utf-8",compresslevel=6) as lf:
@@ -63,7 +65,7 @@ def main():
     cand=[]
     records=[]
     for key,p in sorted(markets(lh,la).items()):
-     y=label(key,m["homeFT"],m["awayFT"]);base=statistics.mean(label(key,x["homeFT"],x["awayFT"]) for x in hist[-1000:])
+     y=label(key,m["homeFT"],m["awayFT"]);q=league_label_windows[c][key];base=league_label_sums[c][key]/len(q)
      bi=min(19,max(0,int(p*20)));prior=cal[(key,bi)];n=len(prior);pc=lo=edge=None;status="insufficient_prior_calibration_bin"
      if n>=100:
       pc=sum(prior)/n;lo=wilson(sum(prior),n)[0];edge=lo-base
@@ -80,7 +82,12 @@ def main():
    # Outcomes from this UTC date become available only after all forecasts for that date.
    for k,b,y in updates:cal[(k,b)].append(y)
    for m in dates[day]:
-    c=m["league"];teams[(c,m["homeTeamId"])].append({"date":m["date"],"gf":m["homeFT"],"ga":m["awayFT"]});teams[(c,m["awayTeamId"])].append({"date":m["date"],"gf":m["awayFT"],"ga":m["homeFT"]});leagues[c].append(m)
+    c=m["league"]
+    for key in markets(1.0,1.0):
+     q=league_label_windows[c][key]
+     if len(q)==1000:league_label_sums[c][key]-=q.popleft()
+     val=label(key,m["homeFT"],m["awayFT"]);q.append(val);league_label_sums[c][key]+=val
+    teams[(c,m["homeTeamId"])].append({"date":m["date"],"gf":m["homeFT"],"ga":m["awayFT"]});teams[(c,m["awayTeamId"])].append({"date":m["date"],"gf":m["awayFT"],"ga":m["homeFT"]});leagues[c].append(m)
  meta={"protocol":"expanded-archive-prior-only-selector-ledger-v1","expanded_archive_sha256":sha(a.expanded),"frozen_archive_sha256":sha(a.frozen),"script_sha256":sha(__file__),"github_sha":os.getenv("GITHUB_SHA"),"total_unique_fixtures":len(allm),"eligible_fixtures":eligible,"candidate_rows":rows,"selected_fixtures":selected,"abstentions":eligible-selected,"market_catalogue_size":34,"thresholds":{"reliability_bin_width":.05,"minimum_prior_bin_observations":100,"calibrated_probability_min":.70,"wilson_lower95_min":.65,"lower95_minus_exact_side_baseline_min":.02},"temporal_rule":"UTC date-batch isolation; same-date outcomes update only after all forecasts","files":[os.path.basename(manifest),os.path.basename(ledger)],"status":"development reproduction only; not untouched confirmation"}
  json.dump(meta,open(os.path.join(a.out,"reproducibility-metadata.json"),"w"),indent=2);print(json.dumps(meta,indent=2))
 if __name__=="__main__":main()
