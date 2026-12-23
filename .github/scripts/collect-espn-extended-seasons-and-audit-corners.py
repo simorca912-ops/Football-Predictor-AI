@@ -49,7 +49,9 @@ def flatten_corner_fields(node, path="$", team_context=None):
     if isinstance(node, dict):
         label = " ".join(str(node.get(k,"")) for k in ("name","label","displayName","abbreviation","shortDisplayName"))
         ctx = team_context
-        if "home" in label.lower(): ctx="home"
+        ha = str(node.get("homeAway", node.get("home_away", ""))).lower()
+        if ha in ("home", "away"): ctx=ha
+        elif "home" in label.lower(): ctx="home"
         elif "away" in label.lower(): ctx="away"
         if re.search(r"corner|corners", label, re.I):
             found.append({"path":path,"label":label.strip(),"teamContext":ctx,
