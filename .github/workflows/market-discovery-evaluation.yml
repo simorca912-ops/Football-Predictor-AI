@@ -28,9 +28,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: market-discovery-historical-matches
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 51427045643
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts
       - name: Set up Python
         uses: actions/setup-python@v5
