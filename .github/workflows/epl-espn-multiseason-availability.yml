@@ -1,0 +1,36 @@
+name: EPL ESPN multi-season availability diagnostic
+
+on:
+  push:
+    branches: [research/epl-multiseason-espn-availability-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      - name: Inspect ESPN EPL season coverage
+        run: npx tsx scripts/eplEspnMultiseasonAvailability.ts
+      - name: Upload availability report
+        uses: actions/upload-artifact@v4
+        with:
+          name: epl-espn-multiseason-availability
+          path: artifacts/epl-espn-multiseason-availability.json
+          if-no-files-found: error
+          retention-days: 30
