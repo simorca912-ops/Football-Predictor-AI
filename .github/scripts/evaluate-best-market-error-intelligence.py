@@ -81,7 +81,9 @@ def validate_rows(path):
             if identity in seen:
                 raise ValueError(f"Duplicate fixture/market/side at row {line}: {identity}")
             seen.add(identity)
-            row["season"] = dt.year if dt.month >= 7 else dt.year - 1
+            # Use the source-provided competition season label when available.
+            # Do not impose one calendar cutoff across leagues with different seasons.
+            row["season"] = raw.get("season", "").strip() or "unknown"
             row["probability_band"] = probability_band(row["probability"])
             rows.append(row)
     return rows
