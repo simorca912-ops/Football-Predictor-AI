@@ -70,9 +70,12 @@ def main():
       status="qualified" if pc>=.70 and lo>=.65 and edge>=.02 else "failed_frozen_selector_gates"
       if status=="qualified":cand.append((key,pc,lo,base,edge,y))
      rec={"event_id":m["eventId"],"kickoff_utc":m["date"],"utc_date":day,"competition":c,"home_team_id":hid,"away_team_id":aid,"market_key":key,"family":key.split("_")[0],"raw_poisson_probability":round(p,12),"reliability_bin":bi,"prior_bin_n":n,"calibrated_probability":pc,"wilson_lower95":lo,"exact_side_prior_baseline":base,"conservative_edge":edge,"observed_label":y,"qualification_status":status,"selected":0}
-     lf.write(json.dumps(rec,separators=(",",":"))+"\n");rows+=1;updates.append((key,bi,y))
+     records.append(rec);rows+=1;updates.append((key,bi,y))
     pick=max(cand,key=lambda x:(x[2],x[4],x[0])) if cand else None
     if pick:selected+=1
+    for rec in records:
+     if pick and rec["market_key"]==pick[0]:rec["selected"]=1
+     lf.write(json.dumps(rec,separators=(",",":"))+"\\n")
     for rec in records:
      if pick and rec["market_key"]==pick[0]:rec["selected"]=1
      lf.write(json.dumps(rec,separators=(",",":"))+"\\n")
