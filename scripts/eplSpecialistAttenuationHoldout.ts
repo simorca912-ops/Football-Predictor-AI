@@ -46,6 +46,8 @@ function baseline(r: Row): Prob {
   return {home:r.baselinePoisson.homeWinProb/100,draw:r.baselinePoisson.drawProb/100,away:r.baselinePoisson.awayWinProb/100};
 }
 function adjusted(r: Row, prior: Row[], alpha: number): Prob {
+  // Alpha zero must be the exact saved production probabilities, not a reconstructed score grid.
+  if (alpha === 0) return baseline(r);
   const map=new Map<string,Team>();
   for(const p of prior) {
     add(getTeam(map,p.homeTeamId).home,p.actualResult.homeGoals,p.baselinePoisson.lambdaHome,p.actualResult.awayGoals,p.baselinePoisson.lambdaAway);
