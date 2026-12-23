@@ -76,9 +76,6 @@ def main():
     for rec in records:
      if pick and rec["market_key"]==pick[0]:rec["selected"]=1
      lf.write(json.dumps(rec,separators=(",",":"))+"\\n")
-    for rec in records:
-     if pick and rec["market_key"]==pick[0]:rec["selected"]=1
-     lf.write(json.dumps(rec,separators=(",",":"))+"\\n")
     w.writerow(dict(event_id=m["eventId"],kickoff_utc=m["date"],utc_date=day,competition=c,home_team_id=hid,away_team_id=aid,home_team=m.get("homeTeam"),away_team=m.get("awayTeam"),home_ft=m["homeFT"],away_ft=m["awayFT"],eligible=1,exclusion_reason="",candidate_count=34,selected_market=pick[0] if pick else "",selected_label=pick[5] if pick else ""))
    # Outcomes from this UTC date become available only after all forecasts for that date.
    for k,b,y in updates:cal[(k,b)].append(y)
