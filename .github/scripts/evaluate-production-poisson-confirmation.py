@@ -103,16 +103,16 @@ def main():
             cutoff=datetime.fromisoformat(m["date"].replace("Z","+00:00"))-timedelta(hours=6)
             prior=[x for x in leaguehist[league] if datetime.fromisoformat(x["date"].replace("Z","+00:00"))<=cutoff]
             if len(prior)<20:continue
-            for market,label,_ in MARKETS:
+            for market,market_label,label_fn in MARKETS:
                 prior_labels=[int(x["homeFT"]>=2) if market=="home_team_over_1_5" else int(x["homeFT"]>x["awayFT"]) for x in prior]
                 rate=float(np.mean(prior_labels))
                 rows[market].append({"eventId":m["eventId"],"league":league,"date":m["date"],
-                  "label":label(m),"probability":p["markets"][market],"prior_rate":rate})
+                  "label":label_fn(m),"probability":p["markets"][market],"prior_rate":rate})
         # Update only after all fixtures on the UTC date have been evaluated.
         leaguehist[league].extend(group)
     results=[]
     for market,label,_ in MARKETS:
-        results.append({"market":market,"label":label,"metrics":metric(rows[market],market)})
+        results.append({"market":market,"label":market_label,"metrics":metric(rows[market],market)})
     adjusted=holm([x["metrics"]["mcnemar_p_improvement"] for x in results])
     for item,padj in zip(results,adjusted):
         m=item["metrics"];m["holm_p_across_preregistered_markets"]=round(padj,6)
