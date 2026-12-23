@@ -156,7 +156,6 @@ async function main() {
   ).filter((group) => group.length > 0);
 
   const baseline = aggregate(baselineRows);
-  const baselineWeight = 0.40;
   const foldIds = foldDateGroups.map((group) => new Set(group));
   const nestedSelections: Array<{fold:number; trainingMatches:number; selectedWeight:number; reason:string}> = [];
   const policyRows: Row[] = [];
@@ -230,6 +229,7 @@ async function main() {
     original: baseline.metrics,
     results,
     folds,
+    nestedWalkForward: { selections: nestedSelections, foldMetrics: nestedFoldMetrics, aggregatePolicy: policy.metrics, comparisonVsOriginal: policyVsBaseline },
     failures,
     guardrails: { productionChanged: false, persistedBacktestRecords: false, merged: false },
   };
