@@ -1,6 +1,6 @@
 import json, math, os, warnings
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 import numpy as np
 from scipy.stats import poisson, nbinom, binomtest
 from sklearn.impute import SimpleImputer
@@ -109,6 +109,9 @@ def labels_for(m):
       })
     return lab
 
+def parse_dt(value):
+    return datetime.fromisoformat(value.replace("Z","+00:00"))
+
 def make_features(matches):
     team_hist=defaultdict(list); league_hist=defaultdict(list)
     rows=[]
@@ -120,12 +123,15 @@ def make_features(matches):
         group=bydate[(league,datekey)]
         for m in group:
             hkey=(league,m["homeTeamId"]); akey=(league,m["awayTeamId"])
-            hh=team_hist[hkey]; ah=team_hist[akey]
+            kickoff=parse_dt(m["date"])
+            cutoff=kickoff-timedelta(hours=6)
+            hh=[x for x in team_hist[hkey] if parse_dt(x["date"])<=cutoff]
+            ah=[x for x in team_hist[akey] if parse_dt(x["date"])<=cutoff]
             feat={}
             feat.update(make_team_block("home",hh,"home"))
             feat.update(make_team_block("away",ah,"away"))
             add_rest(feat,"home",hh,m["date"]); add_rest(feat,"away",ah,m["date"])
-            lh=league_hist[league][-100:]
+            lh=[x for x in league_hist[league] if parse_dt(x["date"])<=cutoff][-100:]
             feat["league_prior_n"]=len(league_hist[league])
             for field,name in (("homeFT","league_home_ft_mean"),("awayFT","league_away_ft_mean"),
                                ("homeHT","league_home_ht_mean"),("awayHT","league_away_ht_mean"),
@@ -152,7 +158,7 @@ def make_features(matches):
                   "shf":m["awayFT"]-hta if valid else None,"sha":m["homeFT"]-htf if valid else None,"venue":"away"}
             team_hist[(league,m["homeTeamId"])].append(hrec)
             team_hist[(league,m["awayTeamId"])].append(arec)
-            league_hist[league].append({"homeFT":m["homeFT"],"awayFT":m["awayFT"],
+            league_hist[league].append({"date":m["date"],"homeFT":m["homeFT"],"awayFT":m["awayFT"],
                 "homeHT":htf,"awayHT":hta,
                 "homeSH":m["homeFT"]-htf if valid else None,
                 "awaySH":m["awayFT"]-hta if valid else None})
@@ -375,7 +381,7 @@ def main():
       "source":"ESPN public soccer API only",
       "noOddsUsed":True,
       "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
-      "split":"Chronological 70/30 within each competition. Features use only matches dated before the fixture's UTC date; same-date matches are batched before updating team histories.",
+      "split":"Chronological 70/30 within each competition. Features use only matches at least six hours before kickoff; all same-UTC-date fixtures are batched before histories are updated.",
       "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; period-1/period-2 labels and features require valid exactly-two-period match records.",
       "periodInterpretation":"The ESPN response collected here exposes two ordered period values but no explicit period label in the returned linescore objects. Reports therefore call these period 1 and period 2, not verified half-time/second-half labels. No half-market adoption claim is allowed until period semantics are independently confirmed.",
       "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),"testRows":len(test),
