@@ -23,8 +23,8 @@ Pre-registration: research/PRODUCTION_POISSON_FOURTH_CONFIRMATION_PREREGISTRATIO
 - Accuracy = 60.05%; Wilson 95% CI = 57.31%-62.72%.
 - Rolling same-competition majority baseline = 56.46%.
 - Accuracy lift = +3.59 percentage points.
-- Brier = 0.236?; Brier skill = +3.355%.
-- LogLoss skill = +2.485%.
+- Brier = 0.23836 vs baseline 0.24664; Brier skill = +3.355%.
+- LogLoss = 0.66954 vs baseline 0.68660; LogLoss skill = +2.485%.
 - ECE10 = 0.02778.
 - Positive accuracy lift in 13/23 competitions (56.52%).
 - Holm-adjusted p = 0.004517 across the two pre-registered markets.
