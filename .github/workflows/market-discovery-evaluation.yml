@@ -6,16 +6,15 @@ on:
     paths:
       - ".github/scripts/evaluate-market-discovery.py"
       - ".github/workflows/market-discovery-evaluation.yml"
-  pull_request:
-    branches: ["main"]
-    paths:
-      - ".github/scripts/evaluate-market-discovery.py"
-      - ".github/workflows/market-discovery-evaluation.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
+
+concurrency:
+  group: market-discovery-evaluation-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   evaluate:
