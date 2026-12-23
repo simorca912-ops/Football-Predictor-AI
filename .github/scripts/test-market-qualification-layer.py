@@ -15,7 +15,7 @@ class Tests(unittest.TestCase):
   self.assertEqual(r["qualified_selected"],0)
  def test_prior_only_gate_can_qualify_later_pick(self):
   rows=[self.row("2025-01-%02d"%i,str(i)) for i in range(1,5)]
-  r=M.evaluate(self.ledger(rows),min_prior=3)
+  r=M.evaluate(self.ledger(rows),min_prior=3,min_lower=0,min_lift=-1)
   self.assertEqual(r["baseline_selected"],4);self.assertEqual(r["qualified_selected"],1)
  def test_unselected_rows_ignored(self):
   r=M.evaluate(self.ledger([self.row("2025-01-01","a",selected=0)]))
