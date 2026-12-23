@@ -56,7 +56,7 @@ jobs:
           python .github/scripts/evaluate-best-market-error-intelligence.py \
             p0-ledger/selected-picks-error-intelligence.csv \
             --output p0-ledger/error-intelligence.json
-      - name: Upload reproducibility package
+      - name: Compare prior-only qualification layer against baseline\n        run: |\n          python .github/scripts/evaluate-market-qualification-layer.py \\\n            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \\\n            --output p0-ledger/qualification-layer-comparison.json\n      - name: Test qualification layer\n        run: python .github/scripts/test-market-qualification-layer.py\n      - name: Upload reproducibility package
         uses: actions/upload-artifact@v4
         with:
           name: best-market-intelligence-p0-reproducibility
