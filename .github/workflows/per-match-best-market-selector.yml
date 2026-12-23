@@ -9,6 +9,7 @@ on:
       - ".github/scripts/run-per-match-rawmax-exploration.py"
       - ".github/scripts/run-per-match-tail-model-comparison.py"
       - ".github/scripts/run-dixon-coles-prior-only-comparison.py"
+      - ".github/scripts/run-per-market-platt-calibration.py"
       - ".github/workflows/per-match-best-market-selector.yml"
       - "research/PER_MATCH_BEST_MARKET_SELECTOR_PREREGISTRATION.md"
   pull_request:
@@ -34,6 +35,7 @@ jobs:
           python -m py_compile .github/scripts/run-per-match-rawmax-exploration.py
           python -m py_compile .github/scripts/run-per-match-tail-model-comparison.py
           python -m py_compile .github/scripts/run-dixon-coles-prior-only-comparison.py
+          python -m py_compile .github/scripts/run-per-market-platt-calibration.py
       - name: Run selector unit tests
         run: python .github/scripts/test-per-match-best-market-selector.py
       - name: Download frozen historical ESPN archive
@@ -53,6 +55,15 @@ jobs:
       - name: Run prior-only Dixon-Coles comparison
         run: |
           python .github/scripts/run-dixon-coles-prior-only-comparison.py historical-input/market-discovery-historical-matches.json --n 1000 --output dixon-coles-prior-only-comparison.json
+      - name: Run prior-only exact-market Platt calibration prototype
+        run: |
+          python .github/scripts/run-per-market-platt-calibration.py historical-input/market-discovery-historical-matches.json --n 1000 --output per-market-platt-calibration.json
+      - name: Upload prior-only calibration report
+        uses: actions/upload-artifact@v4
+        with:
+          name: per-market-platt-calibration
+          path: per-market-platt-calibration.json
+          if-no-files-found: error
       - name: Upload Dixon-Coles comparison
         uses: actions/upload-artifact@v4
         with:
