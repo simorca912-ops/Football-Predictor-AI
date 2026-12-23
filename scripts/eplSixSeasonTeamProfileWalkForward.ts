@@ -216,6 +216,84 @@ function compareMarket(dev: Prediction[], holdout: Prediction[], market: '1X2' |
     } },
   };
 }
+
+function classCalibration(rows: Prediction[]) {
+  const classes = [{ key: 'home' as const, label: 'Home' }, { key: 'draw' as const, label: 'Draw' }, { key: 'away' as const, label: 'Away' }];
+  return classes.map(({ key, label }) => {
+    const actual = rows.filter(x => outcome(x.fixture) === (key === 'home' ? '1' : key === 'draw' ? 'X' : '2')).length;
+    const meanPredicted = mean(rows.map(x => x.baseline[key]));
+    return { class: label, nActual: actual, actualPct: 100 * actual / rows.length, meanPredictedPct: 100 * meanPredicted, calibrationGapPp: 100 * (meanPredicted - actual / rows.length) };
+  });
+}
+function confusionMatrix(rows: Prediction[]) {
+  const matrix: Record<string, Record<string, number>> = {
+    '1': { '1': 0, X: 0, '2': 0 }, X: { '1': 0, X: 0, '2': 0 }, '2': { '1': 0, X: 0, '2': 0 },
+  };
+  for (const x of rows) {
+    const p = x.baseline;
+    const predicted: Outcome = p.home >= p.draw && p.home >= p.away ? '1' : p.draw >= p.away ? 'X' : '2';
+    matrix[predicted][outcome(x.fixture)]++;
+  }
+  return matrix;
+}
+function confidenceBands(rows: Prediction[]) {
+  const bands = [{ label: '40-50%', low: 0.4, high: 0.5 }, { label: '50-60%', low: 0.5, high: 0.6 },
+    { label: '60-70%', low: 0.6, high: 0.7 }, { label: '70-80%', low: 0.7, high: 0.8 }, { label: '80%+', low: 0.8, high: 1.001 }];
+  return bands.map(b => {
+    const part = rows.filter(x => {
+      const p = x.baseline;
+      const confidence = Math.max(p.home, p.draw, p.away);
+      return confidence >= b.low && confidence < b.high;
+    });
+    const hits = part.filter(x => {
+      const p = x.baseline;
+      const predicted: Outcome = p.home >= p.draw && p.home >= p.away ? '1' : p.draw >= p.away ? 'X' : '2';
+      return predicted === outcome(x.fixture);
+    }).length;
+    return { band: b.label, n: part.length, meanConfidencePct: part.length ? 100 * mean(part.map(x => Math.max(x.baseline.home, x.baseline.draw, x.baseline.away))) : null,
+      accuracyPct: part.length ? 100 * hits / part.length : null };
+  });
+}
+function binaryReliability(rows: Prediction[], market: 'over25' | 'bttsYes') {
+  return Array.from({ length: 10 }, (_, i) => {
+    const low = i / 10, high = (i + 1) / 10;
+    const part = rows.filter(x => x.baseline[market] >= low && (i === 9 ? x.baseline[market] <= high : x.baseline[market] < high));
+    const actualRate = part.length ? mean(part.map(x => market === 'over25'
+      ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3)
+      : Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0))) : null;
+    return { bin: `${i * 10}-${(i + 1) * 10}%`, n: part.length,
+      meanPredictedPct: part.length ? 100 * mean(part.map(x => x.baseline[market])) : null,
+      actualPct: actualRate === null ? null : 100 * actualRate,
+      gapPp: actualRate === null ? null : 100 * (mean(part.map(x => x.baseline[market])) - actualRate) };
+  });
+}
+function goalResidualSummary(rows: Prediction[], side: 'home' | 'away') {
+  const pairs = rows.map(x => side === 'home'
+    ? { actual: x.fixture.homeGoals, expected: x.lambdas[0] }
+    : { actual: x.fixture.awayGoals, expected: x.lambdas[1] });
+  return { n: pairs.length, meanActualGoals: mean(pairs.map(x => x.actual)), meanExpectedGoals: mean(pairs.map(x => x.expected)),
+    meanBiasActualMinusExpected: mean(pairs.map(x => x.actual - x.expected)),
+    meanAbsoluteError: mean(pairs.map(x => Math.abs(x.actual - x.expected))) };
+}
+function teamRoleResiduals(rows: Prediction[], side: 'home' | 'away') {
+  const map = new Map<string, { team: string; n: number; actual: number; expected: number; absError: number }>();
+  for (const x of rows) {
+    const id = side === 'home' ? x.fixture.homeTeamId : x.fixture.awayTeamId;
+    const team = side === 'home' ? x.fixture.homeTeam : x.fixture.awayTeam;
+    const actual = side === 'home' ? x.fixture.homeGoals : x.fixture.awayGoals;
+    const expected = side === 'home' ? x.lambdas[0] : x.lambdas[1];
+    const a = map.get(id) ?? { team, n: 0, actual: 0, expected: 0, absError: 0 };
+    a.n++; a.actual += actual; a.expected += expected; a.absError += Math.abs(actual - expected);
+    map.set(id, a);
+  }
+  const eligible = [...map.values()].filter(x => x.n >= 10).map(x => ({
+    team: x.team, n: x.n, meanActualGoals: x.actual / x.n, meanExpectedGoals: x.expected / x.n,
+    meanResidual: (x.actual - x.expected) / x.n, meanAbsoluteError: x.absError / x.n,
+  }));
+  return { mostUnderestimated: [...eligible].sort((a, b) => b.meanResidual - a.meanResidual).slice(0, 5),
+    mostOverestimated: [...eligible].sort((a, b) => a.meanResidual - b.meanResidual).slice(0, 5) };
+}
+
 async function main() {
   const raw = JSON.parse(await readFile('artifacts/epl-espn-multiseason-availability.json', 'utf8')) as { seasons: Season[]; guardrails: Record<string, boolean> };
   const all: Prediction[] = [];
@@ -271,7 +349,7 @@ async function main() {
   };
   const bySeason = [...new Set(holdout.map(x => x.season))].sort().map(season => {
     const rows = holdout.filter(x => x.season === season);
-    return { season, n: rows.length, oneXtwo: metrics1x2(rows, 'baseline'), over25: metricsBinary(rows, 'baseline', 'over25'), bttsYes: metricsBinary(rows, 'baseline', 'bttsYes') };
+    return { season, n: rows.length, oneXtwo: metrics1x2(rows, 'baseline'), over25: metricsBinary(rows, 'baseline', 'over25'), bttsYes: metricsBinary(rows, 'baseline', 'bttsYes'), classCalibration: classCalibration(rows), goalResiduals: { home: goalResidualSummary(rows, 'home'), away: goalResidualSummary(rows, 'away') } };
   });
   const report = {
     status: 'EPL_SIX_SEASON_TEAM_PROFILE_WALK_FORWARD_COMPLETE',
@@ -289,6 +367,14 @@ async function main() {
       productionChanged: false, activation: false,
     },
     markets: comparisons,
+    holdoutDiagnostics: {
+      oneXtwoClassCalibration: classCalibration(holdout),
+      oneXtwoConfusionMatrix: confusionMatrix(holdout),
+      oneXtwoConfidenceBands: confidenceBands(holdout),
+      goalResiduals: { home: goalResidualSummary(holdout, 'home'), away: goalResidualSummary(holdout, 'away') },
+      binaryReliability: { over25: binaryReliability(holdout, 'over25'), bttsYes: binaryReliability(holdout, 'bttsYes') },
+      teamRoleResiduals: { home: teamRoleResiduals(holdout, 'home'), away: teamRoleResiduals(holdout, 'away') },
+    },
     holdoutBaselineBySeason: bySeason,
     guardrails: { oddsUsed: false, persistentBacktestWrites: false, productionChanged: false, modelActivated: false, merged: false },
   };
