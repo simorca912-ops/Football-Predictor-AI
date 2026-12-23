@@ -61,7 +61,8 @@ def main():
     hf=statistics.mean(x["gf"] for x in th);hc=statistics.mean(x["ga"] for x in th);af=statistics.mean(x["gf"] for x in ta);ac=statistics.mean(x["ga"] for x in ta)
     lh=max(.15,min(3.5,avh*(.5*hf/mid+.5)*(.5*ac/mid+.5)));la=max(.15,min(3.5,ava*(.5*af/mid+.5)*(.5*hc/mid+.5)))
     cand=[]
-    records=[]\n    for key,p in sorted(markets(lh,la).items()):
+    records=[]
+    for key,p in sorted(markets(lh,la).items()):
      y=label(key,m["homeFT"],m["awayFT"]);base=statistics.mean(label(key,x["homeFT"],x["awayFT"]) for x in hist[-1000:])
      bi=min(19,max(0,int(p*20)));prior=cal[(key,bi)];n=len(prior);pc=lo=edge=None;status="insufficient_prior_calibration_bin"
      if n>=100:
@@ -72,6 +73,9 @@ def main():
      lf.write(json.dumps(rec,separators=(",",":"))+"\n");rows+=1;updates.append((key,bi,y))
     pick=max(cand,key=lambda x:(x[2],x[4],x[0])) if cand else None
     if pick:selected+=1
+    for rec in records:
+     if pick and rec["market_key"]==pick[0]:rec["selected"]=1
+     lf.write(json.dumps(rec,separators=(",",":"))+"\\n")
     w.writerow(dict(event_id=m["eventId"],kickoff_utc=m["date"],utc_date=day,competition=c,home_team_id=hid,away_team_id=aid,home_team=m.get("homeTeam"),away_team=m.get("awayTeam"),home_ft=m["homeFT"],away_ft=m["awayFT"],eligible=1,exclusion_reason="",candidate_count=34,selected_market=pick[0] if pick else "",selected_label=pick[5] if pick else ""))
    # Outcomes from this UTC date become available only after all forecasts for that date.
    for k,b,y in updates:cal[(k,b)].append(y)
