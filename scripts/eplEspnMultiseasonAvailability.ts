@@ -6,7 +6,7 @@ const EXPECTED_FULL_SEASON_FIXTURES = 380;
 const BASE = `https://site.api.espn.com/apis/site/v2/sports/soccer/${LEAGUE}`;
 
 type Team = { id: string; displayName?: string };
-type Event = { id?: string; name?: string; date?: string; competitions?: Array<{ status?: { type?: { completed?: boolean; detail?: string } }; competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { id?: string; displayName?: string } }> }> };
+type Event = { id?: string; name?: string; date?: string; competitions?: Array<{ status?: { type?: { completed?: boolean; detail?: string } }; competitors?: Array<{ id?: string; homeAway?: string; score?: unknown; team?: { id?: string; displayName?: string } }> }> };
 async function getJson(url: string): Promise<any> {
   let last: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -28,19 +28,38 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>
 function extractTeams(json: any): Team[] {
   return (json.sports?.[0]?.leagues?.[0]?.teams ?? []).map((x: any) => x.team).filter((x: any) => x?.id).map((x: any) => ({ id: String(x.id), displayName: x.displayName }));
 }
+function parseScore(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of ['value', 'displayValue', 'text', 'description']) {
+      const parsed = parseScore(record[key]);
+      if (parsed !== null) return parsed;
+    }
+  }
+  return null;
+}
 function summarize(events: Event[]) {
   const unique = [...new Map(events.filter(e => e.id).map(e => [String(e.id), e])).values()];
   const validDates = unique.map(e => e.date).filter((d): d is string => !!d && Number.isFinite(Date.parse(d))).sort();
   const completed = unique.filter(e => e.competitions?.[0]?.status?.type?.completed === true);
   const scored = completed.filter(e => {
     const c = e.competitions?.[0]?.competitors ?? [];
-    return c.some(x => x.homeAway === 'home' && x.score !== undefined) && c.some(x => x.homeAway === 'away' && x.score !== undefined);
+    const home = c.find(x => x.homeAway === 'home');
+    const away = c.find(x => x.homeAway === 'away');
+    return parseScore(home?.score) !== null && parseScore(away?.score) !== null;
   });
   const fixtures = scored.map(e => {
     const competitors = e.competitions?.[0]?.competitors ?? [];
     const home = competitors.find(x => x.homeAway === 'home');
     const away = competitors.find(x => x.homeAway === 'away');
-    return { eventId: String(e.id), date: e.date ?? null, eventName: e.name ?? null, homeTeamId: home?.team?.id ?? home?.id ?? null, homeTeam: home?.team?.displayName ?? null, awayTeamId: away?.team?.id ?? away?.id ?? null, awayTeam: away?.team?.displayName ?? null, homeGoals: Number(home?.score), awayGoals: Number(away?.score), status: e.competitions?.[0]?.status?.type?.detail ?? 'completed' };
+    return { eventId: String(e.id), date: e.date ?? null, eventName: e.name ?? null, homeTeamId: home?.team?.id ?? home?.id ?? null, homeTeam: home?.team?.displayName ?? null, awayTeamId: away?.team?.id ?? away?.id ?? null, awayTeam: away?.team?.displayName ?? null, homeGoals: parseScore(home?.score), awayGoals: parseScore(away?.score), rawHomeScore: home?.score ?? null, rawAwayScore: away?.score ?? null, status: e.competitions?.[0]?.status?.type?.detail ?? 'completed' };
   });
   return { uniqueEvents: unique.length, validDates: validDates.length, firstDate: validDates[0] ?? null, lastDate: validDates.at(-1) ?? null, completed: completed.length, completedWithBothScores: scored.length, eventIds: unique.map(e => String(e.id)), completedEventIds: completed.map(e => String(e.id)), scoredEventIds: scored.map(e => String(e.id)), fixtures };
 }
@@ -53,7 +72,7 @@ async function main() {
         const json = await getJson(`${BASE}/teams/${team.id}/schedule?season=${season}`);
         return { teamId: team.id, team: team.displayName, ok: true, ...summarize(json.events ?? []) };
       } catch (error) {
-        return { teamId: team.id, team: team.displayName, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, validDates: 0, firstDate: null, lastDate: null, completed: 0, completedWithBothScores: 0, eventIds: [] as string[], completedEventIds: [] as string[], scoredEventIds: [] as string[], fixtures: [] as Array<{ eventId: string; date: string | null; eventName: string | null; homeTeamId: string | null; homeTeam: string | null; awayTeamId: string | null; awayTeam: string | null; homeGoals: number; awayGoals: number; status: string }> };
+        return { teamId: team.id, team: team.displayName, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, validDates: 0, firstDate: null, lastDate: null, completed: 0, completedWithBothScores: 0, eventIds: [] as string[], completedEventIds: [] as string[], scoredEventIds: [] as string[], fixtures: [] as Array<{ eventId: string; date: string | null; eventName: string | null; homeTeamId: string | null; homeTeam: string | null; awayTeamId: string | null; awayTeam: string | null; homeGoals: number | null; awayGoals: number | null; rawHomeScore: unknown; rawAwayScore: unknown; status: string }> };
       }
     });
     const uniqueIds = new Set(teamResults.flatMap(x => x.eventIds));
