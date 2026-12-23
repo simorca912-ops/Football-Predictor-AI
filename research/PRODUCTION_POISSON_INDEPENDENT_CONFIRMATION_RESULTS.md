@@ -18,7 +18,7 @@ Generated: 2026-12-23T20:31:32Z
 
 ## Pre-registered primary market: Home Team Over 1.5
 
-<badge>Pass</badge>
+**Confirmation gate: PASS**
 
 - N = 2,293
 - Accuracy = 58.79%; Wilson 95% CI = 56.76%-60.78%.
