@@ -6,11 +6,6 @@ on:
     paths:
       - ".github/scripts/audit-market-outcome-coverage.mjs"
       - ".github/workflows/market-discovery-outcome-coverage.yml"
-  pull_request:
-    branches: ["main"]
-    paths:
-      - ".github/scripts/audit-market-outcome-coverage.mjs"
-      - ".github/workflows/market-discovery-outcome-coverage.yml"
   workflow_dispatch:
 
 permissions:
