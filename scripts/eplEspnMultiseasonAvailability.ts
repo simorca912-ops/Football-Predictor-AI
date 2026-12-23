@@ -53,7 +53,7 @@ async function main() {
         const json = await getJson(`${BASE}/teams/${team.id}/schedule?season=${season}`);
         return { teamId: team.id, team: team.displayName, ok: true, ...summarize(json.events ?? []) };
       } catch (error) {
-        return { teamId: team.id, team: team.displayName, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, validDates: 0, firstDate: null, lastDate: null, completed: 0, completedWithBothScores: 0, eventIds: [] as string[], completedEventIds: [] as string[], scoredEventIds: [] as string[] };
+        return { teamId: team.id, team: team.displayName, ok: false, error: error instanceof Error ? error.message : String(error), uniqueEvents: 0, validDates: 0, firstDate: null, lastDate: null, completed: 0, completedWithBothScores: 0, eventIds: [] as string[], completedEventIds: [] as string[], scoredEventIds: [] as string[], fixtures: [] as Array<{ eventId: string; date: string | null; eventName: string | null; homeTeamId: string | null; homeTeam: string | null; awayTeamId: string | null; awayTeam: string | null; homeGoals: number; awayGoals: number; status: string }> };
       }
     });
     const uniqueIds = new Set(teamResults.flatMap(x => x.eventIds));
