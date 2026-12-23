@@ -188,7 +188,7 @@ def event_prob(market, row, kind, alphas):
         v=f.get(k,np.nan)
         return float(v) if v is not None and np.isfinite(v) else np.nan
     def avg(*vals):
-        xs=[x for x in vals if np.isfinite(x) and x>0]
+        xs=[x for x in vals if np.isfinite(x) and x>=0]
         return float(np.mean(xs)) if xs else 0.8
     lh=avg(val("home_gf10"),val("away_ga10"),val("league_home_ft_mean"))
     la=avg(val("away_gf10"),val("home_ga10"),val("league_away_ft_mean"))
