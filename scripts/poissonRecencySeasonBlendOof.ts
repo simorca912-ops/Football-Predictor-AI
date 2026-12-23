@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { runHistoricalWalkForwardBacktest } from '../server/footballData.ts';
 
 const LEAGUES=['eng.1','esp.1','ger.1','ita.1','fra.1'] as const;
-const WEIGHTS=[0.15,0.275,0.4,0.525,0.65] as const;
+const WEIGHTS=[0,0.05,0.10,0.15,0.20,0.25,0.30,0.35,0.40] as const;
 const BASE_WEIGHT=0.4;
 const BUFFER_MS=6*60*60*1000;
 const EPS=1e-12;
