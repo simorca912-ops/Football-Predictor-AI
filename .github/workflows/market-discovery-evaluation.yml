@@ -5,6 +5,7 @@ on:
     branches: ["research/football-market-discovery-20261223"]
     paths:
       - ".github/scripts/evaluate-market-discovery.py"
+      - ".github/scripts/evaluate-production-poisson-markets.ts"
       - ".github/workflows/market-discovery-evaluation.yml"
   workflow_dispatch:
 
@@ -31,6 +32,12 @@ jobs:
           run-id: 51427045643
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate predictions from the immutable production Poisson source
+        run: npx --yes tsx@4.21.0 .github/scripts/evaluate-production-poisson-markets.ts
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
