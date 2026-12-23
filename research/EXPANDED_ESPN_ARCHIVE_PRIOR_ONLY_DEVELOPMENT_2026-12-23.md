@@ -135,3 +135,58 @@ Limitations:
 5. This does not authorize any production change.
 
 Decision: keep PR #155 and PR #156 Draft and unmerged. Keep the original production Poisson, app output, slips and database unchanged. No market is approved.
+
+
+## First market-qualification layer experiment (development only)
+
+A separate research-only qualification gate was added above the existing Best Market selector. It does not modify Poisson probabilities, the 34-market candidate catalogue, the production app, or the original selector. This first experiment is deliberately a **filter-only test**: it evaluates whether to keep or abstain from each of the existing selector's picks. It does not yet re-rank all 34 candidates or substitute a different market when the original pick is rejected.
+
+Frozen qualification rules for this experiment:
+- At least 300 prior selected picks for the same exact market side.
+- Prior Wilson lower 95% confidence bound at least 65%.
+- Prior accuracy lift at least 2 percentage points above that exact-side baseline.
+- Positive prior Brier skill and positive prior LogLoss skill against the exact-side baseline.
+- All qualification decisions are prior-only. Outcomes from a UTC date are appended to the learning state only after every selected pick on that UTC date has been evaluated.
+
+The reproducible GitHub Actions run completed successfully:
+- Run: [51467785414](https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51467785414)
+- Commit: `7f59d146ef0f67448f38ca4a2af7129b729e1780`
+- Artifact: `17720690096`, `best-market-intelligence-p0-reproducibility`
+- Artifact SHA-256: `ecc174494606cb654d01c6a5ca46118435875f14d6cd86ec87cd8b8439e6bc9a`
+- The P0 ledger rebuild, descriptive error analysis, qualification comparison, qualification unit tests and artifact upload all passed.
+
+Aggregate comparison on the same 39,768 baseline-selected picks:
+
+| Metric | Original selector | After qualification | Change |
+|---|---:|---:|---:|
+| Picks retained | 39,768 | 31,775 | -7,993 |
+| Coverage of original picks | 100% | 79.90% | -20.10 pp |
+| Correct | 35,152 | 28,574 | -6,578 |
+| Errors | 4,616 | 3,201 | -1,415 |
+| Accuracy | 88.39% | 89.93% | +1.53 pp |
+| Wilson lower 95% | 88.07% | 89.59% | +1.52 pp |
+| Brier | 0.09517 | 0.08474 | -0.01043 |
+| LogLoss | 0.32326 | 0.29570 | -0.02756 |
+| ECE (10 bins) | 0.00878 | 0.00525 | -0.00353 |
+
+The layer rejected 7,993 of the original picks. Those rejected picks contained 1,415 errors (17.70% of rejected picks) and 6,578 correct outcomes. It therefore removed 30.65% of the original errors while abstaining on 20.10% of original picks. The retained set's error rate was 10.07%, compared with 11.61% before filtering.
+
+A paired UTC-date-cluster bootstrap (3,000 resamples, seed 20261223, 1,796 UTC dates) on the same filter-only comparison gave:
+- Accuracy difference: +1.53 pp; 95% percentile interval +1.33 to +1.76 pp.
+- Brier difference: -0.01043; 95% interval -0.01187 to -0.00906.
+- LogLoss difference: -0.02756; 95% interval -0.03143 to -0.02390.
+- ECE difference: -0.00353; 95% interval -0.00522 to -0.00149.
+
+These intervals describe this historical development stream only. The bootstrap resamples UTC dates after the qualification decisions have been generated; it is not an untouched prospective confirmation and does not account for every source of model-selection uncertainty.
+
+Market-level behaviour is mixed, which is why no market is approved. Ten of the 15 exact market sides ever selected by the baseline selector retained at least one qualified pick; five retained none. Among the ten with qualified picks, only four had higher accuracy after filtering; six had slightly lower accuracy. Examples of declines include DC 1X2 (-0.95 pp), Match Over 0.5 (-0.38 pp) and Match Under 4.5 (-1.84 pp). This confirms that aggregate improvement must not be generalized to every market.
+
+### Interpretation and next experiment
+
+The first result is promising for a **take-or-abstain filter**: aggregate accuracy and all three probability scores improved while retaining about 80% of baseline selections. It is not evidence that the layer can yet find the best alternative among all 34 candidate market sides. The next research iteration should apply the frozen prior-only qualification checks to every eligible candidate side, then:
+1. select the highest-ranked qualified candidate for a fixture, or abstain if none qualify;
+2. compare that candidate-level selector against both the original selector and the filter-only result on identical fixtures;
+3. report coverage, accuracy, Brier, LogLoss, ECE and date-cluster uncertainty overall and per exact market side;
+4. keep the 1,000 untouched out-of-sample picks per exact market side as the final confirmation requirement.
+
+This run is still development data because the archive has already been inspected. No untouched confirmation has started, no market is approved, and no production activation is permitted.
