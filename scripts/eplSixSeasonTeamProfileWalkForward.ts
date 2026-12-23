@@ -178,9 +178,15 @@ function metrics1x2(rows: Prediction[], key: 'baseline' | string) {
   const logLoss = mean(rows.map((x, i) => -Math.log(Math.max(EPS, probs[i][outcome(x.fixture) === '1' ? 'home' : outcome(x.fixture) === 'X' ? 'draw' : 'away']))));
   return { n: rows.length, accuracyPct: 100 * mean(hits), brier, logLoss, ece: ece(probs.map((p, i) => ({ confidence: Math.max(p.home, p.draw, p.away), hit: hits[i] }))) };
 }
-function metricsBinary(rows: Prediction[], key: 'baseline' | string, market: 'over25' | 'bttsYes') {
-  const probs = rows.map(x => key === 'baseline' ? x.baseline[market] : x.candidates[key][market]);
-  const actuals = rows.map(x => market === 'over25' ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3) : Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0));
+function metricsBinary(rows: Prediction[], key: 'baseline' | string, market: 'over25' | 'under25' | 'bttsYes' | 'bttsNo') {
+  const probs = rows.map(x => {
+    const p = key === 'baseline' ? x.baseline : x.candidates[key];
+    return market === 'under25' ? 1 - p.over25 : market === 'bttsNo' ? 1 - p.bttsYes : p[market];
+  });
+  const actuals = rows.map(x => market === 'over25' ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3)
+    : market === 'under25' ? Number(x.fixture.homeGoals + x.fixture.awayGoals <= 2)
+    : market === 'bttsYes' ? Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0)
+    : Number(x.fixture.homeGoals === 0 || x.fixture.awayGoals === 0));
   const hits = probs.map((p, i) => Number((p >= 0.5) === Boolean(actuals[i])));
   return {
     n: rows.length, accuracyPct: 100 * mean(hits),
@@ -189,7 +195,7 @@ function metricsBinary(rows: Prediction[], key: 'baseline' | string, market: 'ov
     ece: ece(probs.map((p, i) => ({ confidence: Math.max(p, 1 - p), hit: hits[i] }))),
   };
 }
-function selectAlpha(dev: Prediction[], market: '1X2' | 'over25' | 'bttsYes') {
+function selectAlpha(dev: Prediction[], market: '1X2' | 'over25' | 'under25' | 'bttsYes' | 'bttsNo') {
   const scored = ALPHAS.map(a => {
     const key = a.toFixed(2);
     const m = market === '1X2' ? metrics1x2(dev, key) : metricsBinary(dev, key, market);
@@ -197,7 +203,7 @@ function selectAlpha(dev: Prediction[], market: '1X2' | 'over25' | 'bttsYes') {
   }).sort((a, b) => a.metrics.logLoss - b.metrics.logLoss);
   return { selected: scored[0].alpha.toFixed(2), grid: scored };
 }
-function compareMarket(dev: Prediction[], holdout: Prediction[], market: '1X2' | 'over25' | 'bttsYes') {
+function compareMarket(dev: Prediction[], holdout: Prediction[], market: '1X2' | 'over25' | 'under25' | 'bttsYes' | 'bttsNo') {
   const chosen = selectAlpha(dev, market);
   const base = market === '1X2' ? metrics1x2(holdout, 'baseline') : metricsBinary(holdout, 'baseline', market);
   const candidate = market === '1X2' ? metrics1x2(holdout, chosen.selected) : metricsBinary(holdout, chosen.selected, market);
@@ -258,14 +264,10 @@ async function main() {
   const comparisons = {
     '1X2': compareMarket(dev, holdout, '1X2'),
     'Over 2.5': compareMarket(dev, holdout, 'over25'),
-    'Under 2.5': null as unknown,
+    'Under 2.5': compareMarket(dev, holdout, 'under25'),
     'BTTS Yes': compareMarket(dev, holdout, 'bttsYes'),
-    'BTTS No': null as unknown,
+    'BTTS No': compareMarket(dev, holdout, 'bttsNo'),
   };
-  const over = comparisons['Over 2.5'] as ReturnType<typeof compareMarket>;
-  comparisons['Under 2.5'] = { selectedAlpha: over.selectedAlpha, note: 'Complement of Over 2.5; same probabilities and same selected alpha.' };
-  const btts = comparisons['BTTS Yes'] as ReturnType<typeof compareMarket>;
-  comparisons['BTTS No'] = { selectedAlpha: btts.selectedAlpha, note: 'Complement of BTTS Yes; same probabilities and same selected alpha.' };
   const bySeason = [...new Set(holdout.map(x => x.season))].sort().map(season => {
     const rows = holdout.filter(x => x.season === season);
     return { season, n: rows.length, oneXtwo: metrics1x2(rows, 'baseline'), over25: metricsBinary(rows, 'baseline', 'over25'), bttsYes: metricsBinary(rows, 'baseline', 'bttsYes') };
