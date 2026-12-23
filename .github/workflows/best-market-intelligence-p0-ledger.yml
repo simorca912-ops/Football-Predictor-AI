@@ -8,6 +8,10 @@ on:
       - ".github/scripts/test-best-market-p0-ledger.py"
       - ".github/scripts/summarize-best-market-p0-ledger.py"
       - ".github/scripts/evaluate-best-market-error-intelligence.py"
+      - ".github/scripts/evaluate-market-qualification-layer.py"
+      - ".github/scripts/test-market-qualification-layer.py"
+      - ".github/scripts/evaluate-all-candidate-market-qualification.py"
+      - ".github/scripts/test-all-candidate-market-qualification.py"
       - ".github/workflows/best-market-intelligence-p0-ledger.yml"
 permissions:
   actions: read
