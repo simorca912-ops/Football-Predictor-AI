@@ -65,7 +65,7 @@ async function discoverLeague(slug){
 }
 async function main(){
  const discovered=await mapLimit(LEAGUES,5,discoverLeague);
- const eligible=discovered.filter(x=>x.events.length>=40).sort((a,b)=>b.events.length-a.events.length||a.slug.localeCompare(b.slug));
+ const eligible=discovered.filter(x=>Array.isArray(x.events)&&x.events.length>=40).sort((a,b)=>b.events.length-a.events.length||a.slug.localeCompare(b.slug));
  const selectedLeagues=eligible.slice(0,TARGET_LEAGUES);
  const tasks=selectedLeagues.flatMap(league=>league.events.map(event=>({league,event})));
  const rows=await mapLimit(tasks,12,async({league,event})=>{
