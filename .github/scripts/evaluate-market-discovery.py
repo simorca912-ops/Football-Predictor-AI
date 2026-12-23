@@ -168,10 +168,15 @@ def make_features(matches):
     for league,items in byleague.items():
         items.sort(key=lambda x:(x["date"],x["eventId"]))
         unique_days=sorted({r["date"][:10] for r in items})
-        cut_index=max(1,min(len(unique_days)-1,int(len(unique_days)*0.70)))
-        cut_day=unique_days[cut_index]
+        train_cut=max(1,min(len(unique_days)-2,int(len(unique_days)*0.60)))
+        dev_cut=max(train_cut+1,min(len(unique_days)-1,int(len(unique_days)*0.70)))
+        train_day=unique_days[train_cut]
+        confirm_day=unique_days[dev_cut]
         for r in items:
-            r["split"]="train" if r["date"][:10]<cut_day else "test"
+            day=r["date"][:10]
+            if day<train_day: r["split"]="train"
+            elif day<confirm_day: r["split"]="development"
+            else: r["split"]="confirmation"
     return rows
 
 def fit_alpha(counts):
@@ -298,8 +303,9 @@ def main():
     for r in rows:
         r["x"]=[r["features"].get(k,np.nan) for k in feature_names]
     train=[r for r in rows if r["split"]=="train"]
-    test=[r for r in rows if r["split"]=="test"]
-    # Market-specific dispersion is estimated only from each market's chronological training portion.
+    development=[r for r in rows if r["split"]=="development"]
+    confirmation=[r for r in rows if r["split"]=="confirmation"]
+    # Market-specific dispersion is estimated only from the earliest training cohort.
     alphas={
       "homeFT":fit_alpha([r["homeFT"] for r in train]),
       "awayFT":fit_alpha([r["awayFT"] for r in train]),
@@ -311,105 +317,171 @@ def main():
     results=[]; all_predictions=[]
     model_names=["poisson","negative_binomial","logistic","hist_gradient_boosting"]
     for market,label,family in MARKETS:
-        tr=[r for r in train if market in r["labels"] and r["features"]["home_n"]>=MIN_PRIOR and r["features"]["away_n"]>=MIN_PRIOR]
-        te=[r for r in test if market in r["labels"] and r["features"]["home_n"]>=MIN_PRIOR and r["features"]["away_n"]>=MIN_PRIOR]
-        if family in ("ht","sh","both"):
-            tr=[r for r in tr if r["homeHT"] is not None and r["awayHT"] is not None]
-            te=[r for r in te if r["homeHT"] is not None and r["awayHT"] is not None]
-        if len(tr)<100 or len(te)<30: continue
+        def eligible(source):
+            selected=[r for r in source if market in r["labels"] and
+              r["features"]["home_n"]>=MIN_PRIOR and r["features"]["away_n"]>=MIN_PRIOR]
+            if family in ("ht","sh","both"):
+                selected=[r for r in selected if r["homeHT"] is not None and r["awayHT"] is not None]
+            return selected
+        tr=eligible(train); dv=eligible(development); cf=eligible(confirmation)
+        if len(tr)<100 or len(dv)<20 or len(cf)<30: continue
         ytr=np.array([r["labels"][market] for r in tr],dtype=int)
-        yte=np.array([r["labels"][market] for r in te],dtype=int)
+        ydv=np.array([r["labels"][market] for r in dv],dtype=int)
+        ycf=np.array([r["labels"][market] for r in cf],dtype=int)
         prev=float(ytr.mean())
         market_preds={}
         for model in ("poisson","negative_binomial"):
-            probs=[event_prob(market,r,"poisson" if model=="poisson" else "nb",alphas) for r in te]
-            market_preds[model]=np.asarray(probs,dtype=float)
+            kind="poisson" if model=="poisson" else "nb"
+            market_preds[model]={
+              "development":np.asarray([event_prob(market,r,kind,alphas) for r in dv],dtype=float),
+              "confirmation":np.asarray([event_prob(market,r,kind,alphas) for r in cf],dtype=float)
+            }
         Xtr=np.asarray([r["x"] for r in tr],dtype=float)
-        Xte=np.asarray([r["x"] for r in te],dtype=float)
+        Xdv=np.asarray([r["x"] for r in dv],dtype=float)
+        Xcf=np.asarray([r["x"] for r in cf],dtype=float)
         if len(np.unique(ytr))>=2:
             try:
                 logit=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),
                     LogisticRegression(max_iter=1500,C=.5,class_weight=None))
-                logit.fit(Xtr,ytr); market_preds["logistic"]=logit.predict_proba(Xte)[:,1]
-            except Exception as e: pass
+                logit.fit(Xtr,ytr)
+                market_preds["logistic"]={
+                  "development":logit.predict_proba(Xdv)[:,1],
+                  "confirmation":logit.predict_proba(Xcf)[:,1]
+                }
+            except Exception: pass
             try:
                 hgb=make_pipeline(SimpleImputer(strategy="median"),
                     HistGradientBoostingClassifier(max_iter=160,learning_rate=.05,max_leaf_nodes=15,
                       l2_regularization=1.0,random_state=42))
-                hgb.fit(Xtr,ytr); market_preds["hist_gradient_boosting"]=hgb.predict_proba(Xte)[:,1]
-            except Exception as e: pass
+                hgb.fit(Xtr,ytr)
+                market_preds["hist_gradient_boosting"]={
+                  "development":hgb.predict_proba(Xdv)[:,1],
+                  "confirmation":hgb.predict_proba(Xcf)[:,1]
+                }
+            except Exception: pass
         per_model={}
-        for model,p in market_preds.items():
-            met=metrics(yte,p,prev)
-            per_model[model]=met
-            for r,yy,pp in zip(te,yte,p):
-                all_predictions.append({"model":model,"market":market,"label":int(yy),
-                    "probability":float(pp),"train_positive_rate":prev,
-                    "eventId":r["eventId"],"league":r["league"],"date":r["date"]})
+        for model,pair in market_preds.items():
+            devmet=metrics(ydv,pair["development"],prev)
+            confmet=metrics(ycf,pair["confirmation"],prev)
+            per_model[model]={"development":devmet,"confirmation":confmet}
+            for split,source,labels,probs in (
+                ("development",dv,ydv,pair["development"]),
+                ("confirmation",cf,ycf,pair["confirmation"])
+            ):
+                for r,yy,pp in zip(source,labels,probs):
+                    all_predictions.append({"model":model,"split":split,"market":market,
+                      "label":int(yy),"probability":float(pp),"train_positive_rate":prev,
+                      "eventId":r["eventId"],"league":r["league"],"date":r["date"]})
         per_league={}
-        for league in sorted(set(r["league"] for r in te)):
-            ix=[i for i,r in enumerate(te) if r["league"]==league]
+        for league in sorted(set(r["league"] for r in cf)):
+            ix=[i for i,r in enumerate(cf) if r["league"]==league]
             if len(ix)<10: continue
-            per_league[league]={"n":len(ix),"actual_rate":round(float(yte[ix].mean()),4),
-              "models":{model:{"accuracy":round(float(np.mean((p[ix]>=.5)==yte[ix])),4),
-                "brier":round(float(np.mean((p[ix]-yte[ix])**2)),5)} for model,p in market_preds.items()}}
+            per_league[league]={"n":len(ix),"actual_rate":round(float(ycf[ix].mean()),4),
+              "models":{model:{"accuracy":round(float(np.mean((pair["confirmation"][ix]>=.5)==ycf[ix])),4),
+                "brier":round(float(np.mean((pair["confirmation"][ix]-ycf[ix])**2)),5)}
+                for model,pair in market_preds.items()}}
         results.append({"market":market,"label":label,"family":family,"train_n":len(tr),
-          "test_n":len(te),"train_positive_rate":round(prev,4),
-          "status":"meets_1000_oos_target" if len(te)>=1000 else "below_1000_oos_target",
+          "development_n":len(dv),"confirmation_n":len(cf),
+          "train_positive_rate":round(prev,4),
+          "status":"meets_1000_confirmation_target" if len(cf)>=1000 else "below_1000_confirmation_target",
           "models":per_model,"per_league":per_league})
-    # Holm correction separately for each model across the predeclared market family.
+    # Development-only multiple-testing correction and candidate selection.
     for model in model_names:
         indexes=[i for i,x in enumerate(results) if model in x["models"]]
-        adjusted=holm([results[i]["models"][model]["mcnemar_p_vs_majority"] for i in indexes])
-        for i,padj in zip(indexes,adjusted): results[i]["models"][model]["holm_p_vs_majority"]=round(padj,6)
-    # Best market per fixture: maximum confidence among the predeclared market list.
+        adjusted=holm([results[i]["models"][model]["development"]["mcnemar_p_vs_majority"] for i in indexes])
+        for i,padj in zip(indexes,adjusted):
+            results[i]["models"][model]["development"]["holm_p_vs_majority"]=round(padj,6)
+    shortlist=[]
+    for model in model_names:
+        eligible=[]
+        for item in results:
+            if model not in item["models"]: continue
+            met=item["models"][model]["development"]
+            lift=met["accuracy"]-met["majority_baseline_accuracy"]
+            skill=met["brier_skill_vs_train_rate"]
+            if lift>0 and skill is not None and skill>0:
+                eligible.append((skill,item))
+        eligible.sort(key=lambda x:x[0],reverse=True)
+        for skill,item in eligible[:3]:
+            shortlist.append({"model":model,"market":item["market"],"label":item["label"],
+              "development_brier_skill":skill,
+              "development_accuracy_lift_pp":round((item["models"][model]["development"]["accuracy"]-
+                item["models"][model]["development"]["majority_baseline_accuracy"])*100,2)})
+    # Confirmation correction is applied only to the preselected development shortlist.
+    for model in model_names:
+        selected=[x for x in shortlist if x["model"]==model]
+        indexed=[]
+        for candidate in selected:
+            item=next(x for x in results if x["market"]==candidate["market"])
+            indexed.append(item)
+        adjusted=holm([x["models"][model]["confirmation"]["mcnemar_p_vs_majority"] for x in indexed])
+        for item,padj in zip(indexed,adjusted):
+            met=item["models"][model]["confirmation"]
+            met["holm_p_shortlist_confirmation"]=round(padj,6)
+            passed=(met["accuracy"]>met["majority_baseline_accuracy"] and
+              met["brier_skill_vs_train_rate"] is not None and met["brier_skill_vs_train_rate"]>0 and padj<0.05 and
+              item["confirmation_n"]>=1000)
+            for candidate in shortlist:
+                if candidate["model"]==model and candidate["market"]==item["market"]:
+                    candidate["confirmation_holm_p"]=round(padj,6)
+                    candidate["confirmation_accuracy"]=met["accuracy"]
+                    candidate["confirmation_majority_baseline"]=met["majority_baseline_accuracy"]
+                    candidate["confirmation_brier_skill"]=met["brier_skill_vs_train_rate"]
+                    candidate["confirmation_passes_predeclared_gate"]=bool(passed)
+    # Predeclared best-market-per-fixture policy is evaluated separately on development and confirmation.
     best_pick={}
     for model in model_names:
-        preds=[p for p in all_predictions if p["model"]==model]
-        grouped=defaultdict(list)
-        for p in preds: grouped[p["eventId"]].append(p)
-        picks=[]
-        for event,items in grouped.items():
-            chosen=max(items,key=lambda x:max(x["probability"],1-x["probability"]))
-            confidence=max(chosen["probability"],1-chosen["probability"])
-            correct=(chosen["probability"]>=.5)==bool(chosen["label"])
-            base_prediction=int(chosen["train_positive_rate"]>=.5)
-            base_correct=(base_prediction==int(chosen["label"]))
-            picks.append({"eventId":event,"confidence":confidence,"correct":bool(correct),
-              "base_correct":bool(base_correct),"market":chosen["market"]})
         best_pick[model]={}
-        for threshold in (.5,.7,.8,.9):
-            selected=[x for x in picks if x["confidence"]>=threshold]
-            if selected:
-                n01=sum(x["correct"] and not x["base_correct"] for x in selected)
-                n10=sum((not x["correct"]) and x["base_correct"] for x in selected)
-                pval=float(binomtest(n01,n01+n10,.5,alternative='greater').pvalue) if n01+n10 else 1.0
-                acc=float(np.mean([x["correct"] for x in selected]))
-                base_acc=float(np.mean([x["base_correct"] for x in selected]))
-            else:
-                n01=n10=0; pval=None; acc=base_acc=None
-            best_pick[model][str(threshold)]={"n":len(selected),"coverage":round(len(selected)/len(picks),4) if picks else None,
-              "accuracy":round(acc,4) if acc is not None else None,
-              "majority_baseline_accuracy":round(base_acc,4) if base_acc is not None else None,
-              "lift_vs_selected_market_baseline_pp":round((acc-base_acc)*100,2) if acc is not None else None,
-              "mcnemar_p_vs_selected_market_baseline":pval,
-              "model_correct_baseline_wrong":n01,"model_wrong_baseline_correct":n10,
-              "ci95":wilson(sum(x["correct"] for x in selected),len(selected))}
+        for split in ("development","confirmation"):
+            preds=[p for p in all_predictions if p["model"]==model and p["split"]==split]
+            grouped=defaultdict(list)
+            for p in preds: grouped[p["eventId"]].append(p)
+            picks=[]
+            for event,items in grouped.items():
+                chosen=max(items,key=lambda x:max(x["probability"],1-x["probability"]))
+                confidence=max(chosen["probability"],1-chosen["probability"])
+                correct=(chosen["probability"]>=.5)==bool(chosen["label"])
+                base_prediction=int(chosen["train_positive_rate"]>=.5)
+                base_correct=(base_prediction==int(chosen["label"]))
+                picks.append({"eventId":event,"confidence":confidence,"correct":bool(correct),
+                  "base_correct":bool(base_correct),"market":chosen["market"]})
+            best_pick[model][split]={}
+            for threshold in (.5,.7,.8,.9):
+                selected=[x for x in picks if x["confidence"]>=threshold]
+                if selected:
+                    n01=sum(x["correct"] and not x["base_correct"] for x in selected)
+                    n10=sum((not x["correct"]) and x["base_correct"] for x in selected)
+                    pval=float(binomtest(n01,n01+n10,.5,alternative="greater").pvalue) if n01+n10 else 1.0
+                    acc=float(np.mean([x["correct"] for x in selected]))
+                    base_acc=float(np.mean([x["base_correct"] for x in selected]))
+                else:
+                    n01=n10=0; pval=None; acc=base_acc=None
+                best_pick[model][split][str(threshold)]={"n":len(selected),
+                  "coverage":round(len(selected)/len(picks),4) if picks else None,
+                  "accuracy":round(acc,4) if acc is not None else None,
+                  "majority_baseline_accuracy":round(base_acc,4) if base_acc is not None else None,
+                  "lift_vs_selected_market_baseline_pp":round((acc-base_acc)*100,2) if acc is not None else None,
+                  "mcnemar_p_vs_selected_market_baseline":pval,
+                  "model_correct_baseline_wrong":n01,"model_wrong_baseline_correct":n10,
+                  "ci95":wilson(sum(x["correct"] for x in selected),len(selected))}
     report={
       "generatedAt":datetime.utcnow().isoformat()+"Z",
       "source":"ESPN public soccer API only",
       "noOddsUsed":True,
       "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
-      "split":"Chronological 70/30 by UTC-date groups within each competition; no same-date fixtures straddle the split. Features use only matches at least six hours before kickoff; all same-UTC-date fixtures are batched before histories are updated.",
+      "split":"Chronological 60/10/30 by UTC-date groups within each competition: earliest 60% train, next 10% development, latest 30% untouched confirmation. No same-date fixtures straddle a cohort. Features use only matches at least six hours before kickoff.",
       "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; every feature source match must be at least six hours before kickoff; period-1/period-2 labels and features require valid exactly-two-period match records.",
       "periodInterpretation":"The ESPN response collected here exposes two ordered period values but no explicit period label in the returned linescore objects. Reports therefore call these period 1 and period 2, not verified half-time/second-half labels. No half-market adoption claim is allowed until period semantics are independently confirmed.",
-      "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),"testRows":len(test),
+      "candidateSelectionPolicy":"For each engine, select up to three markets on development only where accuracy exceeds the training-majority baseline and Brier skill is positive; rank by development Brier skill. Confirmation Holm correction is applied only across that preselected shortlist for each engine.",
+      "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),
+        "developmentRows":len(development),"confirmationRows":len(confirmation),
         "competitions":len(set(r["league"] for r in rows)),"featureCount":len(feature_names),
         "dateMin":min(r["date"] for r in rows) if rows else None,"dateMax":max(r["date"] for r in rows) if rows else None},
       "dispersionAlpha":alphas,
       "markets":results,
+      "developmentShortlist":shortlist,
       "bestMarketPerFixture":best_pick,
-      "warning":"Exploratory discovery only. Selecting the maximum-confidence market across many correlated markets creates selection bias; independent untouched confirmation is required. No market is approved by this report."
+      "warning":"Confirmation is not used to choose the shortlist. The per-fixture max-confidence policy is predeclared but screens correlated markets, so its result still requires a further untouched temporal replication. No market is approved automatically."
     }
     os.makedirs("artifacts",exist_ok=True)
     with open(OUT_JSON,"w") as f: json.dump(report,f,indent=2)
@@ -421,31 +493,46 @@ def main():
       "",
       json.dumps(report["dataset"],indent=2),
       "",
-      "## Out-of-sample market comparison",
+      "## Development shortlist (selection uses development only)",
       "",
-      "| Market | Train | Test | Engine | Accuracy | Majority baseline | Brier | LogLoss | ECE | Brier skill | Confident >=70% (n / acc) | Holm p |",
-      "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+      "| Engine | Market | Development Brier skill | Accuracy lift (pp) | Confirmation accuracy | Confirmation majority | Confirmation Brier skill | Holm p on shortlist | Gate pass |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---|"]
+    for c in shortlist:
+        lines.append("| "+c["model"]+" | "+c["label"]+" | "+str(c["development_brier_skill"])+" | "+
+          str(c["development_accuracy_lift_pp"])+" | "+str(c.get("confirmation_accuracy"))+" | "+
+          str(c.get("confirmation_majority_baseline"))+" | "+str(c.get("confirmation_brier_skill"))+" | "+
+          str(c.get("confirmation_holm_p"))+" | "+str(c.get("confirmation_passes_predeclared_gate"))+" |")
+    lines += ["","## All-market development and untouched confirmation results","",
+      "| Market | Train | Dev | Confirm | Engine | Dev Acc / Base | Dev Brier skill | Dev Holm p | Confirm Acc / Base | Confirm Brier | Confirm LogLoss | Confirm ECE |",
+      "|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
     for item in results:
       for model,met in item["models"].items():
-        c=met["confidence_coverage"]["0.7"]
-        lines.append("| "+item["label"]+" | "+str(item["train_n"])+" | "+str(item["test_n"])+" | "+model+
-          " | "+str(met["accuracy"])+" | "+str(met["majority_baseline_accuracy"])+" | "+str(met["brier"])+" | "+
-          str(met["logloss"])+" | "+str(met["ece10"])+" | "+str(met["brier_skill_vs_train_rate"])+" | "+
-          str(c["n"])+" / "+str(c["accuracy"])+" | "+str(met.get("holm_p_vs_majority"))+" |")
+        dmet=met["development"]; cmet=met["confirmation"]
+        lines.append("| "+item["label"]+" | "+str(item["train_n"])+" | "+str(item["development_n"])+" | "+
+          str(item["confirmation_n"])+" | "+model+" | "+str(dmet["accuracy"])+" / "+
+          str(dmet["majority_baseline_accuracy"])+" | "+str(dmet["brier_skill_vs_train_rate"])+" | "+
+          str(dmet.get("holm_p_vs_majority"))+" | "+str(cmet["accuracy"])+" / "+
+          str(cmet["majority_baseline_accuracy"])+" | "+str(cmet["brier"])+" | "+
+          str(cmet["logloss"])+" | "+str(cmet["ece10"])+" |")
     lines += ["","## Best market per fixture by maximum confidence","",
-      "| Engine | Threshold | Selected fixtures | Coverage | Accuracy | Same-market majority | Lift (pp) | McNemar p | 95% CI |",
-      "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
-    for model,levels in best_pick.items():
-      for threshold,met in levels.items():
-        lines.append("| "+model+" | "+threshold+" | "+str(met["n"])+" | "+str(met["coverage"])+" | "+
-          str(met["accuracy"])+" | "+str(met["majority_baseline_accuracy"])+" | "+
-          str(met["lift_vs_selected_market_baseline_pp"])+" | "+str(met["mcnemar_p_vs_selected_market_baseline"])+" | "+str(met["ci95"])+" |")
-    lines += ["","## Interpretation rules","","- Accuracy is always compared with the majority-class baseline learned from training data.",
-      "- Brier, LogLoss and ECE evaluate probabilities, not just the selected side.",
-      "- Holm-adjusted p-values correct the per-engine market comparisons against majority accuracy.",
-      "- Confidence-filtered accuracy must be read with its coverage and sample count.",
-      "- The per-fixture best-market table is exploratory and selection-biased until an untouched confirmation period is tested.",
-      "- A market below 1,000 OOS fixtures does not meet the user's minimum sample target.",
+      "| Engine | Cohort | Threshold | Selected | Coverage | Accuracy | Same-market majority | Lift (pp) | McNemar p | 95% CI |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for model,cohorts in best_pick.items():
+      for split,levels in cohorts.items():
+        for threshold,met in levels.items():
+          lines.append("| "+model+" | "+split+" | "+threshold+" | "+str(met["n"])+" | "+
+            str(met["coverage"])+" | "+str(met["accuracy"])+" | "+
+            str(met["majority_baseline_accuracy"])+" | "+
+            str(met["lift_vs_selected_market_baseline_pp"])+" | "+
+            str(met["mcnemar_p_vs_selected_market_baseline"])+" | "+str(met["ci95"])+" |")
+    lines += ["","## Interpretation rules","","- The development cohort alone selects the shortlist; the latest confirmation cohort is untouched by candidate selection.",
+      "- Confirmation Holm correction is performed across the preselected candidates within each engine.",
+      "- Accuracy is compared with the majority-class baseline learned from the training cohort.",
+      "- Brier, LogLoss and ECE evaluate probability quality; a high raw hit rate is not sufficient.",
+      "- Confidence-filtered results must be read with coverage and sample count.",
+      "- Each market must have at least 1,000 untouched confirmation fixtures to meet the sample gate.",
+      "- ESPN period 1/2 are not called first/second half until the source semantics are independently verified.",
+      "- The per-fixture max-confidence policy is still subject to selection bias across correlated markets and needs a further untouched replication.",
       "- No market is approved automatically."]
     with open(OUT_MD,"w") as f: f.write("\n".join(lines))
     print("\n".join(lines))
