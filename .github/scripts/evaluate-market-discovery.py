@@ -297,6 +297,8 @@ def metrics(y,p,train_prev):
 
 def main():
     with open(INPUT) as f: raw=json.load(f)
+    with open("artifacts/production-poisson-market-predictions.json") as f: production=json.load(f)
+    production_by_event={x["eventId"]:x["markets"] for x in production["predictions"]}
     matches=raw["matches"]
     rows=make_features(matches)
     feature_names=sorted({k for r in rows for k in r["features"]})
@@ -315,7 +317,7 @@ def main():
       "awaySH":fit_alpha([r["awaySH"] for r in train if r["awaySH"] is not None]),
     }
     results=[]; all_predictions=[]
-    model_names=["poisson","negative_binomial","logistic","hist_gradient_boosting"]
+    model_names=["production_poisson","poisson","negative_binomial","logistic","hist_gradient_boosting"]
     for market,label,family in MARKETS:
         def eligible(source):
             selected=[r for r in source if market in r["labels"] and
@@ -330,6 +332,10 @@ def main():
         ycf=np.array([r["labels"][market] for r in cf],dtype=int)
         prev=float(ytr.mean())
         market_preds={}
+        production_dev=np.asarray([production_by_event.get(r["eventId"],{}).get(market,np.nan) for r in dv],dtype=float)
+        production_cf=np.asarray([production_by_event.get(r["eventId"],{}).get(market,np.nan) for r in cf],dtype=float)
+        if np.isfinite(production_dev).all() and np.isfinite(production_cf).all():
+            market_preds["production_poisson"]={"development":production_dev,"confirmation":production_cf}
         for model in ("poisson","negative_binomial"):
             kind="poisson" if model=="poisson" else "nb"
             market_preds[model]={
@@ -468,12 +474,12 @@ def main():
       "generatedAt":datetime.utcnow().isoformat()+"Z",
       "source":"ESPN public soccer API only",
       "noOddsUsed":True,
-      "enginePolicy":"Poisson and Negative Binomial are independent research baselines built from prior-only rolling rates; they are not the immutable production Poisson implementation.",
+      "enginePolicy":"production_poisson calls the existing production computeTeamStrengths, calculateShrunkPoissonPrediction, calculateHtFtPoissonPrediction and matrix functions read-only. Historical xG, congestion, red-card and player-absence inputs are unavailable in this ESPN-only dataset, so the production core is tested with goals-only prior records and neutral adjustment multipliers. The separate poisson and negative_binomial entries are research challengers, not the production engine.",
       "split":"Chronological 60/10/30 by UTC-date groups within each competition: earliest 60% train, next 10% development, latest 30% untouched confirmation. No same-date fixtures straddle a cohort. Features use only matches at least six hours before kickoff.",
       "featurePolicy":"Rolling prior-only team form and league baselines; minimum three prior matches for both teams; every feature source match must be at least six hours before kickoff; period-1/period-2 labels and features require valid exactly-two-period match records.",
       "periodInterpretation":"The ESPN response collected here exposes two ordered period values but no explicit period label in the returned linescore objects. Reports therefore call these period 1 and period 2, not verified half-time/second-half labels. No half-market adoption claim is allowed until period semantics are independently confirmed.",
       "candidateSelectionPolicy":"For each engine, select up to three markets on development only where accuracy exceeds the training-majority baseline and Brier skill is positive; rank by development Brier skill. Confirmation Holm correction is applied only across that preselected shortlist for each engine.",
-      "dataset":{"collected":raw["totals"],"modelRows":len(rows),"trainRows":len(train),
+      "dataset":{"collected":raw["totals"],"productionPredictionCount":production["counts"]["predictions"],"productionPredictionFailures":production["counts"]["failed"],"modelRows":len(rows),"trainRows":len(train),
         "developmentRows":len(development),"confirmationRows":len(confirmation),
         "competitions":len(set(r["league"] for r in rows)),"featureCount":len(feature_names),
         "dateMin":min(r["date"] for r in rows) if rows else None,"dateMax":max(r["date"] for r in rows) if rows else None},
