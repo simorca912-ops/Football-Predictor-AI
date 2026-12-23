@@ -43,7 +43,7 @@ def metrics(rows):
     acc=hits/n
     brier=statistics.mean((r["probability"]-r["label"])**2 for r in rows)
     ll=statistics.mean(logloss(r["label"],r["probability"]) for r in rows)
-    base_acc=statistics.mean(r["baseline_hit"]>=0.5 for r in rows)
+    base_acc=statistics.mean((r["baseline_hit"]>=0.5)==bool(r["label"]) for r in rows)
     base_brier=statistics.mean((r["baseline_hit"]-r["label"])**2 for r in rows)
     base_ll=statistics.mean(logloss(r["label"],r["baseline_hit"]) for r in rows)
     return {"n":n,"accuracy":round(acc,6),"accuracy_ci95_wilson":wilson(hits,n),
