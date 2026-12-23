@@ -575,6 +575,51 @@ function calibrationWalkForward(dev: Prediction[], holdout: Prediction[]) {
   };
 }
 
+
+function softmaxBias(p: Prob, bias: [number, number, number]): Prob {
+  const xs = [p.home, p.draw, p.away].map((v, i) => Math.log(Math.max(EPS, v)) + bias[i]);
+  const m = Math.max(...xs), ex = xs.map(v => Math.exp(v - m)), z = ex.reduce((a, b) => a + b, 0);
+  return { ...p, home: ex[0] / z, draw: ex[1] / z, away: ex[2] / z };
+}
+function binaryIntercept(p: number, bias: number): number {
+  const x = Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p)) + bias;
+  return 1 / (1 + Math.exp(-x));
+}
+function calibrated1x2Metrics(rows: Prediction[], bias: [number, number, number]) {
+  const ps = rows.map(x => softmaxBias(x.baseline, bias));
+  const actual = rows.map(x => outcome(x.fixture));
+  const logLoss = mean(ps.map((p, i) => -Math.log(Math.max(EPS, p[actual[i] === '1' ? 'home' : actual[i] === 'X' ? 'draw' : 'away']))));
+  const brier = mean(ps.map((p, i) => (p.home - Number(actual[i] === '1')) ** 2 + (p.draw - Number(actual[i] === 'X')) ** 2 + (p.away - Number(actual[i] === '2')) ** 2));
+  const predicted = ps.map(p => p.home >= p.draw && p.home >= p.away ? '1' : p.draw >= p.away ? 'X' : '2');
+  const accuracyPct = 100 * mean(predicted.map((v, i) => Number(v === actual[i])));
+  const eceValue = ece(ps.map((p, i) => ({ confidence: Math.max(p.home, p.draw, p.away), hit: Number(predicted[i] === actual[i]) })));
+  return { n: rows.length, accuracyPct, brier, logLoss, ece: eceValue };
+}
+function select1x2Bias(dev: Prediction[]) {
+  const values = Array.from({ length: 15 }, (_, i) => Number((-0.35 + i * 0.05).toFixed(2)));
+  let best = { bias: [0, 0, 0] as [number, number, number], metrics: calibrated1x2Metrics(dev, [0, 0, 0]) };
+  for (const h of values) for (const d of values) for (const a of values) {
+    const metrics = calibrated1x2Metrics(dev, [h, d, a]);
+    if (metrics.logLoss < best.metrics.logLoss) best = { bias: [h, d, a], metrics };
+  }
+  return { selectedBias: best.bias, developmentMetrics: best.metrics, baselineDevelopment: calibrated1x2Metrics(dev, [0, 0, 0]), grid: 'independent class logit offsets -0.35 to +0.35, step 0.05; selected on development LogLoss' };
+}
+function calibratedBinaryMetrics(rows: Prediction[], market: 'over25' | 'bttsYes', bias: number) {
+  const ps = rows.map(x => binaryIntercept(x.baseline[market], bias));
+  const actual = rows.map(x => market === 'over25' ? Number(x.fixture.homeGoals + x.fixture.awayGoals >= 3) : Number(x.fixture.homeGoals > 0 && x.fixture.awayGoals > 0));
+  const logLoss = mean(ps.map((p, i) => -Math.log(Math.max(EPS, actual[i] ? p : 1 - p))));
+  const brier = mean(ps.map((p, i) => (p - actual[i]) ** 2));
+  const hits = ps.map((p, i) => Number((p >= 0.5) === Boolean(actual[i])));
+  const accuracyPct = 100 * mean(hits);
+  const eceValue = ece(ps.map((p, i) => ({ confidence: Math.max(p, 1 - p), hit: hits[i] })));
+  return { n: rows.length, accuracyPct, brier, logLoss, ece: eceValue };
+}
+function selectBinaryBias(dev: Prediction[], market: 'over25' | 'bttsYes') {
+  const values = Array.from({ length: 49 }, (_, i) => Number((-0.60 + i * 0.025).toFixed(3)));
+  const grid = values.map(bias => ({ bias, metrics: calibratedBinaryMetrics(dev, market, bias) })).sort((a, b) => a.metrics.logLoss - b.metrics.logLoss);
+  return { selectedBias: grid[0].bias, developmentMetrics: grid[0].metrics, baselineDevelopment: calibratedBinaryMetrics(dev, market, 0), grid: 'binary logit intercept -0.60 to +0.60, step 0.025; selected on development LogLoss' };
+}
+
 function classCalibration(rows: Prediction[]) {
   const classes = [{ key: 'home' as const, label: 'Home' }, { key: 'draw' as const, label: 'Draw' }, { key: 'away' as const, label: 'Away' }];
   return classes.map(({ key, label }) => {
