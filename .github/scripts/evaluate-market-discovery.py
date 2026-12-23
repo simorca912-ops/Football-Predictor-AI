@@ -342,7 +342,7 @@ def main():
             if len(ix)<10: continue
             per_league[league]={"n":len(ix),"actual_rate":round(float(yte[ix].mean()),4),
               "models":{model:{"accuracy":round(float(np.mean((p[ix]>=.5)==yte[ix]),4),
-                "brier":round(float(np.mean((p[ix]-yte[ix])**2),5)} for model,p in market_preds.items()}}
+                "brier":round(float(np.mean((p[ix]-yte[ix])**2)),5)} for model,p in market_preds.items()}}
         results.append({"market":market,"label":label,"family":family,"train_n":len(tr),
           "test_n":len(te),"train_positive_rate":round(prev,4),
           "status":"meets_1000_oos_target" if len(te)>=1000 else "below_1000_oos_target",
