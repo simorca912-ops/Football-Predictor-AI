@@ -4,7 +4,21 @@ Date: 2026-12-23
 Status: Research-only preregistration. No production routing or betting recommendation.
 
 ## Objective
-For each fixture, consider eligible markets from distinct families (full-time goals, team goals, 1X2/results, corners, yellow cards, and verified period markets). Select at most one market-side with the highest reliable probability, or abstain. The target is not a single market for every fixture.
+For each fixture, consider eligible market sides from multiple families and select at most one with the highest reliable probability, or abstain. Different fixtures may select different families. The target is not a single market for every fixture.
+
+## Candidate market catalogue
+The selector evaluates each market side separately, including complementary sides where labels are verified:
+- Full-time result: home win, draw, away win.
+- Double chance: home-or-draw (1X), away-or-draw (X2), home-or-away (12).
+- Both teams to score: yes / no.
+- Full-time total goals: Over / Under 0.5, 1.5, 2.5, 3.5 and 4.5.
+- Home and away team totals: Over / Under 0.5, 1.5, 2.5 and 3.5.
+- Clean sheet / win to nil: home and away sides.
+- Corners totals and team corners: Over / Under only where complete event-stat coverage and labels are verified.
+- Yellow-card totals and team cards: Over / Under only where complete event-stat coverage and labels are verified.
+- First-half and second-half result, totals and team scoring: only after the period fields are semantically verified as actual halves. Current ESPN period arrays are not automatically treated as halftime data.
+
+Markets not yet available from the current 5,000-match ESPN score archive (including corners and cards) are not fabricated or treated as zero. They enter only after a separate complete-stat archive is joined by exact fixture identity and source coverage is audited.
 
 ## Key lesson from prior tests
 Earlier raw maximum-confidence selectors reached 89-90% accuracy but matched the exact selected-market prior-only baseline (0.00 percentage-point lift). High raw accuracy alone is not evidence of useful predictive skill. This experiment requires calibrated probability and conservative improvement over the exact market-side baseline.
@@ -28,12 +42,12 @@ A candidate is eligible only if:
 
 Among eligible candidates, choose greatest lower95; ties resolve by greater conservative edge (lower95 - baseline_hit), then stable lexical market key. If none qualify, abstain. These thresholds are fixed before untouched confirmation and must not be tuned on it.
 
-## Candidate families and data admission
-- Full-time total goals, team totals, BTTS, clean sheets, 1X2 and result combinations: derive only from official full-time score and a frozen score distribution.
-- Corners and yellow cards: require complete numeric event-stat values from a consistent source. Missing values remain missing.
-- First/second-half markets: admit only after period semantics are verified against true half-time records. Unlabelled ESPN period arrays remain excluded.
-- Red cards and player/event-order markets: exclude until definitions, coverage and sample sizes are independently verified.
-- Group complements and logically dependent markets into families for multiple-testing correction; do not count Over and Under complements as independent hypotheses.
+## Candidate-family dependence and multiplicity
+- Complementary sides (Over/Under, BTTS yes/no) are one market definition, not independent hypotheses.
+- 1X2 and double-chance outcomes are logically dependent and grouped under the result family.
+- Team totals, match totals, BTTS and clean-sheet markets are grouped under goal-related families.
+- Corners and cards are separate count-stat families.
+- Multiplicity correction is performed across the preregistered family/market hypotheses, not by pretending every complement is independent.
 
 ## Temporal and leakage controls
 - Walk-forward chronological evaluation by UTC kickoff date.
