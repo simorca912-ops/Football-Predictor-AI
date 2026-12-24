@@ -11,6 +11,7 @@ import { FavoritesPage } from './components/FavoritesPage.tsx';
 import { Header } from './components/Header.tsx';
 import { Over25TopFivePage } from './components/Over25TopFivePage.tsx';
 import { LeaguesPage } from './components/LeaguesPage.tsx';
+import { MarketIntelligencePage } from './components/MarketIntelligencePage.tsx';
 import {
   MatchSelectionPage,
   type SelectedMatchContext,
@@ -652,6 +653,8 @@ export default function App() {
               </>
             )}
           </div>
+        ) : activeTab === 'intelligence' ? (
+          <MarketIntelligencePage />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
           <BettingSlipPage
