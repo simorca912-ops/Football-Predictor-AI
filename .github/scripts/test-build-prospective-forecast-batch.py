@@ -35,6 +35,32 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(second["appended"],0)
             self.assertEqual(second["existing_event_ids_skipped"],1)
             self.assertEqual(len(open(ledger_out,encoding="utf-8").readlines()),1)
+    def test_any_previously_rescheduled_event_is_permanently_excluded(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixtures=os.path.join(d,"upcoming.json")
+            scores=os.path.join(d,"scores.json")
+            ledger=os.path.join(d,"ledger.jsonl.gz")
+            revisions=os.path.join(d,"revisions.jsonl")
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1",
+                       "generated_at_utc":"2026-12-24T12:00:00Z","failures":[],
+                       "odds_fields_read":False,"fixtures":[
+                         {"eventId":"moved","date":"2026-12-27T18:00:00Z","league":"eng.1",
+                          "homeTeamId":"h","awayTeamId":"a"},
+                         {"eventId":"stable","date":"2026-12-27T19:00:00Z","league":"eng.1",
+                          "homeTeamId":"h","awayTeamId":"a"}]},open(fixtures,"w"))
+            json.dump({"matches":[]},open(scores,"w"))
+            with gzip.open(ledger,"wt",encoding="utf-8") as f: pass
+            revision={"schema_version":"prospective-schedule-revision-v1",
+                      "event_id":"moved","revision_id":"revision-1"}
+            with open(revisions,"w",encoding="utf-8") as f:
+                f.write(json.dumps(revision)+"\\n")
+            result=M.build_batch(fixtures,[scores],ledger,"2026-12-24T12:01:00Z",revisions)
+            moved=next(x for x in result["forecasts"] if x["event_id"]=="moved")
+            self.assertEqual(moved["status"],"skipped")
+            self.assertEqual(moved["reason"],"previously_rescheduled_event_permanently_excluded")
+            self.assertFalse(moved["odds_used"])
+            self.assertEqual(result["forecast_count"],0)
+
     def test_score_deduplication_normalizes_equivalent_utc_timestamps(self):
         with tempfile.TemporaryDirectory() as d:
             p=os.path.join(d,"scores.json")
