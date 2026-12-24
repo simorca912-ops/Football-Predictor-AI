@@ -596,15 +596,37 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     });
 
     if (fallbackLeagueScoreboards.length === 0) {
+      const diagnosticSummary = [
+        `global(scorepanel=${scorepanelBlocks.length}/${scorepanelEventCount}, scoreboard=${allScoreboardEvents.length})`,
+        `catalog(items=${catalogMeta.totalCatalogLeaguesCount}, pages=${catalogMeta.catalogPagesFetched}, slugs=${catalogMeta.leagueSlugs.length})`,
+        `fallback(candidates=${fallbackSlugs.length}, requested=${fallbackRequestedCount}, ok=${fallbackSucceededCount}, nonEmpty=${fallbackNonEmptyCount}, empty=${fallbackEmptyCount}, failed=${fallbackFailedCount})`,
+      ].join('; ');
       const details = [
+        diagnosticSummary,
         scorepanelErr ? `Scorepanel: ${scorepanelErr}` : null,
         allScoreboardErr ? `Scoreboard: ${allScoreboardErr}` : null,
         fallbackErrorSamples.length > 0
           ? `Fallback errors: ${fallbackErrorSamples.map((item) => `${item.slug}=${item.message}`).join('; ')}`
           : null,
       ].filter(Boolean).join(' | ') || 'لم يُرجع ESPN مباريات من نقاط النهاية العامة أو الاحتياطية';
+      console.error('[Daily Matches] Empty ESPN result diagnostics:', {
+        date: cleanDate,
+        scorepanelBlocks: scorepanelBlocks.length,
+        scorepanelEvents: scorepanelEventCount,
+        allScoreboardEvents: allScoreboardEvents.length,
+        catalogLeagues: catalogMeta.totalCatalogLeaguesCount,
+        catalogPages: catalogMeta.catalogPagesFetched,
+        catalogSlugs: catalogMeta.leagueSlugs.length,
+        fallbackCandidates: fallbackSlugs.length,
+        fallbackRequestedCount,
+        fallbackSucceededCount,
+        fallbackNonEmptyCount,
+        fallbackEmptyCount,
+        fallbackFailedCount,
+        fallbackErrorSamples,
+      });
       throw new Error(
-        `تعذر جلب مباريات التاريخ المختار من ESPN. تفاصيل المصدر: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
+        `تعذر جلب مباريات التاريخ المختار من ESPN. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
       );
     }
   }
