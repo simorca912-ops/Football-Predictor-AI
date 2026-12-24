@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Read-only ESPN upcoming fixture collector. Research-only; no predictions or writes to production."""
+import argparse, datetime as dt, json, time, urllib.parse, urllib.request
+
+BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard"
+UA = "Mozilla/5.0 (compatible; FootballResearchProspectiveCollector/1.0)"
+
+def get_json(url, opener=urllib.request.urlopen):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with opener(req, timeout=25) as response:
+        return json.load(response)
+
+def parse_upcoming(league, event, now_utc, horizon_hours=48):
+    status = (event.get("status") or {}).get("type") or {}
+    if status.get("completed") is True or status.get("state") in ("post", "in"):
+        return None
+    comp = (event.get("competitions") or [{}])[0]
+    competitors = comp.get("competitors") or []
+    home = next((x for x in competitors if x.get("homeAway") == "home"), {})
+    away = next((x for x in competitors if x.get("homeAway") == "away"), {})
+    kickoff_raw = event.get("date")
+    if not kickoff_raw:
+        return None
+    kickoff = dt.datetime.fromisoformat(kickoff_raw.replace("Z", "+00:00"))
+    if kickoff.tzinfo is None:
+        return None
+    kickoff = kickoff.astimezone(dt.timezone.utc)
+    now = now_utc.astimezone(dt.timezone.utc)
+    if kickoff <= now or kickoff > now + dt.timedelta(hours=horizon_hours):
+        return None
+    event_id = str(event.get("id") or "")
+    home_id = str((home.get("team") or {}).get("id") or "")
+    away_id = str((away.get("team") or {}).get("id") or "")
+    if not event_id or not home_id or not away_id:
+        return None
+    return {
+        "source": "ESPN", "eventId": event_id, "date": kickoff.isoformat(),
+        "league": league, "homeTeamId": home_id, "awayTeamId": away_id,
+        "homeTeam": (home.get("team") or {}).get("displayName"),
+        "awayTeam": (away.get("team") or {}).get("displayName"),
+        "status": status.get("name") or status.get("state"),
+        "neutralSite": comp.get("neutralSite"),
+    }
+
+def collect(leagues, now_utc, horizon_hours=48, delay=0.1, opener=urllib.request.urlopen):
+    results, failures = [], []
+    seen = set()
+    dates = sorted({(now_utc + dt.timedelta(days=i)).date() for i in range((horizon_hours // 24) + 2)})
+    for league in leagues:
+        for day in dates:
+            query = urllib.parse.urlencode({"dates": day.strftime("%Y%m%d"), "limit": 500})
+            url = BASE.format(league=urllib.parse.quote(league, safe="")) + "?" + query
+            try:
+                payload = get_json(url, opener=opener)
+                for event in payload.get("events", []):
+                    row = parse_upcoming(league, event, now_utc, horizon_hours)
+                    if row and row["eventId"] not in seen:
+                        seen.add(row["eventId"])
+                        results.append(row)
+            except Exception as exc:
+                failures.append({"league": league, "date": day.isoformat(), "error": str(exc)})
+            time.sleep(delay)
+    results.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
+    return {"schema_version": "espn-upcoming-fixtures-v1", "source": "ESPN public site API",
+            "generated_at_utc": now_utc.astimezone(dt.timezone.utc).isoformat(),
+            "horizon_hours": horizon_hours, "fixture_count": len(results),
+            "fixtures": results, "failures": failures,
+            "odds_fields_read": False}
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--leagues", required=True)
+    ap.add_argument("--now-utc", default=None, help="ISO-8601 instant; defaults to current UTC")
+    ap.add_argument("--horizon-hours", type=int, default=48)
+    ap.add_argument("--delay", type=float, default=.1)
+    ap.add_argument("--output", default="espn-upcoming-fixtures.json")
+    args = ap.parse_args()
+    now = dt.datetime.fromisoformat(args.now_utc.replace("Z", "+00:00")) if args.now_utc else dt.datetime.now(dt.timezone.utc)
+    if now.tzinfo is None:
+        raise SystemExit("--now-utc must include timezone")
+    if args.horizon_hours < 1 or args.horizon_hours > 168:
+        raise SystemExit("--horizon-hours must be between 1 and 168")
+    result = collect([x.strip() for x in args.leagues.split(",") if x.strip()],
+                     now.astimezone(dt.timezone.utc), args.horizon_hours, args.delay)
+    with open(args.output, "w", encoding="utf-8") as out:
+        json.dump(result, out, ensure_ascii=False, indent=2)
+    print(json.dumps({k:v for k,v in result.items() if k != "fixtures"}, indent=2))
+
+if __name__ == "__main__":
+    main()
