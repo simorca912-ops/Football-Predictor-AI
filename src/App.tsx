@@ -708,6 +708,7 @@ export default function App() {
             onChangeDate={setSelectedDate}
             dailyMatches={dailyMatches}
             dailyLoading={dailyLoading}
+            dailyError={dailyError}
             onRetryDaily={() => void loadDailyMatches(selectedDate)}
             activeLeagueSlug={activeLeagueSlug}
             onSelectLeagueSlug={setActiveLeagueSlug}
