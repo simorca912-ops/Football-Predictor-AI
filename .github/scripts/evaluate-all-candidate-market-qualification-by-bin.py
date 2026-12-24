@@ -34,8 +34,8 @@ def evaluate(path,min_prior=100,min_lower=.65,min_lift=.02):
   if not rows:return
   fixtures=defaultdict(lambda:{"candidates":[],"baseline":None});updates=[]
   for r in sorted(rows,key=lambda x:(x["competition"],x["event_id"],x["market_key"])):
-   ev=str(r["event_id"])
-   if int(r.get("selected",0))==1:baseline.append(r);fixtures[ev]["baseline"]=r
+   ev=str(r["event_id"]);group=fixtures[ev]
+   if int(r.get("selected",0))==1:baseline.append(r);group["baseline"]=r
    if r.get("qualification_status")!="qualified":continue
    key=(r["market_key"],int(r["reliability_bin"]));s=state[key];n=s["n"]
    lift=(s["h"]-s["base"])/n if n else -1
@@ -43,7 +43,7 @@ def evaluate(path,min_prior=100,min_lower=.65,min_lift=.02):
    ls=1-s["ll"]/s["bll"] if n and s["bll"]>0 else -1
    ok=(n>=min_prior and lower(s["h"],n)>=min_lower and lift>=min_lift and bs>0 and ls>0)
    opps[key]+=1
-   if ok:fixtures[ev]["candidates"].append(r)
+   if ok:group["candidates"].append(r)
    updates.append((key,int(r["observed_label"]),float(r["calibrated_probability"]),float(r["exact_side_prior_baseline"])))
   fixtures_n+=len(fixtures)
   for ev,g in fixtures.items():
