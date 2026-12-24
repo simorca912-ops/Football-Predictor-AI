@@ -41,6 +41,22 @@ class ImmutableLedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError): M.validate_forecast(row)
         row=record();row["odds_used"]=True
         with self.assertRaises(ValueError): M.validate_forecast(row)
+    def test_snapshot_collision_does_not_append_forecast(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger=os.path.join(d,"forecasts.jsonl");batch=os.path.join(d,"batch.json")
+            snap=os.path.join(d,"snapshots")
+            def write_batch(row):
+                json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,"forecasts":[row]},open(batch,"w"))
+            import subprocess,sys
+            write_batch(record("e1"))
+            cmd=[sys.executable,".github/scripts/append-prospective-ledger.py","--batch",batch,
+                 "--ledger",ledger,"--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:00:00Z"]
+            subprocess.run(cmd,check=True,capture_output=True)
+            write_batch(record("e2"))
+            failed=subprocess.run(cmd,capture_output=True)
+            self.assertNotEqual(failed.returncode,0)
+            self.assertEqual(len(M.read_jsonl(ledger)),1)
+
     def test_snapshot_manifest_is_immutable_and_checksummed(self):
         with tempfile.TemporaryDirectory() as d:
             ledger=os.path.join(d,"forecasts.jsonl");batch=os.path.join(d,"batch.json")
