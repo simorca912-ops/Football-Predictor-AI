@@ -157,3 +157,22 @@ Regression evidence:
 - The integration test uses temporary directories only. It did not write to `research/prospective-ledger/`, call ESPN, or create prospective confirmation observations.
 - The scheduled collector remains disabled; recording and settlement workflows remain manual-only.
 - This validates pipeline mechanics, not predictive accuracy. No market is approved and no production/Poisson files are changed.
+
+## Rescheduled-fixture settlement exclusion regression (2026-12-24)
+
+Added an end-to-end isolated scenario that:
+- Records an original forecast.
+- Receives a later ESPN kickoff revision and appends a separate revision record.
+- Verifies the original forecast JSONL bytes/record remain unchanged.
+- Supplies an explicitly final result at the revised kickoff.
+- Confirms the ordinary settlement path skips the revised event, creates no settlement rows, and creates no settlement snapshot manifest.
+
+This proves the rescheduled event is not silently settled against the old pre-match forecast or reinterpreted as if the original kickoff still applied. A separate prospective forecast would be needed after a revised kickoff only if it still satisfies the six-hour pre-kickoff barrier; this workflow does not auto-create one.
+
+Latest regression run:
+- https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51600836810 (success).
+- 56 tests across eight groups: 11 + 6 + 7 + 7 + 3 + 11 + 9 + 2.
+- Research checks: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51600844179 (success).
+- Latest tested commit: `18da3453c8d3ab57d8add81c427a5ea37e22fadb`.
+- P0 reproducibility on prior immediately preceding code commit `bac70769...` completed successfully; the latest change is test-only, and latest research checks passed.
+- All scenarios used temporary directories. No prospective real-world observations were created.
