@@ -82,11 +82,13 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
           <div className="grid gap-2">
             {upcoming.map((match) => {
               const forecast = forecastsByEvent.get(match.eventId);
-              const fixtureKickoff = Date.parse(match.date);
-              const forecastMatchesFixture = forecast &&
-                Date.parse(forecast.kickoff_utc) === fixtureKickoff &&
-                forecast.home_team_id === match.homeTeamId &&
-                forecast.away_team_id === match.awayTeamId;
+              const forecastMatchesFixture = Boolean(forecast && matchesMarketForecastFixture(forecast, match));
+              const armA = forecast ? forecast.arm_a ?? {
+                status: forecast.status,
+                selected_market: forecast.selected_market,
+                selected_probability: forecast.selected_probability,
+              } : undefined;
+              const armB = forecast?.arm_b;
               return (
               <article key={match.eventId} className="rounded-xl border border-slate-800 bg-[#111827] p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400">
@@ -98,13 +100,18 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
                   <span className="text-xs font-bold text-slate-500">VS</span>
                   <span className="text-sm font-bold text-slate-100">{match.awayTeamNameAr || match.awayTeamNameEn}</span>
                 </div>
-                <div className="mt-3 flex justify-center">
-                  {forecastMatchesFixture && forecast?.status === 'selected' ? (
-                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                      {forecast.selected_market} · {(forecast.selected_probability! * 100).toFixed(1)}%
-                    </span>
-                  ) : forecastMatchesFixture && forecast?.status === 'abstain' ? (
-                    <span className="rounded-full border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300">المحرك امتنع عن الاختيار</span>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  {forecastMatchesFixture && armA ? (
+                    <>
+                      <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${armA.status === 'selected' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>
+                        A الأساسي · {armA.status === 'selected' ? `${armA.selected_market} · ${(armA.selected_probability! * 100).toFixed(1)}%` : 'امتنع'}
+                      </span>
+                      {armB ? (
+                        <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${armB.status === 'selected' ? 'border-cyan-500/25 bg-cyan-500/10 text-cyan-200' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>
+                          B المحافظ · {armB.status === 'selected' ? `${armB.selected_market} · ${(armB.selected_probability! * 100).toFixed(1)}%` : 'امتنع'}
+                        </span>
+                      ) : null}
+                    </>
                   ) : (
                     <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار سجل توقع مستقل موثّق</span>
                   )}
