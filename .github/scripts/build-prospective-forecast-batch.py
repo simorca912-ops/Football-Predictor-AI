@@ -73,9 +73,14 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
                          "reason":"inside_six_hour_pre_kickoff_barrier","odds_used":False})
             continue
         row=MODEL.forecast_one(fixture,scores,calibration,issued.isoformat())
+        protocol_path=os.path.join(HERE,"..","..","research","BEST_MARKET_SHRINKAGE_PROSPECTIVE_CONFIRMATION_V2_2026-12-24.md")
         row["source_hashes"]={"upcoming_fixtures_sha256":sha256(fixtures_path),
                               "score_archive_sha256":[sha256(p) for p in score_paths],
-                              "prior_candidate_ledger_sha256":sha256(ledger_path)}
+                              "prior_candidate_ledger_sha256":sha256(ledger_path),
+                              "forecaster_code_sha256":sha256(os.path.join(HERE,"forecast-one-fixture-prospective.py")),
+                              "batch_builder_sha256":sha256(__file__),
+                              "protocol_sha256":sha256(protocol_path),
+                              "research_commit_sha":os.getenv("GITHUB_SHA")}
         rows.append(row)
     ids=[str(r["event_id"]) for r in rows]
     if len(ids)!=len(set(ids)):
