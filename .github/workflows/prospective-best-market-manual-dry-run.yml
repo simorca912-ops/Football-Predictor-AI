@@ -1,6 +1,9 @@
 name: Prospective Best Market Manual Dry Run
 
 on:
+  push:
+    branches: ["research/best-market-intelligence-shadow-20261223"]
+    paths: [".github/workflows/prospective-best-market-manual-dry-run.yml"]
   workflow_dispatch:
     inputs:
       now_utc:
