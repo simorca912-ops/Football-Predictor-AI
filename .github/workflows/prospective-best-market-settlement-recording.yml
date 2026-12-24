@@ -36,6 +36,7 @@ jobs:
           python .github/scripts/append-prospective-settlements.py \
             --forecasts research/prospective-ledger/forecasts.jsonl \
             --results espn-results.json \
+            --revisions research/prospective-ledger/schedule-revisions.jsonl \
             --ledger research/prospective-ledger/settlements.jsonl \
             --snapshot-dir research/prospective-ledger/settlement-snapshots \
             --snapshot-at "$SETTLED_AT"
