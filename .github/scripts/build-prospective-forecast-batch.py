@@ -96,7 +96,7 @@ def append_forecast_jsonl(path, rows):
             if event_id in existing:
                 skipped+=1
                 continue
-            out.write(json.dumps(row,sort_keys=True,separators=(",",":"))+"\\n")
+            out.write(json.dumps(row,sort_keys=True,separators=(",",":"))+"\n")
             existing.add(event_id)
             added+=1
         out.flush(); os.fsync(out.fileno())
