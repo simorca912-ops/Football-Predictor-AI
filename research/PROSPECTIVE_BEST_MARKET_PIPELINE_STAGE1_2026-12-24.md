@@ -103,3 +103,13 @@ This is mathematical implementation parity, not a prospective accuracy claim. Th
 - Research integrity Run #111: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51596495354, completed successfully, including the unchanged production-Poisson check.
 
 This completes the ledger writer's unit-tested implementation, not live durable recording. The workflow remains unexecuted and the PR is still Draft/unmerged.
+
+## Immutable settlement ledger update (2026-12-24)
+
+- Added `.github/scripts/append-prospective-settlements.py`: settles each arm separately, requires an existing forecast, verifies kickoff/competition/team identity, checks the saved market/probability/status, validates the score-derived outcome, requires ESPN source hash, and rejects changed duplicate settlements.
+- Added `.github/workflows/prospective-best-market-settlement-recording.yml`: manual-dispatch only, research-branch restricted, concurrency protected, and unscheduled. It collects a 14-day recent ESPN result window.
+- Forecast and settlement ledgers are separate. Settlement snapshots cannot rewrite forecast bytes.
+- Regression Run #90: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51597132818, success. 43 tests passed across all seven prospective test groups.
+- Research integrity Run #124: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51597132912, success, including unchanged production Poisson verification.
+
+Both manual recording workflows remain unexecuted. No prospective forecast or settlement has been committed to the persistent ledger, and no confirmation count has started.
