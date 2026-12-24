@@ -1,5 +1,6 @@
 name: Prospective Confirmation Regression Tests
-# Covers the paired selector arms, recent ESPN score refresh, append-only forecasts, and settlements.
+# Covers paired selector arms, recent ESPN score refresh, UTC-deduplication, append-only forecasts, and settlements.
+# Regression suite refreshed after the latest source-archive normalization fix.
 
 on:
   push:
