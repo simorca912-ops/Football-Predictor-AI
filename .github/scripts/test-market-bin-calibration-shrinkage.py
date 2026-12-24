@@ -23,7 +23,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["shrunk_candidate_selected"],0)
 
     def test_shrinkage_moves_toward_competition_prior(self):
-        rows=[self.row("2025-01-01","a",1),self.row("2025-01-02","b",1)]
+        rows=[self.row("2025-01-01","a",1,baseline=.1),self.row("2025-01-02","b",1,baseline=.1)]
         path=self.ledger(rows)
         result=M.run_alpha(path, alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
         # The second-day forecast sees one prior success and shrinks toward 0.5.
@@ -44,7 +44,7 @@ class Tests(unittest.TestCase):
 
     def test_utc_date_is_normalized_before_batching(self):
         # These timestamps fall on different UTC dates despite sharing local date.
-        rows=[self.row("2025-01-01","a",1), self.row("2025-01-01","b",1)]
+        rows=[self.row("2025-01-01","a",1,baseline=.1), self.row("2025-01-01","b",1,baseline=.1)]
         rows[0]["kickoff_utc"]="2025-01-01T22:00:00Z"
         rows[1]["kickoff_utc"]="2025-01-01T23:30:00-02:00" # 2025-01-02 UTC
         result=M.run_alpha(self.ledger(rows), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
