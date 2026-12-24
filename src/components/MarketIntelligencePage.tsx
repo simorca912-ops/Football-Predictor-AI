@@ -5,6 +5,8 @@ import { indexMarketForecastRecords } from '../shared/marketIntelligence.ts';
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
   forecastRecords?: unknown;
+  loading?: boolean;
+  loadError?: string | null;
 }
 
 const EXCLUDED_FIXTURE_STATUS = /\b(postponed|postponement|rescheduled|reschedule|delayed|cancelled|canceled|abandoned|suspended|ppd|pst|tbd)\b|مؤجل|تأجيل|تأجل|تغيّر الموعد|تغير الموعد|ملغاة|ملغي|إلغاء|موقوف/i;
@@ -17,7 +19,7 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   return true;
 }
 
-export function MarketIntelligencePage({ fixtures, forecastRecords }: MarketIntelligencePageProps) {
+export function MarketIntelligencePage({ fixtures, forecastRecords, loading = false, loadError = null }: MarketIntelligencePageProps) {
   const upcoming = fixtures.filter(isEligibleUpcomingFixture);
   const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
   const matchedForecastCount = upcoming.filter((match) => {
@@ -66,7 +68,11 @@ export function MarketIntelligencePage({ fixtures, forecastRecords }: MarketInte
           <h2 className="text-base font-bold text-white">المباريات القادمة المتاحة</h2>
           <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300">{upcoming.length} مباراة</span>
         </div>
-        {upcoming.length === 0 ? (
+        {loading ? (
+          <div role="status" className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">جاري تحميل مباريات اليوم...</div>
+        ) : loadError ? (
+          <div role="alert" className="rounded-xl border border-rose-500/20 bg-[#111827] p-5 text-center text-sm text-rose-200">تعذر تحميل مباريات اليوم: {loadError}</div>
+        ) : upcoming.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">لا توجد حالياً مباريات قادمة موثقة في قائمة اليوم.</div>
         ) : (
           <div className="grid gap-2">
