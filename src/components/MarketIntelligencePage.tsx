@@ -5,7 +5,7 @@ interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
 }
 
-const EXCLUDED_FIXTURE_STATUS = /\\b(postponed|postponement|rescheduled|reschedule|delayed|cancelled|canceled|abandoned|suspended|ppd|pst|tbd)\\b|مؤجل|تأجيل|تأجل|تغيّر الموعد|تغير الموعد|ملغاة|ملغي|إلغاء|موقوف/i;
+const EXCLUDED_FIXTURE_STATUS = /\b(postponed|postponement|rescheduled|reschedule|delayed|cancelled|canceled|abandoned|suspended|ppd|pst|tbd)\b|مؤجل|تأجيل|تأجل|تغيّر الموعد|تغير الموعد|ملغاة|ملغي|إلغاء|موقوف/i;
 
 function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   const kickoffMs = Date.parse(match.date);
