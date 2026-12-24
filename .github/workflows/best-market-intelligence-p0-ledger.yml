@@ -12,6 +12,8 @@ on:
       - ".github/scripts/test-market-qualification-layer.py"
       - ".github/scripts/evaluate-all-candidate-market-qualification.py"
       - ".github/scripts/test-all-candidate-market-qualification.py"
+      - ".github/scripts/evaluate-all-candidate-market-qualification-by-bin.py"
+      - ".github/scripts/test-all-candidate-market-qualification-by-bin.py"
       - ".github/workflows/best-market-intelligence-p0-ledger.yml"
 permissions:
   actions: read
