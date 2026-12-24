@@ -83,6 +83,12 @@ def validate_result_snapshot(payload, settled_at):
         raise ValueError("ESPN result snapshot is stale; refresh before settlement")
     return True
 
+def exclude_revised_forecasts(forecast_rows, revision_rows):
+    revised={str(r.get("event_id")) for r in revision_rows}
+    active=[r for r in forecast_rows if str(r.get("event_id")) not in revised]
+    invalidated={str(r.get("event_id")) for r in forecast_rows if str(r.get("event_id")) in revised}
+    return active,invalidated
+
 def append_settlements(path, new_rows, forecasts):
     existing_rows=read_jsonl(path)
     existing={}
@@ -126,9 +132,9 @@ def main():
     dt=SETTLER.parse_utc(snap_at)
     validate_result_snapshot(payload,snap_at)
     revision_rows=read_jsonl(a.revisions)
-    revised_event_ids={str(r["event_id"]) for r in revision_rows}
     forecast_rows=read_jsonl(a.forecasts)
-    invalidated_ids={str(r["event_id"]) for r in forecast_rows if str(r["event_id"]) in revised_event_ids}
+    active_forecast_rows,invalidated_ids=exclude_revised_forecasts(forecast_rows,revision_rows)
+    revised_event_ids={str(r["event_id"]) for r in revision_rows}
     # The shared settler enforces ESPN final status via the completed_matches allowlist,
     # kickoff/team identity, and the original six-hour barrier.
     import tempfile
@@ -136,8 +142,8 @@ def main():
         active_forecasts=os.path.join(tmp,"active-forecasts.jsonl")
         with open(active_forecasts,"w",encoding="utf-8") as out:
             for row in forecast_rows:
-                if str(row["event_id"]) not in revised_event_ids:
-                    out.write(canonical(row)+"\\n")
+            for row in active_forecast_rows:
+                out.write(canonical(row)+"\\n")
         generated=os.path.join(tmp,"new-settlements.jsonl")
         summary=SETTLER.settle(active_forecasts,a.results,generated,snap_at)
         summary["schedule_revision_events_skipped"]=len(invalidated_ids)
