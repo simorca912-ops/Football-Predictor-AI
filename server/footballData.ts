@@ -494,16 +494,15 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     ]),
   ]);
 
-  // If the global feeds failed or returned no events while at least one feed errored,
-  // try per-league scoreboards. This covers partial outages and HTML-instead-of-JSON
-  // responses without treating a legitimate empty matchday as an outage.
+  // If both global feeds return no events, query the supported league scoreboards as a
+  // second source path even when the HTTP requests themselves succeeded. Some ESPN global
+  // scorepanel responses can be valid JSON yet omit competitions present in league feeds.
   const globalEventCount =
     (scorepanelRes?.data.scores ?? []).reduce(
       (total, block) => total + (block.events?.length ?? 0),
       0
     ) + (allScoreboardRes?.data.events?.length ?? 0);
-  const shouldUseLeagueFallback =
-    (!scorepanelRes || !allScoreboardRes) && globalEventCount === 0;
+  const shouldUseLeagueFallback = globalEventCount === 0;
 
   const fallbackLeagueScoreboards: Array<{
     slug: string;
