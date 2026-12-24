@@ -40,9 +40,9 @@ def evaluate(path,min_prior=300,min_lower=.65,min_lift=.02):
         if not rows:return
         fixtures=defaultdict(lambda:{"eligible":[],"baseline":None});updates=[]
         for r in sorted(rows,key=lambda x:(x["competition"],x["event_id"],x["market_key"])):
-            event=str(r["event_id"])
+            event=str(r["event_id"]);group=fixtures[event]
             if int(r.get("selected",0))==1:
-                baseline.append(r);fixtures[event]["baseline"]=r
+                baseline.append(r);group["baseline"]=r
             if r.get("qualification_status")!="qualified":continue
             key=r["market_key"];s=state[key];n=s["n"]
             lift=(s["hits"]-s["base"])/n if n else -1.0
@@ -55,7 +55,7 @@ def evaluate(path,min_prior=300,min_lower=.65,min_lift=.02):
             if bs<=0:reasons.append("prior_brier_skill_not_positive")
             if ls<=0:reasons.append("prior_logloss_skill_not_positive")
             eligible_opportunities[key]+=1
-            if not reasons:fixtures[event]["eligible"].append(r)
+            if not reasons:group["eligible"].append(r)
             updates.append((key,int(r["observed_label"]),float(r["calibrated_probability"]),float(r["exact_side_prior_baseline"])))
         fixtures_total+=len(fixtures)
         for event,group in fixtures.items():
