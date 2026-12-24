@@ -73,6 +73,16 @@ export function parseMarketForecastRecord(value: unknown): MarketForecastRecord 
   return value as unknown as MarketForecastRecord;
 }
 
+/** A saved forecast is usable only for the exact original kickoff and team identities. */
+export function matchesMarketForecastFixture(
+  record: MarketForecastRecord,
+  fixture: { date: string; homeTeamId: string; awayTeamId: string },
+): boolean {
+  return Date.parse(record.kickoff_utc) === Date.parse(fixture.date) &&
+    record.home_team_id === fixture.homeTeamId &&
+    record.away_team_id === fixture.awayTeamId;
+}
+
 /** Keeps the first immutable record for each event ID; conflicting duplicates are rejected. */
 export function indexMarketForecastRecords(values: unknown): Map<string, MarketForecastRecord> {
   const indexed = new Map<string, MarketForecastRecord>();
