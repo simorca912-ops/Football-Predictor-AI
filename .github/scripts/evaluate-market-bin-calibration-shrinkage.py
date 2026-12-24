@@ -80,6 +80,9 @@ def run_alpha(path, alpha, min_prior=100, p_min=.70, lower_min=.65, edge_min=.02
                     "baseline": float(r["exact_side_prior_baseline"]),
                     "market_key": r["market_key"],
                 })
+            # Preserve the frozen base selector eligibility universe.
+            if r.get("qualification_status") != "qualified":
+                continue
             key = (r["market_key"], int(r["reliability_bin"]))
             s = state[key]
             n, h = s["n"], s["hits"]
