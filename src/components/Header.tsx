@@ -17,6 +17,7 @@ export function Header({
     { id: 'home', label: 'الرئيسية' },
     { id: 'leagues', label: 'الدوريات' },
     { id: 'betting-slip', label: 'ورقة الرهانات' },
+    { id: 'intelligence', label: 'ذكاء الأسواق' },
     { id: 'favorites', label: 'المفضلة' },
     { id: 'settings', label: 'الإعدادات' },
   ];
