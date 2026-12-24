@@ -89,6 +89,34 @@ def append_immutable(path, new_rows, key_field, validator):
             out.flush();os.fsync(out.fileno())
     return {"appended":len(pending),"identical_duplicates_skipped":skipped,"total_records":len(existing)}
 
+def append_schedule_revisions(path,new_rows):
+    existing_rows=read_jsonl(path)
+    existing={}
+    for row in existing_rows:
+        key=str(row.get("revision_id") or "")
+        if not key or key in existing:
+            raise ValueError("schedule revision ledger contains blank or duplicate revision IDs")
+        existing[key]=row
+    pending=[];skipped=0;seen=set()
+    stable=("event_id","original_kickoff_utc","revised_kickoff_utc","original_forecast_sha256")
+    for row in new_rows:
+        validate_revision(row)
+        key=str(row["revision_id"])
+        if key in seen: raise ValueError("duplicate schedule revision in incoming batch: "+key)
+        seen.add(key)
+        if key in existing:
+            if any(existing[key].get(k)!=row.get(k) for k in stable):
+                raise ValueError("schedule revision identity conflict: "+key)
+            skipped+=1
+            continue
+        pending.append(row);existing[key]=row
+    if pending:
+        os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
+        with open(path,"a",encoding="utf-8") as out:
+            for row in pending: out.write(canonical(row)+"\\n")
+            out.flush();os.fsync(out.fileno())
+    return {"appended":len(pending),"identical_transitions_skipped":skipped,"total_records":len(existing)}
+
 def make_schedule_revision(old,new,observed_at,source_snapshot_sha256):
     old_kickoff=MODEL.parse_utc(old["kickoff_utc"])
     new_kickoff=MODEL.parse_utc(new["kickoff_utc"])
@@ -144,7 +172,7 @@ def main():
     if (forecast_rows or revision_rows) and os.path.exists(snapshot_path):
         raise ValueError("snapshot manifest already exists: "+snapshot_path)
     forecast_result=append_immutable(a.ledger,forecast_rows,"event_id",validate_forecast)
-    revision_result=append_immutable(a.revision_ledger,revision_rows,"revision_id",validate_revision)
+    revision_result=append_schedule_revisions(a.revision_ledger,revision_rows)
     if forecast_result["appended"] or revision_result["appended"]:
         os.makedirs(a.snapshot_dir,exist_ok=True)
         manifest={"schema_version":"prospective-ledger-snapshot-v1","created_at_utc":dt.isoformat(),
