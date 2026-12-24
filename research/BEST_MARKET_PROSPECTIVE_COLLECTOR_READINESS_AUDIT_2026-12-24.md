@@ -123,3 +123,12 @@ Updated remaining gates:
 - Add schedule-reschedule revision records and source-staleness handling.
 - Keep result settlement separate and commit it append-only.
 - Do not enable scheduled collection until the complete durability and revision gates are independently verified.
+
+### Separate durable settlement ledger
+
+- Added an append-only settlement writer keyed by ESPN event ID and arm. It requires a matching saved forecast, checks kickoff, competition and team identity, checks the saved market/probability/status, recomputes the binary label from the final score, and records the ESPN result archive hash.
+- Added a separate manual-only settlement workflow. It fetches 14 days of recent completed results, uses a non-cancelling concurrency group, and commits only to the research ledger directory.
+- Regression Run #90 passed 43 tests; research integrity Run #124 passed, including the production Poisson unchanged check.
+- Neither manual recording workflow has been executed. There are still zero durable prospective forecasts and zero settlements.
+
+Remaining gate: schedule-reschedule/source-revision records and stale-source handling. No scheduled workflow is enabled; no confirmation has started; zero markets are approved.
