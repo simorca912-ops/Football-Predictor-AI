@@ -103,3 +103,10 @@ Therefore:
 - Original production Poisson: unchanged.
 
 Remaining gates: frozen-P0 replay parity, kickoff-reschedule/source-revision handling, durable append-only snapshots with concurrency protection, and an independently reviewed activation decision. Do not count dry-run forecasts as prospective confirmation.
+
+### Additional parity verification
+
+- Regression Run #61 passed 29 tests, including exact numerical parity against the frozen P0 builder for all 34 market probabilities over a 7×7 lambda grid, all 34 outcome labels over scorelines 0–7, and the P0 goal-rate formula.
+- Research integrity Run #102 passed on the current PR head, including the unchanged-production-Poisson check.
+- Full P0 reproduction Run #69 completed successfully.
+- This closes the standalone-math parity gate, but not the remaining durability, reschedule/revision, or prospective outcome-confirmation gates.
