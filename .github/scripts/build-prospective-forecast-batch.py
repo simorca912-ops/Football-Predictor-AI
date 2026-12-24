@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build an offline prospective forecast batch from ESPN inputs and frozen prior ledger."""
 import argparse, gzip, hashlib, json, os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from importlib.machinery import SourceFileLoader
 
 HERE = os.path.dirname(__file__)
@@ -58,8 +58,15 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
     snapshot_at=upcoming.get("generated_at_utc")
     if not snapshot_at:
         raise ValueError("upcoming fixture snapshot must include generated_at_utc")
-    if issued < MODEL.parse_utc(snapshot_at):
+    snapshot_dt=MODEL.parse_utc(snapshot_at)
+    if issued < snapshot_dt:
         raise ValueError("forecast timestamp cannot precede completion of ESPN source collection")
+    if issued-snapshot_dt > timedelta(minutes=15):
+        raise ValueError("ESPN source snapshot is stale; refresh before forecasting")
+    if upcoming.get("failures"):
+        raise ValueError("ESPN collection had request failures; refusing partial-source forecast")
+    if upcoming.get("odds_fields_read") is not False:
+        raise ValueError("ESPN source snapshot must confirm odds_fields_read=false")
     scores=load_scores(score_paths, upcoming.get("completed_matches", []))
     calibration=load_calibration(ledger_path)
     rows=[]
