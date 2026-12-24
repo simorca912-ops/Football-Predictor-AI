@@ -304,6 +304,14 @@ export function LeaguesPage({
           </div>
         </section>
 
+        {/* Keep the last successful list visible if ESPN temporarily fails. */}
+        {dailyError && (
+          <div role="status" className="bg-amber-950/25 border border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-amber-100">تعذر تحديث المباريات من ESPN. إذا كانت هناك مباريات محمّلة سابقاً لهذا التاريخ، ستبقى ظاهرة.</p>
+            <button type="button" onClick={onRetryDaily} className="min-h-[36px] px-3 rounded-lg border border-amber-700/70 text-xs font-semibold text-amber-100">إعادة المحاولة</button>
+          </div>
+        )}
+
         {/* Matches for Selected Date */}
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
@@ -324,7 +332,7 @@ export function LeaguesPage({
                 />
               ))}
             </div>
-          ) : dailyError ? (
+          ) : dailyError && leagueDailyMatches.length === 0 ? (
             <div role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-6 text-center space-y-3">
               <p className="text-sm font-semibold text-red-200">تعذر تحميل مباريات هذا التاريخ</p>
               <p className="text-xs text-red-100/90 break-words">{dailyError}</p>
