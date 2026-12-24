@@ -34,7 +34,7 @@ PR: #156 (Draft, unmerged)
 ## Verification
 
 Dedicated GitHub Actions run:
-- Run #23: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51593812227
+- Run #24: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51593812227
 - Result: success.
 - 10 forecaster tests passed.
 - 6 ESPN collector tests passed.
