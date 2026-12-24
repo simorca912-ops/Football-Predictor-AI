@@ -61,6 +61,44 @@ def validate_revision(row):
         raise ValueError("schedule revision must not change forecast bytes")
     return True
 
+def preflight_immutable(path,new_rows,key_field,validator):
+    existing_rows=read_jsonl(path)
+    existing={}
+    for row in existing_rows:
+        key=str(row.get(key_field) or "")
+        if not key or key in existing:
+            raise ValueError(f"existing ledger has blank or duplicate {key_field}")
+        existing[key]=row
+    seen=set()
+    for row in new_rows:
+        validator(row)
+        key=str(row.get(key_field) or "")
+        if not key or key in seen:
+            raise ValueError(f"new batch has blank or duplicate {key_field}")
+        seen.add(key)
+        if key in existing and canonical(existing[key])!=canonical(row):
+            raise ValueError(f"immutable ledger conflict for {key_field}: {key}")
+    return True
+
+def preflight_schedule_revisions(path,new_rows):
+    existing_rows=read_jsonl(path)
+    existing={}
+    stable=("event_id","original_kickoff_utc","revised_kickoff_utc","original_forecast_sha256")
+    for row in existing_rows:
+        key=str(row.get("revision_id") or "")
+        if not key or key in existing:
+            raise ValueError("schedule revision ledger contains blank or duplicate revision IDs")
+        existing[key]=row
+    seen=set()
+    for row in new_rows:
+        validate_revision(row)
+        key=str(row["revision_id"])
+        if key in seen: raise ValueError("duplicate schedule revision in incoming batch: "+key)
+        seen.add(key)
+        if key in existing and any(existing[key].get(k)!=row.get(k) for k in stable):
+            raise ValueError("schedule revision identity conflict: "+key)
+    return True
+
 def append_immutable(path, new_rows, key_field, validator):
     existing_rows=read_jsonl(path)
     existing={}
@@ -176,6 +214,10 @@ def main():
             forecast_rows.append(row)
     if (forecast_rows or revision_rows) and os.path.exists(snapshot_path):
         raise ValueError("snapshot manifest already exists: "+snapshot_path)
+    # Validate both destination ledgers completely before either append starts.
+    # This prevents a bad revision row from leaving a partially updated forecast ledger.
+    preflight_immutable(a.ledger,forecast_rows,"event_id",validate_forecast)
+    preflight_schedule_revisions(a.revision_ledger,revision_rows)
     forecast_result=append_immutable(a.ledger,forecast_rows,"event_id",validate_forecast)
     revision_result=append_schedule_revisions(a.revision_ledger,revision_rows)
     if forecast_result["appended"] or revision_result["appended"]:
