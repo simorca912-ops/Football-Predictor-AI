@@ -227,7 +227,7 @@ def append_forecast_jsonl(path, record):
                 if str(old.get("event_id")) == event_id:
                     raise ValueError("duplicate event_id: " + event_id)
     with open(path, "a", encoding="utf-8") as out:
-        out.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\\n")
+        out.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
         out.flush()
         os.fsync(out.fileno())
     return True
