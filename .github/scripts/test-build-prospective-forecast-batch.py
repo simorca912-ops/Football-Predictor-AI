@@ -19,6 +19,9 @@ class BatchTests(unittest.TestCase):
                                 "homeTeamId":"h" if i%2 else "x","awayTeamId":"a" if i%2 else "y",
                                 "homeFT":2,"awayFT":0})
             json.dump({"matches":matches},open(scores,"w"))
+            with open(fixtures,encoding="utf-8") as source: upcoming=json.load(source)
+            upcoming["completed_matches"]=[dict(matches[22])]
+            with open(fixtures,"w",encoding="utf-8") as target: json.dump(upcoming,target)
             with gzip.open(ledger,"wt",encoding="utf-8") as f: pass
             result=M.build_batch(fixtures,[scores],ledger,"2026-12-24T12:00:00Z")
             self.assertEqual(result["skipped_count"],1)
