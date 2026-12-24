@@ -459,7 +459,8 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
     };
     catalogMetaCache = { expiresAt: Date.now() + CATALOG_META_TTL_MS, data: result };
     return result;
-  } catch {
+  } catch (error) {
+    console.error('[ESPN Catalog] Discovery failed:', error instanceof Error ? error.message : String(error));
     return catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] };
   }
 }
@@ -496,14 +497,23 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     }),
   ]);
 
-  // If both global feeds return no events, query the supported league scoreboards as a
-  // second source path even when the HTTP requests themselves succeeded. Some ESPN global
-  // scorepanel responses can be valid JSON yet omit competitions present in league feeds.
-  const globalEventCount =
-    (scorepanelRes?.data.scores ?? []).reduce(
-      (total, block) => total + (block.events?.length ?? 0),
-      0
-    ) + (allScoreboardRes?.data.events?.length ?? 0);
+  // Validate the expected arrays before reading provider payloads. A successful HTTP
+  // response containing an unexpected JSON shape must not crash the whole route silently.
+  const scorepanelBlocks = Array.isArray(scorepanelRes?.data?.scores) ? scorepanelRes.data.scores : [];
+  const allScoreboardEvents = Array.isArray(allScoreboardRes?.data?.events) ? allScoreboardRes.data.events : [];
+  const scorepanelEventCount = scorepanelBlocks.reduce(
+    (total, block) => total + (Array.isArray(block.events) ? block.events.length : 0),
+    0
+  );
+  const globalEventCount = scorepanelEventCount + allScoreboardEvents.length;
+  console.info('[Daily Matches] ESPN global feeds:', {
+    date: cleanDate,
+    scorepanelBlocks: scorepanelBlocks.length,
+    scorepanelEvents: scorepanelEventCount,
+    allScoreboardEvents: allScoreboardEvents.length,
+    scorepanelError: scorepanelErr,
+    allScoreboardError: allScoreboardErr,
+  });
   const shouldUseLeagueFallback = globalEventCount === 0;
   let catalogMeta = { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] as string[] };
 
@@ -526,37 +536,72 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       ...catalogMeta.leagueSlugs,
     ])).slice(0, 80);
     let fallbackCursor = 0;
+    let fallbackRequestedCount = 0;
+    let fallbackSucceededCount = 0;
+    let fallbackNonEmptyCount = 0;
+    let fallbackEmptyCount = 0;
+    let fallbackFailedCount = 0;
+    const fallbackErrorSamples: Array<{ slug: string; message: string }> = [];
     const FALLBACK_CONCURRENCY = 12;
     const fallbackWorker = async () => {
       while (true) {
         const index = fallbackCursor++;
         if (index >= fallbackSlugs.length) return;
         const slug = fallbackSlugs[index];
+        fallbackRequestedCount += 1;
         try {
           const res = await fetchJsonCached<EspnScoreboardResponse>(
             `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${yyyymmdd}`
           );
-          if ((res.data.events?.length ?? 0) > 0) {
+          fallbackSucceededCount += 1;
+          const events = Array.isArray(res.data?.events) ? res.data.events : [];
+          if (events.length > 0) {
+            fallbackNonEmptyCount += 1;
             fallbackLeagueScoreboards.push({
               slug,
               nameEn: res.data.leagues?.[0]?.name || knownLeagueNames.get(slug) || slug,
               data: res.data,
               fetchedAt: res.fetchedAt,
             });
+          } else {
+            fallbackEmptyCount += 1;
           }
-        } catch {
-          // One unavailable competition must not block the remaining catalog checks.
+        } catch (error) {
+          fallbackFailedCount += 1;
+          if (fallbackErrorSamples.length < 5) {
+            fallbackErrorSamples.push({
+              slug,
+              message: error instanceof Error ? error.message : String(error),
+            });
+          }
         }
       }
     };
     await Promise.all(
       Array.from({ length: Math.min(FALLBACK_CONCURRENCY, fallbackSlugs.length) }, () => fallbackWorker())
     );
+    console.info('[Daily Matches] ESPN league fallback:', {
+      date: cleanDate,
+      catalogLeagues: catalogMeta.totalCatalogLeaguesCount,
+      catalogPages: catalogMeta.catalogPagesFetched,
+      catalogSlugs: catalogMeta.leagueSlugs.length,
+      fallbackCandidates: fallbackSlugs.length,
+      requested: fallbackRequestedCount,
+      succeeded: fallbackSucceededCount,
+      nonEmpty: fallbackNonEmptyCount,
+      empty: fallbackEmptyCount,
+      failed: fallbackFailedCount,
+      matchesFromFallback: fallbackLeagueScoreboards.reduce((sum, item) => sum + (item.data.events?.length ?? 0), 0),
+      errorSamples: fallbackErrorSamples,
+    });
 
     if (fallbackLeagueScoreboards.length === 0) {
       const details = [
         scorepanelErr ? `Scorepanel: ${scorepanelErr}` : null,
         allScoreboardErr ? `Scoreboard: ${allScoreboardErr}` : null,
+        fallbackErrorSamples.length > 0
+          ? `Fallback errors: ${fallbackErrorSamples.map((item) => `${item.slug}=${item.message}`).join('; ')}`
+          : null,
       ].filter(Boolean).join(' | ') || 'لم يُرجع ESPN مباريات من نقاط النهاية العامة أو الاحتياطية';
       throw new Error(
         `تعذر جلب مباريات التاريخ المختار من ESPN. تفاصيل المصدر: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
@@ -691,7 +736,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     });
   };
 
-  for (const scoreBlock of scorepanelRes?.data.scores ?? []) {
+  for (const scoreBlock of scorepanelBlocks) {
     const leagueObj = scoreBlock.leagues?.[0];
     const slug = leagueObj?.slug?.trim();
     const leagueNameEn = leagueObj?.name?.trim() || slug || 'Unknown Competition';
@@ -715,7 +760,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   // Cross-check all/scoreboard so no match is silently missed if scorepanel omitted any event
   const extraEvents = Array.from(new Map([
     ...unresolvedLeagueEvents.map(({ ev }) => [String(ev.id), ev] as const),
-    ...(allScoreboardRes?.data.events ?? [])
+    ...allScoreboardEvents
       .filter((ev) => ev.id && !seenEventIds.has(String(ev.id)))
       .map((ev) => [String(ev.id), ev] as const),
   ]).values());
@@ -767,6 +812,15 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   const competitions = Array.from(compMap.values()).sort(
     (a, b) => b.matchesCount - a.matchesCount
   );
+  console.info('[Daily Matches] Normalization complete:', {
+    date: cleanDate,
+    rawGlobalEvents: globalEventCount,
+    rawFallbackEvents: fallbackLeagueScoreboards.reduce((sum, item) => sum + (Array.isArray(item.data.events) ? item.data.events.length : 0), 0),
+    normalizedVerifiedMatches: matches.length,
+    normalizedUnverifiedMatches: unverifiedItems.length,
+    competitions: competitions.length,
+    finalTotal: matches.length + unverifiedItems.length,
+  });
 
   return {
     date: cleanDate,
