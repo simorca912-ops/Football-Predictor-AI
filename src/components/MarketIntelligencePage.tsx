@@ -22,13 +22,17 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
 
 export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEventIds = [], loading = false, loadError = null }: MarketIntelligencePageProps) {
   const permanentlyExcluded = new Set(excludedEventIds);
-  const upcoming = fixtures.filter((match) => isEligibleUpcomingFixture(match) && !permanentlyExcluded.has(match.eventId));
   const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
-  const matchedForecastCount = upcoming.filter((match) => {
-    const record = forecastsByEvent.get(match.eventId);
-    return Boolean(record && Date.parse(record.kickoff_utc) === Date.parse(match.date) &&
-      record.home_team_id === match.homeTeamId && record.away_team_id === match.awayTeamId);
-  }).length;
+  const upcoming = fixtures.filter((match) => {
+    if (!isEligibleUpcomingFixture(match) || permanentlyExcluded.has(match.eventId)) return false;
+    const savedForecast = forecastsByEvent.get(match.eventId);
+    if (!savedForecast) return true;
+    // A changed kickoff or team identity invalidates the fixture; never show it as a fresh pick.
+    return Date.parse(savedForecast.kickoff_utc) === Date.parse(match.date) &&
+      savedForecast.home_team_id === match.homeTeamId &&
+      savedForecast.away_team_id === match.awayTeamId;
+  });
+  const matchedForecastCount = upcoming.filter((match) => forecastsByEvent.has(match.eventId)).length;
   return (
     <section dir="rtl" className="space-y-5">
       <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-[#111827] to-[#111827] p-5 sm:p-7">
