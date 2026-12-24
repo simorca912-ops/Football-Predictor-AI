@@ -550,7 +550,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     const fallbackSlugs = Array.from(new Set([
       ...SUPPORTED_LEAGUES.map((league) => league.slug),
       ...catalogMeta.leagueSlugs,
-    ])).slice(0, 80);
+    ]));
     let fallbackCursor = 0;
     let fallbackRequestedCount = 0;
     let fallbackSucceededCount = 0;
@@ -559,7 +559,9 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     let fallbackFailedCount = 0;
     const fallbackErrorSamples: Array<{ slug: string; message: string }> = [];
     const fallbackPayloadSamples: Array<{ slug: string; payload: ReturnType<typeof describePayload> }> = [];
-    const FALLBACK_CONCURRENCY = 12;
+    // ESPN global feeds can be empty while fixtures exist in later catalog leagues.
+    // Scan the full catalog in bounded workers rather than truncating at the first 80.
+    const FALLBACK_CONCURRENCY = 8;
     const fallbackWorker = async () => {
       while (true) {
         const index = fallbackCursor++;
