@@ -84,11 +84,11 @@ export function MarketIntelligencePage({ fixtures, forecastRecords }: MarketInte
                   <span className="text-sm font-bold text-slate-100">{match.awayTeamNameAr || match.awayTeamNameEn}</span>
                 </div>
                 <div className="mt-3 flex justify-center">
-                  {forecastMatchesFixture && forecast.status === 'selected' ? (
+                  {forecastMatchesFixture && forecast?.status === 'selected' ? (
                     <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-200">
                       {forecast.selected_market} · {(forecast.selected_probability! * 100).toFixed(1)}%
                     </span>
-                  ) : forecastMatchesFixture && forecast.status === 'abstain' ? (
+                  ) : forecastMatchesFixture && forecast?.status === 'abstain' ? (
                     <span className="rounded-full border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300">المحرك امتنع عن الاختيار</span>
                   ) : (
                     <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار سجل توقع مستقل موثّق</span>
