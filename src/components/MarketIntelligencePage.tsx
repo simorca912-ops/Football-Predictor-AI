@@ -1,6 +1,12 @@
 import { BrainCircuit, CircleHelp, ShieldCheck, Target } from 'lucide-react';
+import type { DailyMatchItem } from '../shared/types.ts';
 
-export function MarketIntelligencePage() {
+interface MarketIntelligencePageProps {
+  fixtures: DailyMatchItem[];
+}
+
+export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps) {
+  const upcoming = fixtures.filter((match) => match.statusState === 'pre' && match.verifiedTeamsData);
   return (
     <section dir="rtl" className="space-y-5">
       <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-[#111827] to-[#111827] p-5 sm:p-7">
@@ -36,13 +42,43 @@ export function MarketIntelligencePage() {
         </div>
       </div>
 
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-white">المباريات القادمة المتاحة</h2>
+          <span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300">{upcoming.length} مباراة</span>
+        </div>
+        {upcoming.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">لا توجد حالياً مباريات قادمة موثقة في قائمة اليوم.</div>
+        ) : (
+          <div className="grid gap-2">
+            {upcoming.map((match) => (
+              <article key={match.eventId} className="rounded-xl border border-slate-800 bg-[#111827] p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400">
+                  <span className="truncate">{match.competitionNameAr || match.competitionNameEn}</span>
+                  <time className="shrink-0 font-num">{new Date(match.date).toLocaleString('ar-MA', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                </div>
+                <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+                  <span className="text-sm font-bold text-slate-100">{match.homeTeamNameAr || match.homeTeamNameEn}</span>
+                  <span className="text-xs font-bold text-slate-500">VS</span>
+                  <span className="text-sm font-bold text-slate-100">{match.awayTeamNameAr || match.awayTeamNameEn}</span>
+                </div>
+                <div className="mt-3 flex justify-center">
+                  <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار ربط التحليل المستقل</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       <div className="rounded-2xl border border-dashed border-slate-700 bg-[#0d1421] p-6 sm:p-8 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-slate-300">
           <BrainCircuit className="h-6 w-6" aria-hidden="true" />
         </div>
         <h2 className="mt-4 text-base font-bold text-white">المحرك قيد الربط المستقل</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-400">
-          هذا التبويب واجهة مستقلة فقط في هذه المرحلة. لم يتم بعد ربطه بمصدر المباريات أو تشغيل توقعات مباشرة، لذلك لن نعرض مباريات أو احتمالات تجريبية على أنها توقعات حقيقية.
+          المباريات أعلاه مجرد قائمة من المصدر العام، وليست اختيارات صادرة عن المحرك. خدمة التحليل المستقلة لم تُربط بعد، لذلك لن نعرض احتمالات أو أسواقاً على أنها توقعات حقيقية.
         </p>
         <p className="mt-4 inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
           غير مفعّل للتوقعات المباشرة
