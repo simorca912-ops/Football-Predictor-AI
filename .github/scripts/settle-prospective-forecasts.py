@@ -53,6 +53,8 @@ def settle(forecast_path, results_path, output_path, now_utc):
             raise ValueError("stored forecast violates six-hour barrier: "+event_id)
         if parse_utc(result["date"]) != kickoff:
             raise ValueError("ESPN kickoff identity mismatch: "+event_id)
+        if str(result.get("league") or "") != str(record["competition"]):
+            raise ValueError("ESPN competition identity mismatch: "+event_id)
         if str(result["homeTeamId"]) != str(record["home_team_id"]) or str(result["awayTeamId"]) != str(record["away_team_id"]):
             raise ValueError("ESPN team identity mismatch: "+event_id)
         if parse_utc(now_utc) < kickoff:
