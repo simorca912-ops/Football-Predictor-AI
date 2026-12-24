@@ -1,0 +1,46 @@
+name: Prospective Confirmation Regression Tests
+
+on:
+  push:
+    branches: ["research/best-market-intelligence-shadow-20261223"]
+    paths:
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
+      - ".github/scripts/collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
+      - ".github/scripts/settle-prospective-forecasts.py"
+      - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/workflows/prospective-confirmation-regression-tests.yml"
+  pull_request:
+    paths:
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
+      - ".github/scripts/collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
+      - ".github/scripts/settle-prospective-forecasts.py"
+      - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/workflows/prospective-confirmation-regression-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prospective-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test one-fixture prior-only forecaster and matched arms
+        run: python .github/scripts/test-forecast-one-fixture-prospective.py
+      - name: Test ESPN upcoming and recent-results collector
+        run: python .github/scripts/test-collect-espn-upcoming-fixtures.py
+      - name: Test offline prospective forecast batch
+        run: python .github/scripts/test-build-prospective-forecast-batch.py
+      - name: Test ESPN result settlement and append-only behavior
+        run: python .github/scripts/test-settle-prospective-forecasts.py
