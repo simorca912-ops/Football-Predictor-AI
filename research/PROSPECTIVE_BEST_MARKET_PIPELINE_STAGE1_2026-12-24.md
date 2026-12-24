@@ -58,3 +58,28 @@ The preceding regression run #22 exposed an idempotency bug: settlement arm keys
 - No odds or bookmaker-derived data.
 - No scheduled/background collection.
 - PR #156 remains Draft and unmerged.
+
+## Live smoke-test update (2026-12-24)
+
+Dedicated regression run:
+- Run #53: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51595500332
+- Result: success.
+- 25 tests passed across the one-fixture forecaster, ESPN collector, batch builder, and settlement path.
+- Coverage includes the inclusive six-hour boundary, UTC-normalized duplicate scores, source-snapshot timestamp ordering, matched Arm A/Arm B no-switch behavior, and competition/team/kickoff settlement identity.
+
+Live ESPN dry-run:
+- Run #3: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51595082818
+- Result: success.
+- 25-league ESPN collector returned 4 upcoming fixtures, 152 recent completed results, and 0 request failures.
+- All 4 fixtures received Arm A and Arm B selections; Arm B retained the exact Arm A market on all 4. This is only a plumbing smoke test, not an accuracy result.
+- The forecast snapshot timestamp was after collection completed. The output was retained as a 30-day workflow artifact, not a durable confirmation ledger.
+- The first dry-run attempt failed because the push-triggered invocation supplied an empty horizon input. The workflow now defaults to 48 hours, and the one-time push trigger has been removed. The dry-run workflow is manual-dispatch only.
+
+## Remaining blockers before prospective confirmation
+
+- No durable cross-run append-only storage or monthly checksummed snapshots.
+- No scheduled collection or result-settlement workflow is enabled.
+- No first prospective result has been settled; the four dry-run fixtures are not counted as confirmation.
+- A replay-parity audit against the frozen P0 builder is still required before trusting the standalone one-fixture implementation as an exact operational clone.
+- Kickoff reschedule/revision handling and stale-source alerting still need to be implemented.
+- PR #156 remains Draft and unmerged; no market is approved.
