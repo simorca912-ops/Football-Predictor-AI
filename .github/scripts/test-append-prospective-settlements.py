@@ -6,7 +6,7 @@ M=SourceFileLoader("append_settlements",".github/scripts/append-prospective-sett
 def forecast():
     return {"event_id":"e1","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z",
             "competition":"eng.1","home_team_id":"h","away_team_id":"a",
-            "arm_a":{"status":"selected","selected_market":"1X2_HOME"},
+            "arm_a":{"status":"selected","selected_market":"1X2_HOME","selected_probability":.8},
             "arm_b":{"status":"abstain","selected_market":None}}
 
 def settlement(arm="ARM_A",market="1X2_HOME",label=1):
