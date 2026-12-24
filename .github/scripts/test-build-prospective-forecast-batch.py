@@ -10,7 +10,7 @@ class BatchTests(unittest.TestCase):
             fixtures=os.path.join(d,"upcoming.json")
             scores=os.path.join(d,"scores.json")
             ledger=os.path.join(d,"ledger.jsonl.gz")
-            json.dump({"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-24T12:00:00Z","fixtures":[
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-24T12:00:00Z","failures":[],"odds_fields_read":False,"fixtures":[
                 {"eventId":"soon","date":"2026-12-24T17:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"},
                 {"eventId":"later","date":"2026-12-25T18:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"}]},open(fixtures,"w"))
             matches=[]
@@ -56,9 +56,27 @@ class BatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             fixtures=os.path.join(d,"upcoming.json")
             json.dump({"schema_version":"espn-upcoming-fixtures-v1",
-                       "generated_at_utc":"2026-12-24T13:00:00Z","fixtures":[]},open(fixtures,"w"))
+                       "generated_at_utc":"2026-12-24T13:00:00Z","failures":[],"odds_fields_read":False,"fixtures":[]},open(fixtures,"w"))
             with self.assertRaises(ValueError):
                 M.build_batch(fixtures,[],"unused-ledger","2026-12-24T12:59:59Z")
+    def test_partial_espn_snapshot_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixtures=os.path.join(d,"upcoming.json")
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1",
+                       "generated_at_utc":"2026-12-24T12:00:00Z",
+                       "failures":[{"league":"eng.1","error":"timeout"}],
+                       "odds_fields_read":False,"fixtures":[]},open(fixtures,"w"))
+            with self.assertRaises(ValueError):
+                M.build_batch(fixtures,[],"unused-ledger","2026-12-24T12:01:00Z")
+    def test_stale_espn_snapshot_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixtures=os.path.join(d,"upcoming.json")
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1",
+                       "generated_at_utc":"2026-12-24T12:00:00Z",
+                       "failures":[],"odds_fields_read":False,"fixtures":[]},open(fixtures,"w"))
+            with self.assertRaises(ValueError):
+                M.build_batch(fixtures,[],"unused-ledger","2026-12-24T12:16:00Z")
+
     def test_timezone_is_mandatory(self):
         with self.assertRaises(ValueError):
             M.build_batch("missing",[],"missing","2026-12-24T12:00:00")
