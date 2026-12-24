@@ -194,20 +194,23 @@ This run is still development data because the archive has already been inspecte
 
 ## Candidate-level qualification across the 34-side catalogue
 
-The next experiment applied the same frozen prior-only market-quality gates to every candidate row that first passed the original selector's frozen eligibility rules. It then re-ranked the surviving candidates using the original selector's unchanged ordering (Wilson lower bound, conservative edge, market key), selected at most one market per fixture, and abstained when no candidate survived. This tests alternate-market substitution, not merely filtering the original pick.
+The candidate-level experiment applied the prior-only quality gate to every candidate row that first passed the original selector's frozen eligibility rules. It then re-ranked surviving candidates using the original ranking (Wilson lower bound, conservative edge, market key), selected at most one market per fixture, and abstained when no candidate survived. This tests alternate-market substitution, not merely filtering the original pick.
 
-The run completed successfully on the same archive:
-- Run: [51468594338](https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51468594338)
-- Commit: `83215de3dca541c4956b0f106c69c2b2a42e8642`
-- Artifact: `17719273946`
-- Artifact SHA-256: `58b9fb175e987b55648cb44f03c7393598b778685b58feccff8fc81f3cc3378b`
-- Both candidate-level selector tests and filter-only qualification tests passed.
+The reproducible workflow including both candidate-level variants completed successfully:
+- Run: [51469232384](https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51469232384)
+- Commit: `cd417d6758335e851f64530569d0e5215760ed91`
+- Artifact: `17720760900`
+- Artifact SHA-256: `5084d06578eaf222cb9a32dbeb739c088430eaa6eb5819563a560e6f863a063a`
+- P0 rebuild, filter-only tests, candidate-substitution tests, market-bin tests and artifact upload all passed.
 
-| Metric | Original selector | Candidate-level qualification | Change |
+### Variant A: market-side aggregate history
+
+| Metric | Original selector | Candidate-level gate | Change |
 |---|---:|---:|---:|
 | Eligible fixtures | 43,960 | 43,960 | same |
 | Selected picks | 39,768 | 37,349 | -2,419 |
-| Coverage of eligible fixtures | 90.46% | 84.96% | -5.50 pp |
+| Coverage | 90.46% | 84.96% | -5.50 pp |
+| Abstentions | 4,192 | 6,611 | +2,419 |
 | Accuracy | 88.39% | 88.02% | -0.37 pp |
 | Errors | 4,616 | 4,473 | -143 |
 | Brier | 0.09517 | 0.09753 | +0.00237 (worse) |
@@ -215,14 +218,37 @@ The run completed successfully on the same archive:
 | ECE (10 bins) | 0.00878 | 0.00817 | -0.00061 (better) |
 | Market switches vs original | — | 2,981 | — |
 
-This candidate-substitution approach did **not** improve overall accuracy, Brier or LogLoss. It removed only 143 errors while selecting 2,419 fewer fixtures, and it switched the market on 2,981 fixtures. Per-market results were mixed, with notable declines for Double Chance 12 (-2.54 pp) and Home Under 1.5 (-4.73 pp). It is therefore not a candidate for adoption in its current form.
+This candidate-substitution approach did **not** improve overall accuracy, Brier or LogLoss. It removed only 143 errors while selecting 2,419 fewer fixtures. Per-market results were mixed, with notable declines for Double Chance 12 (-2.54 pp) and Home Under 1.5 (-4.73 pp). It is not suitable for adoption in its current form.
 
-### Research interpretation
+### Variant B: market-side × 5-percentage-point reliability-bin history
 
-The two experiments answer different questions:
-- **Filter-only qualification:** strongest aggregate quality so far; it keeps the original market and abstains when the evidence gate fails. It improved accuracy and all probability scores, at the cost of 20.10% fewer picks.
-- **Candidate substitution:** it searches for an alternative among other base-eligible market candidates when the original choice is not suitable. In this run, that substitution diluted accuracy and worsened Brier/LogLoss.
+This diagnostic requires at least 100 prior eligible candidate opportunities for the exact market side and original Poisson reliability bin, while retaining the same prior Wilson, lift, Brier and LogLoss gates. The 100-observation minimum matches the existing frozen calibration-bin minimum.
 
-The next predeclared diagnostic is to test qualification evidence at the exact market-side **and the original 5-percentage-point Poisson reliability bin**, rather than pooling all confidence levels for a market side. The minimum 100 prior observations per bin matches the existing frozen calibration-bin minimum. This is a diagnostic comparison, not threshold tuning or approval. It must preserve UTC-date isolation and be judged on the same metrics and coverage trade-off.
+| Metric | Original selector | Market-bin candidate gate | Change |
+|---|---:|---:|---:|
+| Selected picks | 39,768 | 36,829 | -2,939 |
+| Coverage of 43,960 eligible fixtures | 90.46% | 83.78% | -6.68 pp |
+| Abstentions | 4,192 | 7,131 | +2,939 |
+| Accuracy | 88.39% | 88.45% | +0.06 pp |
+| Errors | 4,616 | 4,253 | -363 |
+| Brier | 0.09517 | 0.09453 | -0.00064 (better) |
+| LogLoss | 0.32326 | 0.32090 | -0.00236 (better) |
+| ECE (10 bins) | 0.00878 | 0.00784 | -0.00093 (better) |
+| Market switches vs original | — | 2,709 | — |
 
-Neither experiment is untouched confirmation. No market is approved, no production integration is allowed, and the original Poisson and app remain unchanged.
+A paired UTC-date-cluster bootstrap (3,000 resamples, seed 20261224, 1,796 date clusters) gives:
+- Accuracy difference: +0.06 pp; 95% interval -0.14 to +0.26 pp.
+- Brier difference: -0.00064; 95% interval -0.00184 to +0.00056.
+- LogLoss difference: -0.00236; 95% interval -0.00539 to +0.00063.
+- ECE difference: -0.00093; 95% interval -0.00245 to +0.00127.
+
+All four intervals include zero. The small point improvements therefore do not establish a reliable gain. Per-market behaviour is again mixed; for example, Home Under 1.5 declined by 6.28 pp and Match Under 3.5 by 5.15 pp. This variant is also not suitable for adoption.
+
+### Decision from the three experiments
+
+The experiments answer different questions:
+- **Filter-only qualification** is the strongest development result so far. It keeps the original selected market and abstains when the evidence gate fails. It improved aggregate accuracy by 1.53 pp and improved Brier, LogLoss and ECE, retaining 79.90% of original selections. Its date-cluster accuracy interval was +1.33 to +1.76 pp.
+- **Candidate substitution using market-side aggregate history** did not improve accuracy or probability scores.
+- **Candidate substitution using market-side × probability-bin history** showed only tiny point improvements, with date-cluster intervals including zero.
+
+Therefore, keep filter-only as the leading research candidate, but do not activate it. Do not adopt either candidate-substitution variant. The archive has already been used for development, so none of these findings is untouched confirmation. The 1,000 untouched OOS picks per exact market side and all existing confirmation gates remain mandatory. No market is approved; no production integration is allowed; the original Poisson and app remain unchanged.
