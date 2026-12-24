@@ -5,8 +5,18 @@ interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
 }
 
+const EXCLUDED_FIXTURE_STATUS = /\\b(postponed|postponement|rescheduled|reschedule|delayed|cancelled|canceled|abandoned|suspended|ppd|pst|tbd)\\b|مؤجل|تأجيل|تأجل|تغيّر الموعد|تغير الموعد|ملغاة|ملغي|إلغاء|موقوف/i;
+
+function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
+  const kickoffMs = Date.parse(match.date);
+  if (match.statusState !== 'pre' || !match.verifiedTeamsData) return false;
+  if (!Number.isFinite(kickoffMs)) return false;
+  if (EXCLUDED_FIXTURE_STATUS.test(match.statusText || '')) return false;
+  return true;
+}
+
 export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps) {
-  const upcoming = fixtures.filter((match) => match.statusState === 'pre' && match.verifiedTeamsData);
+  const upcoming = fixtures.filter(isEligibleUpcomingFixture);
   return (
     <section dir="rtl" className="space-y-5">
       <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-[#111827] to-[#111827] p-5 sm:p-7">
@@ -78,7 +88,7 @@ export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps
         </div>
         <h2 className="mt-4 text-base font-bold text-white">المحرك قيد الربط المستقل</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-400">
-          المباريات أعلاه مجرد قائمة من المصدر العام، وليست اختيارات صادرة عن المحرك. خدمة التحليل المستقلة لم تُربط بعد، لذلك لن نعرض احتمالات أو أسواقاً على أنها توقعات حقيقية.
+          المباريات أعلاه مجرد قائمة من المصدر العام، وليست اختيارات صادرة عن المحرك. نستبعد الحالات التي يصرّح مصدرها بأنها مؤجلة أو تغيّر موعدها أو ملغاة، لكن المصدر الحالي لا يوفر سجلّاً تاريخياً لتغييرات المواعيد، لذلك لا يمكن كشف تغيير غير مُعلن في الحالة. خدمة التحليل المستقلة لم تُربط بعد، ولن نعرض احتمالات أو أسواقاً على أنها توقعات حقيقية.
         </p>
         <p className="mt-4 inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
           غير مفعّل للتوقعات المباشرة
