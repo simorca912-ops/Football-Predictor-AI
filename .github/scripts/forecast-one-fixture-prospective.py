@@ -57,6 +57,22 @@ def market_probabilities(lambda_home, lambda_away):
     return out
 
 
+def poisson_goal_rates(league_rows, home_rows, away_rows):
+    """Mirror the frozen P0 team/competition goal-rate calculation."""
+    avg_home = sum(int(x["homeFT"]) for x in league_rows) / len(league_rows)
+    avg_away = sum(int(x["awayFT"]) for x in league_rows) / len(league_rows)
+    midpoint = (avg_home + avg_away) / 2
+    if midpoint <= 0:
+        raise ValueError("invalid competition goal baseline")
+    hf = sum(x["gf"] for x in home_rows) / len(home_rows)
+    hc = sum(x["ga"] for x in home_rows) / len(home_rows)
+    af = sum(x["gf"] for x in away_rows) / len(away_rows)
+    ac = sum(x["ga"] for x in away_rows) / len(away_rows)
+    lambda_home = max(.15, min(3.5, avg_home*(.5*hf/midpoint+.5)*(.5*ac/midpoint+.5)))
+    lambda_away = max(.15, min(3.5, avg_away*(.5*af/midpoint+.5)*(.5*hc/midpoint+.5)))
+    return lambda_home, lambda_away
+
+
 def wilson_lower(hits, n):
     if n <= 0:
         return 0.0
@@ -123,18 +139,11 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
         base_record["reason"] = "insufficient_prior_team_or_competition_history"
         return base_record
 
-    avg_home = sum(int(x["homeFT"]) for x in league_rows) / len(league_rows)
-    avg_away = sum(int(x["awayFT"]) for x in league_rows) / len(league_rows)
-    midpoint = (avg_home + avg_away) / 2
-    if midpoint <= 0:
+    try:
+        lambda_home, lambda_away = poisson_goal_rates(league_rows, home_rows, away_rows)
+    except ValueError:
         base_record["reason"] = "invalid_competition_goal_baseline"
         return base_record
-    hf = sum(x["gf"] for x in home_rows) / len(home_rows)
-    hc = sum(x["ga"] for x in home_rows) / len(home_rows)
-    af = sum(x["gf"] for x in away_rows) / len(away_rows)
-    ac = sum(x["ga"] for x in away_rows) / len(away_rows)
-    lambda_home = max(.15, min(3.5, avg_home*(.5*hf/midpoint+.5)*(.5*ac/midpoint+.5)))
-    lambda_away = max(.15, min(3.5, avg_away*(.5*af/midpoint+.5)*(.5*hc/midpoint+.5)))
     probabilities = market_probabilities(lambda_home, lambda_away)
 
     bins = defaultdict(lambda: [0, 0])
