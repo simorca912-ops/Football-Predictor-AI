@@ -108,6 +108,11 @@ jobs:
             --recent-days 14 \
             --output espn-results.json
 
+      - name: Prepare append-only ledger files
+        run: |
+          mkdir -p research/prospective-ledger/snapshots research/prospective-ledger/settlement-snapshots
+          touch research/prospective-ledger/forecasts.jsonl research/prospective-ledger/schedule-revisions.jsonl research/prospective-ledger/settlements.jsonl
+
       - name: Append separate immutable settlements
         run: |
           SETTLED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
