@@ -1,0 +1,153 @@
+name: Independent Best-Market Prospective Ledger
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/independent-best-market-ledger.yml"
+  schedule:
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      horizon_hours:
+        description: "Upcoming fixture horizon (1-168 hours)"
+        required: false
+        default: "168"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: market-intelligence-immutable-ledger-research
+  cancel-in-progress: false
+
+jobs:
+  record-and-settle:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/best-market-intelligence-shadow-20261223
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run prospective pipeline regression tests
+        run: |
+          python .github/scripts/test-forecast-one-fixture-prospective.py
+          python .github/scripts/test-collect-espn-upcoming-fixtures.py
+          python .github/scripts/test-build-prospective-forecast-batch.py
+          python .github/scripts/test-append-prospective-ledger.py
+          python .github/scripts/test-settle-prospective-forecasts.py
+          python .github/scripts/test-append-prospective-settlements.py
+          python .github/scripts/test-prospective-end-to-end-pipeline.py
+          python .github/scripts/test-prospective-p0-replay-parity.py
+
+      - name: Download frozen ESPN development archives
+        uses: actions/download-artifact@v4
+        with:
+          name: espn-extended-seasons-and-corners-audit
+          run-id: 51453839674
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: expanded-input
+
+      - name: Download frozen ESPN discovery archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51427045643
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: frozen-input
+
+      - name: Download frozen P0 prior-only candidate ledger
+        uses: actions/download-artifact@v4
+        with:
+          name: best-market-intelligence-p0-reproducibility
+          run-id: 51595491841
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: p0-input
+
+      - name: Collect fresh ESPN upcoming fixtures and recent scores
+        id: collect
+        env:
+          HORIZON_HOURS: ${{ inputs.horizon_hours || '168' }}
+        run: |
+          python .github/scripts/collect-espn-upcoming-fixtures.py \
+            --leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" \
+            --horizon-hours "$HORIZON_HOURS" \
+            --recent-days 14 \
+            --output espn-upcoming-fixtures.json
+
+      - name: Generate and append immutable pre-kickoff forecasts
+        run: |
+          ISSUED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/build-prospective-forecast-batch.py \
+            --fixtures espn-upcoming-fixtures.json \
+            --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
+            --prior-ledger p0-input/prior-only-candidate-ledger.jsonl.gz \
+            --schedule-revision-ledger research/prospective-ledger/schedule-revisions.jsonl \
+            --issued-at "$ISSUED_AT" \
+            --output prospective-forecast-batch.json
+          python .github/scripts/append-prospective-ledger.py \
+            --batch prospective-forecast-batch.json \
+            --ledger research/prospective-ledger/forecasts.jsonl \
+            --revision-ledger research/prospective-ledger/schedule-revisions.jsonl \
+            --snapshot-dir research/prospective-ledger/snapshots \
+            --snapshot-at "$ISSUED_AT"
+
+      - name: Collect fresh ESPN completed results
+        run: |
+          python .github/scripts/collect-espn-upcoming-fixtures.py \
+            --leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" \
+            --horizon-hours 48 \
+            --recent-days 14 \
+            --output espn-results.json
+
+      - name: Prepare append-only ledger files
+        run: |
+          mkdir -p research/prospective-ledger/snapshots research/prospective-ledger/settlement-snapshots
+          touch research/prospective-ledger/forecasts.jsonl research/prospective-ledger/schedule-revisions.jsonl research/prospective-ledger/settlements.jsonl
+
+      - name: Append separate immutable settlements
+        run: |
+          SETTLED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/append-prospective-settlements.py \
+            --forecasts research/prospective-ledger/forecasts.jsonl \
+            --results espn-results.json \
+            --revisions research/prospective-ledger/schedule-revisions.jsonl \
+            --ledger research/prospective-ledger/settlements.jsonl \
+            --snapshot-dir research/prospective-ledger/settlement-snapshots \
+            --snapshot-at "$SETTLED_AT"
+
+      - name: Commit immutable research records to the isolated research branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- research/prospective-ledger/
+          if git diff --cached --quiet; then
+            echo "No new forecasts, schedule revisions, or settlements."
+            exit 0
+          fi
+          git commit -m "Record independent prospective market ledger snapshot"
+          git push origin HEAD:research/best-market-intelligence-shadow-20261223
+
+      - name: Upload run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-market-ledger-evidence
+          path: |
+            espn-upcoming-fixtures.json
+            prospective-forecast-batch.json
+            espn-results.json
+          if-no-files-found: ignore
+          retention-days: 90
