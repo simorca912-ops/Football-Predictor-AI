@@ -103,4 +103,51 @@ class ProspectiveEndToEndTests(unittest.TestCase):
             self.assertNotEqual(partial.returncode,0)
             self.assertEqual(open(settlements,"rb").read(),before)
 
+    def test_rescheduled_fixture_is_excluded_from_normal_settlement(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger=os.path.join(d,"forecasts.jsonl")
+            revisions=os.path.join(d,"revisions.jsonl")
+            forecast_snaps=os.path.join(d,"forecast-snapshots")
+            batch=os.path.join(d,"batch.json")
+            original=fixture_record()
+            with open(batch,"w",encoding="utf-8") as f:
+                json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,"forecasts":[original]},f)
+            first=run([APPEND_FORECAST,"--batch",batch,"--ledger",ledger,
+                       "--revision-ledger",revisions,"--snapshot-dir",forecast_snaps,
+                       "--snapshot-at","2026-12-23T05:01:00Z"])
+            self.assertEqual(first.returncode,0,first.stderr+first.stdout)
+
+            revised=dict(original)
+            revised["kickoff_utc"]="2026-12-27T12:00:00Z"
+            revised["utc_date"]="2026-12-27"
+            with open(batch,"w",encoding="utf-8") as f:
+                json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,"forecasts":[revised]},f)
+            reschedule=run([APPEND_FORECAST,"--batch",batch,"--ledger",ledger,
+                            "--revision-ledger",revisions,"--snapshot-dir",forecast_snaps,
+                            "--snapshot-at","2026-12-24T12:00:00Z"])
+            self.assertEqual(reschedule.returncode,0,reschedule.stderr+reschedule.stdout)
+            self.assertEqual(read_jsonl(ledger),[original])
+            revision_rows=read_jsonl(revisions)
+            self.assertEqual(len(revision_rows),1)
+            self.assertTrue(revision_rows[0]["six_hour_barrier_preserved"])
+            self.assertFalse(revision_rows[0]["forecast_bytes_changed"])
+
+            results=os.path.join(d,"results.json")
+            payload={"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-28T12:00:00Z",
+                     "failures":[],"odds_fields_read":False,
+                     "completed_matches":[{"eventId":"e2e-001","date":"2026-12-27T12:00:00Z",
+                       "league":"eng.1","homeTeamId":"home-1","awayTeamId":"away-1",
+                       "homeFT":2,"awayFT":0,"status":"STATUS_FINAL","completed":True}]}
+            with open(results,"w",encoding="utf-8") as f: json.dump(payload,f)
+            settlements=os.path.join(d,"settlements.jsonl")
+            settlement_snaps=os.path.join(d,"settlement-snapshots")
+            settled=run([APPEND_SETTLEMENT,"--forecasts",ledger,"--results",results,
+                         "--revisions",revisions,"--ledger",settlements,
+                         "--snapshot-dir",settlement_snaps,"--snapshot-at","2026-12-28T12:01:00Z"])
+            self.assertEqual(settled.returncode,0,settled.stderr+settled.stdout)
+            summary=json.loads(settled.stdout)
+            self.assertEqual(summary["settler_summary"]["schedule_revision_events_skipped"],1)
+            self.assertEqual(read_jsonl(settlements),[])
+            self.assertFalse(os.path.exists(settlement_snaps))
+
 if __name__=="__main__": unittest.main()
