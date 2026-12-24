@@ -14,6 +14,7 @@ on:
       - ".github/scripts/test-build-prospective-forecast-batch.py"
       - ".github/scripts/settle-prospective-forecasts.py"
       - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/scripts/test-prospective-p0-replay-parity.py"
       - ".github/workflows/prospective-confirmation-regression-tests.yml"
   pull_request:
     paths:
@@ -46,3 +47,5 @@ jobs:
         run: python .github/scripts/test-build-prospective-forecast-batch.py
       - name: Test ESPN result settlement and append-only behavior
         run: python .github/scripts/test-settle-prospective-forecasts.py
+      - name: Audit parity with frozen P0 selector math
+        run: python .github/scripts/test-prospective-p0-replay-parity.py
