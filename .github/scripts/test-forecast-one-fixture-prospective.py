@@ -20,6 +20,25 @@ class ProspectiveForecastTests(unittest.TestCase):
         self.assertEqual(r["status"],"abstain")
         self.assertEqual(r["candidate_count"],34)
         self.assertFalse(r["odds_used"])
+    def test_frozen_selector_can_select_with_strictly_prior_market_bin_evidence(self):
+        base=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")
+        probs=M.market_probabilities(base["lambda_home"],base["lambda_away"])
+        history=[]
+        for key,p in probs.items():
+            for i in range(300):
+                history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T12:00:00Z",
+                                "competition":"other","market_key":key,
+                                "raw_poisson_probability":p,"observed_label":1})
+            for i in range(100):
+                history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T13:00:00Z",
+                                "competition":"eng.1","market_key":key,
+                                "raw_poisson_probability":p,"observed_label":0})
+        result=M.forecast_one(self.fixture(),self.scores(),history,"2026-01-10T10:00:00Z")
+        self.assertEqual(result["status"],"selected")
+        self.assertIn(result["selected_market"],probs)
+        self.assertGreaterEqual(result["selected_probability"],.70)
+        self.assertGreaterEqual(result["selected_wilson_lower95"],.65)
+
     def test_six_hour_barrier_is_enforced(self):
         with self.assertRaises(ValueError):
             M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T12:01:00Z")
