@@ -100,6 +100,6 @@ This is mathematical implementation parity, not a prospective accuracy claim. Th
 - Added `research/prospective-ledger/README.md` to define the forecast ledger and snapshot layout.
 - Added `.github/workflows/prospective-best-market-ledger-recording.yml`. It is manual-dispatch only, restricted to the research branch, uses a non-cancelling concurrency group, and has no schedule trigger. It is not run or activated.
 - Regression Run #73: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51596488187, success. 36 tests passed, including 7 immutable-ledger tests.
-- Research integrity Run #? completed successfully for this branch update, including the unchanged production-Poisson check.
+- Research integrity Run #111: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51596495354, completed successfully, including the unchanged production-Poisson check.
 
 This completes the ledger writer's unit-tested implementation, not live durable recording. The workflow remains unexecuted and the PR is still Draft/unmerged.
