@@ -62,7 +62,7 @@ class ProspectiveEndToEndTests(unittest.TestCase):
                          "failures":failures or [],"odds_fields_read":False,
                          "completed_matches":[{"eventId":"e2e-001","date":"2026-12-23T12:00:00Z",
                            "league":"eng.1","homeTeamId":"home-1","awayTeamId":"away-1",
-                           "homeFT":2,"awayFT":0,"status":"STATUS_FINAL"}]}
+                           "homeFT":2,"awayFT":0,"status":"STATUS_FINAL","completed":True}]}
                 with open(results,"w",encoding="utf-8") as f: json.dump(payload,f)
 
             settlements=os.path.join(d,"settlements.jsonl")
