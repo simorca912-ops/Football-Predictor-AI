@@ -76,10 +76,12 @@ export function parseMarketForecastRecord(value: unknown): MarketForecastRecord 
 /** Keeps the first immutable record for each event ID; conflicting duplicates are rejected. */
 export function indexMarketForecastRecords(values: unknown): Map<string, MarketForecastRecord> {
   const indexed = new Map<string, MarketForecastRecord>();
+  const conflicted = new Set<string>();
   if (!Array.isArray(values)) return indexed;
   for (const value of values) {
     const record = parseMarketForecastRecord(value);
     if (!record) continue;
+    if (conflicted.has(record.event_id)) continue;
     const previous = indexed.get(record.event_id);
     if (!previous) {
       indexed.set(record.event_id, record);
@@ -87,6 +89,7 @@ export function indexMarketForecastRecords(values: unknown): Map<string, MarketF
     }
     if (JSON.stringify(previous) !== JSON.stringify(record)) {
       indexed.delete(record.event_id);
+      conflicted.add(record.event_id);
     }
   }
   return indexed;
