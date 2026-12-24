@@ -76,6 +76,7 @@ class ImmutableLedgerTests(unittest.TestCase):
             M.append_immutable(ledger,[original],"event_id",M.validate_forecast)
             revised=record()
             revised["kickoff_utc"]="2026-12-27T12:00:00Z"
+            revised["utc_date"]="2026-12-27"
             batch=os.path.join(d,"batch.json")
             json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,
                        "forecasts":[revised]},open(batch,"w"))
