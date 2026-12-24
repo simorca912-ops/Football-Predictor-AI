@@ -10,7 +10,7 @@ class BatchTests(unittest.TestCase):
             fixtures=os.path.join(d,"upcoming.json")
             scores=os.path.join(d,"scores.json")
             ledger=os.path.join(d,"ledger.jsonl.gz")
-            json.dump({"schema_version":"espn-upcoming-fixtures-v1","fixtures":[
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-24T12:00:00Z","fixtures":[
                 {"eventId":"soon","date":"2026-12-24T17:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"},
                 {"eventId":"later","date":"2026-12-25T18:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"}]},open(fixtures,"w"))
             matches=[]
@@ -52,6 +52,13 @@ class BatchTests(unittest.TestCase):
             extra=dict(row);extra["homeFT"]=3
             with self.assertRaises(ValueError): M.load_scores([p],[extra])
 
+    def test_forecast_cannot_precede_completed_source_snapshot(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixtures=os.path.join(d,"upcoming.json")
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1",
+                       "generated_at_utc":"2026-12-24T13:00:00Z","fixtures":[]},open(fixtures,"w"))
+            with self.assertRaises(ValueError):
+                M.build_batch(fixtures,[],"unused-ledger","2026-12-24T12:59:59Z")
     def test_timezone_is_mandatory(self):
         with self.assertRaises(ValueError):
             M.build_batch("missing",[],"missing","2026-12-24T12:00:00")
