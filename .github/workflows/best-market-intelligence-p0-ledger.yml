@@ -1,5 +1,6 @@
 name: Best Market Intelligence P0 Reproducibility Ledger
 # Rebuild after enforcing frozen base-selector eligibility in shrinkage experiment.
+# Includes prospective one-fixture forecasting regression tests.
 on:
   workflow_dispatch:
   push:
