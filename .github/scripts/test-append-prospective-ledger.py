@@ -89,6 +89,11 @@ class ImmutableLedgerTests(unittest.TestCase):
             self.assertEqual(rows[0]["event_id"],"e1")
             self.assertTrue(rows[0]["six_hour_barrier_preserved"])
             self.assertFalse(rows[0]["forecast_bytes_changed"])
+            subprocess.run([sys.executable,".github/scripts/append-prospective-ledger.py",
+                            "--batch",batch,"--ledger",ledger,"--revision-ledger",revisions,
+                            "--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:10:00Z"],check=True,capture_output=True)
+            self.assertEqual(len(M.read_jsonl(revisions)),1)
+            self.assertEqual(M.read_jsonl(ledger),[original])
 
     def test_snapshot_manifest_is_immutable_and_checksummed(self):
         with tempfile.TemporaryDirectory() as d:
