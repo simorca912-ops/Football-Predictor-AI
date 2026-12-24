@@ -83,3 +83,13 @@ Live ESPN dry-run:
 - A replay-parity audit against the frozen P0 builder is still required before trusting the standalone one-fixture implementation as an exact operational clone.
 - Kickoff reschedule/revision handling and stale-source alerting still need to be implemented.
 - PR #156 remains Draft and unmerged; no market is approved.
+
+## Frozen P0 replay-parity update (2026-12-24)
+
+- Regression Run #61: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51595832501, success.
+- Mathematical parity tests compare the standalone forecaster with the frozen P0 builder across a 7×7 lambda grid, all 34 candidate probabilities, all market outcome labels over scorelines 0–7, and the home/away goal-rate formula.
+- The 29-test suite passed, including the parity audit.
+- Research integrity Run #102 passed on the current PR head and confirmed production Poisson remains unchanged.
+- Full P0 reproducibility Run #69 also completed successfully, rebuilding the same 45,938-fixture source universe and the 34-side candidate ledger.
+
+This is mathematical implementation parity, not a prospective accuracy claim. The four-fixture live smoke test has no settled outcomes and remains excluded from confirmation counts.
