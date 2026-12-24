@@ -96,6 +96,33 @@ class ImmutableLedgerTests(unittest.TestCase):
             self.assertEqual(len(M.read_jsonl(revisions)),1)
             self.assertEqual(M.read_jsonl(ledger),[original])
 
+    def test_revision_conflict_is_detected_before_any_forecast_append(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger=os.path.join(d,"forecasts.jsonl")
+            revisions=os.path.join(d,"revisions.jsonl")
+            snap=os.path.join(d,"snapshots")
+            original=record("e1")
+            M.append_immutable(ledger,[original],"event_id",M.validate_forecast)
+            revised=record("e1")
+            revised["kickoff_utc"]="2026-12-27T12:00:00Z"
+            revised["utc_date"]="2026-12-27"
+            revision=M.make_schedule_revision(original,revised,"2026-12-24T13:00:00Z","batch-hash")
+            conflicting=dict(revision)
+            conflicting["revised_kickoff_utc"]="2026-12-28T12:00:00+00:00"
+            with open(revisions,"w",encoding="utf-8") as out:
+                out.write(M.canonical(conflicting)+"\\n")
+            new_forecast=record("e2")
+            batch=os.path.join(d,"batch.json")
+            json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,
+                       "forecasts":[revised,new_forecast]},open(batch,"w"))
+            import subprocess,sys
+            result=subprocess.run([sys.executable,".github/scripts/append-prospective-ledger.py",
+                                   "--batch",batch,"--ledger",ledger,"--revision-ledger",revisions,
+                                   "--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:00:00Z"],
+                                  capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual([r["event_id"] for r in M.read_jsonl(ledger)],["e1"])
+
     def test_reschedule_inside_six_hour_barrier_is_marked_invalid(self):
         old=record()
         revised={"event_id":"e1","kickoff_utc":"2026-12-24T16:00:00Z"}
