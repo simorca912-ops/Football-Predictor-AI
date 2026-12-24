@@ -87,7 +87,7 @@ jobs:
         run: python .github/scripts/test-all-candidate-market-qualification-by-bin.py
       - name: Run prior-only market-bin calibration shrinkage experiment
         run: |
-          python .github/scripts/evaluate-market-bin-calibration-shrinkage.py \\
+          python .github/scripts/evaluate-market-bin-calibration-shrinkage.py \
             --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
             --output p0-ledger/calibration-shrinkage.json
       - name: Test market-bin calibration shrinkage
