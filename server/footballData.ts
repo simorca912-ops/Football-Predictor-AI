@@ -629,6 +629,10 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         fallbackErrorSamples.length > 0
           ? `Fallback errors: ${fallbackErrorSamples.map((item) => `${item.slug}=${item.message}`).join('; ')}`
           : null,
+        `Payload shapes: scorepanel=${JSON.stringify(describePayload(scorepanelRes?.data))}; scoreboard=${JSON.stringify(describePayload(allScoreboardRes?.data))}`,
+        fallbackPayloadSamples.length > 0
+          ? `Fallback payload samples: ${JSON.stringify(fallbackPayloadSamples).slice(0, 1400)}`
+          : null,
       ].filter(Boolean).join(' | ') || 'لم يُرجع ESPN مباريات من نقاط النهاية العامة أو الاحتياطية';
       console.error('[Daily Matches] Empty ESPN result diagnostics:', {
         date: cleanDate,
