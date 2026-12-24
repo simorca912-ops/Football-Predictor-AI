@@ -15,7 +15,7 @@ class Tests(unittest.TestCase):
         return {"event_id":event,"kickoff_utc":day+"T12:00:00Z","competition":"x",
                 "market_key":market,"reliability_bin":bin_id,"observed_label":label,
                 "calibrated_probability":.8,"exact_side_prior_baseline":baseline,
-                "selected":selected}
+                "selected":selected,"qualification_status":"qualified"}
 
     def test_same_utc_date_does_not_train_itself(self):
         rows=[self.row("2025-01-01","a",1),self.row("2025-01-01","b",1)]
@@ -35,6 +35,12 @@ class Tests(unittest.TestCase):
         rows=[self.row("2025-01-01","a",1,market="A",bin_id=10),
               self.row("2025-01-02","b",1,market="A",bin_id=11)]
         result=M.run_alpha(self.ledger(rows), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
+        self.assertEqual(result["shrunk_candidate_selected"],0)
+
+    def test_nonqualified_candidates_never_enter_shrinkage(self):
+        row=self.row("2025-01-01","a",1)
+        row["qualification_status"]="insufficient_prior_calibration_bin"
+        result=M.run_alpha(self.ledger([row]), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
         self.assertEqual(result["shrunk_candidate_selected"],0)
 
     def test_timezone_is_required(self):
