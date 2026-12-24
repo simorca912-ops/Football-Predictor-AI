@@ -49,4 +49,12 @@ class ImmutableSettlementLedgerTests(unittest.TestCase):
         bad=settlement();bad["odds_used"]=True
         with self.assertRaises(ValueError):M.validate_settlement(bad,{"e1":forecast()})
 
+    def test_settlement_workflow_is_manual_only_and_branch_restricted(self):
+        source=open(".github/workflows/prospective-best-market-settlement-recording.yml",encoding="utf-8").read()
+        self.assertIn("workflow_dispatch:",source)
+        self.assertNotIn("schedule:",source)
+        self.assertIn("contents: write",source)
+        self.assertIn("cancel-in-progress: false",source)
+        self.assertIn("research/best-market-intelligence-shadow-20261223",source)
+
 if __name__=="__main__":unittest.main()
