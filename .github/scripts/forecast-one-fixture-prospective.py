@@ -217,7 +217,7 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
                  "selected_probability": None,
                  "candidate_market_before_filter": key,
                  "candidate_shrunk_probability": shrunk,
-                 "selected_bin_prior_n": prior_n, "selected_bin_prior_hits": prior_hits,
+                 "selected_bin_prior_n": shrink_n, "selected_bin_prior_hits": shrink_hits,
                  "shrinkage_alpha": 100, "minimum_probability": .80,
                  "reason": "original_selected_market_below_shrunk_probability_threshold"}
     base_record.update({"status": arm_a["status"], "selected_market": key,
