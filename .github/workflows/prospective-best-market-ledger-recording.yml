@@ -70,6 +70,7 @@ jobs:
             --fixtures espn-upcoming-fixtures.json \
             --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
             --prior-ledger p0-input/prior-only-candidate-ledger.jsonl.gz \
+            --schedule-revision-ledger research/prospective-ledger/schedule-revisions.jsonl \
             --issued-at "$ISSUED_AT" \
             --output prospective-forecast-batch.json
           echo "ISSUED_AT=$ISSUED_AT" >> "$GITHUB_ENV"
