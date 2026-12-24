@@ -113,3 +113,15 @@ This completes the ledger writer's unit-tested implementation, not live durable 
 - Research integrity Run #124: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51597132912, success, including unchanged production Poisson verification.
 
 Both manual recording workflows remain unexecuted. No prospective forecast or settlement has been committed to the persistent ledger, and no confirmation count has started.
+
+## Source freshness and schedule-revision safeguards (2026-12-24)
+
+- Forecast batches now fail closed if any ESPN league/date request fails, the source snapshot lacks a completion timestamp, odds exclusion is not explicit, or the snapshot is older than 15 minutes at forecast time.
+- Settlement batches apply the same 15-minute freshness and complete-source requirements.
+- Kickoff changes are written to a separate immutable `schedule-revisions.jsonl`. The original forecast bytes remain unchanged. Revisions record old/new kickoff, source hash, observed time, original forecast hash, and whether the new kickoff still satisfies the six-hour barrier.
+- Repeated polls of the same event/old-kickoff/new-kickoff transition are idempotent.
+- Events with a recorded schedule revision are excluded from ordinary settlement pending manual review.
+- Regression Run #132: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51598340517, success. 49 tests passed across seven test groups.
+- Research integrity Run #147: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51598350828, success, including production Poisson unchanged verification.
+
+No scheduled workflows are enabled. The forecast-recording and settlement workflows remain manual-only and unexecuted. The four-fixture dry-run remains a plumbing check, not prospective confirmation.
