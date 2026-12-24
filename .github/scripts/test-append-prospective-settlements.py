@@ -31,6 +31,17 @@ class ImmutableSettlementLedgerTests(unittest.TestCase):
             M.append_settlements(p,[settlement()],f)
             bad=settlement();bad["observed_label"]=0
             with self.assertRaises(ValueError):M.append_settlements(p,[bad],f)
+    def test_refreshed_espn_archive_hash_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"settlements.jsonl");f={"e1":forecast()}
+            first=settlement()
+            M.append_settlements(p,[first],f)
+            refreshed=settlement();refreshed["result_archive_sha256"]="new-archive-hash"
+            result=M.append_settlements(p,[refreshed],f)
+            self.assertEqual(result["appended"],0)
+            self.assertEqual(result["identical_duplicates_skipped"],1)
+            saved=M.read_jsonl(p)
+            self.assertEqual(saved[0]["result_archive_sha256"],"abc")
     def test_rejects_wrong_market_and_wrong_label(self):
         f={"e1":forecast()}
         bad=settlement(market="A_U3.5")
