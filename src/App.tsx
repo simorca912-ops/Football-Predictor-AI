@@ -242,7 +242,9 @@ export default function App() {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setDailyMatches(null);
+      // Keep the last known-good fixtures for this same date during a transient
+      // provider outage; never show another date's fixtures as if they were current.
+      setDailyMatches((current) => current?.date === dateStr ? current : null);
       setDailyError(
         err instanceof Error ? err.message : 'حدث خطأ في الشبكة أثناء جلب المباريات'
       );
