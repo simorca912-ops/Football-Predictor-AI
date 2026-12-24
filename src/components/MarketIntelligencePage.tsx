@@ -1,6 +1,6 @@
 import { BrainCircuit, CircleHelp, ShieldCheck, Target } from 'lucide-react';
 import type { DailyMatchItem } from '../shared/types.ts';
-import { indexMarketForecastRecords } from '../shared/marketIntelligence.ts';
+import { indexMarketForecastRecords, matchesMarketForecastFixture } from '../shared/marketIntelligence.ts';
 
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
@@ -28,9 +28,7 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
     const savedForecast = forecastsByEvent.get(match.eventId);
     if (!savedForecast) return true;
     // A changed kickoff or team identity invalidates the fixture; never show it as a fresh pick.
-    return Date.parse(savedForecast.kickoff_utc) === Date.parse(match.date) &&
-      savedForecast.home_team_id === match.homeTeamId &&
-      savedForecast.away_team_id === match.awayTeamId;
+    return matchesMarketForecastFixture(savedForecast, match);
   });
   const matchedForecastCount = upcoming.filter((match) => forecastsByEvent.has(match.eventId)).length;
   return (
