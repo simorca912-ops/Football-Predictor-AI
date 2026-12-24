@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Build an offline prospective forecast batch from ESPN inputs and frozen prior ledger."""
+import argparse, gzip, hashlib, json, os
+from datetime import datetime, timezone
+from importlib.machinery import SourceFileLoader
+
+HERE = os.path.dirname(__file__)
+MODEL = SourceFileLoader("prospective_model", os.path.join(HERE, "forecast-one-fixture-prospective.py")).load_module()
+
+def sha256(path):
+    h=hashlib.sha256()
+    with open(path,"rb") as f:
+        for block in iter(lambda:f.read(1024*1024),b""):
+            h.update(block)
+    return h.hexdigest()
+
+def load_scores(paths):
+    rows=[]
+    for path in paths:
+        with open(path,encoding="utf-8") as f:
+            payload=json.load(f)
+        rows.extend(payload.get("matches",[]))
+    seen={}
+    for row in rows:
+        event_id=str(row.get("eventId") or "")
+        if not event_id:
+            raise ValueError("score archive contains blank eventId")
+        if event_id in seen and seen[event_id] != row:
+            raise ValueError("conflicting duplicate score eventId: "+event_id)
+        seen[event_id]=row
+    return sorted(seen.values(),key=lambda r:(r["date"],str(r["eventId"])))
+
+def load_calibration(path):
+    opener=gzip.open if path.endswith(".gz") else open
+    rows=[]
+    with opener(path,"rt",encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                rows.append(json.loads(line))
+    return rows
+
+def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
+    issued=datetime.fromisoformat(issued_at.replace("Z","+00:00"))
+    if issued.tzinfo is None:
+        raise ValueError("issued_at must include timezone")
+    issued=issued.astimezone(timezone.utc)
+    with open(fixtures_path,encoding="utf-8") as f:
+        upcoming=json.load(f)
+    if upcoming.get("schema_version") != "espn-upcoming-fixtures-v1":
+        raise ValueError("unsupported upcoming fixture schema")
+    scores=load_scores(score_paths)
+    calibration=load_calibration(ledger_path)
+    rows=[]
+    for fixture in upcoming.get("fixtures",[]):
+        kickoff=MODEL.parse_utc(fixture["date"])
+        if kickoff <= issued:
+            continue
+        if kickoff < issued + __import__("datetime").timedelta(hours=6):
+            rows.append({"event_id":str(fixture["eventId"]),"kickoff_utc":kickoff.isoformat(),
+                         "forecasted_at_utc":issued.isoformat(),"status":"skipped",
+                         "reason":"inside_six_hour_pre_kickoff_barrier","odds_used":False})
+            continue
+        row=MODEL.forecast_one(fixture,scores,calibration,issued.isoformat())
+        row["source_hashes"]={"upcoming_fixtures_sha256":sha256(fixtures_path),
+                              "score_archive_sha256":[sha256(p) for p in score_paths],
+                              "prior_candidate_ledger_sha256":sha256(ledger_path)}
+        rows.append(row)
+    ids=[str(r["event_id"]) for r in rows]
+    if len(ids)!=len(set(ids)):
+        raise ValueError("duplicate ESPN event IDs in forecast batch")
+    return {"schema_version":"prospective-forecast-batch-v1",
+            "forecasted_at_utc":issued.isoformat(),"source":"ESPN public site API",
+            "odds_used":False,"forecast_count":sum(r["status"] in ("selected","abstain") for r in rows),
+            "skipped_count":sum(r["status"]=="skipped" for r in rows),"forecasts":rows}
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--fixtures",required=True)
+    p.add_argument("--score-archives",required=True,help="comma-separated ESPN JSON archive paths")
+    p.add_argument("--prior-ledger",required=True,help="gzip P0 prior-only candidate ledger")
+    p.add_argument("--issued-at",required=True,help="explicit timezone-aware ISO timestamp")
+    p.add_argument("--output",default="prospective-forecast-batch.json")
+    a=p.parse_args()
+    score_paths=[x for x in a.score_archives.split(",") if x]
+    result=build_batch(a.fixtures,score_paths,a.prior_ledger,a.issued_at)
+    with open(a.output,"w",encoding="utf-8") as f:
+        json.dump(result,f,ensure_ascii=False,indent=2)
+    print(json.dumps({k:v for k,v in result.items() if k!="forecasts"},indent=2))
+
+if __name__=="__main__": main()
