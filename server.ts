@@ -552,7 +552,7 @@ async function startServer() {
       if (!response.ok) throw new Error(`Research ledger fetch failed (${response.status})`);
       const body = await response.text();
       if (body.length > 12_000_000) throw new Error('Research ledger exceeds the safe response limit');
-      return body.split(/\\r?\\n/).filter(Boolean).map((line) => {
+      return body.split(/\r?\n/).filter(Boolean).map((line) => {
         const value: unknown = JSON.parse(line);
         if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid research ledger row');
         return value as Record<string, unknown>;
