@@ -49,6 +49,7 @@ class ImmutableLedgerTests(unittest.TestCase):
         self.assertIn("contents: write",source)
         self.assertIn("cancel-in-progress: false",source)
         self.assertIn("research/best-market-intelligence-shadow-20261223",source)
+        self.assertIn("--revision-ledger",source)
 
     def test_snapshot_collision_does_not_append_forecast(self):
         with tempfile.TemporaryDirectory() as d:
@@ -97,7 +98,7 @@ class ImmutableLedgerTests(unittest.TestCase):
             M.main # import guard only
             import subprocess,sys
             subprocess.run([sys.executable,".github/scripts/append-prospective-ledger.py",
-                            "--batch",batch,"--ledger",ledger,"--snapshot-dir",snap,
+                            "--batch",batch,"--ledger",ledger,"--revision-ledger",os.path.join(d,"revisions.jsonl"),"--snapshot-dir",snap,
                             "--snapshot-at","2026-12-24T13:00:00Z"],check=True,capture_output=True)
             names=os.listdir(snap)
             self.assertEqual(len(names),1)
