@@ -46,7 +46,26 @@ def load_calibration(path):
                 rows.append(json.loads(line))
     return rows
 
-def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
+def load_rescheduled_event_ids(path):
+    """Return every event ID ever recorded as rescheduled; exclusion is permanent."""
+    if not path or not os.path.exists(path):
+        return set()
+    excluded=set()
+    with open(path,encoding="utf-8") as f:
+        for line_no,line in enumerate(f,1):
+            if not line.strip():
+                continue
+            row=json.loads(line)
+            if row.get("schema_version") != "prospective-schedule-revision-v1":
+                raise ValueError(f"unsupported schedule revision at line {line_no}")
+            event_id=str(row.get("event_id") or "")
+            if not event_id:
+                raise ValueError(f"blank event_id in schedule revision at line {line_no}")
+            excluded.add(event_id)
+    return excluded
+
+
+def build_batch(fixtures_path, score_paths, ledger_path, issued_at, schedule_revision_ledger=None):
     issued=datetime.fromisoformat(issued_at.replace("Z","+00:00"))
     if issued.tzinfo is None:
         raise ValueError("issued_at must include timezone")
@@ -70,8 +89,16 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
     scores=load_scores(score_paths, upcoming.get("completed_matches", []))
     calibration=load_calibration(ledger_path)
     rows=[]
+    permanently_excluded=load_rescheduled_event_ids(schedule_revision_ledger)
     for fixture in upcoming.get("fixtures",[]):
+        event_id=str(fixture.get("eventId") or "")
         kickoff=MODEL.parse_utc(fixture["date"])
+        if event_id in permanently_excluded:
+            rows.append({"event_id":event_id,"kickoff_utc":kickoff.isoformat(),
+                         "forecasted_at_utc":issued.isoformat(),"status":"skipped",
+                         "reason":"previously_rescheduled_event_permanently_excluded",
+                         "odds_used":False})
+            continue
         if kickoff <= issued:
             continue
         if kickoff < issued + __import__("datetime").timedelta(hours=6):
@@ -128,11 +155,12 @@ def main():
     p.add_argument("--score-archives",required=True,help="comma-separated ESPN JSON archive paths")
     p.add_argument("--prior-ledger",required=True,help="gzip P0 prior-only candidate ledger")
     p.add_argument("--issued-at",required=True,help="explicit timezone-aware ISO timestamp")
+    p.add_argument("--schedule-revision-ledger",default=None,help="append-only schedule revision ledger; every event listed is permanently excluded")
     p.add_argument("--output",default="prospective-forecast-batch.json")
     p.add_argument("--append-jsonl",default=None,help="optional append-only forecast ledger path")
     a=p.parse_args()
     score_paths=[x for x in a.score_archives.split(",") if x]
-    result=build_batch(a.fixtures,score_paths,a.prior_ledger,a.issued_at)
+    result=build_batch(a.fixtures,score_paths,a.prior_ledger,a.issued_at,a.schedule_revision_ledger)
     if a.append_jsonl:
         result["append_ledger"]=append_forecast_jsonl(a.append_jsonl,result["forecasts"])
     with open(a.output,"w",encoding="utf-8") as f:
