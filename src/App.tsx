@@ -177,6 +177,9 @@ export default function App() {
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
+  const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[] }>({ forecasts: [], excludedEventIds: [] });
+  const [independentMarketFeedError, setIndependentMarketFeedError] = useState<string | null>(null);
+  const [independentMarketFeedLoading, setIndependentMarketFeedLoading] = useState(false);
 
   const [selectedMatch, setSelectedMatch] = useState<SelectedMatchContext | null>(null);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
@@ -258,6 +261,31 @@ export default function App() {
     void loadDailyMatches(selectedDate, controller.signal);
     return () => controller.abort();
   }, [activeTab, selectedDate, loadDailyMatches]);
+
+  useEffect(() => {
+    if (activeTab !== 'intelligence') return;
+    const controller = new AbortController();
+    setIndependentMarketFeedLoading(true);
+    setIndependentMarketFeedError(null);
+    void safeFetchJson<{ forecasts: unknown[]; excludedEventIds: string[] }>(
+      '/api/market-intelligence/prospective',
+      { signal: controller.signal },
+      'تعذر تحميل سجل التوقعات المستقل'
+    ).then((data) => {
+      if (!controller.signal.aborted) {
+        setIndependentMarketFeed({
+          forecasts: Array.isArray(data.forecasts) ? data.forecasts : [],
+          excludedEventIds: Array.isArray(data.excludedEventIds) ? data.excludedEventIds.filter((id): id is string => typeof id === 'string') : [],
+        });
+      }
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      setIndependentMarketFeedError(error instanceof Error ? error.message : 'تعذر تحميل سجل المحرك المستقل');
+    }).finally(() => {
+      if (!controller.signal.aborted) setIndependentMarketFeedLoading(false);
+    });
+    return () => controller.abort();
+  }, [activeTab]);
 
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext, forceRefresh = false) => {
@@ -654,7 +682,13 @@ export default function App() {
             )}
           </div>
         ) : activeTab === 'intelligence' ? (
-          <MarketIntelligencePage fixtures={dailyMatches?.matches ?? []} loading={dailyLoading} loadError={dailyError} />
+          <MarketIntelligencePage
+            fixtures={dailyMatches?.matches ?? []}
+            forecastRecords={independentMarketFeed.forecasts}
+            excludedEventIds={independentMarketFeed.excludedEventIds}
+            loading={dailyLoading || independentMarketFeedLoading}
+            loadError={dailyError || independentMarketFeedError}
+          />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
           <BettingSlipPage
