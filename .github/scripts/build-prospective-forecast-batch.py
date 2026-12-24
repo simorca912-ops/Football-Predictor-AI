@@ -77,6 +77,31 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
             "odds_used":False,"forecast_count":sum(r["status"] in ("selected","abstain") for r in rows),
             "skipped_count":sum(r["status"]=="skipped" for r in rows),"forecasts":rows}
 
+def append_forecast_jsonl(path, rows):
+    """Append the first pre-kickoff forecast per event; never overwrite it."""
+    os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
+    existing=set()
+    if os.path.exists(path):
+        with open(path,encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    existing.add(str(json.loads(line)["event_id"]))
+    added=skipped=0
+    with open(path,"a",encoding="utf-8") as out:
+        for row in rows:
+            if row.get("status")=="skipped":
+                continue
+            MODEL.validate_forecast_record(row)
+            event_id=str(row["event_id"])
+            if event_id in existing:
+                skipped+=1
+                continue
+            out.write(json.dumps(row,sort_keys=True,separators=(",",":"))+"\\n")
+            existing.add(event_id)
+            added+=1
+        out.flush(); os.fsync(out.fileno())
+    return {"appended":added,"existing_event_ids_skipped":skipped}
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--fixtures",required=True)
@@ -84,9 +109,12 @@ def main():
     p.add_argument("--prior-ledger",required=True,help="gzip P0 prior-only candidate ledger")
     p.add_argument("--issued-at",required=True,help="explicit timezone-aware ISO timestamp")
     p.add_argument("--output",default="prospective-forecast-batch.json")
+    p.add_argument("--append-jsonl",default=None,help="optional append-only forecast ledger path")
     a=p.parse_args()
     score_paths=[x for x in a.score_archives.split(",") if x]
     result=build_batch(a.fixtures,score_paths,a.prior_ledger,a.issued_at)
+    if a.append_jsonl:
+        result["append_ledger"]=append_forecast_jsonl(a.append_jsonl,result["forecasts"])
     with open(a.output,"w",encoding="utf-8") as f:
         json.dump(result,f,ensure_ascii=False,indent=2)
     print(json.dumps({k:v for k,v in result.items() if k!="forecasts"},indent=2))
