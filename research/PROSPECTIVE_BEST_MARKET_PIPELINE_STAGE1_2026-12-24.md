@@ -125,3 +125,15 @@ Both manual recording workflows remain unexecuted. No prospective forecast or se
 - Research integrity Run #147: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51598350828, success, including production Poisson unchanged verification.
 
 No scheduled workflows are enabled. The forecast-recording and settlement workflows remain manual-only and unexecuted. The four-fixture dry-run remains a plumbing check, not prospective confirmation.
+
+## Dual-ledger preflight integrity check (2026-12-24)
+
+- Before appending either the immutable forecast ledger or schedule-revision ledger, the writer now preflights both ledgers and validates every incoming record.
+- This prevents a known partial-write failure mode: a valid forecast batch could otherwise be appended before a conflicting schedule-revision record causes the second append to fail.
+- Added an integration regression that seeds a conflicting prior revision, submits both a reschedule and a new forecast, and verifies the new forecast is not appended.
+- Regression run: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51598854775, success.
+- Seven test groups passed: 11 + 6 + 7 + 4 + 3 + 11 + 8 = 50 tests.
+- Research integrity run: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51598831192, success; production Poisson unchanged check passed.
+- Verified PR #156 remains open, Draft, unmerged, and has no production paths in its changed-file list. Latest head at this audit: `3df6c5bf3cf7581f27b6f36d66839a6859a1d8d8`.
+
+No live forecast or settlement collection was started by these tests. No persistent prospective records were created and no market was approved.
