@@ -49,6 +49,16 @@ class ImmutableSettlementLedgerTests(unittest.TestCase):
         bad=settlement();bad["odds_used"]=True
         with self.assertRaises(ValueError):M.validate_settlement(bad,{"e1":forecast()})
 
+    def test_stale_or_partial_espn_results_snapshot_is_rejected(self):
+        base={"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-24T12:00:00Z",
+              "failures":[],"odds_fields_read":False,"completed_matches":[]}
+        self.assertTrue(M.validate_result_snapshot(base,"2026-12-24T12:01:00Z"))
+        bad=dict(base);bad["failures"]=[{"league":"eng.1","error":"timeout"}]
+        with self.assertRaises(ValueError):M.validate_result_snapshot(bad,"2026-12-24T12:01:00Z")
+        with self.assertRaises(ValueError):M.validate_result_snapshot(base,"2026-12-24T12:16:00Z")
+        bad=dict(base);bad["odds_fields_read"]=True
+        with self.assertRaises(ValueError):M.validate_result_snapshot(bad,"2026-12-24T12:01:00Z")
+
     def test_settlement_workflow_is_manual_only_and_branch_restricted(self):
         source=open(".github/workflows/prospective-best-market-settlement-recording.yml",encoding="utf-8").read()
         self.assertIn("workflow_dispatch:",source)
