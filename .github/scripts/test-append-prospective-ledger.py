@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+import json, os, tempfile, unittest
+from importlib.machinery import SourceFileLoader
+M=SourceFileLoader("append_ledger",".github/scripts/append-prospective-ledger.py").load_module()
+
+def record(event="e1",market="H_O0.5"):
+    return {"schema_version":"prospective-market-forecast-v1","event_id":event,
+            "kickoff_utc":"2026-12-26T12:00:00Z","forecasted_at_utc":"2026-12-24T12:00:00Z",
+            "utc_date":"2026-12-26","competition":"eng.1","home_team_id":"h","away_team_id":"a",
+            "status":"selected","selected_market":market,"selected_probability":.9,
+            "candidate_count":34,"odds_used":False,
+            "source_hashes":{"upcoming_fixtures_sha256":"abc","prior_candidate_ledger_sha256":"def"},
+            "arm_a":{"status":"selected","selected_market":market},
+            "arm_b":{"status":"selected","selected_market":market}}
+
+class ImmutableLedgerTests(unittest.TestCase):
+    def test_appends_and_skips_identical_duplicate(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"forecasts.jsonl")
+            first=M.append_immutable(p,[record()],"event_id",M.validate_forecast)
+            second=M.append_immutable(p,[record()],"event_id",M.validate_forecast)
+            self.assertEqual(first["appended"],1)
+            self.assertEqual(second["appended"],0)
+            self.assertEqual(second["identical_duplicates_skipped"],1)
+            self.assertEqual(len(M.read_jsonl(p)),1)
+    def test_rejects_changed_forecast_for_existing_event(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"forecasts.jsonl")
+            M.append_immutable(p,[record()],"event_id",M.validate_forecast)
+            with self.assertRaises(ValueError):
+                M.append_immutable(p,[record(market="A_U3.5")],"event_id",M.validate_forecast)
+            self.assertEqual(len(M.read_jsonl(p)),1)
+    def test_rejects_arm_b_market_switch(self):
+        row=record();row["arm_b"]["selected_market"]="A_U3.5"
+        with self.assertRaises(ValueError): M.validate_forecast(row)
+    def test_rejects_arm_b_selection_when_arm_a_abstains(self):
+        row=record();row["arm_a"]={"status":"abstain","selected_market":None}
+        with self.assertRaises(ValueError): M.validate_forecast(row)
+    def test_rejects_missing_provenance_or_odds(self):
+        row=record();row["source_hashes"]={}
+        with self.assertRaises(ValueError): M.validate_forecast(row)
+        row=record();row["odds_used"]=True
+        with self.assertRaises(ValueError): M.validate_forecast(row)
+    def test_snapshot_manifest_is_immutable_and_checksummed(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger=os.path.join(d,"forecasts.jsonl");batch=os.path.join(d,"batch.json")
+            snap=os.path.join(d,"snapshots")
+            json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,"forecasts":[record()]},open(batch,"w"))
+            M.main # import guard only
+            import subprocess,sys
+            subprocess.run([sys.executable,".github/scripts/append-prospective-ledger.py",
+                            "--batch",batch,"--ledger",ledger,"--snapshot-dir",snap,
+                            "--snapshot-at","2026-12-24T13:00:00Z"],check=True,capture_output=True)
+            names=os.listdir(snap)
+            self.assertEqual(len(names),1)
+            manifest=json.load(open(os.path.join(snap,names[0])))
+            self.assertEqual(manifest["forecast_ledger_sha256"],M.digest(ledger))
+            self.assertFalse(manifest["odds_used"])
+
+if __name__=="__main__": unittest.main()
