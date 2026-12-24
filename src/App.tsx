@@ -253,7 +253,7 @@ export default function App() {
   useEffect(() => {
     // The prepared homepage fetches its own filtered daily report.
     // Load the broad fixture list only when a page that needs it is opened.
-    if (activeTab !== 'leagues') return;
+    if (activeTab !== 'leagues' && activeTab !== 'intelligence') return;
     const controller = new AbortController();
     void loadDailyMatches(selectedDate, controller.signal);
     return () => controller.abort();
