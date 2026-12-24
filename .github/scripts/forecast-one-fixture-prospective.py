@@ -181,14 +181,49 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
                         "eligible_candidate_count": len(candidates)})
     if not candidates:
         base_record["reason"] = "no_candidate_passed_frozen_selector_gates"
+        base_record["arm_a"] = {"status": "abstain", "selected_market": None,
+                                "selected_probability": None,
+                                "reason": "no_candidate_passed_frozen_selector_gates"}
+        base_record["arm_b"] = {"status": "abstain", "selected_market": None,
+                                "selected_probability": None,
+                                "reason": "arm_a_abstained"}
         return base_record
     lower, edge, key, probability, n, baseline = max(candidates, key=lambda x: (x[0], x[1], x[2]))
-    base_record.update({"status": "selected", "selected_market": key,
+    bi = min(19, max(0, int(probabilities[key] * 20)))
+    prior_n, prior_hits = bins[(key, bi)]
+    shrunk = (prior_hits + 100 * baseline) / (prior_n + 100)
+    arm_a = {"status": "selected", "selected_market": key,
+             "selected_probability": probability,
+             "selected_probability_source": "prior_empirical_market_bin_rate",
+             "selected_bin_prior_n": n, "selected_bin_prior_hits": prior_hits,
+             "selected_wilson_lower95": lower,
+             "selected_competition_baseline": baseline,
+             "selected_conservative_edge": edge}
+    if shrunk >= .80:
+        arm_b = {"status": "selected", "selected_market": key,
+                 "selected_probability": shrunk,
+                 "selected_probability_source": "alpha100_shrunk_prior_bin_rate",
+                 "selected_bin_prior_n": prior_n, "selected_bin_prior_hits": prior_hits,
+                 "shrinkage_alpha": 100, "minimum_probability": .80,
+                 "selected_competition_baseline": baseline,
+                 "reason": None}
+    else:
+        arm_b = {"status": "abstain", "selected_market": None,
+                 "selected_probability": None,
+                 "candidate_market_before_filter": key,
+                 "candidate_shrunk_probability": shrunk,
+                 "selected_bin_prior_n": prior_n, "selected_bin_prior_hits": prior_hits,
+                 "shrinkage_alpha": 100, "minimum_probability": .80,
+                 "reason": "original_selected_market_below_shrunk_probability_threshold"}
+    base_record.update({"status": arm_a["status"], "selected_market": key,
                         "selected_probability": probability,
-                        "selected_probability_source": "prior_empirical_market_bin_rate",
-                        "selected_bin_prior_n": n, "selected_wilson_lower95": lower,
+                        "selected_probability_source": arm_a["selected_probability_source"],
+                        "selected_bin_prior_n": n, "selected_bin_prior_hits": prior_hits,
+                        "selected_wilson_lower95": lower,
                         "selected_competition_baseline": baseline,
-                        "selected_conservative_edge": edge, "reason": None})
+                        "selected_conservative_edge": edge, "reason": None,
+                        "arm_a": arm_a, "arm_b": arm_b,
+                        "arm_b_market_switching": False})
     return base_record
 
 
