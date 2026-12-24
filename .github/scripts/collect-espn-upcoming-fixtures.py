@@ -76,7 +76,7 @@ def parse_completed(league, event, now_utc):
             "league":league,"homeTeamId":home_id,"awayTeamId":away_id,
             "homeTeam":(home.get("team") or {}).get("displayName"),
             "awayTeam":(away.get("team") or {}).get("displayName"),
-            "homeFT":home_ft,"awayFT":away_ft,"status":status.get("name")}
+            "homeFT":home_ft,"awayFT":away_ft,"status":status.get("name"),"completed":True}
 
 def collect(leagues, now_utc, horizon_hours=48, delay=0.1, opener=urllib.request.urlopen, recent_days=7):
     upcoming, completed, failures = [], [], []
