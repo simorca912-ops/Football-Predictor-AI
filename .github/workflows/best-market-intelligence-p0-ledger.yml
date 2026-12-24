@@ -22,6 +22,8 @@ on:
       - ".github/scripts/test-forecast-one-fixture-prospective.py"
       - ".github/scripts/collect-espn-upcoming-fixtures.py"
       - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
       - ".github/workflows/best-market-intelligence-p0-ledger.yml"
 permissions:
   actions: read
@@ -41,6 +43,8 @@ jobs:
         run: python .github/scripts/test-forecast-one-fixture-prospective.py
       - name: Test ESPN upcoming fixture collector
         run: python .github/scripts/test-collect-espn-upcoming-fixtures.py
+      - name: Test offline prospective forecast batch
+        run: python .github/scripts/test-build-prospective-forecast-batch.py
       - name: Download expanded ESPN seasons
         uses: actions/download-artifact@v4
         with:
