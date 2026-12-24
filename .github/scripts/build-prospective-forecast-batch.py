@@ -27,12 +27,15 @@ def load_scores(paths, extra_rows=()):
         if not event_id:
             raise ValueError("score archive contains blank eventId")
         if event_id in seen:
-            fields=("date","league","homeTeamId","awayTeamId","homeFT","awayFT")
-            if any(str(seen[event_id].get(k)) != str(row.get(k)) for k in fields):
+            previous=seen[event_id]
+            fields=("league","homeTeamId","awayTeamId","homeFT","awayFT")
+            same_fields=all(str(previous.get(k)) == str(row.get(k)) for k in fields)
+            same_date=MODEL.parse_utc(previous["date"]) == MODEL.parse_utc(row["date"])
+            if not (same_fields and same_date):
                 raise ValueError("conflicting duplicate score eventId: "+event_id)
             continue
         seen[event_id]=row
-    return sorted(seen.values(),key=lambda r:(r["date"],str(r["eventId"])))
+    return sorted(seen.values(),key=lambda r:(MODEL.parse_utc(r["date"]),str(r["eventId"])))
 
 def load_calibration(path):
     opener=gzip.open if path.endswith(".gz") else open
