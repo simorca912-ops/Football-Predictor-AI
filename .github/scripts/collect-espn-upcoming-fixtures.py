@@ -117,6 +117,7 @@ def main():
     ap.add_argument("--leagues", required=True)
     ap.add_argument("--now-utc", default=None, help="ISO-8601 instant; defaults to current UTC")
     ap.add_argument("--horizon-hours", type=int, default=48)
+    ap.add_argument("--recent-days", type=int, default=7)
     ap.add_argument("--delay", type=float, default=.1)
     ap.add_argument("--output", default="espn-upcoming-fixtures.json")
     args = ap.parse_args()
@@ -125,8 +126,10 @@ def main():
         raise SystemExit("--now-utc must include timezone")
     if args.horizon_hours < 1 or args.horizon_hours > 168:
         raise SystemExit("--horizon-hours must be between 1 and 168")
+    if args.recent_days < 1 or args.recent_days > 60:
+        raise SystemExit("--recent-days must be between 1 and 60")
     result = collect([x.strip() for x in args.leagues.split(",") if x.strip()],
-                     now.astimezone(dt.timezone.utc), args.horizon_hours, args.delay)
+                     now.astimezone(dt.timezone.utc), args.horizon_hours, args.delay, recent_days=args.recent_days)
     with open(args.output, "w", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
     print(json.dumps({k:v for k,v in result.items() if k != "fixtures"}, indent=2))
