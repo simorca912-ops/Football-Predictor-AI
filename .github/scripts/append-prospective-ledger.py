@@ -113,7 +113,7 @@ def append_schedule_revisions(path,new_rows):
     if pending:
         os.makedirs(os.path.dirname(path) or ".",exist_ok=True)
         with open(path,"a",encoding="utf-8") as out:
-            for row in pending: out.write(canonical(row)+"\\n")
+            for row in pending: out.write(canonical(row)+"\n")
             out.flush();os.fsync(out.fileno())
     return {"appended":len(pending),"identical_transitions_skipped":skipped,"total_records":len(existing)}
 
