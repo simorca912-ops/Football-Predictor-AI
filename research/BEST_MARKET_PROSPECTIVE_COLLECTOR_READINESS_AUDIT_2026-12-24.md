@@ -110,3 +110,16 @@ Remaining gates: frozen-P0 replay parity, kickoff-reschedule/source-revision han
 - Research integrity Run #102 passed on the current PR head, including the unchanged-production-Poisson check.
 - Full P0 reproduction Run #69 completed successfully.
 - This closes the standalone-math parity gate, but not the remaining durability, reschedule/revision, or prospective outcome-confirmation gates.
+
+### Durable ledger implementation update
+
+- Added an immutable JSONL forecast writer with event-ID conflict rejection, identical-duplicate idempotency, Arm A/Arm B no-switch validation, required source provenance, and timestamped SHA-256 snapshot manifests.
+- Added a research-branch-only manual workflow with `workflow_dispatch`, `contents: write`, a non-cancelling concurrency group, and no scheduled trigger.
+- Regression Run #73 passed 36 tests, including 7 immutable-ledger tests. Research integrity Run #111 passed on the corresponding code commit.
+- The recording workflow has not been dispatched and no forecast has been committed to the durable ledger. The PR is Draft/unmerged; no scheduled collection or background action is active.
+
+Updated remaining gates:
+- Exercise the manual commit workflow after it is available on the selected branch/default workflow controls, without treating the first dry-run artifact as confirmation.
+- Add schedule-reschedule revision records and source-staleness handling.
+- Keep result settlement separate and commit it append-only.
+- Do not enable scheduled collection until the complete durability and revision gates are independently verified.
