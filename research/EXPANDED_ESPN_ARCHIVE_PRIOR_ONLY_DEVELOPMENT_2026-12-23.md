@@ -190,3 +190,39 @@ The first result is promising for a **take-or-abstain filter**: aggregate accura
 4. keep the 1,000 untouched out-of-sample picks per exact market side as the final confirmation requirement.
 
 This run is still development data because the archive has already been inspected. No untouched confirmation has started, no market is approved, and no production activation is permitted.
+
+
+## Candidate-level qualification across the 34-side catalogue
+
+The next experiment applied the same frozen prior-only market-quality gates to every candidate row that first passed the original selector's frozen eligibility rules. It then re-ranked the surviving candidates using the original selector's unchanged ordering (Wilson lower bound, conservative edge, market key), selected at most one market per fixture, and abstained when no candidate survived. This tests alternate-market substitution, not merely filtering the original pick.
+
+The run completed successfully on the same archive:
+- Run: [51468594338](https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51468594338)
+- Commit: `83215de3dca541c4956b0f106c69c2b2a42e8642`
+- Artifact: `17719273946`
+- Artifact SHA-256: `58b9fb175e987b55648cb44f03c7393598b778685b58feccff8fc81f3cc3378b`
+- Both candidate-level selector tests and filter-only qualification tests passed.
+
+| Metric | Original selector | Candidate-level qualification | Change |
+|---|---:|---:|---:|
+| Eligible fixtures | 43,960 | 43,960 | same |
+| Selected picks | 39,768 | 37,349 | -2,419 |
+| Coverage of eligible fixtures | 90.46% | 84.96% | -5.50 pp |
+| Accuracy | 88.39% | 88.02% | -0.37 pp |
+| Errors | 4,616 | 4,473 | -143 |
+| Brier | 0.09517 | 0.09753 | +0.00237 (worse) |
+| LogLoss | 0.32326 | 0.32896 | +0.00570 (worse) |
+| ECE (10 bins) | 0.00878 | 0.00817 | -0.00061 (better) |
+| Market switches vs original | — | 2,981 | — |
+
+This candidate-substitution approach did **not** improve overall accuracy, Brier or LogLoss. It removed only 143 errors while selecting 2,419 fewer fixtures, and it switched the market on 2,981 fixtures. Per-market results were mixed, with notable declines for Double Chance 12 (-2.54 pp) and Home Under 1.5 (-4.73 pp). It is therefore not a candidate for adoption in its current form.
+
+### Research interpretation
+
+The two experiments answer different questions:
+- **Filter-only qualification:** strongest aggregate quality so far; it keeps the original market and abstains when the evidence gate fails. It improved accuracy and all probability scores, at the cost of 20.10% fewer picks.
+- **Candidate substitution:** it searches for an alternative among other base-eligible market candidates when the original choice is not suitable. In this run, that substitution diluted accuracy and worsened Brier/LogLoss.
+
+The next predeclared diagnostic is to test qualification evidence at the exact market-side **and the original 5-percentage-point Poisson reliability bin**, rather than pooling all confidence levels for a market side. The minimum 100 prior observations per bin matches the existing frozen calibration-bin minimum. This is a diagnostic comparison, not threshold tuning or approval. It must preserve UTC-date isolation and be judged on the same metrics and coverage trade-off.
+
+Neither experiment is untouched confirmation. No market is approved, no production integration is allowed, and the original Poisson and app remain unchanged.
