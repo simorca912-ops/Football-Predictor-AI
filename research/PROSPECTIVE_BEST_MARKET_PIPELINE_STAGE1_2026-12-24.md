@@ -137,3 +137,23 @@ No scheduled workflows are enabled. The forecast-recording and settlement workfl
 - Verified PR #156 remains open, Draft, unmerged, and has no production paths in its changed-file list. Latest head at this audit: `3df6c5bf3cf7581f27b6f36d66839a6859a1d8d8`.
 
 No live forecast or settlement collection was started by these tests. No persistent prospective records were created and no market was approved.
+
+## End-to-end recording and settlement regression (2026-12-24)
+
+An isolated temporary-directory integration test now exercises the full research pipeline without creating persistent prospective records:
+
+- Appends one frozen forecast and verifies the forecast snapshot manifest SHA-256 against the actual ledger bytes.
+- Settles both arms against a synthetic ESPN completed-match snapshot: Arm A receives the binary market outcome; Arm B abstention remains label-null.
+- Verifies the settlement snapshot manifest hashes the forecast and settlement ledgers correctly.
+- Replays the same event from a refreshed ESPN archive and confirms idempotency: the original settlement bytes and original provenance are preserved.
+- Rejects stale and partial ESPN snapshots before changing the settlement ledger.
+
+The first end-to-end run exposed a real idempotency defect: an otherwise identical result reappearing in a newly refreshed ESPN archive had a different whole-snapshot SHA-256, and was incorrectly treated as a conflicting settlement. The append-only settlement writer now treats only `result_archive_sha256` as non-semantic when comparing an existing event/arm settlement. It preserves the first saved archive hash; any changed market, probability, identity, score, label, or other settlement field still raises an immutable conflict.
+
+Regression evidence:
+- Latest push run: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51599787987 (success).
+- Latest PR checks: research checks and prospective regression both succeeded on commit `31d6d9b34b15c8c502d3f4854b2a189480d83787`.
+- Eight test groups: 11 + 6 + 7 + 4 + 3 + 11 + 9 + 1 = 52 tests, all passing.
+- The integration test uses temporary directories only. It did not write to `research/prospective-ledger/`, call ESPN, or create prospective confirmation observations.
+- The scheduled collector remains disabled; recording and settlement workflows remain manual-only.
+- This validates pipeline mechanics, not predictive accuracy. No market is approved and no production/Poisson files are changed.
