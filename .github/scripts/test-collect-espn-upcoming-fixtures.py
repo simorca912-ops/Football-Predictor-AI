@@ -20,6 +20,8 @@ class UpcomingCollectorTests(unittest.TestCase):
     def test_completed_live_and_past_events_are_excluded(self):
         self.assertIsNone(M.parse_upcoming("eng.1",event(completed=True),NOW,48))
         self.assertIsNone(M.parse_upcoming("eng.1",event(state="in"),NOW,48))
+        self.assertIsNone(M.parse_upcoming("eng.1",event(state="canceled"),NOW,48))
+        self.assertIsNone(M.parse_upcoming("eng.1",event(state="unknown"),NOW,48))
         self.assertIsNone(M.parse_upcoming("eng.1",event(date="2026-12-24T11:00:00Z"),NOW,48))
     def test_horizon_and_missing_ids_are_excluded(self):
         self.assertIsNone(M.parse_upcoming("eng.1",event(date="2026-12-28T12:00:00Z"),NOW,48))
