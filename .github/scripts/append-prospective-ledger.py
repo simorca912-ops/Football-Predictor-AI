@@ -145,7 +145,7 @@ def main():
     with open(a.batch,encoding="utf-8") as f: batch=json.load(f)
     if batch.get("schema_version")!="prospective-forecast-batch-v1" or batch.get("odds_used") is not False:
         raise ValueError("invalid or odds-contaminated forecast batch")
-    rows=[r for r in batch.get("forecasts",[]) if r.get("status") in ("selected","abstain")]
+    rows=batch.get("forecasts",[])
     snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
     dt=MODEL.parse_utc(snap_at)
     name=dt.strftime("%Y%m%dT%H%M%SZ")+".json"
@@ -163,11 +163,16 @@ def main():
         event_id=str(row.get("event_id") or "")
         if event_id in batch_ids: raise ValueError("duplicate event ID in incoming forecast batch: "+event_id)
         batch_ids.add(event_id)
+        status=row.get("status")
+        if status not in ("selected","abstain","skipped"):
+            raise ValueError("invalid forecast batch row status")
         old=existing.get(event_id)
         if old and MODEL.parse_utc(old["kickoff_utc"])!=MODEL.parse_utc(row["kickoff_utc"]):
+            if status in ("selected","abstain"): validate_forecast(row)
+            elif row.get("odds_used") is not False: raise ValueError("skipped row must confirm odds_used=false")
             revision=make_schedule_revision(old,row,snap_at,digest(a.batch))
             if revision: revision_rows.append(revision)
-        else:
+        elif status in ("selected","abstain"):
             forecast_rows.append(row)
     if (forecast_rows or revision_rows) and os.path.exists(snapshot_path):
         raise ValueError("snapshot manifest already exists: "+snapshot_path)
