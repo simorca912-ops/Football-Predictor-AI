@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+import json, os, tempfile, unittest
+from importlib.machinery import SourceFileLoader
+M=SourceFileLoader("append_settlements",".github/scripts/append-prospective-settlements.py").load_module()
+
+def forecast():
+    return {"event_id":"e1","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z",
+            "competition":"eng.1","home_team_id":"h","away_team_id":"a",
+            "arm_a":{"status":"selected","selected_market":"1X2_HOME"},
+            "arm_b":{"status":"abstain","selected_market":None}}
+
+def settlement(arm="ARM_A",market="1X2_HOME",label=1):
+    return {"schema_version":"prospective-settlement-v1","event_id":"e1","arm":arm,
+            "kickoff_utc":"2026-12-23T12:00:00+00:00","forecasted_at_utc":"2026-12-23T05:00:00Z",
+            "competition":"eng.1","home_team_id":"h","away_team_id":"a","market_key":market,
+            "forecast_probability":.8 if market else None,"forecast_status":"selected" if market else "abstain",
+            "observed_label":label,"home_ft":2,"away_ft":0,"result_source":"ESPN","odds_used":False}
+
+class ImmutableSettlementLedgerTests(unittest.TestCase):
+    def test_append_and_skip_identical_settlement(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"settlements.jsonl")
+            forecasts={"e1":forecast()}
+            first=M.append_settlements(p,[settlement()],forecasts)
+            second=M.append_settlements(p,[settlement()],forecasts)
+            self.assertEqual(first["appended"],1)
+            self.assertEqual(second["identical_duplicates_skipped"],1)
+    def test_rejects_changed_existing_settlement(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"settlements.jsonl");f={"e1":forecast()}
+            M.append_settlements(p,[settlement()],f)
+            bad=settlement();bad["observed_label"]=0
+            with self.assertRaises(ValueError):M.append_settlements(p,[bad],f)
+    def test_rejects_wrong_market_and_wrong_label(self):
+        f={"e1":forecast()}
+        bad=settlement(market="A_U3.5")
+        with self.assertRaises(ValueError):M.validate_settlement(bad,f)
+        bad=settlement(label=0)
+        with self.assertRaises(ValueError):M.validate_settlement(bad,f)
+    def test_abstention_has_no_market_label(self):
+        f={"e1":forecast()}
+        row=settlement(arm="ARM_B",market=None,label=None)
+        row["forecast_status"]="abstain"
+        self.assertTrue(M.validate_settlement(row,f))
+        row["observed_label"]=0
+        with self.assertRaises(ValueError):M.validate_settlement(row,f)
+    def test_rejects_missing_forecast_or_odds(self):
+        with self.assertRaises(ValueError):M.validate_settlement(settlement(),{})
+        bad=settlement();bad["odds_used"]=True
+        with self.assertRaises(ValueError):M.validate_settlement(bad,{"e1":forecast()})
+
+if __name__=="__main__":unittest.main()
