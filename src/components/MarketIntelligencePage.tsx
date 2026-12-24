@@ -5,6 +5,7 @@ import { indexMarketForecastRecords } from '../shared/marketIntelligence.ts';
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
   forecastRecords?: unknown;
+  excludedEventIds?: string[];
   loading?: boolean;
   loadError?: string | null;
 }
@@ -19,8 +20,9 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   return true;
 }
 
-export function MarketIntelligencePage({ fixtures, forecastRecords, loading = false, loadError = null }: MarketIntelligencePageProps) {
-  const upcoming = fixtures.filter(isEligibleUpcomingFixture);
+export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEventIds = [], loading = false, loadError = null }: MarketIntelligencePageProps) {
+  const permanentlyExcluded = new Set(excludedEventIds);
+  const upcoming = fixtures.filter((match) => isEligibleUpcomingFixture(match) && !permanentlyExcluded.has(match.eventId));
   const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
   const matchedForecastCount = upcoming.filter((match) => {
     const record = forecastsByEvent.get(match.eventId);
@@ -120,7 +122,7 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, loading = fa
         <p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-400">
           {matchedForecastCount > 0
             ? `تم التحقق من ${matchedForecastCount} سجل توقع مطابق لمعرّف المباراة والموعد والفريقين. السجلات المخالفة أو التي لا تجتاز شرط الست ساعات أو شرط منع الأودز لا تظهر هنا.`
-            : 'المباريات أعلاه قائمة من المصدر العام وليست توقعات. لم يصل بعد سجل مستقل مطابق للمباريات الحالية. نستبعد الحالات التي يصرّح مصدرها بأنها مؤجلة أو تغيّر موعدها أو ملغاة، لكن المصدر العام لا يوفر سجلّاً تاريخياً كاملاً لكل تغييرات المواعيد.'}
+            : 'المباريات أعلاه قائمة من المصدر العام وليست توقعات. لم يصل بعد سجل مستقل مطابق للمباريات الحالية. أي مباراة موجودة في سجل تغييرات المواعيد تُستبعد نهائياً من العرض ولا يعاد إدخالها.'}
         </p>
         <p className="mt-4 inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
           {matchedForecastCount > 0 ? 'عرض سجلات موثّقة فقط، وليس تفعيل إنتاجي' : 'غير مفعّل للتوقعات المباشرة'}
