@@ -108,7 +108,7 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
             away_rows.append({"gf": int(r["awayFT"]), "ga": int(r["homeFT"])})
 
     home_rows, away_rows = home_rows[-10:], away_rows[-10:]
-    league_rows = league_rows[-1000:]
+    # Match the historical ledger: competition scoring averages use all prior fixtures.
     base_record = {
         "schema_version": "prospective-market-forecast-v1",
         "event_id": str(fixture["eventId"]), "kickoff_utc": kickoff.isoformat(),
