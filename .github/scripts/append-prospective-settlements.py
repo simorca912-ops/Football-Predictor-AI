@@ -44,8 +44,16 @@ def validate_settlement(row, forecasts):
             raise ValueError("settlement identity mismatch for "+field+": "+event_id)
     decision=forecast.get("arm_a" if arm=="ARM_A" else "arm_b") or {"status":"abstain","selected_market":None}
     expected_market=decision.get("selected_market") if decision.get("status")=="selected" else None
+    expected_status=decision.get("status","abstain")
+    expected_probability=decision.get("selected_probability") if expected_market else None
     if row.get("market_key") != expected_market:
         raise ValueError("settlement market differs from saved arm decision: "+event_id)
+    if row.get("forecast_status") != expected_status:
+        raise ValueError("settlement status differs from saved arm decision: "+event_id)
+    if row.get("forecast_probability") != expected_probability:
+        raise ValueError("settlement probability differs from saved arm decision: "+event_id)
+    if row.get("result_source") != "ESPN" or not row.get("result_archive_sha256"):
+        raise ValueError("settlement must include ESPN source provenance: "+event_id)
     if expected_market is None:
         if row.get("observed_label") is not None:
             raise ValueError("abstention cannot have an observed market label")
@@ -96,12 +104,8 @@ def main():
         raise ValueError("forecast ledger contains duplicate event IDs")
     with open(a.results,encoding="utf-8") as f: payload=json.load(f)
     results={str(r["eventId"]):r for r in payload.get("completed_matches",[]) if r.get("eventId")}
-    rows=[]
-    for event_id,forecast in forecasts.items():
-        result=results.get(event_id)
-        if not result: continue
-        # The shared settler enforces ESPN final status via the completed_matches allowlist,
-        # kickoff/team/competition identity, and the original six-hour barrier.
+    # The shared settler enforces ESPN final status via the completed_matches allowlist,
+    # kickoff/team identity, and the original six-hour barrier.
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         generated=os.path.join(tmp,"new-settlements.jsonl")
