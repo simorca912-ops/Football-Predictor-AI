@@ -501,6 +501,20 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   // response containing an unexpected JSON shape must not crash the whole route silently.
   const scorepanelBlocks = Array.isArray(scorepanelRes?.data?.scores) ? scorepanelRes.data.scores : [];
   const allScoreboardEvents = Array.isArray(allScoreboardRes?.data?.events) ? allScoreboardRes.data.events : [];
+  const describePayload = (value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return { kind: Array.isArray(value) ? 'array' : typeof value };
+    }
+    const payload = value as Record<string, unknown>;
+    return {
+      kind: 'object',
+      keys: Object.keys(payload).slice(0, 16),
+      eventsType: Array.isArray(payload.events) ? 'array' : typeof payload.events,
+      scoresType: Array.isArray(payload.scores) ? 'array' : typeof payload.scores,
+      error: typeof payload.error === 'string' ? payload.error.slice(0, 180) : undefined,
+      message: typeof payload.message === 'string' ? payload.message.slice(0, 180) : undefined,
+    };
+  };
   const scorepanelEventCount = scorepanelBlocks.reduce(
     (total, block) => total + (Array.isArray(block.events) ? block.events.length : 0),
     0
@@ -513,6 +527,8 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     allScoreboardEvents: allScoreboardEvents.length,
     scorepanelError: scorepanelErr,
     allScoreboardError: allScoreboardErr,
+    scorepanelPayload: describePayload(scorepanelRes?.data),
+    allScoreboardPayload: describePayload(allScoreboardRes?.data),
   });
   const shouldUseLeagueFallback = globalEventCount === 0;
   let catalogMeta = { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] as string[] };
@@ -542,6 +558,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     let fallbackEmptyCount = 0;
     let fallbackFailedCount = 0;
     const fallbackErrorSamples: Array<{ slug: string; message: string }> = [];
+    const fallbackPayloadSamples: Array<{ slug: string; payload: ReturnType<typeof describePayload> }> = [];
     const FALLBACK_CONCURRENCY = 12;
     const fallbackWorker = async () => {
       while (true) {
@@ -565,6 +582,9 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
             });
           } else {
             fallbackEmptyCount += 1;
+            if (fallbackPayloadSamples.length < 8) {
+              fallbackPayloadSamples.push({ slug, payload: describePayload(res.data) });
+            }
           }
         } catch (error) {
           fallbackFailedCount += 1;
@@ -593,6 +613,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       failed: fallbackFailedCount,
       matchesFromFallback: fallbackLeagueScoreboards.reduce((sum, item) => sum + (item.data.events?.length ?? 0), 0),
       errorSamples: fallbackErrorSamples,
+      emptyPayloadSamples: fallbackPayloadSamples,
     });
 
     if (fallbackLeagueScoreboards.length === 0) {
@@ -624,6 +645,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         fallbackEmptyCount,
         fallbackFailedCount,
         fallbackErrorSamples,
+        fallbackPayloadSamples,
       });
       throw new Error(
         `تعذر جلب مباريات التاريخ المختار من ESPN. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
