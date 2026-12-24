@@ -1,4 +1,5 @@
 name: Prospective Confirmation Regression Tests
+# Covers the paired selector arms, recent ESPN score refresh, append-only forecasts, and settlements.
 
 on:
   push:
