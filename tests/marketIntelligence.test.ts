@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
   indexMarketForecastRecords,
+  matchesMarketForecastFixture,
   parseMarketForecastRecord,
 } from '../src/shared/marketIntelligence.ts';
 
@@ -72,4 +73,25 @@ test('keeps one copy of identical duplicate event IDs', () => {
   const indexed = indexMarketForecastRecords([first, duplicate]);
   assert.equal(indexed.size, 1);
   assert.equal(indexed.get('fixture-123')?.selected_market, 'TOTAL_U3.5');
+});
+
+
+test('matches a saved forecast only to the exact kickoff and team identities', () => {
+  const record = parseMarketForecastRecord(validRecord());
+  assert.ok(record);
+  assert.equal(matchesMarketForecastFixture(record, {
+    date: '2026-12-28T18:00:00.000Z',
+    homeTeamId: 'home-1',
+    awayTeamId: 'away-2',
+  }), true);
+  assert.equal(matchesMarketForecastFixture(record, {
+    date: '2026-12-29T18:00:00.000Z',
+    homeTeamId: 'home-1',
+    awayTeamId: 'away-2',
+  }), false);
+  assert.equal(matchesMarketForecastFixture(record, {
+    date: '2026-12-28T18:00:00.000Z',
+    homeTeamId: 'different-home',
+    awayTeamId: 'away-2',
+  }), false);
 });
