@@ -78,6 +78,7 @@ jobs:
           python .github/scripts/append-prospective-ledger.py \
             --batch prospective-forecast-batch.json \
             --ledger research/prospective-ledger/forecasts.jsonl \
+            --revision-ledger research/prospective-ledger/schedule-revisions.jsonl \
             --snapshot-dir research/prospective-ledger/snapshots \
             --snapshot-at "$ISSUED_AT"
       - name: Commit append-only research snapshot
