@@ -89,7 +89,7 @@ jobs:
 
       - name: Generate and append immutable pre-kickoff forecasts
         run: |
-          ISSUED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          ISSUED_AT="$(python -c 'import json; print(json.load(open("espn-upcoming-fixtures.json", encoding="utf-8"))["generated_at_utc"])')"
           python .github/scripts/build-prospective-forecast-batch.py \
             --fixtures espn-upcoming-fixtures.json \
             --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
