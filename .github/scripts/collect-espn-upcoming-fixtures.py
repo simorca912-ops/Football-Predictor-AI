@@ -46,30 +46,69 @@ def parse_upcoming(league, event, now_utc, horizon_hours=48):
         "neutralSite": comp.get("neutralSite"),
     }
 
-def collect(leagues, now_utc, horizon_hours=48, delay=0.1, opener=urllib.request.urlopen):
-    results, failures = [], []
-    seen = set()
-    dates = sorted({(now_utc + dt.timedelta(days=i)).date() for i in range((horizon_hours // 24) + 2)})
+def parse_completed(league, event, now_utc):
+    status = (event.get("status") or {}).get("type") or {}
+    if status.get("completed") is not True:
+        return None
+    comp = (event.get("competitions") or [{}])[0]
+    competitors = comp.get("competitors") or []
+    home = next((x for x in competitors if x.get("homeAway") == "home"), {})
+    away = next((x for x in competitors if x.get("homeAway") == "away"), {})
+    try:
+        home_ft, away_ft = int(home.get("score")), int(away.get("score"))
+    except (TypeError, ValueError):
+        return None
+    kickoff_raw = event.get("date")
+    if not kickoff_raw:
+        return None
+    kickoff = dt.datetime.fromisoformat(kickoff_raw.replace("Z", "+00:00"))
+    if kickoff.tzinfo is None:
+        return None
+    kickoff = kickoff.astimezone(dt.timezone.utc)
+    if kickoff >= now_utc.astimezone(dt.timezone.utc):
+        return None
+    event_id = str(event.get("id") or "")
+    home_id = str((home.get("team") or {}).get("id") or "")
+    away_id = str((away.get("team") or {}).get("id") or "")
+    if not event_id or not home_id or not away_id:
+        return None
+    return {"source":"ESPN","eventId":event_id,"date":kickoff.isoformat(),
+            "league":league,"homeTeamId":home_id,"awayTeamId":away_id,
+            "homeTeam":(home.get("team") or {}).get("displayName"),
+            "awayTeam":(away.get("team") or {}).get("displayName"),
+            "homeFT":home_ft,"awayFT":away_ft,"status":status.get("name")}
+
+def collect(leagues, now_utc, horizon_hours=48, delay=0.1, opener=urllib.request.urlopen, recent_days=7):
+    upcoming, completed, failures = [], [], []
+    seen_upcoming, seen_completed = set(), set()
+    now = now_utc.astimezone(dt.timezone.utc)
+    days = sorted({(now + dt.timedelta(days=i)).date() for i in range((horizon_hours // 24) + 2)} |
+                  {(now - dt.timedelta(days=i)).date() for i in range(recent_days)})
     for league in leagues:
-        for day in dates:
+        for day in days:
             query = urllib.parse.urlencode({"dates": day.strftime("%Y%m%d"), "limit": 500})
             url = BASE.format(league=urllib.parse.quote(league, safe="")) + "?" + query
             try:
                 payload = get_json(url, opener=opener)
                 for event in payload.get("events", []):
-                    row = parse_upcoming(league, event, now_utc, horizon_hours)
-                    if row and row["eventId"] not in seen:
-                        seen.add(row["eventId"])
-                        results.append(row)
+                    future = parse_upcoming(league, event, now, horizon_hours)
+                    if future and future["eventId"] not in seen_upcoming:
+                        seen_upcoming.add(future["eventId"])
+                        upcoming.append(future)
+                    past = parse_completed(league, event, now)
+                    if past and past["eventId"] not in seen_completed:
+                        seen_completed.add(past["eventId"])
+                        completed.append(past)
             except Exception as exc:
                 failures.append({"league": league, "date": day.isoformat(), "error": str(exc)})
             time.sleep(delay)
-    results.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
+    upcoming.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
+    completed.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
     return {"schema_version": "espn-upcoming-fixtures-v1", "source": "ESPN public site API",
-            "generated_at_utc": now_utc.astimezone(dt.timezone.utc).isoformat(),
-            "horizon_hours": horizon_hours, "fixture_count": len(results),
-            "fixtures": results, "failures": failures,
-            "odds_fields_read": False}
+            "generated_at_utc": now.isoformat(), "horizon_hours": horizon_hours,
+            "recent_days": recent_days, "fixture_count": len(upcoming), "fixtures": upcoming,
+            "completed_match_count": len(completed), "completed_matches": completed,
+            "failures": failures, "odds_fields_read": False}
 
 def main():
     ap = argparse.ArgumentParser()
