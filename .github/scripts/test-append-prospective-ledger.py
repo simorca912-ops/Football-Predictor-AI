@@ -41,6 +41,15 @@ class ImmutableLedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError): M.validate_forecast(row)
         row=record();row["odds_used"]=True
         with self.assertRaises(ValueError): M.validate_forecast(row)
+    def test_recording_workflow_is_manual_only_and_branch_restricted(self):
+        path=".github/workflows/prospective-best-market-ledger-recording.yml"
+        source=open(path,encoding="utf-8").read()
+        self.assertIn("workflow_dispatch:",source)
+        self.assertNotIn("schedule:",source)
+        self.assertIn("contents: write",source)
+        self.assertIn("cancel-in-progress: false",source)
+        self.assertIn("research/best-market-intelligence-shadow-20261223",source)
+
     def test_snapshot_collision_does_not_append_forecast(self):
         with tempfile.TemporaryDirectory() as d:
             ledger=os.path.join(d,"forecasts.jsonl");batch=os.path.join(d,"batch.json")
