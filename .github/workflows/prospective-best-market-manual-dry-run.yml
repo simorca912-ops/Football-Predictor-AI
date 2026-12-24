@@ -58,6 +58,7 @@ jobs:
           NOW_UTC: ${{ inputs.now_utc }}
           HORIZON_HOURS: ${{ inputs.horizon_hours }}
         run: |
+          if [ -z "$HORIZON_HOURS" ]; then HORIZON_HOURS=48; fi
           args=(--leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" --horizon-hours "$HORIZON_HOURS" --output espn-upcoming-fixtures.json)
           if [ -n "$NOW_UTC" ]; then args+=(--now-utc "$NOW_UTC"); fi
           python .github/scripts/collect-espn-upcoming-fixtures.py "${args[@]}"
