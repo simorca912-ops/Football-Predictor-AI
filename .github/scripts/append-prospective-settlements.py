@@ -103,7 +103,14 @@ def append_settlements(path, new_rows, forecasts):
         if key in batch_seen: raise ValueError("duplicate settlement in incoming batch: "+str(key))
         batch_seen.add(key)
         if key in existing:
-            if canonical(existing[key]) != canonical(row):
+            # A refreshed ESPN archive naturally has a different file hash even when
+            # this event's final score and settlement are unchanged. Preserve the
+            # first settlement provenance, and treat only that snapshot-hash field
+            # as non-semantic for idempotency. Any outcome/identity/model change fails.
+            prior=dict(existing[key]); incoming=dict(row)
+            prior.pop("result_archive_sha256",None)
+            incoming.pop("result_archive_sha256",None)
+            if canonical(prior) != canonical(incoming):
                 raise ValueError("immutable settlement conflict: "+str(key))
             skipped+=1
             continue
