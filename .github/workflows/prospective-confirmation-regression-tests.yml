@@ -1,0 +1,64 @@
+name: Prospective Confirmation Regression Tests
+# Covers paired selector arms, recent ESPN score refresh, UTC-deduplication, append-only forecasts, and settlements.
+# Regression suite refreshed after the latest source-archive normalization fix.
+
+on:
+  push:
+    branches: ["research/best-market-intelligence-shadow-20261223"]
+    paths:
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
+      - ".github/scripts/collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
+      - ".github/scripts/settle-prospective-forecasts.py"
+      - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/scripts/test-prospective-p0-replay-parity.py"
+      - ".github/scripts/append-prospective-ledger.py"
+      - ".github/scripts/test-append-prospective-ledger.py"
+      - ".github/scripts/append-prospective-settlements.py"
+      - ".github/scripts/test-append-prospective-settlements.py"
+      - ".github/scripts/test-prospective-end-to-end-pipeline.py"
+      - ".github/workflows/prospective-best-market-settlement-recording.yml"
+      - ".github/workflows/prospective-best-market-ledger-recording.yml"
+      - ".github/workflows/prospective-confirmation-regression-tests.yml"
+  pull_request:
+    paths:
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
+      - ".github/scripts/collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
+      - ".github/scripts/settle-prospective-forecasts.py"
+      - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/workflows/prospective-confirmation-regression-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prospective-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test one-fixture prior-only forecaster and matched arms
+        run: python .github/scripts/test-forecast-one-fixture-prospective.py
+      - name: Test ESPN upcoming and recent-results collector
+        run: python .github/scripts/test-collect-espn-upcoming-fixtures.py
+      - name: Test offline prospective forecast batch
+        run: python .github/scripts/test-build-prospective-forecast-batch.py
+      - name: Test ESPN result settlement and append-only behavior
+        run: python .github/scripts/test-settle-prospective-forecasts.py
+      - name: Audit parity with frozen P0 selector math
+        run: python .github/scripts/test-prospective-p0-replay-parity.py
+      - name: Test immutable prospective ledger and snapshot manifests
+        run: python .github/scripts/test-append-prospective-ledger.py
+      - name: Test immutable ESPN settlement ledger
+        run: python .github/scripts/test-append-prospective-settlements.py
+      - name: Test end-to-end forecast recording and ESPN settlement pipeline
+        run: python .github/scripts/test-prospective-end-to-end-pipeline.py

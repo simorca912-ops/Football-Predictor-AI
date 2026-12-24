@@ -1,0 +1,119 @@
+name: Best Market Intelligence P0 Reproducibility Ledger
+# Rebuild after enforcing frozen base-selector eligibility in shrinkage experiment.
+# Includes prospective forecasting, ESPN collection, batch, and settlement tests.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["research/best-market-intelligence-shadow-20261223"]
+    paths:
+      - ".github/scripts/build-best-market-p0-ledger.py"
+      - ".github/scripts/test-best-market-p0-ledger.py"
+      - ".github/scripts/summarize-best-market-p0-ledger.py"
+      - ".github/scripts/evaluate-best-market-error-intelligence.py"
+      - ".github/scripts/evaluate-market-qualification-layer.py"
+      - ".github/scripts/test-market-qualification-layer.py"
+      - ".github/scripts/evaluate-all-candidate-market-qualification.py"
+      - ".github/scripts/test-all-candidate-market-qualification.py"
+      - ".github/scripts/evaluate-all-candidate-market-qualification-by-bin.py"
+      - ".github/scripts/test-all-candidate-market-qualification-by-bin.py"
+      - ".github/scripts/evaluate-market-bin-calibration-shrinkage.py"
+      - ".github/scripts/test-market-bin-calibration-shrinkage.py"
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
+      - ".github/scripts/collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/test-collect-espn-upcoming-fixtures.py"
+      - ".github/scripts/build-prospective-forecast-batch.py"
+      - ".github/scripts/test-build-prospective-forecast-batch.py"
+      - ".github/scripts/settle-prospective-forecasts.py"
+      - ".github/scripts/test-settle-prospective-forecasts.py"
+      - ".github/workflows/best-market-intelligence-p0-ledger.yml"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test P0 ledger
+        run: python .github/scripts/test-best-market-p0-ledger.py
+      - name: Test prospective one-fixture forecaster
+        run: python .github/scripts/test-forecast-one-fixture-prospective.py
+      - name: Test ESPN upcoming fixture collector
+        run: python .github/scripts/test-collect-espn-upcoming-fixtures.py
+      - name: Test offline prospective forecast batch
+        run: python .github/scripts/test-build-prospective-forecast-batch.py
+      - name: Test prospective ESPN settlements
+        run: python .github/scripts/test-settle-prospective-forecasts.py
+      - name: Download expanded ESPN seasons
+        uses: actions/download-artifact@v4
+        with:
+          name: espn-extended-seasons-and-corners-audit
+          run-id: 51453839674
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: expanded-input
+      - name: Download frozen ESPN archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51427045643
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: frozen-input
+      - name: Build exact fixture manifest and candidate ledger
+        run: |
+          python .github/scripts/build-best-market-p0-ledger.py \
+            --expanded expanded-input/espn-extended-seasons.json \
+            --frozen frozen-input/market-discovery-historical-matches.json \
+            --out p0-ledger
+      - name: Summarize and cross-check retained ledger
+        run: |
+          python .github/scripts/summarize-best-market-p0-ledger.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --manifest p0-ledger/eligible-fixture-manifest.csv \
+            --output p0-ledger/summary.json
+      - name: Run descriptive error intelligence
+        run: |
+          python .github/scripts/evaluate-best-market-error-intelligence.py \
+            p0-ledger/selected-picks-error-intelligence.csv \
+            --output p0-ledger/error-intelligence.json
+      - name: Compare prior-only qualification layer against baseline
+        run: |
+          python .github/scripts/evaluate-market-qualification-layer.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --output p0-ledger/qualification-layer-comparison.json
+      - name: Test qualification layer
+        run: python .github/scripts/test-market-qualification-layer.py
+      - name: Compare all 34 candidate sides with candidate-level qualification
+        run: |
+          python .github/scripts/evaluate-all-candidate-market-qualification.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --output p0-ledger/candidate-qualification-comparison.json
+      - name: Test all-candidate qualification selector
+        run: python .github/scripts/test-all-candidate-market-qualification.py
+      - name: Compare all candidates with market-bin-specific qualification
+        run: |
+          python .github/scripts/evaluate-all-candidate-market-qualification-by-bin.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --output p0-ledger/candidate-qualification-by-bin.json
+      - name: Test market-bin-specific qualification
+        run: python .github/scripts/test-all-candidate-market-qualification-by-bin.py
+      - name: Run prior-only market-bin calibration shrinkage experiment
+        run: |
+          python .github/scripts/evaluate-market-bin-calibration-shrinkage.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --output p0-ledger/calibration-shrinkage.json
+      - name: Test market-bin calibration shrinkage
+        run: python .github/scripts/test-market-bin-calibration-shrinkage.py
+      - name: Upload reproducibility package
+        uses: actions/upload-artifact@v4
+        with:
+          name: best-market-intelligence-p0-reproducibility
+          path: p0-ledger/
+          if-no-files-found: error
+          retention-days: 90

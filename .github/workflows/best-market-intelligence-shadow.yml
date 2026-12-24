@@ -1,0 +1,35 @@
+name: Best Market Intelligence Research Checks
+
+on:
+  push:
+    branches: ["research/best-market-intelligence-shadow-20261223"]
+    paths:
+      - ".github/scripts/evaluate-best-market-error-intelligence.py"
+      - ".github/scripts/test-best-market-error-intelligence.py"
+      - ".github/workflows/best-market-intelligence-shadow.yml"
+      - "research/BEST_MARKET_INTELLIGENCE_SHADOW_PLAN.md"
+  pull_request:
+    branches: ["research/per-match-best-market-selector-20261223"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile research diagnostics
+        run: python -m py_compile .github/scripts/evaluate-best-market-error-intelligence.py
+      - name: Run diagnostic unit tests
+        run: python .github/scripts/test-best-market-error-intelligence.py
+      - name: Verify production Poisson remains unchanged from stacked base
+        run: |
+          git diff --exit-code origin/research/per-match-best-market-selector-20261223...HEAD -- src/shared/poisson.ts

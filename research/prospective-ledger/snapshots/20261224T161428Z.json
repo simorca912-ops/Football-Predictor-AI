@@ -1,0 +1,13 @@
+{
+  "created_at_utc": "2026-12-24T16:14:28.973817+00:00",
+  "forecast_ledger": "research/prospective-ledger/forecasts.jsonl",
+  "forecast_ledger_sha256": "d3534f4620f43491e4785f897edb6feb917cbf1103ff92b8d22b656abf7bd59e",
+  "forecast_record_count": 132,
+  "new_forecasts_in_snapshot": 132,
+  "new_schedule_revisions_in_snapshot": 0,
+  "odds_used": false,
+  "revision_ledger": "research/prospective-ledger/schedule-revisions.jsonl",
+  "revision_ledger_sha256": null,
+  "schema_version": "prospective-ledger-snapshot-v1",
+  "source_batch_sha256": "07033d7afe38ec2cd8dbff55690d5199db6ad673754d6c262673554d20079e94"
+}

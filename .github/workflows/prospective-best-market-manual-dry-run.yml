@@ -1,0 +1,83 @@
+name: Prospective Best Market Manual Dry Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      now_utc:
+        description: "Optional fixed ISO-8601 instant for reproducible dry run (must include timezone)"
+        required: false
+        type: string
+      horizon_hours:
+        description: "Upcoming fixture horizon (1-168 hours)"
+        required: false
+        default: "48"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download expanded ESPN historical archive
+        uses: actions/download-artifact@v4
+        with:
+          name: espn-extended-seasons-and-corners-audit
+          run-id: 51453839674
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: expanded-input
+      - name: Download frozen ESPN historical archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51427045643
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: frozen-input
+      - name: Download frozen P0 prior-only candidate ledger
+        uses: actions/download-artifact@v4
+        with:
+          name: best-market-intelligence-p0-reproducibility
+          run-id: 51476521191
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: p0-input
+      - name: Collect upcoming ESPN fixtures (read-only)
+        env:
+          NOW_UTC: ${{ inputs.now_utc }}
+          HORIZON_HOURS: ${{ inputs.horizon_hours }}
+        run: |
+          if [ -z "$HORIZON_HOURS" ]; then HORIZON_HOURS=48; fi
+          args=(--leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" --horizon-hours "$HORIZON_HOURS" --output espn-upcoming-fixtures.json)
+          if [ -n "$NOW_UTC" ]; then args+=(--now-utc "$NOW_UTC"); fi
+          python .github/scripts/collect-espn-upcoming-fixtures.py "${args[@]}"
+      - name: Build prior-only forecast batch (no persistence or activation)
+        env:
+          NOW_UTC: ${{ inputs.now_utc }}
+        run: |
+          if [ -z "$NOW_UTC" ]; then NOW_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; fi
+          python .github/scripts/build-prospective-forecast-batch.py \
+            --fixtures espn-upcoming-fixtures.json \
+            --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
+            --prior-ledger p0-input/prior-only-candidate-ledger.jsonl.gz \
+            --issued-at "$NOW_UTC" \
+            --output prospective-forecast-batch.json \
+            --append-jsonl prospective-forecasts.jsonl
+      - name: Upload manual dry-run evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: prospective-best-market-manual-dry-run
+          path: |
+            espn-upcoming-fixtures.json
+            prospective-forecast-batch.json
+            prospective-forecasts.jsonl
+          if-no-files-found: error
+          retention-days: 30
