@@ -68,7 +68,8 @@ jobs:
             --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
             --prior-ledger p0-input/p0-ledger/prior-only-candidate-ledger.jsonl.gz \
             --issued-at "$NOW_UTC" \
-            --output prospective-forecast-batch.json
+            --output prospective-forecast-batch.json \\
+            --append-jsonl prospective-forecasts.jsonl
       - name: Upload manual dry-run evidence
         uses: actions/upload-artifact@v4
         with:
@@ -76,5 +77,6 @@ jobs:
           path: |
             espn-upcoming-fixtures.json
             prospective-forecast-batch.json
+            prospective-forecasts.jsonl
           if-no-files-found: error
           retention-days: 30
