@@ -17,6 +17,8 @@ on:
       - ".github/scripts/test-all-candidate-market-qualification-by-bin.py"
       - ".github/scripts/evaluate-market-bin-calibration-shrinkage.py"
       - ".github/scripts/test-market-bin-calibration-shrinkage.py"
+      - ".github/scripts/forecast-one-fixture-prospective.py"
+      - ".github/scripts/test-forecast-one-fixture-prospective.py"
       - ".github/workflows/best-market-intelligence-p0-ledger.yml"
 permissions:
   actions: read
@@ -32,6 +34,8 @@ jobs:
           python-version: "3.12"
       - name: Test P0 ledger
         run: python .github/scripts/test-best-market-p0-ledger.py
+      - name: Test prospective one-fixture forecaster
+        run: python .github/scripts/test-forecast-one-fixture-prospective.py
       - name: Download expanded ESPN seasons
         uses: actions/download-artifact@v4
         with:
