@@ -59,12 +59,35 @@ class ImmutableLedgerTests(unittest.TestCase):
             import subprocess,sys
             write_batch(record("e1"))
             cmd=[sys.executable,".github/scripts/append-prospective-ledger.py","--batch",batch,
-                 "--ledger",ledger,"--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:00:00Z"]
+                 "--ledger",ledger,"--revision-ledger",os.path.join(d,"revisions.jsonl"),"--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:00:00Z"]
             subprocess.run(cmd,check=True,capture_output=True)
             write_batch(record("e2"))
             failed=subprocess.run(cmd,capture_output=True)
             self.assertNotEqual(failed.returncode,0)
             self.assertEqual(len(M.read_jsonl(ledger)),1)
+
+    def test_kickoff_change_is_recorded_without_mutating_forecast(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger=os.path.join(d,"forecasts.jsonl")
+            revisions=os.path.join(d,"revisions.jsonl")
+            snap=os.path.join(d,"snapshots")
+            original=record()
+            M.append_immutable(ledger,[original],"event_id",M.validate_forecast)
+            revised=record()
+            revised["kickoff_utc"]="2026-12-27T12:00:00Z"
+            batch=os.path.join(d,"batch.json")
+            json.dump({"schema_version":"prospective-forecast-batch-v1","odds_used":False,
+                       "forecasts":[revised]},open(batch,"w"))
+            import subprocess,sys
+            subprocess.run([sys.executable,".github/scripts/append-prospective-ledger.py",
+                            "--batch",batch,"--ledger",ledger,"--revision-ledger",revisions,
+                            "--snapshot-dir",snap,"--snapshot-at","2026-12-24T13:00:00Z"],check=True,capture_output=True)
+            self.assertEqual(M.read_jsonl(ledger),[original])
+            rows=M.read_jsonl(revisions)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["event_id"],"e1")
+            self.assertTrue(rows[0]["six_hour_barrier_preserved"])
+            self.assertFalse(rows[0]["forecast_bytes_changed"])
 
     def test_snapshot_manifest_is_immutable_and_checksummed(self):
         with tempfile.TemporaryDirectory() as d:
