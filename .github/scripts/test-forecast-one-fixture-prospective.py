@@ -52,7 +52,7 @@ class ProspectiveForecastTests(unittest.TestCase):
             for i in range(300):
                 history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T12:00:00Z",
                                 "competition":"other","market_key":key,
-                                "raw_poisson_probability":p,"observed_label":1})
+                                "raw_poisson_probability":p,"observed_label":1,"qualification_status":"qualified"})
             for i in range(100):
                 history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T13:00:00Z",
                                 "competition":"eng.1","market_key":key,
