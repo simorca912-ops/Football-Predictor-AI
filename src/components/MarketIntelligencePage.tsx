@@ -1,8 +1,10 @@
 import { BrainCircuit, CircleHelp, ShieldCheck, Target } from 'lucide-react';
 import type { DailyMatchItem } from '../shared/types.ts';
+import { indexMarketForecastRecords } from '../shared/marketIntelligence.ts';
 
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
+  forecastRecords?: unknown;
 }
 
 const EXCLUDED_FIXTURE_STATUS = /\b(postponed|postponement|rescheduled|reschedule|delayed|cancelled|canceled|abandoned|suspended|ppd|pst|tbd)\b|مؤجل|تأجيل|تأجل|تغيّر الموعد|تغير الموعد|ملغاة|ملغي|إلغاء|موقوف/i;
@@ -15,8 +17,9 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   return true;
 }
 
-export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps) {
+export function MarketIntelligencePage({ fixtures, forecastRecords }: MarketIntelligencePageProps) {
   const upcoming = fixtures.filter(isEligibleUpcomingFixture);
+  const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
   return (
     <section dir="rtl" className="space-y-5">
       <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-[#111827] to-[#111827] p-5 sm:p-7">
@@ -62,7 +65,14 @@ export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">لا توجد حالياً مباريات قادمة موثقة في قائمة اليوم.</div>
         ) : (
           <div className="grid gap-2">
-            {upcoming.map((match) => (
+            {upcoming.map((match) => {
+              const forecast = forecastsByEvent.get(match.eventId);
+              const fixtureKickoff = Date.parse(match.date);
+              const forecastMatchesFixture = forecast &&
+                Date.parse(forecast.kickoff_utc) === fixtureKickoff &&
+                forecast.home_team_id === match.homeTeamId &&
+                forecast.away_team_id === match.awayTeamId;
+              return (
               <article key={match.eventId} className="rounded-xl border border-slate-800 bg-[#111827] p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400">
                   <span className="truncate">{match.competitionNameAr || match.competitionNameEn}</span>
@@ -74,10 +84,19 @@ export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps
                   <span className="text-sm font-bold text-slate-100">{match.awayTeamNameAr || match.awayTeamNameEn}</span>
                 </div>
                 <div className="mt-3 flex justify-center">
-                  <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار ربط التحليل المستقل</span>
+                  {forecastMatchesFixture && forecast.status === 'selected' ? (
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-200">
+                      {forecast.selected_market} · {(forecast.selected_probability! * 100).toFixed(1)}%
+                    </span>
+                  ) : forecastMatchesFixture && forecast.status === 'abstain' ? (
+                    <span className="rounded-full border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300">المحرك امتنع عن الاختيار</span>
+                  ) : (
+                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار سجل توقع مستقل موثّق</span>
+                  )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
