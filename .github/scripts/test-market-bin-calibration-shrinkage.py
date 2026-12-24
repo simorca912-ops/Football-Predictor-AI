@@ -44,6 +44,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["selected_only_filter"]["n"],1)
         self.assertEqual(result["market_switches_vs_baseline"],0)
 
+    def test_threshold_sweep_retention_is_monotone(self):
+        rows=[self.row("2025-01-01","a",1,selected=1,baseline=.8)]
+        result=M.run_alpha(self.ledger(rows), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
+        counts=[x["metrics"]["n"] for x in result["selected_only_threshold_sweep"]]
+        self.assertEqual(counts, sorted(counts, reverse=True))
+
     def test_nonqualified_candidates_never_enter_shrinkage(self):
         row=self.row("2025-01-01","a",1)
         row["qualification_status"]="insufficient_prior_calibration_bin"
