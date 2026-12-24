@@ -892,16 +892,11 @@ async function startServer() {
     void (async () => {
       try {
         const daily = await getDailyMatchesByDate(date);
-        const inWindow = (value: string): boolean => {
-          const parts = new Intl.DateTimeFormat('en-GB', {
-            timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-          }).formatToParts(new Date(value));
-          const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-          const minutes = Number(values.hour) * 60 + Number(values.minute);
-          return Number.isFinite(minutes) && minutes >= 660 && minutes <= 1230;
-        };
+        // No kickoff-time window: include every verified fixture on the selected Morocco date.
+        // Finished/live fixtures use the isolated prior-only historical preview below, never
+        // current match data or the genuine pre-kickoff prediction ledger.
         const candidates = daily.matches.filter((match) =>
-          match.statusState === 'pre' && match.verifiedTeamsData && inWindow(match.date) &&
+          match.verifiedTeamsData &&
           isValidNumericId(match.eventId) && isValidLeagueSlug(match.competitionSlug) &&
           isValidNumericId(match.homeTeamId) && isValidNumericId(match.awayTeamId) &&
           match.homeTeamId !== match.awayTeamId
@@ -916,11 +911,24 @@ async function startServer() {
           const batch = candidates.slice(start, start + batchSize);
           await Promise.all(batch.map(async (match) => {
             try {
-              const cached = await loadAnalysis(date, `prediction:event:${match.eventId}`) as any;
-              const prediction = cached ?? await analyzeMatchPrediction(
-                match.competitionSlug, match.homeTeamId, match.awayTeamId,
-                { knownUpcomingMatchId: match.eventId, knownUpcomingMatchDate: match.date, skipAiAnalysis: true }
-              );
+              let prediction: any;
+              if (match.statusState === 'post' || match.statusState === 'in') {
+                const historical = await runHistoricalWalkForwardBacktest(match.competitionSlug, 1, {
+                  targetEventId: match.eventId,
+                  persist: false,
+                });
+                if (!historical.previewRecord) return;
+                prediction = buildHistoricalPredictionResponse(historical.previewRecord);
+                if (!prediction) return;
+              } else {
+                const cached = await loadAnalysis(date, `prediction:event:${match.eventId}`) as any;
+                prediction = cached ?? await analyzeMatchPrediction(
+                  match.competitionSlug, match.homeTeamId, match.awayTeamId,
+                  { knownUpcomingMatchId: match.eventId, knownUpcomingMatchDate: match.date, skipAiAnalysis: true }
+                );
+                if (!prediction) return;
+                if (!cached) await saveAnalysis(date, `prediction:event:${match.eventId}`, prediction);
+              }
               const qualityReason = getOver25TopFiveDataQualityReason({
                 home: prediction?.home, away: prediction?.away, poisson: prediction?.poisson,
               });
@@ -928,7 +936,6 @@ async function startServer() {
               if (qualityReason || !p ||
                   ![p.lambdaHome, p.lambdaAway, p.homeWinProb, p.awayWinProb, p.over25Prob, p.bttsYesProb]
                     .every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return;
-              if (!cached) await saveAnalysis(date, `prediction:event:${match.eventId}`, prediction);
               const totalGoals = p.lambdaHome + p.lambdaAway;
               const overPct = Math.max(0, Math.min(100, p.over25Prob));
               const bttsPct = Math.max(0, Math.min(100, p.bttsYesProb));
