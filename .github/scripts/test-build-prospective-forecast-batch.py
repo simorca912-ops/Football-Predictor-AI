@@ -35,6 +35,23 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(second["appended"],0)
             self.assertEqual(second["existing_event_ids_skipped"],1)
             self.assertEqual(len(open(ledger_out,encoding="utf-8").readlines()),1)
+    def test_score_deduplication_normalizes_equivalent_utc_timestamps(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"scores.json")
+            row={"eventId":"dup","date":"2026-12-20T12:00:00Z","league":"eng.1",
+                 "homeTeamId":"h","awayTeamId":"a","homeFT":2,"awayFT":1}
+            json.dump({"matches":[row]},open(p,"w"))
+            extra=dict(row);extra["date"]="2026-12-20T12:00:00+00:00"
+            self.assertEqual(len(M.load_scores([p],[extra])),1)
+    def test_conflicting_duplicate_score_event_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=os.path.join(d,"scores.json")
+            row={"eventId":"dup","date":"2026-12-20T12:00:00Z","league":"eng.1",
+                 "homeTeamId":"h","awayTeamId":"a","homeFT":2,"awayFT":1}
+            json.dump({"matches":[row]},open(p,"w"))
+            extra=dict(row);extra["homeFT"]=3
+            with self.assertRaises(ValueError): M.load_scores([p],[extra])
+
     def test_timezone_is_mandatory(self):
         with self.assertRaises(ValueError):
             M.build_batch("missing",[],"missing","2026-12-24T12:00:00")
