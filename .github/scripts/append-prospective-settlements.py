@@ -113,6 +113,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--forecasts",required=True)
     p.add_argument("--results",required=True)
+    p.add_argument("--revisions",required=True)
     p.add_argument("--ledger",required=True)
     p.add_argument("--snapshot-dir",required=True)
     p.add_argument("--snapshot-at",default=None)
@@ -124,12 +125,22 @@ def main():
     snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
     dt=SETTLER.parse_utc(snap_at)
     validate_result_snapshot(payload,snap_at)
+    revision_rows=read_jsonl(a.revisions)
+    revised_event_ids={str(r["event_id"]) for r in revision_rows}
+    forecast_rows=read_jsonl(a.forecasts)
+    invalidated_ids={str(r["event_id"]) for r in forecast_rows if str(r["event_id"]) in revised_event_ids}
     # The shared settler enforces ESPN final status via the completed_matches allowlist,
     # kickoff/team identity, and the original six-hour barrier.
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
+        active_forecasts=os.path.join(tmp,"active-forecasts.jsonl")
+        with open(active_forecasts,"w",encoding="utf-8") as out:
+            for row in forecast_rows:
+                if str(row["event_id"]) not in revised_event_ids:
+                    out.write(canonical(row)+"\\n")
         generated=os.path.join(tmp,"new-settlements.jsonl")
-        summary=SETTLER.settle(a.forecasts,a.results,generated,snap_at)
+        summary=SETTLER.settle(active_forecasts,a.results,generated,snap_at)
+        summary["schedule_revision_events_skipped"]=len(invalidated_ids)
         rows=read_jsonl(generated)
     name=dt.strftime("%Y%m%dT%H%M%SZ")+".json"
     snapshot_path=os.path.join(a.snapshot_dir,name)
