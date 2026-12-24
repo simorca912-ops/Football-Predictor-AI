@@ -52,6 +52,7 @@ class UpcomingCollectorTests(unittest.TestCase):
         self.assertEqual(row["eventId"],"old")
         self.assertEqual(row["homeFT"],2)
         self.assertEqual(row["awayFT"],1)
+        self.assertIs(row["completed"],True)
         self.assertIsNone(M.parse_completed("eng.1",event(),NOW))
 
 if __name__ == "__main__": unittest.main()
