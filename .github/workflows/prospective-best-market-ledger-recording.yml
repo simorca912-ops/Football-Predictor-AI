@@ -1,0 +1,104 @@
+name: Prospective Best Market Manual Ledger Recording
+
+on:
+  workflow_dispatch:
+    inputs:
+      horizon_hours:
+        description: "Upcoming fixture horizon (1-168 hours)"
+        required: false
+        default: "48"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: prospective-best-market-ledger-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.ref_name == 'research/best-market-intelligence-shadow-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/best-market-intelligence-shadow-20261223
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download expanded ESPN historical archive
+        uses: actions/download-artifact@v4
+        with:
+          name: espn-extended-seasons-and-corners-audit
+          run-id: 51453839674
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: expanded-input
+      - name: Download frozen ESPN historical archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51427045643
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: frozen-input
+      - name: Download frozen P0 prior-only candidate ledger
+        uses: actions/download-artifact@v4
+        with:
+          name: best-market-intelligence-p0-reproducibility
+          run-id: 51595491841
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: p0-input
+      - name: Collect ESPN upcoming fixtures and recent completed scores
+        env:
+          HORIZON_HOURS: ${{ inputs.horizon_hours }}
+        run: |
+          if [ -z "$HORIZON_HOURS" ]; then HORIZON_HOURS=48; fi
+          python .github/scripts/collect-espn-upcoming-fixtures.py \
+            --leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" \
+            --horizon-hours "$HORIZON_HOURS" \
+            --output espn-upcoming-fixtures.json
+      - name: Generate forecast batch after source collection
+        run: |
+          ISSUED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/build-prospective-forecast-batch.py \
+            --fixtures espn-upcoming-fixtures.json \
+            --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
+            --prior-ledger p0-input/prior-only-candidate-ledger.jsonl.gz \
+            --issued-at "$ISSUED_AT" \
+            --output prospective-forecast-batch.json
+          echo "ISSUED_AT=$ISSUED_AT" >> "$GITHUB_ENV"
+      - name: Validate and append immutable research ledger
+        run: |
+          python .github/scripts/append-prospective-ledger.py \
+            --batch prospective-forecast-batch.json \
+            --ledger research/prospective-ledger/forecasts.jsonl \
+            --snapshot-dir research/prospective-ledger/snapshots \
+            --snapshot-at "$ISSUED_AT"
+      - name: Commit append-only research snapshot
+        env:
+          TARGET_BRANCH: research/best-market-intelligence-shadow-20261223
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/prospective-ledger/forecasts.jsonl research/prospective-ledger/snapshots/
+          if git diff --cached --quiet; then
+            echo "No new forecast records; no commit created."
+            exit 0
+          fi
+          git commit -m "Record prospective best-market forecast snapshot"
+          git push origin "HEAD:$TARGET_BRANCH"
+      - name: Upload run evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: prospective-best-market-ledger-recording-evidence
+          path: |
+            espn-upcoming-fixtures.json
+            prospective-forecast-batch.json
+          if-no-files-found: error
+          retention-days: 90
