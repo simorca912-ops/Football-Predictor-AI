@@ -81,3 +81,25 @@ The prospective confirmation protocol is documented, but prospective collection 
 - Markets approved: 0.
 - PR #155 and #156: Draft, unmerged.
 - Original Poisson production source: unchanged.
+
+## Status update after Stage 1 implementation (2026-12-24)
+
+The earlier "not started" status above is superseded for pipeline engineering only:
+
+- Pure one-fixture Arm A/Arm B forecast function implemented and regression-tested.
+- ESPN upcoming fixture plus recent completed-score collector implemented.
+- Offline batch builder now checks source snapshot ordering, six-hour barrier, duplicate ESPN identities, and source SHA-256 provenance.
+- Append-only forecast JSONL and ESPN settlement JSONL paths are implemented and tested. These are currently workflow-local/artifact outputs, not durable cross-run storage.
+- Live ESPN dry-run Run #3 succeeded: 4 upcoming fixtures, 152 completed recent results, 0 collection failures. All 4 generated matched Arm A/Arm B decisions, with no market switching.
+- Regression Run #53 passed 25 tests. Research integrity check Run #86 passed, including unchanged production Poisson verification.
+- The manual dry-run workflow is manual-dispatch only. No scheduled workflow, durable ledger commit, production write, or market activation is enabled.
+
+Therefore:
+- Pipeline smoke test: PASSED.
+- Prospective confirmation: NOT STARTED.
+- Untouched confirmation picks: 0.
+- Markets approved: 0.
+- PR #156: Draft, unmerged.
+- Original production Poisson: unchanged.
+
+Remaining gates: frozen-P0 replay parity, kickoff-reschedule/source-revision handling, durable append-only snapshots with concurrency protection, and an independently reviewed activation decision. Do not count dry-run forecasts as prospective confirmation.
