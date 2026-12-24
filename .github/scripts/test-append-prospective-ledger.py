@@ -95,6 +95,13 @@ class ImmutableLedgerTests(unittest.TestCase):
             self.assertEqual(len(M.read_jsonl(revisions)),1)
             self.assertEqual(M.read_jsonl(ledger),[original])
 
+    def test_reschedule_inside_six_hour_barrier_is_marked_invalid(self):
+        old=record()
+        revised={"event_id":"e1","kickoff_utc":"2026-12-24T16:00:00Z"}
+        row=M.make_schedule_revision(old,revised,"2026-12-24T13:00:00Z","source-hash")
+        self.assertFalse(row["six_hour_barrier_preserved"])
+        self.assertFalse(row["forecast_bytes_changed"])
+
     def test_snapshot_manifest_is_immutable_and_checksummed(self):
         with tempfile.TemporaryDirectory() as d:
             ledger=os.path.join(d,"forecasts.jsonl");batch=os.path.join(d,"batch.json")
