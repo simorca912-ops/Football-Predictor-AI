@@ -1,6 +1,10 @@
 name: Independent Best-Market Prospective Ledger
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/independent-best-market-ledger.yml"
   schedule:
     - cron: "0 */3 * * *"
   workflow_dispatch:
