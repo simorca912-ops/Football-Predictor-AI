@@ -132,3 +132,13 @@ Updated remaining gates:
 - Neither manual recording workflow has been executed. There are still zero durable prospective forecasts and zero settlements.
 
 Remaining gate: schedule-reschedule/source-revision records and stale-source handling. No scheduled workflow is enabled; no confirmation has started; zero markets are approved.
+
+### Source freshness and schedule revision safeguards
+
+- Forecast and settlement workflows now reject partial ESPN collections, missing source completion timestamps, unconfirmed odds exclusion, and snapshots older than 15 minutes.
+- Kickoff changes are recorded in an immutable separate revision ledger, including old/new kickoff, original forecast hash, ESPN source hash, observation time, and six-hour-barrier status.
+- Repeated identical schedule transitions are idempotent. Original forecast bytes are never changed.
+- Any event with a schedule revision is excluded from normal settlement pending manual review.
+- Regression Run #132 passed 49 tests; Research integrity Run #147 passed, including the unchanged production Poisson check.
+
+Readiness status remains: pipeline engineering and dry-run verified; durable recording workflows coded but not executed; no scheduled collection; zero durable forecasts; zero settlements; zero approved markets.
