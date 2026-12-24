@@ -49,6 +49,13 @@ class ImmutableSettlementLedgerTests(unittest.TestCase):
         bad=settlement();bad["odds_used"]=True
         with self.assertRaises(ValueError):M.validate_settlement(bad,{"e1":forecast()})
 
+    def test_schedule_revised_events_are_excluded_from_normal_settlement(self):
+        rows=[forecast(),dict(forecast(),event_id="e2")]
+        revisions=[{"event_id":"e1","revision_id":"r1","schema_version":"prospective-schedule-revision-v1"}]
+        active,invalidated=M.exclude_revised_forecasts(rows,revisions)
+        self.assertEqual([x["event_id"] for x in active],["e2"])
+        self.assertEqual(invalidated,{"e1"})
+
     def test_stale_or_partial_espn_results_snapshot_is_rejected(self):
         base={"schema_version":"espn-upcoming-fixtures-v1","generated_at_utc":"2026-12-24T12:00:00Z",
               "failures":[],"odds_fields_read":False,"completed_matches":[]}
