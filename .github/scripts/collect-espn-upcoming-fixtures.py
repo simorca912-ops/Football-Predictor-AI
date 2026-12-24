@@ -12,7 +12,11 @@ def get_json(url, opener=urllib.request.urlopen):
 
 def parse_upcoming(league, event, now_utc, horizon_hours=48):
     status = (event.get("status") or {}).get("type") or {}
-    if status.get("completed") is True or status.get("state") in ("post", "in"):
+    state = str(status.get("state") or "").lower()
+    name = str(status.get("name") or "").lower()
+    if status.get("completed") is True or state in ("post", "in", "canceled", "cancelled", "postponed", "suspended") or any(x in name for x in ("cancel", "postpon", "suspend", "abandon")):
+        return None
+    if state and state not in ("pre", "scheduled"):
         return None
     comp = (event.get("competitions") or [{}])[0]
     competitors = comp.get("competitors") or []
