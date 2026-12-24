@@ -19,6 +19,7 @@ on:
       - ".github/scripts/test-append-prospective-ledger.py"
       - ".github/scripts/append-prospective-settlements.py"
       - ".github/scripts/test-append-prospective-settlements.py"
+      - ".github/scripts/test-prospective-end-to-end-pipeline.py"
       - ".github/workflows/prospective-best-market-settlement-recording.yml"
       - ".github/workflows/prospective-best-market-ledger-recording.yml"
       - ".github/workflows/prospective-confirmation-regression-tests.yml"
@@ -59,3 +60,5 @@ jobs:
         run: python .github/scripts/test-append-prospective-ledger.py
       - name: Test immutable ESPN settlement ledger
         run: python .github/scripts/test-append-prospective-settlements.py
+      - name: Test end-to-end forecast recording and ESPN settlement pipeline
+        run: python .github/scripts/test-prospective-end-to-end-pipeline.py
