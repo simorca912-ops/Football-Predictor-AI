@@ -23,7 +23,7 @@ class SettlementTests(unittest.TestCase):
             with open(forecasts,"w") as f:f.write(json.dumps(row)+"\n")
             with open(results,"w") as f:json.dump({"completed_matches":[
                 {"eventId":"e1","date":"2026-12-23T12:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a",
-                 "homeFT":2,"awayFT":0}]},f)
+                 "homeFT":2,"awayFT":0,"completed":True}]},f)
             first=M.settle(forecasts,results,output,"2026-12-24T12:00:00Z")
             second=M.settle(forecasts,results,output,"2026-12-24T12:00:00Z")
             self.assertEqual(first["new_settlements"],2)
@@ -31,11 +31,36 @@ class SettlementTests(unittest.TestCase):
             rows=[json.loads(x) for x in open(output)]
             self.assertEqual(rows[0]["observed_label"],1)
             self.assertIsNone(rows[1]["observed_label"])
+    def test_rejects_non_final_result_even_inside_completed_matches(self):
+        with tempfile.TemporaryDirectory() as d:
+            forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
+            row={"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"eng.1","home_team_id":"h","away_team_id":"a"}
+            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\\n")
+            result={"eventId":"x","date":"2026-12-23T12:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a","homeFT":1,"awayFT":0,"completed":False}
+            with open(results,"w") as f:json.dump({"completed_matches":[result]},f)
+            with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
+    def test_rejects_duplicate_result_event_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
+            row={"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"eng.1","home_team_id":"h","away_team_id":"a"}
+            result={"eventId":"x","date":"2026-12-23T12:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a","homeFT":1,"awayFT":0,"completed":True}
+            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\\n")
+            with open(results,"w") as f:json.dump({"completed_matches":[result,result]},f)
+            with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
+    def test_rejects_negative_final_score(self):
+        with tempfile.TemporaryDirectory() as d:
+            forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
+            row={"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"eng.1","home_team_id":"h","away_team_id":"a"}
+            result={"eventId":"x","date":"2026-12-23T12:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a","homeFT":-1,"awayFT":0,"completed":True}
+            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\\n")
+            with open(results,"w") as f:json.dump({"completed_matches":[result]},f)
+            with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
+
     def test_rejects_wrong_team_identity(self):
         with tempfile.TemporaryDirectory() as d:
             forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
             with open(forecasts,"w") as f:f.write(json.dumps({"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"x","home_team_id":"h","away_team_id":"a"})+"\n")
-            with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","league":"x","homeTeamId":"bad","awayTeamId":"a","homeFT":1,"awayFT":0}]},f)
+            with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","league":"x","homeTeamId":"bad","awayTeamId":"a","homeFT":1,"awayFT":0,"completed":True}]},f)
             with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
 
     def test_rejects_wrong_competition_identity(self):
