@@ -698,6 +698,7 @@ async function startServer() {
     }
 
     try {
+      if (req.query.refresh === '1') invalidateFootballDataCache();
       const data = await getDailyMatchesByDate(rawDate || undefined);
       res.json(data);
     } catch (err) {

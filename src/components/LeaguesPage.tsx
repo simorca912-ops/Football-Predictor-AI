@@ -23,6 +23,7 @@ interface LeaguesPageProps {
   onChangeDate: (date: string) => void;
   dailyMatches: DailyMatchesResponse | null;
   dailyLoading: boolean;
+  dailyError: string | null;
   onRetryDaily: () => void;
   activeLeagueSlug: string | null;
   onSelectLeagueSlug: (slug: string | null) => void;
@@ -53,6 +54,7 @@ export function LeaguesPage({
   onChangeDate,
   dailyMatches,
   dailyLoading,
+  dailyError,
   onRetryDaily,
   activeLeagueSlug,
   onSelectLeagueSlug,
@@ -321,6 +323,18 @@ export function LeaguesPage({
                   className="h-28 rounded-2xl bg-[#111827] border border-slate-800 animate-pulse"
                 />
               ))}
+            </div>
+          ) : dailyError ? (
+            <div role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-red-200">تعذر تحميل مباريات هذا التاريخ</p>
+              <p className="text-xs text-red-100/90 break-words">{dailyError}</p>
+              <button
+                type="button"
+                onClick={onRetryDaily}
+                className="min-h-[40px] px-4 rounded-xl bg-red-900/50 hover:bg-red-900 border border-red-700 text-sm font-semibold text-red-100"
+              >
+                إعادة تحميل المباريات
+              </button>
             </div>
           ) : leagueDailyMatches.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

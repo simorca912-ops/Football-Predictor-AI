@@ -429,6 +429,44 @@ export function HomeMatchesPage({
           })}
         </div>
       )}
+
+      {/* Raw fixtures without enough verified metadata stay visible, but never enter Poisson. */}
+      {!loading && !error && (dailyMatches?.unverifiedItems?.length ?? 0) > 0 && (
+        <section
+          aria-labelledby="unverified-fixtures-heading"
+          className="bg-amber-950/20 border border-amber-800/50 rounded-2xl p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="unverified-fixtures-heading" className="text-sm font-bold text-amber-200">
+              مباريات ببيانات غير مكتملة
+            </h2>
+            <span className="text-xs text-amber-100/80 font-num">
+              {dailyMatches?.unverifiedItems.length} مباراة
+            </span>
+          </div>
+          <p className="text-xs text-amber-100/70">
+            تم العثور على هذه المباريات في المصدر، لكن تعذر التحقق من بيانات البطولة أو الفريقين.
+            لذلك نعرضها للمعلومة فقط ولا نرسلها إلى محرك Poisson أو التحليل التلقائي.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {dailyMatches?.unverifiedItems.map((item) => (
+              <article
+                key={item.eventId}
+                className="rounded-xl bg-[#090D16]/80 border border-amber-900/40 p-3 space-y-1.5"
+              >
+                <p className="text-sm font-semibold text-slate-100">
+                  {item.match
+                    ? `${item.match.homeTeamNameAr} × ${item.match.awayTeamNameAr}`
+                    : item.matchName}
+                </p>
+                <p className="text-[11px] text-amber-100/70">{item.match?.competitionNameEn ?? 'مسابقة غير محددة'}</p>
+                <p className="text-[11px] text-slate-400">{item.reason}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
     </div>
   );
 }
