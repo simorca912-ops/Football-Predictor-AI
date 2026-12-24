@@ -41,6 +41,17 @@ class UpcomingCollectorTests(unittest.TestCase):
             return __import__("io").BytesIO(__import__("json").dumps({"events":[event()]}).encode())
         result=M.collect(["eng.1","esp.1"],NOW,24,0,opener=opener)
         self.assertEqual(result["fixture_count"],1)
+        self.assertEqual(result["completed_match_count"],0)
         self.assertFalse(result["odds_fields_read"])
+
+    def test_completed_scores_are_collected_separately(self):
+        past=event(event_id="old",date="2026-12-23T12:00:00Z",state="post",completed=True)
+        past["competitions"][0]["competitors"][0]["score"]="2"
+        past["competitions"][0]["competitors"][1]["score"]="1"
+        row=M.parse_completed("eng.1",past,NOW)
+        self.assertEqual(row["eventId"],"old")
+        self.assertEqual(row["homeFT"],2)
+        self.assertEqual(row["awayFT"],1)
+        self.assertIsNone(M.parse_completed("eng.1",event(),NOW))
 
 if __name__ == "__main__": unittest.main()
