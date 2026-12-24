@@ -22,7 +22,7 @@ class SettlementTests(unittest.TestCase):
                  "arm_b":{"status":"abstain","selected_market":None}}
             with open(forecasts,"w") as f:f.write(json.dumps(row)+"\n")
             with open(results,"w") as f:json.dump({"completed_matches":[
-                {"eventId":"e1","date":"2026-12-23T12:00:00Z","homeTeamId":"h","awayTeamId":"a",
+                {"eventId":"e1","date":"2026-12-23T12:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a",
                  "homeFT":2,"awayFT":0}]},f)
             first=M.settle(forecasts,results,output,"2026-12-24T12:00:00Z")
             second=M.settle(forecasts,results,output,"2026-12-24T12:00:00Z")
@@ -35,7 +35,15 @@ class SettlementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
             with open(forecasts,"w") as f:f.write(json.dumps({"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"x","home_team_id":"h","away_team_id":"a"})+"\n")
-            with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","homeTeamId":"bad","awayTeamId":"a","homeFT":1,"awayFT":0}]},f)
+            with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","league":"x","homeTeamId":"bad","awayTeamId":"a","homeFT":1,"awayFT":0}]},f)
+            with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
+
+    def test_rejects_wrong_competition_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
+            row={"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"eng.1","home_team_id":"h","away_team_id":"a"}
+            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\\n")
+            with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","league":"eng.2","homeTeamId":"h","awayTeamId":"a","homeFT":1,"awayFT":0}]},f)
             with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
 
 if __name__=="__main__":unittest.main()
