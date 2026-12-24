@@ -15,7 +15,7 @@ export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps
             <BrainCircuit className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold tracking-wide text-cyan-300">محرك مستقل</p>
+            <p className="text-xs font-bold tracking-wide text-cyan-300">محرك توقع مستقل</p>
             <h1 className="mt-1 text-xl sm:text-2xl font-extrabold text-white">ذكاء الأسواق</h1>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-300">
               Simo Kora Intelligence يختار أفضل سوق مؤهل لكل مباراة، أو يمتنع عن الاختيار عندما لا تتوفر أدلة كافية.
@@ -33,7 +33,7 @@ export function MarketIntelligencePage({ fixtures }: MarketIntelligencePageProps
         <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
           <ShieldCheck className="h-5 w-5 text-emerald-300" aria-hidden="true" />
           <h2 className="mt-3 text-sm font-bold text-slate-100">استقلال تام</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-400">بيانات ونتائج هذا المحرك منفصلة عن Poisson الأصلي، ولا يغيّر توقعاته أو كوبوناته.</p>
+          <p className="mt-1 text-xs leading-6 text-slate-400">حسابات التوقع المستقل لا تستدعي Poisson الأصلي ولا تغيّر توقعاته أو كوبوناته. قائمة المباريات فقط مشتركة من مصدر fixtures العام.</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
           <CircleHelp className="h-5 w-5 text-amber-300" aria-hidden="true" />
