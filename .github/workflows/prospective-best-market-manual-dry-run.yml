@@ -62,7 +62,7 @@ jobs:
         env:
           NOW_UTC: ${{ inputs.now_utc }}
         run: |
-          if [ -z "$NOW_UTC" ]; then NOW_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; fi
+          if [ -z "$NOW_UTC" ]; then NOW_UTC="$(python -c 'import json; print(json.load(open("espn-upcoming-fixtures.json"))["generated_at_utc"])')"; fi
           python .github/scripts/build-prospective-forecast-batch.py \
             --fixtures espn-upcoming-fixtures.json \
             --score-archives expanded-input/espn-extended-seasons.json,frozen-input/market-discovery-historical-matches.json \
