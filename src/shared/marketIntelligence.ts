@@ -5,6 +5,13 @@
 
 export type MarketForecastStatus = 'selected' | 'abstain';
 
+export interface MarketForecastDecision {
+  status: MarketForecastStatus;
+  selected_market: string | null;
+  selected_probability: number | null;
+  reason?: string | null;
+}
+
 export interface MarketForecastRecord {
   schema_version: 'prospective-market-forecast-v1';
   event_id: string;
@@ -25,6 +32,8 @@ export interface MarketForecastRecord {
   selected_wilson_lower95?: number;
   selected_competition_baseline?: number;
   selected_conservative_edge?: number;
+  arm_a?: MarketForecastDecision;
+  arm_b?: MarketForecastDecision;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,6 +78,28 @@ export function parseMarketForecastRecord(value: unknown): MarketForecastRecord 
   } else if (value.selected_market !== null || value.selected_probability !== null) {
     return null;
   }
+
+  const parseDecision = (candidate: unknown): MarketForecastDecision | null => {
+    if (!isRecord(candidate) || (candidate.status !== 'selected' && candidate.status !== 'abstain')) return null;
+    if (candidate.status === 'selected') {
+      if (typeof candidate.selected_market !== 'string' || !candidate.selected_market.trim()) return null;
+      if (typeof candidate.selected_probability !== 'number' || !Number.isFinite(candidate.selected_probability) ||
+          candidate.selected_probability < 0 || candidate.selected_probability > 1) return null;
+    } else if (candidate.selected_market !== null || candidate.selected_probability !== null) {
+      return null;
+    }
+    return candidate as unknown as MarketForecastDecision;
+  };
+  const armA = value.arm_a === undefined ? undefined : parseDecision(value.arm_a);
+  const armB = value.arm_b === undefined ? undefined : parseDecision(value.arm_b);
+  if (value.arm_a !== undefined && !armA) return null;
+  if (value.arm_b !== undefined && !armB) return null;
+  if (armB?.status === 'selected' &&
+      (!armA || armA.status !== 'selected' || armB.selected_market !== armA.selected_market)) return null;
+  if (armA?.status === 'selected' &&
+      (value.status !== 'selected' || value.selected_market !== armA.selected_market ||
+       value.selected_probability !== armA.selected_probability)) return null;
+  if (armA?.status === 'abstain' && value.status !== 'abstain') return null;
 
   return value as unknown as MarketForecastRecord;
 }
