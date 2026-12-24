@@ -30,7 +30,22 @@ def sha256(path):
 
 def settle(forecast_path, results_path, output_path, now_utc):
     with open(results_path,encoding="utf-8") as f: payload=json.load(f)
-    results={str(r["eventId"]):r for r in payload.get("completed_matches",[]) if r.get("eventId")}
+    results={}
+    for result in payload.get("completed_matches",[]):
+        event_id=str(result.get("eventId") or "")
+        if not event_id:
+            raise ValueError("completed ESPN result is missing event ID")
+        if event_id in results:
+            raise ValueError("duplicate ESPN completed event ID: "+event_id)
+        if result.get("completed") is not True:
+            raise ValueError("ESPN result is not explicitly final: "+event_id)
+        try:
+            home_score, away_score = int(result["homeFT"]), int(result["awayFT"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("ESPN final result has invalid full-time score: "+event_id)
+        if home_score < 0 or away_score < 0:
+            raise ValueError("ESPN final score cannot be negative: "+event_id)
+        results[event_id]=result
     forecasts=[]
     with open(forecast_path,encoding="utf-8") as f:
         for line in f:
