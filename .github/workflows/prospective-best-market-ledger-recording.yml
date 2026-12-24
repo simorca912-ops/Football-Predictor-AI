@@ -86,7 +86,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/prospective-ledger/forecasts.jsonl research/prospective-ledger/snapshots/
+          git add -A -- research/prospective-ledger/
           if git diff --cached --quiet; then
             echo "No new forecast records; no commit created."
             exit 0
