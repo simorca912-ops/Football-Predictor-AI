@@ -447,7 +447,7 @@ async function fetchEspnCatalogPaginationMeta(): Promise<{
     }
     const leagueSlugs = Array.from(new Set(
       pages.flatMap((page) => (page.items ?? []).map((item) => {
-        const match = item.$ref?.match(/\\/leagues\\/([^/?]+)/i);
+        const match = item.$ref?.match(/\/leagues\/([^/?]+)/i);
         return match?.[1] ?? '';
       })).filter((slug) => isValidLeagueSlug(slug))
     ));
