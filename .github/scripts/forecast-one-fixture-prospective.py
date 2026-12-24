@@ -138,6 +138,7 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
     probabilities = market_probabilities(lambda_home, lambda_away)
 
     bins = defaultdict(lambda: [0, 0])
+    shrink_bins = defaultdict(lambda: [0, 0])
     competition_labels = defaultdict(list)
     ordered_calibration = sorted(calibration_history, key=lambda row: parse_utc(row["kickoff_utc"]))
     for row in ordered_calibration:
@@ -159,6 +160,9 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
         bi = min(19, max(0, int(p * 20)))
         bins[(key, bi)][0] += 1
         bins[(key, bi)][1] += label
+        if row.get("qualification_status") == "qualified":
+            shrink_bins[(key, bi)][0] += 1
+            shrink_bins[(key, bi)][1] += label
 
     candidates = []
     if set(probabilities) != set(MARKET_KEYS):
@@ -191,7 +195,8 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
     lower, edge, key, probability, n, baseline = max(candidates, key=lambda x: (x[0], x[1], x[2]))
     bi = min(19, max(0, int(probabilities[key] * 20)))
     prior_n, prior_hits = bins[(key, bi)]
-    shrunk = (prior_hits + 100 * baseline) / (prior_n + 100)
+    shrink_n, shrink_hits = shrink_bins[(key, bi)]
+    shrunk = (shrink_hits + 100 * baseline) / (shrink_n + 100)
     arm_a = {"status": "selected", "selected_market": key,
              "selected_probability": probability,
              "selected_probability_source": "prior_empirical_market_bin_rate",
@@ -203,7 +208,7 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
         arm_b = {"status": "selected", "selected_market": key,
                  "selected_probability": shrunk,
                  "selected_probability_source": "alpha100_shrunk_prior_bin_rate",
-                 "selected_bin_prior_n": prior_n, "selected_bin_prior_hits": prior_hits,
+                 "selected_bin_prior_n": shrink_n, "selected_bin_prior_hits": shrink_hits,
                  "shrinkage_alpha": 100, "minimum_probability": .80,
                  "selected_competition_baseline": baseline,
                  "reason": None}
