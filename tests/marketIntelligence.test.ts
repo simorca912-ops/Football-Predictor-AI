@@ -95,3 +95,27 @@ test('matches a saved forecast only to the exact kickoff and team identities', (
     awayTeamId: 'away-2',
   }), false);
 });
+
+
+test('accepts Arm B only when it retains Arm A selected market', () => {
+  const armA = { status: 'selected', selected_market: 'TOTAL_U3.5', selected_probability: 0.84 };
+  const armB = { status: 'selected', selected_market: 'TOTAL_U3.5', selected_probability: 0.81 };
+  assert.ok(parseMarketForecastRecord(validRecord({ arm_a: armA, arm_b: armB })));
+  assert.equal(
+    parseMarketForecastRecord(validRecord({
+      arm_a: armA,
+      arm_b: { ...armB, selected_market: 'BTTS_NO' },
+    })),
+    null,
+  );
+});
+
+test('rejects Arm B selection when Arm A abstained', () => {
+  assert.equal(parseMarketForecastRecord(validRecord({
+    status: 'abstain',
+    selected_market: null,
+    selected_probability: null,
+    arm_a: { status: 'abstain', selected_market: null, selected_probability: null },
+    arm_b: { status: 'selected', selected_market: 'TOTAL_U3.5', selected_probability: 0.81 },
+  })), null);
+});
