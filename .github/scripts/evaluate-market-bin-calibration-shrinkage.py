@@ -59,6 +59,7 @@ def run_alpha(path, alpha, min_prior=100, p_min=.70, lower_min=.65, edge_min=.02
     # used for a fixture is from strictly earlier UTC dates.
     state = defaultdict(lambda: {"n": 0, "hits": 0})
     baseline, selected, selected_only_filter = [], [], []
+    selected_only_thresholds = {t: [] for t in (0.70, 0.75, 0.80, 0.85, 0.90)}
     fixtures_n = switches = abstentions = 0
     previous_day = None
     day_rows = []
@@ -89,11 +90,16 @@ def run_alpha(path, alpha, min_prior=100, p_min=.70, lower_min=.65, edge_min=.02
             prior = float(r["exact_side_prior_baseline"])
             raw_empirical = h/n if n else prior
             p = (h + alpha*prior)/(n + alpha) if n + alpha else prior
-            if int(r.get("selected", 0)) == 1 and p >= p_min:
-                selected_only_filter.append({
+            if int(r.get("selected", 0)) == 1:
+                selected_item = {
                     "observed_label": int(r["observed_label"]),
                     "probability": p, "baseline": prior, "market_key": r["market_key"],
-                })
+                }
+                if p >= p_min:
+                    selected_only_filter.append(selected_item)
+                for threshold in selected_only_thresholds:
+                    if p >= threshold:
+                        selected_only_thresholds[threshold].append(selected_item)
             lo = wilson_lower(h, n)
             edge = lo-prior
             if n >= min_prior and p >= p_min and lo >= lower_min and edge >= edge_min:
@@ -158,6 +164,11 @@ def run_alpha(path, alpha, min_prior=100, p_min=.70, lower_min=.65, edge_min=.02
         "baseline": metrics(baseline),
         "selected_only_filter": metrics(selected_only_filter),
         "selected_only_retained_vs_baseline_pct": 100*len(selected_only_filter)/len(baseline) if baseline else None,
+        "selected_only_threshold_sweep": [
+            {"threshold": t, "retained_vs_baseline_pct": 100*len(rows)/len(baseline) if baseline else None,
+             "metrics": metrics(rows)}
+            for t, rows in selected_only_thresholds.items()
+        ],
         "shrunk_candidate": metrics(selected),
         "per_market": per_market,
     }
