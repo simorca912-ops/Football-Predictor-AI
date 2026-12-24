@@ -14,7 +14,7 @@ def settlement(arm="ARM_A",market="1X2_HOME",label=1):
             "kickoff_utc":"2026-12-23T12:00:00+00:00","forecasted_at_utc":"2026-12-23T05:00:00Z",
             "competition":"eng.1","home_team_id":"h","away_team_id":"a","market_key":market,
             "forecast_probability":.8 if market else None,"forecast_status":"selected" if market else "abstain",
-            "observed_label":label,"home_ft":2,"away_ft":0,"result_source":"ESPN","odds_used":False}
+            "observed_label":label,"home_ft":2,"away_ft":0,"result_source":"ESPN","result_archive_sha256":"abc","odds_used":False}
 
 class ImmutableSettlementLedgerTests(unittest.TestCase):
     def test_append_and_skip_identical_settlement(self):
