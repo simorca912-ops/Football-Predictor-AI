@@ -74,6 +74,13 @@ jobs:
             --output p0-ledger/candidate-qualification-comparison.json
       - name: Test all-candidate qualification selector
         run: python .github/scripts/test-all-candidate-market-qualification.py
+      - name: Compare all candidates with market-bin-specific qualification
+        run: |
+          python .github/scripts/evaluate-all-candidate-market-qualification-by-bin.py \
+            --ledger p0-ledger/prior-only-candidate-ledger.jsonl.gz \
+            --output p0-ledger/candidate-qualification-by-bin.json
+      - name: Test market-bin-specific qualification
+        run: python .github/scripts/test-all-candidate-market-qualification-by-bin.py
       - name: Upload reproducibility package
         uses: actions/upload-artifact@v4
         with:
