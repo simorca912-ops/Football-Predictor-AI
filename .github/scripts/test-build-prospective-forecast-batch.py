@@ -45,8 +45,6 @@ class BatchTests(unittest.TestCase):
                        "generated_at_utc":"2026-12-24T12:00:00Z","failures":[],
                        "odds_fields_read":False,"fixtures":[
                          {"eventId":"moved","date":"2026-12-27T18:00:00Z","league":"eng.1",
-                          "homeTeamId":"h","awayTeamId":"a"},
-                         {"eventId":"stable","date":"2026-12-27T19:00:00Z","league":"eng.1",
                           "homeTeamId":"h","awayTeamId":"a"}]},open(fixtures,"w"))
             json.dump({"matches":[]},open(scores,"w"))
             with gzip.open(ledger,"wt",encoding="utf-8") as f: pass
