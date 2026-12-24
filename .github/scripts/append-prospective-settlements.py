@@ -134,16 +134,14 @@ def main():
     revision_rows=read_jsonl(a.revisions)
     forecast_rows=read_jsonl(a.forecasts)
     active_forecast_rows,invalidated_ids=exclude_revised_forecasts(forecast_rows,revision_rows)
-    revised_event_ids={str(r["event_id"]) for r in revision_rows}
     # The shared settler enforces ESPN final status via the completed_matches allowlist,
     # kickoff/team identity, and the original six-hour barrier.
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         active_forecasts=os.path.join(tmp,"active-forecasts.jsonl")
         with open(active_forecasts,"w",encoding="utf-8") as out:
-            for row in forecast_rows:
             for row in active_forecast_rows:
-                out.write(canonical(row)+"\\n")
+                out.write(canonical(row)+"\n")
         generated=os.path.join(tmp,"new-settlements.jsonl")
         summary=SETTLER.settle(active_forecasts,a.results,generated,snap_at)
         summary["schedule_revision_events_skipped"]=len(invalidated_ids)
