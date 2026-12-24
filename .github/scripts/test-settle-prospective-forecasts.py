@@ -42,7 +42,7 @@ class SettlementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             forecasts=os.path.join(d,"f.jsonl");results=os.path.join(d,"r.json")
             row={"event_id":"x","kickoff_utc":"2026-12-23T12:00:00Z","forecasted_at_utc":"2026-12-23T05:00:00Z","competition":"eng.1","home_team_id":"h","away_team_id":"a"}
-            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\\n")
+            with open(forecasts,"w") as f:f.write(json.dumps(row)+"\n")
             with open(results,"w") as f:json.dump({"completed_matches":[{"eventId":"x","date":"2026-12-23T12:00:00Z","league":"eng.2","homeTeamId":"h","awayTeamId":"a","homeFT":1,"awayFT":0}]},f)
             with self.assertRaises(ValueError):M.settle(forecasts,results,os.path.join(d,"o"),"2026-12-24T00:00:00Z")
 
