@@ -654,7 +654,7 @@ export default function App() {
             )}
           </div>
         ) : activeTab === 'intelligence' ? (
-          <MarketIntelligencePage fixtures={dailyMatches?.matches ?? []} />
+          <MarketIntelligencePage fixtures={dailyMatches?.matches ?? []} loading={dailyLoading} loadError={dailyError} />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
           <BettingSlipPage
