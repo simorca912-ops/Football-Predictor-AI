@@ -104,8 +104,10 @@ def collect(leagues, now_utc, horizon_hours=48, delay=0.1, opener=urllib.request
             time.sleep(delay)
     upcoming.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
     completed.sort(key=lambda x: (x["date"], x["league"], x["eventId"]))
+    completed_at = dt.datetime.now(dt.timezone.utc)
     return {"schema_version": "espn-upcoming-fixtures-v1", "source": "ESPN public site API",
-            "generated_at_utc": now.isoformat(), "horizon_hours": horizon_hours,
+            "collection_started_at_utc": now.isoformat(),
+            "generated_at_utc": completed_at.isoformat(), "horizon_hours": horizon_hours,
             "recent_days": recent_days, "fixture_count": len(upcoming), "fixtures": upcoming,
             "completed_match_count": len(completed), "completed_matches": completed,
             "failures": failures, "odds_fields_read": False}
