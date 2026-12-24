@@ -1,0 +1,60 @@
+name: Prospective Best Market Manual Settlement Recording
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prospective-best-market-settlement-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  settle:
+    if: github.ref_name == 'research/best-market-intelligence-shadow-20261223'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/best-market-intelligence-shadow-20261223
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect recent completed ESPN results
+        run: |
+          python .github/scripts/collect-espn-upcoming-fixtures.py \
+            --leagues "eng.1,eng.2,eng.3,eng.4,esp.1,esp.2,ger.1,ger.2,ita.1,ita.2,fra.1,fra.2,ned.1,por.1,sco.1,usa.1,bra.1,uefa.champions,uefa.europa,ksa.1,nor.1,aut.1,bel.1,den.1,tur.1" \
+            --horizon-hours 48 \
+            --output espn-results.json
+      - name: Settle saved forecasts against verified ESPN finals
+        run: |
+          SETTLED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python .github/scripts/append-prospective-settlements.py \
+            --forecasts research/prospective-ledger/forecasts.jsonl \
+            --results espn-results.json \
+            --ledger research/prospective-ledger/settlements.jsonl \
+            --snapshot-dir research/prospective-ledger/settlement-snapshots \
+            --snapshot-at "$SETTLED_AT"
+      - name: Commit append-only settlement snapshot
+        env:
+          TARGET_BRANCH: research/best-market-intelligence-shadow-20261223
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- research/prospective-ledger/
+          if git diff --cached --quiet; then
+            echo "No new settlements; no commit created."
+            exit 0
+          fi
+          git commit -m "Record prospective ESPN settlement snapshot"
+          git push origin "HEAD:$TARGET_BRANCH"
+      - name: Upload settlement evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: prospective-best-market-settlement-evidence
+          path: espn-results.json
+          if-no-files-found: error
+          retention-days: 90
