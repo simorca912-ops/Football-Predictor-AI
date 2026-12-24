@@ -543,6 +543,44 @@ async function startServer() {
   app.use('/api', apiRateLimit);
   app.use(express.json({ limit: '100kb' }));
 
+  // Read-only independent market ledger. The public research JSONL is separate from all Poisson stores.
+  app.get('/api/market-intelligence/prospective', topFivePollingRateLimit, async (_req, res) => {
+    const readResearchJsonl = async (file: 'forecasts.jsonl' | 'schedule-revisions.jsonl') => {
+      const url = `https://raw.githubusercontent.com/simorca912-ops/Football-Predictor-AI/main/research/prospective-ledger/${file}`;
+      const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'text/plain' } });
+      if (response.status === 404) return [] as Array<Record<string, unknown>>;
+      if (!response.ok) throw new Error(`Research ledger fetch failed (${response.status})`);
+      const body = await response.text();
+      if (body.length > 12_000_000) throw new Error('Research ledger exceeds the safe response limit');
+      return body.split(/\\r?\\n/).filter(Boolean).map((line) => {
+        const value: unknown = JSON.parse(line);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid research ledger row');
+        return value as Record<string, unknown>;
+      });
+    };
+
+    try {
+      const [forecasts, revisions] = await Promise.all([
+        readResearchJsonl('forecasts.jsonl'),
+        readResearchJsonl('schedule-revisions.jsonl'),
+      ]);
+      const excludedEventIds = [...new Set(revisions.map((row) => String(row.event_id || '')).filter(Boolean))];
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        schema_version: 'independent-market-feed-v1',
+        source: 'public-research-branch-ledger',
+        forecasts,
+        excludedEventIds,
+        forecastCount: forecasts.length,
+        permanentlyExcludedCount: excludedEventIds.length,
+      });
+    } catch (error) {
+      res.status(503).json({
+        error: error instanceof Error ? error.message : 'Independent market ledger is unavailable',
+      });
+    }
+  });
+
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
