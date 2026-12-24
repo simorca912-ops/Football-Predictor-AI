@@ -37,6 +37,13 @@ class Tests(unittest.TestCase):
         result=M.run_alpha(self.ledger(rows), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
         self.assertEqual(result["shrunk_candidate_selected"],0)
 
+    def test_selected_only_filter_does_not_add_market_switches(self):
+        rows=[self.row("2025-01-01","a",1,selected=1,baseline=.1),
+              self.row("2025-01-02","b",1,selected=0,baseline=.1)]
+        result=M.run_alpha(self.ledger(rows), alpha=1, min_prior=1, p_min=0, lower_min=0, edge_min=0)
+        self.assertEqual(result["selected_only_filter"]["n"],1)
+        self.assertEqual(result["market_switches_vs_baseline"],0)
+
     def test_nonqualified_candidates_never_enter_shrinkage(self):
         row=self.row("2025-01-01","a",1)
         row["qualification_status"]="insufficient_prior_calibration_bin"
