@@ -32,12 +32,36 @@ class ProspectiveForecastTests(unittest.TestCase):
             for i in range(100):
                 history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T13:00:00Z",
                                 "competition":"eng.1","market_key":key,
-                                "raw_poisson_probability":p,"observed_label":0})
+                                "raw_poisson_probability":p,"observed_label":1 if i < 50 else 0})
         result=M.forecast_one(self.fixture(),self.scores(),history,"2026-01-10T10:00:00Z")
         self.assertEqual(result["status"],"selected")
         self.assertIn(result["selected_market"],probs)
         self.assertGreaterEqual(result["selected_probability"],.70)
         self.assertGreaterEqual(result["selected_wilson_lower95"],.65)
+        self.assertEqual(result["arm_a"]["selected_market"],result["selected_market"])
+        self.assertEqual(result["arm_b"]["status"],"selected")
+        self.assertEqual(result["arm_b"]["selected_market"],result["arm_a"]["selected_market"])
+        self.assertGreaterEqual(result["arm_b"]["selected_probability"],.80)
+        self.assertFalse(result["arm_b_market_switching"])
+
+    def test_arm_b_abstains_below_threshold_without_switching(self):
+        base=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")
+        probs=M.market_probabilities(base["lambda_home"],base["lambda_away"])
+        history=[]
+        for key,p in probs.items():
+            for i in range(300):
+                history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T12:00:00Z",
+                                "competition":"other","market_key":key,
+                                "raw_poisson_probability":p,"observed_label":1})
+            for i in range(100):
+                history.append({"kickoff_utc":f"2025-12-{(i%20)+1:02d}T13:00:00Z",
+                                "competition":"eng.1","market_key":key,
+                                "raw_poisson_probability":p,"observed_label":0})
+        result=M.forecast_one(self.fixture(),self.scores(),history,"2026-01-10T10:00:00Z")
+        self.assertEqual(result["arm_a"]["status"],"selected")
+        self.assertEqual(result["arm_b"]["status"],"abstain")
+        self.assertIsNone(result["arm_b"]["selected_market"])
+        self.assertEqual(result["arm_b"]["candidate_market_before_filter"],result["arm_a"]["selected_market"])
 
     def test_six_hour_barrier_is_enforced(self):
         with self.assertRaises(ValueError):
