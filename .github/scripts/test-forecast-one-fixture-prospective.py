@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import json, os, tempfile, unittest
+from importlib.machinery import SourceFileLoader
+M = SourceFileLoader("prospective_forecaster", ".github/scripts/forecast-one-fixture-prospective.py").load_module()
+
+class ProspectiveForecastTests(unittest.TestCase):
+    def fixture(self):
+        return {"eventId":"future-1","date":"2026-01-10T18:00:00Z","league":"eng.1",
+                "homeTeamId":"H","awayTeamId":"A"}
+    def scores(self):
+        rows=[]
+        for i in range(1,31):
+            day=f"2025-12-{i:02d}T12:00:00Z"
+            rows.append({"eventId":f"e{i}","date":day,"league":"eng.1",
+                         "homeTeamId":"H" if i%2 else "x","awayTeamId":"A" if i%2 else "y",
+                         "homeFT":2,"awayFT":0})
+        return rows
+    def test_forecast_returns_auditable_abstention_without_calibration(self):
+        r=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")
+        self.assertEqual(r["status"],"abstain")
+        self.assertEqual(r["candidate_count"],34)
+        self.assertFalse(r["odds_used"])
+    def test_six_hour_barrier_is_enforced(self):
+        with self.assertRaises(ValueError):
+            M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T12:01:00Z")
+    def test_same_utc_date_score_history_is_excluded(self):
+        scores=self.scores()+[{"eventId":"same-day","date":"2026-01-10T08:00:00Z","league":"eng.1",
+                              "homeTeamId":"H","awayTeamId":"A","homeFT":9,"awayFT":0}]
+        r=M.forecast_one(self.fixture(),scores,[],"2026-01-10T10:00:00Z")
+        self.assertEqual(r["status"],"abstain")
+        self.assertAlmostEqual(r["lambda_home"], M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")["lambda_home"])
+    def test_same_utc_date_calibration_is_excluded(self):
+        row={"kickoff_utc":"2026-01-10T08:00:00Z","competition":"eng.1","market_key":"TOTAL_O0.5",
+             "raw_poisson_probability":.9,"observed_label":1}
+        r=M.forecast_one(self.fixture(),self.scores(),[row]*200,"2026-01-10T10:00:00Z")
+        self.assertEqual(r["eligible_candidate_count"],0)
+    def test_timezone_required_for_history(self):
+        with self.assertRaises(ValueError):
+            M.forecast_one(self.fixture(),[{"date":"2025-12-01T12:00:00","league":"eng.1"}],[],"2026-01-10T10:00:00Z")
+    def test_append_is_idempotency_guarded_and_append_only(self):
+        r=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")
+        with tempfile.TemporaryDirectory() as d:
+            path=os.path.join(d,"forecasts.jsonl")
+            M.append_forecast_jsonl(path,r)
+            before=open(path,encoding="utf-8").read()
+            with self.assertRaises(ValueError): M.append_forecast_jsonl(path,r)
+            self.assertEqual(open(path,encoding="utf-8").read(),before)
+    def test_validator_rejects_odds_and_invalid_selection(self):
+        r=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T10:00:00Z")
+        bad=dict(r);bad["odds_used"]=True
+        with self.assertRaises(ValueError): M.validate_forecast_record(bad)
+        bad=dict(r);bad["selected_market"]="TOTAL_O0.5"
+        with self.assertRaises(ValueError): M.validate_forecast_record(bad)
+
+if __name__ == "__main__": unittest.main()
