@@ -137,7 +137,7 @@ export function getLeagueInfo(slug: string, nameEn?: string): LeagueInfo {
 const CATALOG_META_TTL_MS = 60 * 60 * 1000;
 let catalogMetaCache: {
   expiresAt: number;
-  data: { totalCatalogLeaguesCount: number; catalogPagesFetched: number };
+  data: { totalCatalogLeaguesCount: number; catalogPagesFetched: number; leagueSlugs: string[] };
 } | null = null;
 
 /** Clear source-response caches before an explicit homepage refresh. */
@@ -423,36 +423,44 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
 async function fetchEspnCatalogPaginationMeta(): Promise<{
   totalCatalogLeaguesCount: number;
   catalogPagesFetched: number;
+  leagueSlugs: string[];
 }> {
   if (catalogMetaCache && catalogMetaCache.expiresAt > Date.now()) {
     return catalogMetaCache.data;
   }
   try {
+    // ESPN's Core catalog exposes competition slugs through each league $ref.
     const page1 = await fetchJsonCached<EspnCoreLeaguesPage>(
-      'https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=200&page=1'
+      'https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=1000&page=1'
     );
     const pageCount = Math.max(1, Math.min(10, page1.data.pageCount ?? 1));
-    let totalItems = page1.data.items?.length ?? 0;
+    const pages = [page1.data];
     if (pageCount > 1) {
       const extraPages = await Promise.all(
         Array.from({ length: pageCount - 1 }, (_, idx) =>
           fetchJsonCached<EspnCoreLeaguesPage>(
-            `https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=200&page=${idx + 2}`
-          ).catch(() => null)
+            `https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=1000&page=${idx + 2}`
+          ).then((ep) => ep.data).catch(() => null)
         )
       );
-      for (const ep of extraPages) {
-        totalItems += ep?.data.items?.length ?? 0;
-      }
+      pages.push(...extraPages.filter((page): page is EspnCoreLeaguesPage => page !== null));
     }
+    const leagueSlugs = Array.from(new Set(
+      pages.flatMap((page) => (page.items ?? []).map((item) => {
+        const match = item.$ref?.match(/\\/leagues\\/([^/?]+)/i);
+        return match?.[1] ?? '';
+      })).filter((slug) => isValidLeagueSlug(slug))
+    ));
+    const totalItems = pages.reduce((sum, page) => sum + (page.items?.length ?? 0), 0);
     const result = {
       totalCatalogLeaguesCount: page1.data.count ?? totalItems,
-      catalogPagesFetched: pageCount,
+      catalogPagesFetched: pages.length,
+      leagueSlugs,
     };
     catalogMetaCache = { expiresAt: Date.now() + CATALOG_META_TTL_MS, data: result };
     return result;
   } catch {
-    return catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0 };
+    return catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] };
   }
 }
 
@@ -488,8 +496,8 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     }),
     Promise.race([
       fetchEspnCatalogPaginationMeta(),
-      new Promise<{ totalCatalogLeaguesCount: number; catalogPagesFetched: number }>((resolve) =>
-        setTimeout(() => resolve(catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0 }), 3500)
+      new Promise<{ totalCatalogLeaguesCount: number; catalogPagesFetched: number; leagueSlugs: string[] }>((resolve) =>
+        setTimeout(() => resolve(catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] }), 3500)
       ),
     ]),
   ]);
@@ -512,26 +520,38 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   }> = [];
 
   if (shouldUseLeagueFallback) {
-    const coreSlugs = SUPPORTED_LEAGUES.slice(0, 12);
-    const leagueResults = await Promise.all(
-      coreSlugs.map((lg) =>
-        fetchJsonCached<EspnScoreboardResponse>(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.slug}/scoreboard?dates=${yyyymmdd}`
-        )
-          .then((res) => ({
-            slug: lg.slug,
-            nameEn: res.data.leagues?.[0]?.name || lg.nameEn,
-            data: res.data,
-            fetchedAt: res.fetchedAt,
-          }))
-          .catch(() => null)
-      )
-    );
-    for (const item of leagueResults) {
-      if (item && (item.data.events?.length ?? 0) > 0) {
-        fallbackLeagueScoreboards.push(item);
+    const knownLeagueNames = new Map(SUPPORTED_LEAGUES.map((league) => [league.slug, league.nameEn]));
+    const fallbackSlugs = Array.from(new Set([
+      ...SUPPORTED_LEAGUES.map((league) => league.slug),
+      ...catalogMeta.leagueSlugs,
+    ])).slice(0, 80);
+    let fallbackCursor = 0;
+    const FALLBACK_CONCURRENCY = 12;
+    const fallbackWorker = async () => {
+      while (true) {
+        const index = fallbackCursor++;
+        if (index >= fallbackSlugs.length) return;
+        const slug = fallbackSlugs[index];
+        try {
+          const res = await fetchJsonCached<EspnScoreboardResponse>(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${yyyymmdd}`
+          );
+          if ((res.data.events?.length ?? 0) > 0) {
+            fallbackLeagueScoreboards.push({
+              slug,
+              nameEn: res.data.leagues?.[0]?.name || knownLeagueNames.get(slug) || slug,
+              data: res.data,
+              fetchedAt: res.fetchedAt,
+            });
+          }
+        } catch {
+          // One unavailable competition must not block the remaining catalog checks.
+        }
       }
-    }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(FALLBACK_CONCURRENCY, fallbackSlugs.length) }, () => fallbackWorker())
+    );
 
     if (fallbackLeagueScoreboards.length === 0) {
       const details = [
