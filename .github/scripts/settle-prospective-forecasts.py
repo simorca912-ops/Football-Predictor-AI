@@ -60,7 +60,7 @@ def settle(forecast_path, results_path, output_path, now_utc):
         home,away=int(result["homeFT"]),int(result["awayFT"])
         for arm in ("arm_a","arm_b"):
             decision=record.get(arm) or {"status":"abstain","selected_market":None}
-            key=(event_id,arm)
+            key=(event_id,arm.upper())
             if key in existing:
                 skipped_duplicates += 1
                 continue
