@@ -505,6 +505,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       0
     ) + (allScoreboardRes?.data.events?.length ?? 0);
   const shouldUseLeagueFallback = globalEventCount === 0;
+  let catalogMeta = { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] as string[] };
 
   const fallbackLeagueScoreboards: Array<{
     slug: string;
@@ -518,7 +519,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     // Await it instead of racing a 3.5s timer: the catalog request itself may take
     // longer on a cold cache, and an early timeout silently reduced discovery to
     // the small curated league list.
-    const catalogMeta = await fetchEspnCatalogPaginationMeta();
+    catalogMeta = await fetchEspnCatalogPaginationMeta();
     const knownLeagueNames = new Map(SUPPORTED_LEAGUES.map((league) => [league.slug, league.nameEn]));
     const fallbackSlugs = Array.from(new Set([
       ...SUPPORTED_LEAGUES.map((league) => league.slug),
