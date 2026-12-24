@@ -139,7 +139,8 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
 
     bins = defaultdict(lambda: [0, 0])
     competition_labels = defaultdict(list)
-    for row in calibration_history:
+    ordered_calibration = sorted(calibration_history, key=lambda row: parse_utc(row["kickoff_utc"]))
+    for row in ordered_calibration:
         row_dt = parse_utc(row["kickoff_utc"])
         if row_dt.date() >= day or row_dt >= issued:
             continue
@@ -151,12 +152,17 @@ def forecast_one(fixture, score_history, calibration_history, forecasted_at,
         if label not in (0, 1):
             raise ValueError("observed_label must be binary")
         if str(row["competition"]) == league:
-            competition_labels[key].append((row_dt, label))
+            labels = competition_labels[key]
+            labels.append((row_dt, label))
+            if len(labels) > 1000:
+                del labels[:-1000]
         bi = min(19, max(0, int(p * 20)))
         bins[(key, bi)][0] += 1
         bins[(key, bi)][1] += label
 
     candidates = []
+    if set(probabilities) != set(MARKET_KEYS):
+        raise AssertionError("market catalogue drift: expected exactly 34 candidate sides")
     for key, raw_p in probabilities.items():
         bi = min(19, max(0, int(raw_p * 20)))
         n, hits = bins[(key, bi)]
