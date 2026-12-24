@@ -28,6 +28,13 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(result["forecast_count"],1)
             self.assertEqual(result["forecasts"][0]["status"],"skipped")
             self.assertFalse(result["odds_used"])
+            ledger_out=os.path.join(d,"forecast-ledger.jsonl")
+            first=M.append_forecast_jsonl(ledger_out,result["forecasts"])
+            second=M.append_forecast_jsonl(ledger_out,result["forecasts"])
+            self.assertEqual(first["appended"],1)
+            self.assertEqual(second["appended"],0)
+            self.assertEqual(second["existing_event_ids_skipped"],1)
+            self.assertEqual(len(open(ledger_out,encoding="utf-8").readlines()),1)
     def test_timezone_is_mandatory(self):
         with self.assertRaises(ValueError):
             M.build_batch("missing",[],"missing","2026-12-24T12:00:00")
