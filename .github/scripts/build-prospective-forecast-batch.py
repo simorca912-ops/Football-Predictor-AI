@@ -55,6 +55,11 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
         upcoming=json.load(f)
     if upcoming.get("schema_version") != "espn-upcoming-fixtures-v1":
         raise ValueError("unsupported upcoming fixture schema")
+    snapshot_at=upcoming.get("generated_at_utc")
+    if not snapshot_at:
+        raise ValueError("upcoming fixture snapshot must include generated_at_utc")
+    if issued < MODEL.parse_utc(snapshot_at):
+        raise ValueError("forecast timestamp cannot precede completion of ESPN source collection")
     scores=load_scores(score_paths, upcoming.get("completed_matches", []))
     calibration=load_calibration(ledger_path)
     rows=[]
