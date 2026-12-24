@@ -93,3 +93,13 @@ Live ESPN dry-run:
 - Full P0 reproducibility Run #69 also completed successfully, rebuilding the same 45,938-fixture source universe and the 34-side candidate ledger.
 
 This is mathematical implementation parity, not a prospective accuracy claim. The four-fixture live smoke test has no settled outcomes and remains excluded from confirmation counts.
+
+## Durable-ledger engineering update (2026-12-24)
+
+- Added `.github/scripts/append-prospective-ledger.py` to validate both arms, require provenance hashes, reject changed forecasts for an existing event ID, skip byte-identical duplicates, and write immutable timestamped SHA-256 snapshot manifests.
+- Added `research/prospective-ledger/README.md` to define the forecast ledger and snapshot layout.
+- Added `.github/workflows/prospective-best-market-ledger-recording.yml`. It is manual-dispatch only, restricted to the research branch, uses a non-cancelling concurrency group, and has no schedule trigger. It is not run or activated.
+- Regression Run #73: https://github.com/simorca912-ops/Football-Predictor-AI/actions/runs/51596488187, success. 36 tests passed, including 7 immutable-ledger tests.
+- Research integrity Run #? completed successfully for this branch update, including the unchanged production-Poisson check.
+
+This completes the ledger writer's unit-tested implementation, not live durable recording. The workflow remains unexecuted and the PR is still Draft/unmerged.
