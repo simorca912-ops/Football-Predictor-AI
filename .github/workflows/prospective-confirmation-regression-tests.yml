@@ -15,6 +15,9 @@ on:
       - ".github/scripts/settle-prospective-forecasts.py"
       - ".github/scripts/test-settle-prospective-forecasts.py"
       - ".github/scripts/test-prospective-p0-replay-parity.py"
+      - ".github/scripts/append-prospective-ledger.py"
+      - ".github/scripts/test-append-prospective-ledger.py"
+      - ".github/workflows/prospective-best-market-ledger-recording.yml"
       - ".github/workflows/prospective-confirmation-regression-tests.yml"
   pull_request:
     paths:
@@ -49,3 +52,5 @@ jobs:
         run: python .github/scripts/test-settle-prospective-forecasts.py
       - name: Audit parity with frozen P0 selector math
         run: python .github/scripts/test-prospective-p0-replay-parity.py
+      - name: Test immutable prospective ledger and snapshot manifests
+        run: python .github/scripts/test-append-prospective-ledger.py
