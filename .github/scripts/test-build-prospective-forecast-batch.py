@@ -53,7 +53,7 @@ class BatchTests(unittest.TestCase):
             revision={"schema_version":"prospective-schedule-revision-v1",
                       "event_id":"moved","revision_id":"revision-1"}
             with open(revisions,"w",encoding="utf-8") as f:
-                f.write(json.dumps(revision)+"\\n")
+                f.write(json.dumps(revision)+"\n")
             result=M.build_batch(fixtures,[scores],ledger,"2026-12-24T12:01:00Z",revisions)
             moved=next(x for x in result["forecasts"] if x["event_id"]=="moved")
             self.assertEqual(moved["status"],"skipped")
