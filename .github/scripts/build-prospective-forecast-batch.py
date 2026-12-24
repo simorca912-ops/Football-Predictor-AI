@@ -14,19 +14,23 @@ def sha256(path):
             h.update(block)
     return h.hexdigest()
 
-def load_scores(paths):
+def load_scores(paths, extra_rows=()):
     rows=[]
     for path in paths:
         with open(path,encoding="utf-8") as f:
             payload=json.load(f)
         rows.extend(payload.get("matches",[]))
+    rows.extend(extra_rows)
     seen={}
     for row in rows:
         event_id=str(row.get("eventId") or "")
         if not event_id:
             raise ValueError("score archive contains blank eventId")
-        if event_id in seen and seen[event_id] != row:
-            raise ValueError("conflicting duplicate score eventId: "+event_id)
+        if event_id in seen:
+            fields=("date","league","homeTeamId","awayTeamId","homeFT","awayFT")
+            if any(str(seen[event_id].get(k)) != str(row.get(k)) for k in fields):
+                raise ValueError("conflicting duplicate score eventId: "+event_id)
+            continue
         seen[event_id]=row
     return sorted(seen.values(),key=lambda r:(r["date"],str(r["eventId"])))
 
@@ -48,7 +52,7 @@ def build_batch(fixtures_path, score_paths, ledger_path, issued_at):
         upcoming=json.load(f)
     if upcoming.get("schema_version") != "espn-upcoming-fixtures-v1":
         raise ValueError("unsupported upcoming fixture schema")
-    scores=load_scores(score_paths)
+    scores=load_scores(score_paths, upcoming.get("completed_matches", []))
     calibration=load_calibration(ledger_path)
     rows=[]
     for fixture in upcoming.get("fixtures",[]):
