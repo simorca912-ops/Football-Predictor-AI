@@ -94,15 +94,15 @@ def main():
     if batch.get("schema_version")!="prospective-forecast-batch-v1" or batch.get("odds_used") is not False:
         raise ValueError("invalid or odds-contaminated forecast batch")
     rows=[r for r in batch.get("forecasts",[]) if r.get("status") in ("selected","abstain")]
+    snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
+    dt=MODEL.parse_utc(snap_at)
+    name=dt.strftime("%Y%m%dT%H%M%SZ")+".json"
+    snapshot_path=os.path.join(a.snapshot_dir,name)
+    if rows and os.path.exists(snapshot_path):
+        raise ValueError("snapshot manifest already exists: "+snapshot_path)
     result=append_immutable(a.ledger,rows,"event_id",validate_forecast)
     if result["appended"]:
         os.makedirs(a.snapshot_dir,exist_ok=True)
-        snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
-        dt=MODEL.parse_utc(snap_at)
-        name=dt.strftime("%Y%m%dT%H%M%SZ")+".json"
-        snapshot_path=os.path.join(a.snapshot_dir,name)
-        if os.path.exists(snapshot_path):
-            raise ValueError("snapshot manifest already exists: "+snapshot_path)
         manifest={"schema_version":"prospective-ledger-snapshot-v1",
                   "created_at_utc":dt.isoformat(),"forecast_ledger":a.ledger,
                   "forecast_ledger_sha256":digest(a.ledger),
