@@ -546,7 +546,7 @@ async function startServer() {
   // Read-only independent market ledger. The public research JSONL is separate from all Poisson stores.
   app.get('/api/market-intelligence/prospective', topFivePollingRateLimit, async (_req, res) => {
     const readResearchJsonl = async (file: 'forecasts.jsonl' | 'schedule-revisions.jsonl') => {
-      const url = `https://raw.githubusercontent.com/simorca912-ops/Football-Predictor-AI/main/research/prospective-ledger/${file}`;
+      const url = `https://raw.githubusercontent.com/simorca912-ops/Football-Predictor-AI/research/best-market-intelligence-shadow-20261223/research/prospective-ledger/${file}`;
       const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'text/plain' } });
       if (response.status === 404) return [] as Array<Record<string, unknown>>;
       if (!response.ok) throw new Error(`Research ledger fetch failed (${response.status})`);
