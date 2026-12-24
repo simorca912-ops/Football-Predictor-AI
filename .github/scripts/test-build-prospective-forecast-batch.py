@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+import datetime as dt, gzip, json, os, tempfile, unittest
+from importlib.machinery import SourceFileLoader
+M=SourceFileLoader("prospective_batch",".github/scripts/build-prospective-forecast-batch.py").load_module()
+UTC=dt.timezone.utc
+
+class BatchTests(unittest.TestCase):
+    def test_build_batch_records_skip_and_abstention_without_odds(self):
+        with tempfile.TemporaryDirectory() as d:
+            fixtures=os.path.join(d,"upcoming.json")
+            scores=os.path.join(d,"scores.json")
+            ledger=os.path.join(d,"ledger.jsonl.gz")
+            json.dump({"schema_version":"espn-upcoming-fixtures-v1","fixtures":[
+                {"eventId":"soon","date":"2026-12-24T17:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"},
+                {"eventId":"later","date":"2026-12-25T18:00:00Z","league":"eng.1","homeTeamId":"h","awayTeamId":"a"}]},open(fixtures,"w"))
+            matches=[]
+            for i in range(1,31):
+                matches.append({"eventId":str(i),"date":f"2026-12-{i:02d}T12:00:00Z","league":"eng.1",
+                                "homeTeamId":"h" if i%2 else "x","awayTeamId":"a" if i%2 else "y",
+                                "homeFT":2,"awayFT":0})
+            json.dump({"matches":matches},open(scores,"w"))
+            with gzip.open(ledger,"wt",encoding="utf-8") as f: pass
+            result=M.build_batch(fixtures,[scores],ledger,"2026-12-24T12:00:00Z")
+            self.assertEqual(result["skipped_count"],1)
+            self.assertEqual(result["forecast_count"],1)
+            self.assertEqual(result["forecasts"][0]["status"],"skipped")
+            self.assertFalse(result["odds_used"])
+    def test_timezone_is_mandatory(self):
+        with self.assertRaises(ValueError):
+            M.build_batch("missing",[],"missing","2026-12-24T12:00:00")
+
+if __name__=="__main__": unittest.main()
