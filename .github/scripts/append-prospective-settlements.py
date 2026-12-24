@@ -65,6 +65,24 @@ def validate_settlement(row, forecasts):
             raise ValueError("settlement label does not match final score: "+event_id)
     return True
 
+def validate_result_snapshot(payload, settled_at):
+    if payload.get("schema_version")!="espn-upcoming-fixtures-v1":
+        raise ValueError("unsupported ESPN results snapshot")
+    if payload.get("failures"):
+        raise ValueError("ESPN result collection had failures; refusing partial settlement")
+    if payload.get("odds_fields_read") is not False:
+        raise ValueError("ESPN results snapshot must confirm odds_fields_read=false")
+    generated=payload.get("generated_at_utc")
+    if not generated:
+        raise ValueError("ESPN results snapshot requires generated_at_utc")
+    age=SETTLER.parse_utc(settled_at)-SETTLER.parse_utc(generated)
+    from datetime import timedelta
+    if age < timedelta(0):
+        raise ValueError("settlement timestamp precedes ESPN result collection")
+    if age > timedelta(minutes=15):
+        raise ValueError("ESPN result snapshot is stale; refresh before settlement")
+    return True
+
 def append_settlements(path, new_rows, forecasts):
     existing_rows=read_jsonl(path)
     existing={}
@@ -103,16 +121,16 @@ def main():
     if len(forecasts)!=len(read_jsonl(a.forecasts)):
         raise ValueError("forecast ledger contains duplicate event IDs")
     with open(a.results,encoding="utf-8") as f: payload=json.load(f)
-    results={str(r["eventId"]):r for r in payload.get("completed_matches",[]) if r.get("eventId")}
+    snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
+    dt=SETTLER.parse_utc(snap_at)
+    validate_result_snapshot(payload,snap_at)
     # The shared settler enforces ESPN final status via the completed_matches allowlist,
     # kickoff/team identity, and the original six-hour barrier.
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         generated=os.path.join(tmp,"new-settlements.jsonl")
-        summary=SETTLER.settle(a.forecasts,a.results,generated,a.snapshot_at or datetime.now(timezone.utc).isoformat())
+        summary=SETTLER.settle(a.forecasts,a.results,generated,snap_at)
         rows=read_jsonl(generated)
-    snap_at=a.snapshot_at or datetime.now(timezone.utc).isoformat()
-    dt=SETTLER.parse_utc(snap_at)
     name=dt.strftime("%Y%m%dT%H%M%SZ")+".json"
     snapshot_path=os.path.join(a.snapshot_dir,name)
     if rows and os.path.exists(snapshot_path):
