@@ -228,12 +228,12 @@ export default function App() {
     return Array.from(map.values());
   }, [dailyMatches]);
 
-  const loadDailyMatches = useCallback(async (dateStr: string, signal?: AbortSignal) => {
+  const loadDailyMatches = useCallback(async (dateStr: string, signal?: AbortSignal, forceRefresh = false) => {
     setDailyLoading(true);
     setDailyError(null);
     try {
       const data = await safeFetchJson<DailyMatchesResponse>(
-        `/api/matches?date=${encodeURIComponent(dateStr)}`,
+        `/api/matches?date=${encodeURIComponent(dateStr)}&refresh=${forceRefresh ? '1' : '0'}`,
         { signal },
         `تعذر تحميل مباريات يوم ${dateStr}`
       );
@@ -709,7 +709,7 @@ export default function App() {
             dailyMatches={dailyMatches}
             dailyLoading={dailyLoading}
             dailyError={dailyError}
-            onRetryDaily={() => void loadDailyMatches(selectedDate)}
+            onRetryDaily={() => void loadDailyMatches(selectedDate, undefined, true)}
             activeLeagueSlug={activeLeagueSlug}
             onSelectLeagueSlug={setActiveLeagueSlug}
             onSelectMatch={handleSelectDailyMatch}
