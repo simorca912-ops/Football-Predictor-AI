@@ -17,6 +17,9 @@ on:
       - ".github/scripts/test-prospective-p0-replay-parity.py"
       - ".github/scripts/append-prospective-ledger.py"
       - ".github/scripts/test-append-prospective-ledger.py"
+      - ".github/scripts/append-prospective-settlements.py"
+      - ".github/scripts/test-append-prospective-settlements.py"
+      - ".github/workflows/prospective-best-market-settlement-recording.yml"
       - ".github/workflows/prospective-best-market-ledger-recording.yml"
       - ".github/workflows/prospective-confirmation-regression-tests.yml"
   pull_request:
@@ -54,3 +57,5 @@ jobs:
         run: python .github/scripts/test-prospective-p0-replay-parity.py
       - name: Test immutable prospective ledger and snapshot manifests
         run: python .github/scripts/test-append-prospective-ledger.py
+      - name: Test immutable ESPN settlement ledger
+        run: python .github/scripts/test-append-prospective-settlements.py
