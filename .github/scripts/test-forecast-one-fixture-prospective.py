@@ -87,6 +87,12 @@ class ProspectiveForecastTests(unittest.TestCase):
     def test_six_hour_barrier_is_enforced(self):
         with self.assertRaises(ValueError):
             M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T12:01:00Z")
+    def test_exactly_six_hours_before_kickoff_is_accepted(self):
+        r=M.forecast_one(self.fixture(),self.scores(),[],"2026-01-10T12:00:00Z")
+        self.assertEqual(r["status"],"abstain")
+        self.assertEqual(r["reason"],"no_candidate_passed_frozen_selector_gates")
+        self.assertTrue(M.validate_forecast_record(r))
+
     def test_same_utc_date_score_history_is_excluded(self):
         scores=self.scores()+[{"eventId":"same-day","date":"2026-01-10T08:00:00Z","league":"eng.1",
                               "homeTeamId":"H","awayTeamId":"A","homeFT":9,"awayFT":0}]
