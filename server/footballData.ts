@@ -481,7 +481,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   let scorepanelErr: string | null = null;
   let allScoreboardErr: string | null = null;
 
-  const [scorepanelRes, allScoreboardRes, catalogMeta] = await Promise.all([
+  const [scorepanelRes, allScoreboardRes] = await Promise.all([
     fetchJsonCached<EspnScorepanelResponse>(
       `https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?dates=${yyyymmdd}`
     ).catch((err) => {
@@ -494,12 +494,6 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
       allScoreboardErr = err instanceof Error ? err.message : 'فشل الاتصال بـ scoreboard';
       return null;
     }),
-    Promise.race([
-      fetchEspnCatalogPaginationMeta(),
-      new Promise<{ totalCatalogLeaguesCount: number; catalogPagesFetched: number; leagueSlugs: string[] }>((resolve) =>
-        setTimeout(() => resolve(catalogMetaCache?.data ?? { totalCatalogLeaguesCount: 0, catalogPagesFetched: 0, leagueSlugs: [] }), 3500)
-      ),
-    ]),
   ]);
 
   // If both global feeds return no events, query the supported league scoreboards as a
@@ -520,6 +514,11 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
   }> = [];
 
   if (shouldUseLeagueFallback) {
+    // Only fetch the full competition catalog when both global feeds are empty.
+    // Await it instead of racing a 3.5s timer: the catalog request itself may take
+    // longer on a cold cache, and an early timeout silently reduced discovery to
+    // the small curated league list.
+    const catalogMeta = await fetchEspnCatalogPaginationMeta();
     const knownLeagueNames = new Map(SUPPORTED_LEAGUES.map((league) => [league.slug, league.nameEn]));
     const fallbackSlugs = Array.from(new Set([
       ...SUPPORTED_LEAGUES.map((league) => league.slug),
