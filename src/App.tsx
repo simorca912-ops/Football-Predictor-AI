@@ -167,7 +167,17 @@ export default function App() {
   const [subView, setSubView] = useState<SubView>('none');
   const [activeLeagueSlug, setActiveLeagueSlug] = useState<string | null>(null);
 
-  const selectedDate = getIsoDateOffset(0);
+  const [selectedDate, setSelectedDate] = useState<string>(() => getIsoDateOffset(0));
+  useEffect(() => {
+    const syncMoroccoDate = () => {
+      const today = getIsoDateOffset(0);
+      setSelectedDate((current) => current === today ? current : today);
+    };
+    syncMoroccoDate();
+    const timer = window.setInterval(syncMoroccoDate, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
