@@ -138,6 +138,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [predictionResults, setPredictionResults] = useState<Record<string, HomepageResultMarker>>({});
   const showingNearestDate = Boolean(report && report.date !== selectedDate);
   const displayedDateLabel = report?.date ? formatMatchDateLabel(report.date) : '';
+  const resultsDate = report?.date ?? selectedDate;
 
   // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
   useEffect(() => {
@@ -179,7 +180,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/backtest/homepage-results?date=${encodeURIComponent(selectedDate)}`, { cache: 'no-store' })
+    fetch(`/api/backtest/homepage-results?date=${encodeURIComponent(resultsDate)}`, { cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error('تعذر تحميل نتائج التوقعات المحفوظة');
         return response.json() as Promise<{ records?: Array<{ id: string; bestBet?: { marketKey: string | null } | null; evaluation?: { bestBet?: { hit: boolean | null } | null } | null; status: string }> }>;
@@ -200,7 +201,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         if (active) setPredictionResults({});
       });
     return () => { active = false; };
-  }, [selectedDate, report?.generatedAt]);
+  }, [resultsDate, report?.generatedAt]);
 
   const filteredMatches = report?.selectedMatches.filter((m) => {
     const marketFamily = !m.selectedMarketKey
