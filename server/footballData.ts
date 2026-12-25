@@ -185,7 +185,7 @@ async function fetchJsonCached<T>(
         });
 
         if (!res.ok) {
-          const err = new Error(`HTTP ${res.status} from upstream data provider`);
+          const err = new Error(`UPSTREAM_REQUEST_FAILED url=${url} status=${res.status} reason=HTTP ${res.status} from upstream data provider`);
           const isRetryableHttp = res.status === 429 || res.status >= 500;
           if (isRetryableHttp && attempt < retryDelaysMs.length - 1) {
             lastError = err;
@@ -215,11 +215,14 @@ async function fetchJsonCached<T>(
         }
         return { data, fetchedAt };
       } catch (err) {
-        lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
-        const isClient4xx = /^HTTP 4(?!29)\d\d/.test(msg);
+        const diagnosticError = msg.startsWith('UPSTREAM_REQUEST_FAILED')
+          ? err
+          : new Error(`UPSTREAM_REQUEST_FAILED url=${url} status=NETWORK reason=${msg}`);
+        lastError = diagnosticError;
+        const isClient4xx = /^UPSTREAM_REQUEST_FAILED url=\\S+ status=4(?!29)\\d\\d/.test(diagnosticError.message);
         if (isClient4xx || attempt === retryDelaysMs.length - 1) {
-          throw err;
+          throw diagnosticError;
         }
       }
     }
