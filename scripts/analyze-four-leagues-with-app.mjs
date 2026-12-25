@@ -22,6 +22,7 @@ try {
   dailyMatchesApi = { status: 'failed', error: error instanceof Error ? error.message : String(error) };
 }
 const supported = new Map((apiLeagues.leagues ?? []).map((league) => [league.slug, league]));
+const dailyMatchesByDate = new Map();
 const report = {
   generatedAt: new Date().toISOString(),
   source: 'The application server API plus analyzeMatchPrediction from server/footballData.ts; original src/shared/poisson.ts unchanged.',
@@ -82,6 +83,22 @@ for (const slug of TARGETS) {
     throw new Error(`${slug}: all upcoming fixture analyses failed: ${JSON.stringify(failures)}`);
   }
 
+  const fixtureDate = chosen.date.slice(0, 10);
+  if (!dailyMatchesByDate.has(fixtureDate)) {
+    try {
+      dailyMatchesByDate.set(fixtureDate, await getJson(`/api/matches?date=${fixtureDate}`));
+    } catch (error) {
+      dailyMatchesByDate.set(fixtureDate, {
+        matches: [],
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  const dayResponse = dailyMatchesByDate.get(fixtureDate);
+  const fixtureVisibleInDailyMatches = (dayResponse.matches ?? []).some(
+    (match) => String(match.eventId) === String(chosen.id)
+  );
+
   const p = prediction.poisson;
   const home = prediction.home;
   const away = prediction.away;
@@ -90,6 +107,8 @@ for (const slug of TARGETS) {
     league: configured.nameEn,
     visibleInLeagueList: true,
     upcomingFixturesReturnedByAppApi: fixtures.length,
+    fixtureVisibleInDailyMatches,
+    dailyMatchEndpointError: dayResponse.error ?? null,
     analyzedFixture: {
       eventId: chosen.id,
       kickoff: chosen.date,
