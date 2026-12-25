@@ -39,6 +39,8 @@ import type {
   BacktestPredictionRecord,
   LeagueInfo,
   PredictionResponse,
+  TeamSummary,
+  UpcomingFixture,
 } from './shared/types.ts';
 
 type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'betting-markets' | 'daily-top4' | 'backtest';
@@ -167,17 +169,11 @@ export default function App() {
   const [subView, setSubView] = useState<SubView>('none');
   const [activeLeagueSlug, setActiveLeagueSlug] = useState<string | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState<string>(() => getIsoDateOffset(0));
-  useEffect(() => {
-    const syncMoroccoDate = () => {
-      const today = getIsoDateOffset(0);
-      setSelectedDate((current) => current === today ? current : today);
-    };
-    syncMoroccoDate();
-    const timer = window.setInterval(syncMoroccoDate, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    loadUserPreferences().defaultDateMode === 'tomorrow'
+      ? getIsoDateOffset(1)
+      : getIsoDateOffset(0)
+  );
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
@@ -432,7 +428,32 @@ export default function App() {
     [dailyMatches, openMatchContext]
   );
 
-
+  const handleSelectManualTeams = useCallback(
+    (
+      league: LeagueInfo,
+      home: TeamSummary,
+      away: TeamSummary,
+      fixture?: UpcomingFixture
+    ) => {
+      openMatchContext({
+        eventId: fixture?.id ?? '',
+        leagueSlug: league.slug,
+        leagueNameAr: league.nameAr,
+        leagueNameEn: league.nameEn,
+        countryAr: league.countryAr,
+        date: fixture?.date ?? null,
+        homeTeamId: home.id,
+        homeTeamNameAr: home.nameAr,
+        homeTeamNameEn: home.nameEn,
+        homeLogo: home.logo,
+        awayTeamId: away.id,
+        awayTeamNameAr: away.nameAr,
+        awayTeamNameEn: away.nameEn,
+        awayLogo: away.logo,
+      });
+    },
+    [openMatchContext]
+  );
 
   const runFixtureHistoricalBacktest = useCallback(async () => {
     if (!selectedMatch || (selectedMatch.statusState !== 'post' && selectedMatch.statusState !== 'in') || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
@@ -685,6 +706,8 @@ export default function App() {
         ) : activeTab === 'leagues' ? (
           /* PAGE 2: LEAGUES */
           <LeaguesPage
+            selectedDate={selectedDate}
+            onChangeDate={setSelectedDate}
             dailyMatches={dailyMatches}
             dailyLoading={dailyLoading}
             dailyError={dailyError}
@@ -692,6 +715,7 @@ export default function App() {
             activeLeagueSlug={activeLeagueSlug}
             onSelectLeagueSlug={setActiveLeagueSlug}
             onSelectMatch={handleSelectDailyMatch}
+            onSelectManualTeams={handleSelectManualTeams}
             favoriteLeagueSlugs={favoriteLeagueSlugs}
             onToggleFavoriteLeague={handleToggleFavoriteLeague}
             favoriteMatchIds={favoriteMatchIds}
