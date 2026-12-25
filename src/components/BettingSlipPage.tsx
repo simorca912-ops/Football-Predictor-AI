@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpLeft,
+  Calendar,
   FileText,
   Loader2,
   RefreshCw,
@@ -23,8 +24,9 @@ export function BettingSlipPage({
   onOpenMatchAnalysis,
 }: BettingSlipPageProps) {
   const todayIso = useMemo(() => getIsoDateOffset(0), []);
+  const tomorrowIso = useMemo(() => getIsoDateOffset(1), []);
 
-  const slipDate = initialDate || todayIso;
+  const [slipDate, setSlipDate] = useState<string>(initialDate || todayIso);
   const [report, setReport] = useState<BettingSlipReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,10 +116,70 @@ export function BettingSlipPage({
               <span>ورقة الرهانات التلقائية</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              يفرز النظام مباريات اليوم ويقارن الأسواق المتاحة والمدعومة من نموذج Poisson، مع حد أقصى مباراتين من كل دوري ومنع تكرار الفريق داخل الورقة. يستبعد المباريات التي بدأت أو بقي على انطلاقها أقل من 30 دقيقة.
+              يفرز النظام مباريات التاريخ المختار ويقارن الأسواق المتاحة والمدعومة من نموذج Poisson، مع حد أقصى مباراتين من كل دوري ومنع تكرار الفريق داخل الورقة. يستبعد المباريات التي بدأت أو بقي على انطلاقها أقل من 30 دقيقة.
             </p>
           </div>
 
+          {/* Date Selection: Today, Tomorrow, Custom Date */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="اختيار تاريخ ورقة الرهانات"
+              className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSlipDate(todayIso);
+                  setReport(null);
+                  setError(null);
+                }}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  slipDate === todayIso
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSlipDate(tomorrowIso);
+                  setReport(null);
+                  setError(null);
+                }}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  slipDate === tomorrowIso
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                غداً
+              </button>
+            </div>
+
+            <label className="relative flex items-center">
+              <span className="sr-only">اختر تاريخاً مخصصاً</span>
+              <Calendar
+                className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="date"
+                aria-label="تاريخ ورقة الرهانات"
+                value={slipDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setSlipDate(e.target.value);
+                    setReport(null);
+                    setError(null);
+                  }
+                }}
+                className="min-h-[44px] bg-[#090D16] border border-slate-700/90 focus:border-emerald-400 focus:outline-none rounded-xl pr-9 pl-3 text-xs sm:text-sm text-slate-100 font-num cursor-pointer"
+              />
+            </label>
+          </div>
         </div>
 
         {/* Generate & Regenerate Controls + Selected Date & Completed Count */}
