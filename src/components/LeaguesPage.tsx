@@ -292,7 +292,7 @@ export function LeaguesPage({
           ) : (
             <div className="bg-[#111827] border border-slate-800 rounded-2xl p-6 text-center space-y-2">
               <p className="text-sm font-semibold text-slate-200">
-                لا توجد مباريات اليوم في {activeLeague.nameAr}
+                لا توجد مباريات اليوم
               </p>
             </div>
           )}
