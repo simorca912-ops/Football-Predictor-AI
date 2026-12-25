@@ -361,7 +361,7 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
   // The default ESPN scoreboard can omit scheduled fixtures for these leagues.
   // Reuse the proven calendar-year request format so the league page can still
   // expose real upcoming fixtures when the default feed is empty.
-  const fixtureEventsById = new Map<string, EspnScoreboardEvent>();
+  const fixtureEventsById = new Map<string, NonNullable<EspnScoreboardResponse['events']>[number]>();
   for (const event of scoreboardRes.data.events ?? []) {
     if (event.id) fixtureEventsById.set(String(event.id), event);
   }
