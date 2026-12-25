@@ -25,6 +25,14 @@ async function request(slug, dates) {
     return {status:res.status,events:Array.isArray(data?.events)?data.events:[],error:data?.error?.message||data?.message||(!data?raw.slice(0,120):null),url,total:data?.count??data?.pageCount??null};
   } catch(e) { return {status:"NETWORK_ERROR",events:[],error:String(e),url}; }
 }
+const catalogUrl="https://sports.core.api.espn.com/v2/sports/soccer/leagues?limit=1000&page=1";
+let catalog={status:"NETWORK_ERROR",count:null,items:[],error:null};
+try {
+ const response=await fetch(catalogUrl,{headers:{Accept:"application/json","User-Agent":"FootballPredictorAI-ESPN-Coverage-Probe/1.0"},signal:AbortSignal.timeout(20000)});
+ const raw=await response.text(); let data=null; try{data=JSON.parse(raw)}catch{}
+ const refs=Array.isArray(data?.items)?data.items.map(x=>x?.$ref||""):[];
+ catalog={status:response.status,count:data?.count??null,itemCount:refs.length,slugs:refs.map(x=>x.match(/\\/leagues\\/([^/?]+)/)?.[1]).filter(Boolean),error:data?.error?.message||data?.message||null};
+} catch(e) { catalog.error=String(e); }
 const jobs=[];
 for(const league of leagues){
   for(let i=0;i<14;i++) jobs.push({league,kind:"future",dates:key(addDays(day,i))});
@@ -81,7 +89,7 @@ const rows=leagues.map(league=>{
   }
  };
 });
-const report={generatedAt:now.toISOString(),futureWindowUTC:{from:key(day),through:key(addDays(day,13))},seasonWindows,method:"Upcoming fixtures queried one date at a time. Historical scoreboards queried by calendar year (2025, 2026, 2027), then events filtered to the July-June season windows.",completedDefinition:"ESPN status.type.completed=true, STATUS_FINAL, STATUS_FULL_TIME, or state=post.",rows};
+const report={catalog:{status:catalog.status,count:catalog.count,itemCount:catalog.itemCount,targets:Object.fromEntries(leagues.map(l=>[l.slug,catalog.slugs?.includes(l.slug)??false])),error:catalog.error},generatedAt:now.toISOString(),futureWindowUTC:{from:key(day),through:key(addDays(day,13))},seasonWindows,method:"Upcoming fixtures queried one date at a time. Historical scoreboards queried by calendar year (2025, 2026, 2027), then events filtered to the July-June season windows.",completedDefinition:"ESPN status.type.completed=true, STATUS_FINAL, STATUS_FULL_TIME, or state=post.",rows};
 console.log("ESPN_EIGHT_LEAGUES_REPORT_BEGIN");
 console.log(JSON.stringify(report,null,2));
 console.log("ESPN_EIGHT_LEAGUES_REPORT_END");
