@@ -624,6 +624,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         `catalog(items=${catalogMeta.totalCatalogLeaguesCount}, pages=${catalogMeta.catalogPagesFetched}, slugs=${catalogMeta.leagueSlugs.length})`,
         `fallback(candidates=${fallbackSlugs.length}, requested=${fallbackRequestedCount}, ok=${fallbackSucceededCount}, nonEmpty=${fallbackNonEmptyCount}, empty=${fallbackEmptyCount}, failed=${fallbackFailedCount})`,
       ].join('; ');
+      const failedRequests = fallbackFailedCount + Number(Boolean(scorepanelErr)) + Number(Boolean(allScoreboardErr));
       const details = [
         diagnosticSummary,
         scorepanelErr ? `Scorepanel: ${scorepanelErr}` : null,
@@ -653,8 +654,11 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         fallbackErrorSamples,
         fallbackPayloadSamples,
       });
+      const userMessage = failedRequests > 0
+        ? 'تعذر جلب المباريات من مصدر البيانات'
+        : 'ما لقيناش مباريات فمصدر البيانات';
       throw new Error(
-        `تعذر جلب مباريات التاريخ المختار من ESPN. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
+        `${userMessage}. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات.`
       );
     }
   }
