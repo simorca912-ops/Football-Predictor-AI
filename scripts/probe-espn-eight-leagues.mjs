@@ -81,7 +81,7 @@ async function worker() {
         { ...task, start: dateKey(start), end: dateKey(mid) },
         { ...task, start: dateKey(addDays(mid,1)), end: dateKey(end) },
       );
-      return;
+      continue;
     }
     if (status === 200) {
       if (!eventsByKey.has(key)) eventsByKey.set(key, []);
