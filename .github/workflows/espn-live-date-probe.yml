@@ -22,7 +22,7 @@ jobs:
           USER_AGENT: FootballPredictorAI/1.0
         run: |
           node --input-type=module <<'NODE'
-          const dates = ["20261225", "20251220"];
+          const dates = ["20261223", "20261224", "20261225", "20261226", "20261227", "20251220"];
           const endpoints = [
             { name: "scorepanel", path: "scorepanel" },
             { name: "all-scoreboard", path: "all/scoreboard" },
