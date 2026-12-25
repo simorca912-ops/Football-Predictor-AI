@@ -14,7 +14,13 @@ async function getJson(path) {
 }
 
 const apiLeagues = await getJson('/api/leagues');
-const appMatches = await getJson('/api/matches');
+let appMatches = { matches: [] };
+let dailyMatchesApi = { status: 'ok', error: null };
+try {
+  appMatches = await getJson('/api/matches');
+} catch (error) {
+  dailyMatchesApi = { status: 'failed', error: error instanceof Error ? error.message : String(error) };
+}
 const supported = new Map((apiLeagues.leagues ?? []).map((league) => [league.slug, league]));
 const report = {
   generatedAt: new Date().toISOString(),
@@ -22,6 +28,7 @@ const report = {
   poissonModified: false,
   uiListSource: 'LeaguesPage merges SUPPORTED_LEAGUES into allLeagues even when today has zero fixtures.',
   todayMatchCounts: {},
+  dailyMatchesApi,
   leagues: [],
 };
 
@@ -135,6 +142,8 @@ if (process.env.GITHUB_STEP_SUMMARY) {
       const p = item.probabilitiesPct;
       return `| ${item.league} | ${item.upcomingFixturesReturnedByAppApi} | ${m.home} vs ${m.away} (${m.kickoff.slice(0, 10)}) | ${r.homeLast5}/${r.awayLast5} | ${item.expectedGoals.home} | ${item.expectedGoals.away} | ${p.homeWin}/${p.draw}/${p.awayWin}% | ${p.over25}% | ${p.bttsYes}% |`;
     }),
+    '',
+    `Daily /api/matches API status: ${report.dailyMatchesApi.status} (${report.dailyMatchesApi.error ?? 'no error'}).`,
     '',
     'Today match counts returned by /api/matches:',
     ...Object.entries(report.todayMatchCounts).map(([slug, count]) => `- ${slug}: ${count}`),
