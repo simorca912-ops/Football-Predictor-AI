@@ -233,14 +233,20 @@ export function LeaguesPage({
             </div>
           ) : dailyError && leagueDailyMatches.length === 0 ? (
             <div role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-6 text-center space-y-3">
-              <p className="text-sm font-semibold text-slate-100">لا توجد مباريات اليوم</p>
-              <button
-                type="button"
-                onClick={onRetryDaily}
-                className="min-h-[40px] px-4 rounded-xl bg-red-900/50 hover:bg-red-900 border border-red-700 text-sm font-semibold text-red-100"
-              >
-                إعادة تحميل المباريات
-              </button>
+              <p className="text-sm font-semibold text-slate-100">
+                {dailyError.includes('ما لقيناش مباريات فمصدر البيانات')
+                  ? 'ما لقيناش مباريات فمصدر البيانات'
+                  : 'تعذر جلب المباريات'}
+              </p>
+              {!dailyError.includes('ما لقيناش مباريات فمصدر البيانات') && (
+                <button
+                  type="button"
+                  onClick={onRetryDaily}
+                  className="min-h-[40px] px-4 rounded-xl bg-red-900/50 hover:bg-red-900 border border-red-700 text-sm font-semibold text-red-100"
+                >
+                  إعادة المحاولة
+                </button>
+              )}
             </div>
           ) : leagueDailyMatches.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

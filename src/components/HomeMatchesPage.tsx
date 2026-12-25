@@ -200,15 +200,21 @@ export function HomeMatchesPage({
           className="bg-red-950/30 border border-red-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div>
-            <p className="text-sm font-bold text-red-300">لا توجد مباريات اليوم</p>
+            <p className="text-sm font-bold text-red-300">
+              {error.includes('ما لقيناش مباريات فمصدر البيانات')
+                ? 'ما لقيناش مباريات فمصدر البيانات'
+                : 'تعذر جلب المباريات'}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            إعادة المحاولة
-          </button>
+          {!error.includes('ما لقيناش مباريات فمصدر البيانات') && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              إعادة المحاولة
+            </button>
+          )}
         </section>
       )}
 

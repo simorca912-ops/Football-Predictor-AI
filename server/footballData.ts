@@ -624,6 +624,7 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         `catalog(items=${catalogMeta.totalCatalogLeaguesCount}, pages=${catalogMeta.catalogPagesFetched}, slugs=${catalogMeta.leagueSlugs.length})`,
         `fallback(candidates=${fallbackSlugs.length}, requested=${fallbackRequestedCount}, ok=${fallbackSucceededCount}, nonEmpty=${fallbackNonEmptyCount}, empty=${fallbackEmptyCount}, failed=${fallbackFailedCount})`,
       ].join('; ');
+      const failedRequests = fallbackFailedCount + Number(Boolean(scorepanelErr)) + Number(Boolean(allScoreboardErr));
       const details = [
         diagnosticSummary,
         scorepanelErr ? `Scorepanel: ${scorepanelErr}` : null,
@@ -653,8 +654,11 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
         fallbackErrorSamples,
         fallbackPayloadSamples,
       });
+      const userMessage = failedRequests > 0
+        ? 'تعذر جلب المباريات من مصدر البيانات'
+        : 'ما لقيناش مباريات فمصدر البيانات';
       throw new Error(
-        `تعذر جلب مباريات التاريخ المختار من ESPN. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات؛ يرجى إعادة المحاولة لاحقاً.`
+        `${userMessage}. التشخيص: ${details}. لم يتم استبدال البيانات أو اختلاق مباريات.`
       );
     }
   }
@@ -4436,6 +4440,30 @@ async function runWithTimeout<T>(promise: Promise<T>, ms: number, label: string)
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+export async function findNearestFutureDateWithMatches(
+  startDate: string,
+  maxDays = 14
+): Promise<{ date: string; data: DailyMatchesResponse } | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    throw new Error('صيغة التاريخ غير صحيحة للبحث عن أقرب مباريات');
+  }
+  const start = new Date(`${startDate}T12:00:00.000Z`);
+  for (let offset = 1; offset <= maxDays; offset += 1) {
+    const candidate = new Date(start);
+    candidate.setUTCDate(candidate.getUTCDate() + offset);
+    const date = candidate.toISOString().slice(0, 10);
+    try {
+      const data = await getDailyMatchesByDate(date);
+      if (data.matches.length + data.unverifiedItems.length > 0) return { date, data };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('ما لقيناش مباريات فمصدر البيانات')) continue;
+      throw error;
+    }
+  }
+  return null;
 }
 
 export async function generateDailyTop4Report(

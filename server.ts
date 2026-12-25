@@ -12,6 +12,7 @@ import {
   generateDailyTop4Report,
   getBacktestReport,
   getDailyMatchesByDate,
+  findNearestFutureDateWithMatches,
   getMatchStatusByEventId,
   getLeagueTeamsAndFixtures,
   isValidLeagueSlug,
@@ -372,11 +373,36 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
 
 type DailyInitializationResult = {
   report: Awaited<ReturnType<typeof precomputeDailyHomeReport>>;
-  slips: Awaited<ReturnType<typeof precomputeDailyBettingSlip>>;
+  slips: Awaited<ReturnType<typeof precomputeDailyBettingSlip>> | null;
 };
 
 let lastDailyInitializationDate: string | null = null;
 let activeDailyInitialization: { date: string; promise: Promise<DailyInitializationResult> } | null = null;
+
+/**
+ * Keep the normal current-day feed as the first choice. Only when ESPN
+ * successfully responds with no fixtures do we scan upcoming dates and
+ * prepare the first date that actually contains fixtures.
+ */
+async function precomputeDailyHomeReportWithNearestFixtures(date: string, forceRefresh = false) {
+  try {
+    return await precomputeDailyHomeReport(date, forceRefresh);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes('ما لقيناش مباريات فمصدر البيانات')) throw error;
+
+    const nearest = await findNearestFutureDateWithMatches(date, 14);
+    if (!nearest) throw error;
+
+    const report = await precomputeDailyHomeReport(nearest.date, forceRefresh);
+    console.info('[Daily Home Precompute] Current date is empty; showing nearest fixture date', {
+      requestedDate: date,
+      displayedDate: nearest.date,
+      fixtureCount: nearest.data.matches.length + nearest.data.unverifiedItems.length,
+    });
+    return report;
+  }
+}
 
 /**
  * Idempotent daily entry point. The first request after Morocco's date changes
@@ -390,8 +416,12 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
   if (activeDailyInitialization?.date === date) return activeDailyInitialization.promise;
   if (lastDailyInitializationDate === date) {
     const [home, slips] = await Promise.all([
-      precomputeDailyHomeReport(date),
-      precomputeDailyBettingSlip(date),
+      precomputeDailyHomeReportWithNearestFixtures(date),
+      precomputeDailyBettingSlip(date).catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('ما لقيناش مباريات فمصدر البيانات')) return null;
+        throw error;
+      }),
     ]);
     return { report: home, slips };
   }
@@ -410,8 +440,12 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
       });
     }
     const [home, slips] = await Promise.all([
-      precomputeDailyHomeReport(date),
-      precomputeDailyBettingSlip(date),
+      precomputeDailyHomeReportWithNearestFixtures(date),
+      precomputeDailyBettingSlip(date).catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('ما لقيناش مباريات فمصدر البيانات')) return null;
+        throw error;
+      }),
     ]);
     lastDailyInitializationDate = date;
     return { report: home, slips };
@@ -1170,7 +1204,7 @@ async function startServer() {
     }
 
     try {
-      const report = await precomputeDailyHomeReport(requestedDate, true);
+      const report = await precomputeDailyHomeReportWithNearestFixtures(requestedDate, true);
       res.setHeader('X-Daily-Home-Cache', 'force-refreshed');
       res.json(report);
     } catch (err) {
