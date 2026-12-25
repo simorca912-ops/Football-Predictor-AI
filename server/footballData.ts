@@ -956,6 +956,113 @@ interface EspnScheduleResponse {
   events?: EspnScheduleEvent[];
 }
 
+/**
+ * The four newly approved leagues need a complete current + previous-season
+ * history fallback. ESPN's site scoreboard accepts calendar-year dates (not
+ * arbitrary ranges), so fetch each required year with limit=1000 and filter
+ * the events back to the two football-season windows.
+ */
+const HISTORICAL_SCOREBOARD_ENRICHMENT_SLUGS = new Set(['eng.2', 'bel.1', 'sco.1', 'gre.1']);
+
+function normalizeScoreboardHistoryEvent(
+  event: NonNullable<EspnScoreboardResponse['events']>[number]
+): EspnScheduleEvent {
+  return {
+    ...event,
+    competitions: (event.competitions ?? []).map((competition) => ({
+      ...competition,
+      status: {
+        type: {
+          completed: Boolean(
+            competition.status?.type?.completed ??
+            competition.status?.type?.state === 'post'
+          ),
+          detail: competition.status?.type?.detail,
+          shortDetail: competition.status?.type?.shortDetail,
+        },
+      },
+      competitors: (competition.competitors ?? []).map((competitor) => ({
+        ...competitor,
+        score: competitor.score == null
+          ? undefined
+          : {
+              displayValue: String(competitor.score),
+              value: Number(competitor.score),
+            },
+      })),
+    })),
+  } as EspnScheduleEvent;
+}
+
+async function fetchApprovedLeagueSeasonHistory(
+  slug: string,
+  teamId: string
+): Promise<{ events: EspnScheduleEvent[]; fetchedAt: string | null }> {
+  if (!HISTORICAL_SCOREBOARD_ENRICHMENT_SLUGS.has(slug)) {
+    return { events: [], fetchedAt: null };
+  }
+
+  const now = new Date();
+  const currentSeasonStartYear =
+    now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  const previousSeasonStartYear = currentSeasonStartYear - 1;
+  const years = Array.from(new Set([
+    previousSeasonStartYear,
+    currentSeasonStartYear,
+    ...(now.getUTCFullYear() > currentSeasonStartYear ? [now.getUTCFullYear()] : []),
+  ]));
+  const historyStart = Date.UTC(previousSeasonStartYear, 6, 1);
+  const nowMs = now.getTime();
+
+  const responses = await Promise.all(
+    years.map((year) =>
+      fetchJsonCached<EspnScoreboardResponse>(
+        `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${year}&limit=1000`
+      ).catch((error) => {
+        console.warn('[League season history] ESPN calendar-year request failed', {
+          slug,
+          year,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      })
+    )
+  );
+
+  const eventsById = new Map<string, EspnScheduleEvent>();
+  for (const response of responses) {
+    for (const rawEvent of response?.data.events ?? []) {
+      const kickoffMs = new Date(rawEvent.date).getTime();
+      const normalized = normalizeScoreboardHistoryEvent(rawEvent);
+      const competition = normalized.competitions?.[0];
+      const includesTeam = competition?.competitors?.some(
+        (competitor) => String(competitor.id) === String(teamId)
+      );
+      if (
+        normalized.id &&
+        includesTeam &&
+        competition?.status?.type?.completed &&
+        Number.isFinite(kickoffMs) &&
+        kickoffMs >= historyStart &&
+        kickoffMs <= nowMs
+      ) {
+        eventsById.set(String(normalized.id), normalized);
+      }
+    }
+  }
+
+  const fetchedAt = responses
+    .map((response) => response?.fetchedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1) ?? null;
+
+  return {
+    events: Array.from(eventsById.values()),
+    fetchedAt,
+  };
+}
+
 interface EspnRosterBlock {
   team?: { id: string };
   formation?: string;
@@ -1841,6 +1948,10 @@ async function collectTeamData(params: {
     color: rawTeam.color ? `#${rawTeam.color}` : null,
   };
 
+  // Add a verified two-season scoreboard fallback for the four newly approved leagues.
+  // This uses the same calendar-year ESPN request pattern proven by the coverage probe.
+  const seasonHistory = await fetchApprovedLeagueSeasonHistory(slug, teamId);
+
   // Merge cross-competition schedule events + league schedule events (no duplicates)
   const mergedEventsMap = new Map<string, EspnScheduleEvent>();
   for (const ev of [
@@ -1851,6 +1962,9 @@ async function collectTeamData(params: {
       mergedEventsMap.set(String(ev.id), ev);
     }
   }
+  for (const ev of seasonHistory.events) {
+    mergedEventsMap.set(String(ev.id), ev);
+  }
 
   // summary.lastFiveGames has no reliable competition identity. Do not use it
   // to backfill competitive form, because that could silently reintroduce friendlies.
@@ -1859,7 +1973,7 @@ async function collectTeamData(params: {
     (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
   );
   const scheduleFetchedAt =
-    allScheduleRes?.fetchedAt || leagueScheduleRes?.fetchedAt || new Date().toISOString();
+    seasonHistory.fetchedAt || allScheduleRes?.fetchedAt || leagueScheduleRes?.fetchedAt || new Date().toISOString();
 
   // Keep every competition in completedEvents for workload/congestion calculations.
   // Competitive form and dependent player/half-time samples exclude friendlies.
