@@ -18,7 +18,7 @@ const seasonWindows = {
   previous: { start:"20250701", end:"20260630", years:["2025","2026"] },
 };
 async function request(slug, dates) {
-  const url = `${base}/${encodeURIComponent(slug)}/scoreboard?dates=${dates}`;
+  const url = `${base}/${encodeURIComponent(slug)}/scoreboard?dates=${dates}&limit=1000`;
   try {
     const res=await fetch(url,{headers:{Accept:"application/json","User-Agent":"FootballPredictorAI-ESPN-Coverage-Probe/1.0"},signal:AbortSignal.timeout(20000)});
     const raw=await res.text(); let data=null; try{data=JSON.parse(raw)}catch{}
