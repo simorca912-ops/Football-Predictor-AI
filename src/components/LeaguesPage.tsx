@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Calendar, ChevronLeft, RefreshCw, Search, Star } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, ChevronLeft, RefreshCw, Search, Star } from 'lucide-react';
 import { buildCompetitionMeta, CATEGORY_LABELS_AR, SUPPORTED_LEAGUES } from '../shared/arabicNames.ts';
-import { safeFetchJson } from '../shared/safeFetchJson.ts';
 import {
   formatKickoffTimeAr,
-  formatShortDateAr,
   getIsoDateOffset,
   type FavoriteLeagueItem,
 } from '../shared/favoritesAndPrefs.ts';
@@ -13,14 +11,10 @@ import type {
   DailyMatchesResponse,
   DailyMatchItem,
   LeagueInfo,
-  TeamSummary,
-  UpcomingFixture,
 } from '../shared/types.ts';
 import { TeamLogo } from './TeamLogo.tsx';
 
 interface LeaguesPageProps {
-  selectedDate: string;
-  onChangeDate: (date: string) => void;
   dailyMatches: DailyMatchesResponse | null;
   dailyLoading: boolean;
   dailyError: string | null;
@@ -28,12 +22,6 @@ interface LeaguesPageProps {
   activeLeagueSlug: string | null;
   onSelectLeagueSlug: (slug: string | null) => void;
   onSelectMatch: (match: DailyMatchItem) => void;
-  onSelectManualTeams: (
-    league: LeagueInfo,
-    home: TeamSummary,
-    away: TeamSummary,
-    fixture?: UpcomingFixture
-  ) => void;
   favoriteLeagueSlugs: Set<string>;
   onToggleFavoriteLeague: (league: FavoriteLeagueItem) => void;
   favoriteMatchIds: Set<string>;
@@ -50,8 +38,6 @@ const CATEGORY_ORDER: Exclude<CompetitionCategory, 'all'>[] = [
 ];
 
 export function LeaguesPage({
-  selectedDate,
-  onChangeDate,
   dailyMatches,
   dailyLoading,
   dailyError,
@@ -59,7 +45,6 @@ export function LeaguesPage({
   activeLeagueSlug,
   onSelectLeagueSlug,
   onSelectMatch,
-  onSelectManualTeams,
   favoriteLeagueSlugs,
   onToggleFavoriteLeague,
   favoriteMatchIds,
@@ -68,20 +53,11 @@ export function LeaguesPage({
 }: LeaguesPageProps) {
   const [leagueSearch, setLeagueSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CompetitionCategory>('all');
-
-  // Optional league-specific fixtures & teams from /api/leagues/:slug/teams when viewing a league
-  const [leagueTeams, setLeagueTeams] = useState<TeamSummary[]>([]);
-  const [leagueUpcoming, setLeagueUpcoming] = useState<UpcomingFixture[]>([]);
-  const [leagueExtraInfo, setLeagueExtraInfo] = useState<LeagueInfo | null>(null);
-  const [leagueLoading, setLeagueLoading] = useState(false);
-  const [leagueError, setLeagueError] = useState<string | null>(null);
   const [manualHomeId, setManualHomeId] = useState('');
   const [manualAwayId, setManualAwayId] = useState('');
 
-  const todayIso = useMemo(() => getIsoDateOffset(0), []);
-  const tomorrowIso = useMemo(() => getIsoDateOffset(1), []);
 
-  // Merge discovered competitions for selectedDate with SUPPORTED_LEAGUES
+  // Merge today's discovered competitions with SUPPORTED_LEAGUES
   const allLeagues = useMemo(() => {
     const map = new Map<
       string,
@@ -145,65 +121,39 @@ export function LeaguesPage({
     if (!activeLeagueSlug) return null;
     return (
       allLeagues.find((l) => l.slug === activeLeagueSlug) ??
-      leagueExtraInfo ??
       buildCompetitionMeta(activeLeagueSlug)
     );
-  }, [activeLeagueSlug, allLeagues, leagueExtraInfo]);
+  }, [activeLeagueSlug, allLeagues]);
 
   const leagueDailyMatches = useMemo(() => {
     if (!activeLeagueSlug || !dailyMatches?.matches) return [];
+    const today = getIsoDateOffset(0);
     return [...dailyMatches.matches]
-      .filter((m) => m.competitionSlug === activeLeagueSlug)
+      .filter((m) => m.competitionSlug === activeLeagueSlug && m.date.slice(0, 10) === today)
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [activeLeagueSlug, dailyMatches]);
 
-  useEffect(() => {
-    if (!activeLeagueSlug) return;
-    const controller = new AbortController();
-    setLeagueLoading(true);
-    setLeagueError(null);
-    setLeagueTeams([]);
-    setLeagueUpcoming([]);
-    setManualHomeId('');
-    setManualAwayId('');
+  const manualHomeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return leagueDailyMatches.filter((match) => {
+      if (seen.has(match.homeTeamId)) return false;
+      seen.add(match.homeTeamId);
+      return true;
+    });
+  }, [leagueDailyMatches]);
 
-    safeFetchJson<{
-      league?: LeagueInfo | null;
-      teams?: TeamSummary[];
-      upcomingFixtures?: UpcomingFixture[];
-    }>(
-      `/api/leagues/${encodeURIComponent(activeLeagueSlug)}/teams`,
-      { signal: controller.signal },
-      'تعذر جلب مباريات وفرق البطولة'
-    )
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        const loadedTeams: TeamSummary[] = data.teams ?? [];
-        const loadedFixtures: UpcomingFixture[] = [...(data.upcomingFixtures ?? [])].sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
-        setLeagueExtraInfo(data.league ?? null);
-        setLeagueTeams(loadedTeams);
-        setLeagueUpcoming(loadedFixtures);
-        if (loadedTeams.length >= 2) {
-          setManualHomeId(loadedTeams[0].id);
-          setManualAwayId(loadedTeams[1].id);
-        }
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setLeagueError(
-          err instanceof Error ? err.message : 'تعذر جلب المباريات القادمة لهذه البطولة'
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLeagueLoading(false);
-      });
+  const manualAwayOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return leagueDailyMatches.filter((match) => {
+      if (seen.has(match.awayTeamId)) return false;
+      seen.add(match.awayTeamId);
+      return true;
+    });
+  }, [leagueDailyMatches]);
 
-    return () => {
-      controller.abort();
-    };
-  }, [activeLeagueSlug]);
+  const manualSelectedMatch = leagueDailyMatches.find(
+    (match) => match.homeTeamId === manualHomeId && match.awayTeamId === manualAwayId
+  ) ?? null;
 
   // LEAGUE DETAIL VIEW (Matches for clicked league)
   if (activeLeagueSlug && activeLeague) {
@@ -257,66 +207,15 @@ export function LeaguesPage({
               )}
             </div>
 
-            {/* Date Selector inside League */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => onChangeDate(todayIso)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    selectedDate === todayIso
-                      ? 'bg-emerald-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  اليوم
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeDate(tomorrowIso)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    selectedDate === tomorrowIso
-                      ? 'bg-emerald-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  غداً
-                </button>
-              </div>
-
-              <label className="relative flex items-center">
-                <span className="sr-only">اختر تاريخاً</span>
-                <Calendar
-                  className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="date"
-                  aria-label="تاريخ مباريات الدوري"
-                  value={selectedDate}
-                  onChange={(e) => {
-                    if (e.target.value) onChangeDate(e.target.value);
-                  }}
-                  className="min-h-[44px] bg-[#090D16] border border-slate-700/90 focus:border-emerald-400 focus:outline-none rounded-xl pr-9 pl-3 text-xs sm:text-sm text-slate-100 font-num cursor-pointer"
-                />
-              </label>
-            </div>
           </div>
         </section>
 
-        {/* Keep the last successful list visible if ESPN temporarily fails. */}
-        {dailyError && (
-          <div role="status" className="bg-amber-950/25 border border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-amber-100">تعذر تحديث المباريات من ESPN. إذا كانت هناك مباريات محمّلة سابقاً لهذا التاريخ، ستبقى ظاهرة.</p>
-            <button type="button" onClick={onRetryDaily} className="min-h-[36px] px-3 rounded-lg border border-amber-700/70 text-xs font-semibold text-amber-100">إعادة المحاولة</button>
-          </div>
-        )}
 
         {/* Matches for Selected Date */}
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-sm font-bold text-slate-200">
-              مباريات {selectedDate} (مرتبة حسب وقت الانطلاق)
+              مباريات اليوم (مرتبة حسب وقت الانطلاق)
             </h2>
             <span className="text-xs text-slate-400 font-num">
               {leagueDailyMatches.length} مباراة
@@ -334,8 +233,7 @@ export function LeaguesPage({
             </div>
           ) : dailyError && leagueDailyMatches.length === 0 ? (
             <div role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-6 text-center space-y-3">
-              <p className="text-sm font-semibold text-red-200">تعذر تحميل مباريات هذا التاريخ</p>
-              <p className="text-xs text-red-100/90 break-words">{dailyError}</p>
+              <p className="text-sm font-semibold text-slate-100">لا توجد مباريات اليوم</p>
               <button
                 type="button"
                 onClick={onRetryDaily}
@@ -421,138 +319,38 @@ export function LeaguesPage({
           ) : (
             <div className="bg-[#111827] border border-slate-800 rounded-2xl p-6 text-center space-y-2">
               <p className="text-sm font-semibold text-slate-200">
-                لا توجد مباريات مجدولة في {activeLeague.nameAr} بتاريخ {selectedDate}
-              </p>
-              <p className="text-xs text-slate-400">
-                يمكنك اختيار تاريخ آخر أو اختيار مباراة من المباريات القادمة أدناه.
+                لا توجد مباريات اليوم
               </p>
             </div>
           )}
         </section>
 
-        {/* League fixtures API notice if unavailable */}
-        {!leagueLoading && leagueError && (
-          <div
-            role="alert"
-            className="bg-red-950/25 border border-red-800/60 rounded-xl px-4 py-3 text-xs text-red-200"
-          >
-            {leagueError}
+        <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">اختيار يدوي لفريقين من مباريات اليوم</h2>
+            <p className="text-xs text-slate-400 mt-1">الاختيار محصور في المواجهات المسجلة اليوم فقط، ولا يشمل المباريات القادمة.</p>
           </div>
-        )}
-
-        {/* Upcoming League Fixtures (sorted chronologically) */}
-        {!leagueLoading && leagueUpcoming.length > 0 && (
-          <section className="space-y-3 pt-2">
-            <h2 className="text-sm font-bold text-slate-200 px-1">
-              المباريات القادمة في البطولة
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {leagueUpcoming.map((fix) => {
-                const homeT: TeamSummary = leagueTeams.find((t) => t.id === fix.homeTeamId) ?? {
-                  id: fix.homeTeamId,
-                  nameAr: fix.homeTeamName,
-                  nameEn: fix.homeTeamName,
-                  shortName: fix.homeTeamName,
-                  abbreviation: '',
-                  logo: fix.homeLogo,
-                  color: null,
-                };
-                const awayT: TeamSummary = leagueTeams.find((t) => t.id === fix.awayTeamId) ?? {
-                  id: fix.awayTeamId,
-                  nameAr: fix.awayTeamName,
-                  nameEn: fix.awayTeamName,
-                  shortName: fix.awayTeamName,
-                  abbreviation: '',
-                  logo: fix.awayLogo,
-                  color: null,
-                };
-                return (
-                  <button
-                    key={fix.id}
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onSelectManualTeams(activeLeague, homeT, awayT, fix);
-                    }}
-                    className="bg-[#111827] border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-4 text-right space-y-2.5 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between text-xs text-slate-400 font-num">
-                      <span>{formatShortDateAr(fix.date)}</span>
-                      <span>{formatKickoffTimeAr(fix.date)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <TeamLogo logo={fix.homeLogo} name={fix.homeTeamName} size="sm" />
-                        <span className="text-sm font-semibold text-slate-100 truncate">
-                          {fix.homeTeamName}
-                        </span>
-                      </div>
-                      <span className="text-xs text-slate-500 font-num">VS</span>
-                      <div className="flex items-center gap-2 min-w-0 flex-row-reverse">
-                        <TeamLogo logo={fix.awayLogo} name={fix.awayTeamName} size="sm" />
-                        <span className="text-sm font-semibold text-slate-100 truncate">
-                          {fix.awayTeamName}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Manual Two-Team Picker for this League */}
-        {!leagueLoading && leagueTeams.length >= 2 && (
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-100">
-              تحديد فريقين يدوياً داخل {activeLeague.nameAr}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1.5">الفريق المضيف</label>
-                <select
-                  value={manualHomeId}
-                  onChange={(e) => setManualHomeId(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100 cursor-pointer"
-                >
-                  {leagueTeams.map((t) => (
-                    <option key={t.id} value={t.id} disabled={t.id === manualAwayId}>
-                      {t.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1.5">الفريق الضيف</label>
-                <select
-                  value={manualAwayId}
-                  onChange={(e) => setManualAwayId(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100 cursor-pointer"
-                >
-                  {leagueTeams.map((t) => (
-                    <option key={t.id} value={t.id} disabled={t.id === manualHomeId}>
-                      {t.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                disabled={!manualHomeId || !manualAwayId || manualHomeId === manualAwayId}
-                onClick={() => {
-                  const h = leagueTeams.find((t) => t.id === manualHomeId);
-                  const a = leagueTeams.find((t) => t.id === manualAwayId);
-                  if (h && a) onSelectManualTeams(activeLeague, h, a);
-                }}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                فتح صفحة المباراة
-              </button>
-            </div>
-          </section>
-        )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1.5 text-xs text-slate-300">
+              <span>الفريق المضيف</span>
+              <select value={manualHomeId} onChange={(event) => setManualHomeId(event.target.value)} className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100">
+                <option value="">اختر الفريق المضيف</option>
+                {manualHomeOptions.map((match) => <option key={match.eventId} value={match.homeTeamId}>{match.homeTeamNameAr}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs text-slate-300">
+              <span>الفريق الضيف</span>
+              <select value={manualAwayId} onChange={(event) => setManualAwayId(event.target.value)} className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100">
+                <option value="">اختر الفريق الضيف</option>
+                {manualAwayOptions.map((match) => <option key={match.eventId} value={match.awayTeamId}>{match.awayTeamNameAr}</option>)}
+              </select>
+            </label>
+          </div>
+          <button type="button" disabled={!manualSelectedMatch} onClick={() => manualSelectedMatch && onSelectMatch(manualSelectedMatch)} className="min-h-[44px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-sm font-bold disabled:cursor-not-allowed">
+            فتح تحليل المواجهة المختارة
+          </button>
+          {manualHomeId && manualAwayId && !manualSelectedMatch && <p className="text-xs text-amber-300">الفريقان المختاران ليسا مواجهة مسجلة اليوم. اختر زوجاً متطابقاً من مباريات اليوم.</p>}
+        </section>
       </div>
     );
   }
@@ -567,53 +365,11 @@ export function LeaguesPage({
               الدوريات والبطولات المتاحة
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              {allLeagues.length} مسابقة منظمة · اضغط على أي بطولة لعرض مبارياتها بتاريخ {selectedDate}
+              {allLeagues.length} مسابقة منظمة · اضغط على أي بطولة لعرض مباريات اليوم
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl">
-              <button
-                type="button"
-                onClick={() => onChangeDate(todayIso)}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  selectedDate === todayIso
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                اليوم
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeDate(tomorrowIso)}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  selectedDate === tomorrowIso
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                غداً
-              </button>
-            </div>
-
-            <label className="relative flex items-center">
-              <span className="sr-only">اختر تاريخاً</span>
-              <Calendar
-                className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="date"
-                aria-label="تاريخ الدوريات"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) onChangeDate(e.target.value);
-                }}
-                className="min-h-[44px] bg-[#090D16] border border-slate-700/90 focus:border-emerald-400 focus:outline-none rounded-xl pr-9 pl-3 text-xs sm:text-sm text-slate-100 font-num cursor-pointer"
-              />
-            </label>
-
             <button
               type="button"
               onClick={onRetryDaily}

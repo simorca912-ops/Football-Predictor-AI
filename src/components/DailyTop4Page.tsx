@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpLeft,
-  Calendar,
   CheckCircle2,
   Clock,
   Database,
@@ -262,21 +261,6 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <label className="flex items-center gap-2 bg-[#0B111D] border border-slate-800 rounded-xl px-3 min-h-[44px]">
-              <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
-              <span className="sr-only">تاريخ الفحص</span>
-              <input
-                type="date"
-                disabled
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) setSelectedDate(e.target.value);
-                }}
-                className="bg-transparent text-xs sm:text-sm text-slate-100 tabular-nums focus:outline-none"
-                dir="ltr"
-              />
-            </label>
-
             <button
               type="button"
               disabled={loading}
@@ -363,8 +347,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
       {!loading && errorMsg && (
         <section role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-red-300">تعذر إتمام الفحص اليومي الشامل</h2>
-            <p className="text-xs text-red-200/80 mt-1">{errorMsg}</p>
+            <h2 className="text-sm font-bold text-red-300">لا توجد مباريات اليوم</h2>
           </div>
           <button
             type="button"
@@ -383,11 +366,9 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
               <ShieldAlert className="w-9 h-9 text-amber-300 mx-auto" aria-hidden="true" />
               <h2 className="text-lg font-bold text-slate-100">
-                {report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
+                {report.totalMatchesFound === 0 ? 'لا توجد مباريات اليوم' : report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 15.
-              </p>
+              {report.totalMatchesFound > 0 && <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">فحص النظام {report.deeplyInspectedCount} مباراة بعمق ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 15.</p>}
             </section>
           ) : (
             <div className="space-y-5">
