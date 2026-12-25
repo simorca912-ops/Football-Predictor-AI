@@ -358,6 +358,41 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
   const discoveredLeagueName = scoreboardRes.data.leagues?.[0]?.name;
   const league = getLeagueInfo(slug, discoveredLeagueName);
 
+  // The default ESPN scoreboard can omit scheduled fixtures for these leagues.
+  // Reuse the proven calendar-year request format so the league page can still
+  // expose real upcoming fixtures when the default feed is empty.
+  const fixtureEventsById = new Map<string, EspnScoreboardEvent>();
+  for (const event of scoreboardRes.data.events ?? []) {
+    if (event.id) fixtureEventsById.set(String(event.id), event);
+  }
+  if (
+    HISTORICAL_SCOREBOARD_ENRICHMENT_SLUGS.has(slug) &&
+    !Array.from(fixtureEventsById.values()).some(
+      (event) => new Date(event.date).getTime() > Date.now() &&
+        !event.competitions?.[0]?.status?.type?.completed
+    )
+  ) {
+    const currentYear = new Date().getUTCFullYear();
+    const calendarResponses = await Promise.all(
+      [currentYear, currentYear + 1].map((year) =>
+        fetchJsonCached<EspnScoreboardResponse>(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${year}&limit=1000`
+        ).catch(() => null)
+      )
+    );
+    for (const response of calendarResponses) {
+      for (const event of response?.data.events ?? []) {
+        if (
+          event.id &&
+          new Date(event.date).getTime() > Date.now() &&
+          !event.competitions?.[0]?.status?.type?.completed
+        ) {
+          fixtureEventsById.set(String(event.id), event);
+        }
+      }
+    }
+  }
+
   const teamMap = new Map<string, TeamSummary>();
   const rawTeams = teamsRes.data.sports?.[0]?.leagues?.[0]?.teams ?? [];
   for (const { team } of rawTeams) {
@@ -374,7 +409,7 @@ export async function getLeagueTeamsAndFixtures(slug: string): Promise<{
   }
 
   const upcomingFixtures: UpcomingFixture[] = [];
-  for (const ev of scoreboardRes.data.events ?? []) {
+  for (const ev of fixtureEventsById.values()) {
     const comp = ev.competitions?.[0];
     const homeComp = comp?.competitors?.find((c) => c.homeAway === 'home');
     const awayComp = comp?.competitors?.find((c) => c.homeAway === 'away');
