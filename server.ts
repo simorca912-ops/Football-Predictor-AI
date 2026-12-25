@@ -380,11 +380,6 @@ let lastDailyInitializationDate: string | null = null;
 let activeDailyInitialization: { date: string; promise: Promise<DailyInitializationResult> } | null = null;
 
 /**
- * Idempotent daily entry point. The first request after Morocco's date changes
- * removes prior-day data, then prepares and persists today's homepage and slips.
- * Repeated opens on the same date only read the saved reports.
- */
-/**
  * Keep the normal current-day feed as the first choice. Only when ESPN
  * successfully responds with no fixtures do we scan upcoming dates and
  * prepare the first date that actually contains fixtures.
@@ -409,6 +404,11 @@ async function precomputeDailyHomeReportWithNearestFixtures(date: string, forceR
   }
 }
 
+/**
+ * Idempotent daily entry point. The first request after Morocco's date changes
+ * removes prior-day data, then prepares and persists today's homepage and slips.
+ * Repeated opens on the same date only read the saved reports.
+ */
 async function initializeDailyData(date = getMoroccoDateKey()) {
   if (date !== getMoroccoDateKey()) {
     throw new Error('Daily initialization only accepts the current Morocco date');
