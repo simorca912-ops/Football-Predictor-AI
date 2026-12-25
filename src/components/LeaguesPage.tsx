@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, RefreshCw, Search, Star } from 'lucide-react';
 import { buildCompetitionMeta, CATEGORY_LABELS_AR, SUPPORTED_LEAGUES } from '../shared/arabicNames.ts';
 import {
+  formatKickoffTimeAr,
   type FavoriteLeagueItem,
 } from '../shared/favoritesAndPrefs.ts';
 import type {
