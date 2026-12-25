@@ -1,0 +1,75 @@
+name: ESPN Live Date Probe
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/espn-live-date-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe ESPN scoreboard endpoints without changing app data
+        env:
+          USER_AGENT: FootballPredictorAI/1.0
+        run: |
+          node --input-type=module <<'NODE'
+          const dates = ["20261225", "20251220"];
+          const endpoints = [
+            { name: "scorepanel", path: "scorepanel" },
+            { name: "all-scoreboard", path: "all/scoreboard" },
+            { name: "eng.1", path: "eng.1/scoreboard" },
+            { name: "esp.1", path: "esp.1/scoreboard" },
+          ];
+
+          for (const date of dates) {
+            console.log("\\n=== DATE " + date + " ===");
+            for (const endpoint of endpoints) {
+              const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${endpoint.path}?dates=${date}`;
+              try {
+                const response = await fetch(url, {
+                  headers: {
+                    Accept: "application/json",
+                    "User-Agent": process.env.USER_AGENT,
+                  },
+                  signal: AbortSignal.timeout(15000),
+                });
+                const contentType = response.headers.get("content-type") || "";
+                const raw = await response.text();
+                let payload;
+                try { payload = JSON.parse(raw); }
+                catch { payload = null; }
+                const events = Array.isArray(payload?.events) ? payload.events : [];
+                const scores = Array.isArray(payload?.scores) ? payload.scores : [];
+                const scoreEvents = scores.reduce((n, block) =>
+                  n + (Array.isArray(block?.events) ? block.events.length : 0), 0);
+                console.log(JSON.stringify({
+                  date,
+                  endpoint: endpoint.name,
+                  status: response.status,
+                  ok: response.ok,
+                  contentType,
+                  json: Boolean(payload),
+                  keys: payload && typeof payload === "object" ? Object.keys(payload).slice(0, 12) : [],
+                  events: events.length,
+                  scoreBlocks: scores.length,
+                  scoreEvents,
+                  sampleEvent: events[0]?.name || scores[0]?.events?.[0]?.name || null,
+                  error: payload?.error || payload?.message || null,
+                  rawPrefix: payload ? undefined : raw.slice(0, 180),
+                }));
+              } catch (error) {
+                console.log(JSON.stringify({
+                  date,
+                  endpoint: endpoint.name,
+                  networkError: String(error),
+                }));
+              }
+            }
+          }
+          NODE
