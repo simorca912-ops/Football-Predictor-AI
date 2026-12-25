@@ -216,11 +216,12 @@ async function fetchJsonCached<T>(
         return { data, fetchedAt };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        const statusMatch = msg.match(/HTTP (\\d{3})/);
         const diagnosticError = msg.startsWith('UPSTREAM_REQUEST_FAILED')
           ? err
-          : new Error(`UPSTREAM_REQUEST_FAILED url=${url} status=NETWORK reason=${msg}`);
+          : new Error(`UPSTREAM_REQUEST_FAILED url=${url} status=${statusMatch?.[1] ?? 'NETWORK'} reason=${msg}`);
         lastError = diagnosticError;
-        const isClient4xx = /^UPSTREAM_REQUEST_FAILED url=\\S+ status=4(?!29)\\d\\d/.test(diagnosticError.message);
+        const isClient4xx = /^UPSTREAM_REQUEST_FAILED url=\S+ status=4(?!29)\d\d/.test(diagnosticError.message);
         if (isClient4xx || attempt === retryDelaysMs.length - 1) {
           throw diagnosticError;
         }
