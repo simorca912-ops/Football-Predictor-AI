@@ -1,0 +1,24 @@
+name: Four-league ESPN history evidence
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/four-leagues-history-evidence.yml'
+      - 'scripts/probe-four-leagues-history.mjs'
+      - 'server/footballData.ts'
+      - 'src/shared/arabicNames.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  history-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch real ESPN current and previous season results
+        run: node scripts/probe-four-leagues-history.mjs

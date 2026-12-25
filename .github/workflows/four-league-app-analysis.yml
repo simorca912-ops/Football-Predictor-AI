@@ -1,0 +1,49 @@
+name: Four-league application analysis
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/four-league-app-analysis.yml'
+      - 'scripts/analyze-four-leagues-with-app.mjs'
+      - 'server/footballData.ts'
+      - 'src/shared/arabicNames.ts'
+      - 'src/shared/poisson.ts'
+      - 'src/components/LeaguesPage.tsx'
+
+permissions:
+  contents: read
+
+jobs:
+  application-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Start the actual application server
+        run: |
+          PORT=4173 npm run start > /tmp/football-predictor-server.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:4173/api/health > /tmp/football-predictor-health.json; then
+              cat /tmp/football-predictor-health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/football-predictor-server.log
+          exit 1
+      - name: Run analysis through the application's own analysis function
+        env:
+          APP_BASE_URL: http://127.0.0.1:4173
+        run: npx tsx scripts/analyze-four-leagues-with-app.mjs
+      - name: Upload application server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: four-league-app-server-logs
+          path: /tmp/football-predictor-server.log
+          if-no-files-found: warn
