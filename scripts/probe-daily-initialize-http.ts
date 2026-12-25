@@ -5,6 +5,7 @@ const baseUrl = `http://127.0.0.1:${port}`;
 const child = spawn('npx', ['tsx', 'server.ts'], {
   env: { ...process.env, PORT: String(port), NODE_ENV: 'development' },
   stdio: ['ignore', 'pipe', 'pipe'],
+  detached: process.platform !== 'win32',
 });
 
 let serverOutput = '';
@@ -61,7 +62,16 @@ try {
     throw new Error('The application endpoint returned JSON without a daily report date.');
   }
 } finally {
-  child.kill('SIGTERM');
-  await sleep(1000);
-  if (child.exitCode === null) child.kill('SIGKILL');
+  const signalProcessTree = (signal: NodeJS.Signals) => {
+    try {
+      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, signal);
+      else child.kill(signal);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+  };
+
+  signalProcessTree('SIGTERM');
+  await sleep(1500);
+  if (child.exitCode === null) signalProcessTree('SIGKILL');
 }
