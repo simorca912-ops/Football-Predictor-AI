@@ -1,6 +1,9 @@
 name: ESPN Live Date Probe
 
 on:
+  push:
+    branches:
+      - "diagnostics/espn-live-date-probe"
   pull_request:
     paths:
       - ".github/workflows/espn-live-date-probe.yml"
