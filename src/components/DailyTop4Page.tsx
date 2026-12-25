@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpLeft,
+  Calendar,
   CheckCircle2,
   Clock,
   Database,
@@ -91,19 +92,6 @@ function formatClockTimeAr(iso: string): string {
     return iso.slice(11, 16);
   }
 }
-function formatMatchDateLabel(date: string): string {
-  try {
-    return new Intl.DateTimeFormat('ar-MA', {
-      timeZone: 'UTC',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    }).format(new Date(`${date}T12:00:00.000Z`));
-  } catch {
-    return date;
-  }
-}
-
 
 function qualityColorClass(score: number): string {
   if (score >= 82) return 'text-emerald-400';
@@ -136,9 +124,6 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
   const [marketFilter, setMarketFilter] = useState<HomepageMarketFilter>('all');
   const [predictionResults, setPredictionResults] = useState<Record<string, HomepageResultMarker>>({});
-  const showingNearestDate = Boolean(report && report.date !== selectedDate);
-  const displayedDateLabel = report?.date ? formatMatchDateLabel(report.date) : '';
-  const resultsDate = report?.date ?? selectedDate;
 
   // Keep an already-open app aligned with Casablanca midnight; this only reloads saved data.
   useEffect(() => {
@@ -180,7 +165,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/backtest/homepage-results?date=${encodeURIComponent(resultsDate)}`, { cache: 'no-store' })
+    fetch(`/api/backtest/homepage-results?date=${encodeURIComponent(selectedDate)}`, { cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error('تعذر تحميل نتائج التوقعات المحفوظة');
         return response.json() as Promise<{ records?: Array<{ id: string; bestBet?: { marketKey: string | null } | null; evaluation?: { bestBet?: { hit: boolean | null } | null } | null; status: string }> }>;
@@ -201,7 +186,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         if (active) setPredictionResults({});
       });
     return () => { active = false; };
-  }, [resultsDate, report?.generatedAt]);
+  }, [selectedDate, report?.generatedAt]);
 
   const filteredMatches = report?.selectedMatches.filter((m) => {
     const marketFamily = !m.selectedMarketKey
@@ -269,19 +254,29 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
               <span>FOOTBALL PREDICTOR AI · MATCH CENTER</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-50">
-              {showingNearestDate ? `مباريات ${displayedDateLabel}` : 'مباريات اليوم'}
+              مباريات اليوم
             </h1>
-            {showingNearestDate && (
-              <p className="text-xs font-semibold text-emerald-300">
-                ما كايناش مباريات اليوم. هادي أقرب مباريات متاحة بتاريخ {displayedDateLabel}.
-              </p>
-            )}
             <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              حتى 15 مباراة من {showingNearestDate ? 'التاريخ المعروض' : 'مباريات اليوم'}، مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة.
+              حتى 15 مباراة من مباريات اليوم، مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات للتوضيح فقط ولا تقصي أي مباراة.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <label className="flex items-center gap-2 bg-[#0B111D] border border-slate-800 rounded-xl px-3 min-h-[44px]">
+              <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
+              <span className="sr-only">تاريخ الفحص</span>
+              <input
+                type="date"
+                disabled
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                className="bg-transparent text-xs sm:text-sm text-slate-100 tabular-nums focus:outline-none"
+                dir="ltr"
+              />
+            </label>
+
             <button
               type="button"
               disabled={loading}
@@ -304,7 +299,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
         {report && !loading && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
             <div className="bg-[#0b1525]/90 border border-slate-700/70 rounded-2xl p-4 shadow-inner">
-              <p className="text-xs text-slate-400">{showingNearestDate ? `إجمالي مباريات ${displayedDateLabel}` : 'إجمالي مباريات اليوم'}</p>
+              <p className="text-xs text-slate-400">إجمالي مباريات اليوم</p>
               <p className="text-xl font-bold text-slate-100 tabular-nums mt-1">
                 {report.totalMatchesFound}
               </p>
@@ -368,21 +363,16 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
       {!loading && errorMsg && (
         <section role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-red-300">
-              {errorMsg.includes('ما لقيناش مباريات فمصدر البيانات')
-                ? 'ما لقيناش مباريات فمصدر البيانات'
-                : 'تعذر جلب المباريات'}
-            </h2>
+            <h2 className="text-sm font-bold text-red-300">تعذر إتمام الفحص اليومي الشامل</h2>
+            <p className="text-xs text-red-200/80 mt-1">{errorMsg}</p>
           </div>
-          {!errorMsg.includes('ما لقيناش مباريات فمصدر البيانات') && (
-            <button
-              type="button"
-              onClick={() => loadReport(selectedDate, true)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              إعادة المحاولة
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => loadReport(selectedDate, true)}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
         </section>
       )}
 
@@ -393,9 +383,11 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
             <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
               <ShieldAlert className="w-9 h-9 text-amber-300 mx-auto" aria-hidden="true" />
               <h2 className="text-lg font-bold text-slate-100">
-                {report.totalMatchesFound === 0 ? (showingNearestDate ? `لا توجد مباريات بتاريخ ${displayedDateLabel}` : 'لا توجد مباريات اليوم') : report.noQualifiedMessage || (showingNearestDate ? 'لا توجد مباريات بجودة تحليل كافية في التاريخ المعروض' : 'لا توجد مباريات بجودة تحليل كافية اليوم')}
+                {report.noQualifiedMessage || 'لا توجد مباريات بجودة تحليل كافية اليوم'}
               </h2>
-              {report.totalMatchesFound > 0 && <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">فحص النظام {report.deeplyInspectedCount} مباراة بعمق ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 15.</p>}
+              <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                فحص النظام {report.deeplyInspectedCount} مباراة قادمة بعمق (من أصل {report.totalMatchesFound} مباراة في اليوم) ولم تستوفِ أي مباراة جميع معايير الجودة والاتساق الرياضي. لا يتم فرض ترشيح مباريات ضعيفة لإكمال العدد إلى 15.
+              </p>
             </section>
           ) : (
             <div className="space-y-5">
@@ -403,7 +395,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 text-emerald-300 text-[11px] font-bold tracking-wider"><Target className="w-4 h-4" /> DAILY MATCH CENTER</div>
-                    <h2 className="text-lg sm:text-xl font-extrabold text-white mt-1">{showingNearestDate ? `أفضل مباريات ${displayedDateLabel}` : 'أفضل مباريات اليوم'}</h2>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-white mt-1">أفضل مباريات اليوم</h2>
                     <p className="text-xs text-slate-400 mt-1">مرتبة حسب أعلى احتمال Poisson متاح. جودة البيانات تظهر كعلامة فقط.</p>
                   </div>
                   <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
