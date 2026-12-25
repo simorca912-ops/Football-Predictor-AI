@@ -233,7 +233,7 @@ export function LeaguesPage({
             </div>
           ) : dailyError && leagueDailyMatches.length === 0 ? (
             <div role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-6 text-center space-y-3">
-              <p className="text-sm font-semibold text-slate-100">لا توجد مباريات اليوم</p>
+              <p className="text-sm font-semibold text-slate-100">ما لقيناش مباريات فمصدر البيانات</p>
               <button
                 type="button"
                 onClick={onRetryDaily}
