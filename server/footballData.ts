@@ -637,6 +637,34 @@ export async function getDailyMatchesByDate(dateInput?: string): Promise<DailyMa
     await Promise.all(
       Array.from({ length: Math.min(FALLBACK_CONCURRENCY, fallbackSlugs.length) }, () => fallbackWorker())
     );
+
+    // The per-day ESPN endpoint may return an empty payload even when the
+    // calendar-year scoreboard contains real fixtures for the requested day.
+    // Recover only the four explicitly approved leagues and exact requested date.
+    const requestedCalendarYear = Number(cleanDate.slice(0, 4));
+    const approvedLeagueDayResponses = await Promise.all(
+      Array.from(HISTORICAL_SCOREBOARD_ENRICHMENT_SLUGS).map(async (slug) => ({
+        slug,
+        response: await fetchJsonCached<EspnScoreboardResponse>(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${requestedCalendarYear}&limit=1000`
+        ).catch(() => null),
+      }))
+    );
+    for (const { slug, response } of approvedLeagueDayResponses) {
+      if (!response || fallbackLeagueScoreboards.some((item) => item.slug === slug)) continue;
+      const exactDayEvents = (response.data.events ?? []).filter(
+        (event) => String(event.date ?? '').slice(0, 10) === cleanDate
+      );
+      if (exactDayEvents.length > 0) {
+        fallbackLeagueScoreboards.push({
+          slug,
+          nameEn: response.data.leagues?.[0]?.name || knownLeagueNames.get(slug) || slug,
+          data: { ...response.data, events: exactDayEvents },
+          fetchedAt: response.fetchedAt,
+        });
+      }
+    }
+
     console.info('[Daily Matches] ESPN league fallback:', {
       date: cleanDate,
       catalogLeagues: catalogMeta.totalCatalogLeaguesCount,
