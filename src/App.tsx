@@ -39,8 +39,6 @@ import type {
   BacktestPredictionRecord,
   LeagueInfo,
   PredictionResponse,
-  TeamSummary,
-  UpcomingFixture,
 } from './shared/types.ts';
 
 type SubView = 'none' | 'match-analysis' | 'deep-audit' | 'betting-markets' | 'daily-top4' | 'backtest';
@@ -424,32 +422,7 @@ export default function App() {
     [dailyMatches, openMatchContext]
   );
 
-  const handleSelectManualTeams = useCallback(
-    (
-      league: LeagueInfo,
-      home: TeamSummary,
-      away: TeamSummary,
-      fixture?: UpcomingFixture
-    ) => {
-      openMatchContext({
-        eventId: fixture?.id ?? '',
-        leagueSlug: league.slug,
-        leagueNameAr: league.nameAr,
-        leagueNameEn: league.nameEn,
-        countryAr: league.countryAr,
-        date: fixture?.date ?? null,
-        homeTeamId: home.id,
-        homeTeamNameAr: home.nameAr,
-        homeTeamNameEn: home.nameEn,
-        homeLogo: home.logo,
-        awayTeamId: away.id,
-        awayTeamNameAr: away.nameAr,
-        awayTeamNameEn: away.nameEn,
-        awayLogo: away.logo,
-      });
-    },
-    [openMatchContext]
-  );
+
 
   const runFixtureHistoricalBacktest = useCallback(async () => {
     if (!selectedMatch || (selectedMatch.statusState !== 'post' && selectedMatch.statusState !== 'in') || !selectedMatch.eventId || !/^\d+$/.test(selectedMatch.eventId)) return;
@@ -710,7 +683,6 @@ export default function App() {
             activeLeagueSlug={activeLeagueSlug}
             onSelectLeagueSlug={setActiveLeagueSlug}
             onSelectMatch={handleSelectDailyMatch}
-            onSelectManualTeams={handleSelectManualTeams}
             favoriteLeagueSlugs={favoriteLeagueSlugs}
             onToggleFavoriteLeague={handleToggleFavoriteLeague}
             favoriteMatchIds={favoriteMatchIds}
