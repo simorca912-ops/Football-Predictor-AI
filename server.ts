@@ -372,7 +372,7 @@ async function cleanupDailyStorage(currentDate: string): Promise<void> {
 
 type DailyInitializationResult = {
   report: Awaited<ReturnType<typeof precomputeDailyHomeReport>>;
-  slips: Awaited<ReturnType<typeof precomputeDailyBettingSlip>>;
+  slips: Awaited<ReturnType<typeof precomputeDailyBettingSlip>> | null;
 };
 
 let lastDailyInitializationDate: string | null = null;
@@ -383,6 +383,48 @@ let activeDailyInitialization: { date: string; promise: Promise<DailyInitializat
  * removes prior-day data, then prepares and persists today's homepage and slips.
  * Repeated opens on the same date only read the saved reports.
  */
+function addMoroccoCalendarDays(date: string, days: number): string {
+  const value = new Date(`${date}T12:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/**
+ * Keep the normal current-day feed as the first choice. Only when ESPN
+ * successfully responds with no fixtures do we scan upcoming dates and
+ * prepare the first date that actually contains fixtures.
+ */
+async function precomputeDailyHomeReportWithNearestFixtures(date: string, forceRefresh = false) {
+  try {
+    return await precomputeDailyHomeReport(date, forceRefresh);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes('ما لقيناش مباريات فمصدر البيانات')) throw error;
+
+    for (let offset = 1; offset <= 14; offset += 1) {
+      const candidateDate = addMoroccoCalendarDays(date, offset);
+      try {
+        const fixtures = await getDailyMatchesByDate(candidateDate);
+        if (fixtures.matches.length + fixtures.unverifiedItems.length === 0) continue;
+
+        const report = await precomputeDailyHomeReport(candidateDate, forceRefresh);
+        console.info('[Daily Home Precompute] Current date is empty; showing nearest fixture date', {
+          requestedDate: date,
+          displayedDate: candidateDate,
+          fixtureCount: fixtures.matches.length + fixtures.unverifiedItems.length,
+        });
+        return report;
+      } catch (candidateError) {
+        const candidateMessage = candidateError instanceof Error ? candidateError.message : String(candidateError);
+        if (candidateMessage.includes('ما لقيناش مباريات فمصدر البيانات')) continue;
+        throw candidateError;
+      }
+    }
+
+    throw error;
+  }
+}
+
 async function initializeDailyData(date = getMoroccoDateKey()) {
   if (date !== getMoroccoDateKey()) {
     throw new Error('Daily initialization only accepts the current Morocco date');
@@ -390,8 +432,12 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
   if (activeDailyInitialization?.date === date) return activeDailyInitialization.promise;
   if (lastDailyInitializationDate === date) {
     const [home, slips] = await Promise.all([
-      precomputeDailyHomeReport(date),
-      precomputeDailyBettingSlip(date),
+      precomputeDailyHomeReportWithNearestFixtures(date),
+      precomputeDailyBettingSlip(date).catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('ما لقيناش مباريات فمصدر البيانات')) return null;
+        throw error;
+      }),
     ]);
     return { report: home, slips };
   }
@@ -410,8 +456,12 @@ async function initializeDailyData(date = getMoroccoDateKey()) {
       });
     }
     const [home, slips] = await Promise.all([
-      precomputeDailyHomeReport(date),
-      precomputeDailyBettingSlip(date),
+      precomputeDailyHomeReportWithNearestFixtures(date),
+      precomputeDailyBettingSlip(date).catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('ما لقيناش مباريات فمصدر البيانات')) return null;
+        throw error;
+      }),
     ]);
     lastDailyInitializationDate = date;
     return { report: home, slips };
@@ -1170,7 +1220,7 @@ async function startServer() {
     }
 
     try {
-      const report = await precomputeDailyHomeReport(requestedDate, true);
+      const report = await precomputeDailyHomeReportWithNearestFixtures(requestedDate, true);
       res.setHeader('X-Daily-Home-Cache', 'force-refreshed');
       res.json(report);
     } catch (err) {
