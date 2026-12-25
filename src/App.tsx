@@ -675,7 +675,6 @@ export default function App() {
         ) : activeTab === 'leagues' ? (
           /* PAGE 2: LEAGUES */
           <LeaguesPage
-            selectedDate={selectedDate}
             dailyMatches={dailyMatches}
             dailyLoading={dailyLoading}
             dailyError={dailyError}
