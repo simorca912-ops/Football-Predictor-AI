@@ -200,8 +200,7 @@ export function HomeMatchesPage({
           className="bg-red-950/30 border border-red-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div>
-            <p className="text-sm font-bold text-red-300">تعذر جلب المباريات</p>
-            <p className="text-xs text-red-200/80 mt-0.5">{error}</p>
+            <p className="text-sm font-bold text-red-300">لا توجد مباريات اليوم</p>
           </div>
           <button
             type="button"
@@ -236,7 +235,7 @@ export function HomeMatchesPage({
             لا توجد مباريات اليوم
           </p>
           <p className="text-xs sm:text-sm text-slate-400">
-            يمكنك إزالة التصفية لعرض مباريات اليوم كاملة.
+            لا توجد مباريات متاحة للعرض حالياً.
           </p>
           {(selectedCategory !== 'all' || selectedLeagueSlug !== 'all' || searchQuery) && (
             <button
