@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Calendar, RefreshCw, Search, Star } from 'lucide-react';
+import { RefreshCw, Search, Star } from 'lucide-react';
 import { buildCompetitionMeta, CATEGORY_LABELS_AR } from '../shared/arabicNames.ts';
-import { formatKickoffTimeAr, getIsoDateOffset } from '../shared/favoritesAndPrefs.ts';
+import { formatKickoffTimeAr } from '../shared/favoritesAndPrefs.ts';
 import type {
   CompetitionCategory,
   DailyMatchesResponse,
@@ -11,7 +11,6 @@ import { TeamLogo } from './TeamLogo.tsx';
 
 interface HomeMatchesPageProps {
   selectedDate: string;
-  onChangeDate: (date: string) => void;
   dailyMatches: DailyMatchesResponse | null;
   loading: boolean;
   error: string | null;
@@ -33,7 +32,6 @@ const CATEGORY_TABS: CompetitionCategory[] = [
 
 export function HomeMatchesPage({
   selectedDate,
-  onChangeDate,
   dailyMatches,
   loading,
   error,
@@ -47,8 +45,6 @@ export function HomeMatchesPage({
   const [selectedCategory, setSelectedCategory] = useState<CompetitionCategory>('all');
   const [selectedLeagueSlug, setSelectedLeagueSlug] = useState<string>('all');
 
-  const todayIso = useMemo(() => getIsoDateOffset(0), []);
-  const tomorrowIso = useMemo(() => getIsoDateOffset(1), []);
 
   const countryBySlug = useMemo(() => {
     const map = new Map<string, string>();
@@ -109,67 +105,11 @@ export function HomeMatchesPage({
             <p className="text-xs sm:text-sm text-slate-400">
               {dailyMatches && !loading
                 ? `${chronologicalMatches.length} مباراة معروضة · ${dailyMatches.discoveredCompetitionsCount} بطولة متاحة بتاريخ ${selectedDate}`
-                : 'اختر التاريخ أو ابحث عن المباراة لفتح صفحة التحليل'}
+                : 'مباريات اليوم فقط. ابحث عن مباراة لفتح صفحة التحليل'}
             </p>
           </div>
 
-          {/* Date Filters: Today, Tomorrow, Select Date */}
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="تصفية التاريخ"
-              className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedLeagueSlug('all');
-                  onChangeDate(todayIso);
-                }}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  selectedDate === todayIso
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                اليوم
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedLeagueSlug('all');
-                  onChangeDate(tomorrowIso);
-                }}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  selectedDate === tomorrowIso
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                غداً
-              </button>
-            </div>
-
-            <label className="relative flex items-center">
-              <span className="sr-only">اختر تاريخاً</span>
-              <Calendar
-                className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="date"
-                aria-label="اختر تاريخاً"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    setSelectedLeagueSlug('all');
-                    onChangeDate(e.target.value);
-                  }
-                }}
-                className="min-h-[44px] bg-[#090D16] border border-slate-700/90 focus:border-emerald-400 focus:outline-none rounded-xl pr-9 pl-3 text-xs sm:text-sm text-slate-100 font-num cursor-pointer"
-              />
-            </label>
-
             <button
               type="button"
               onClick={onRetry}
@@ -293,10 +233,10 @@ export function HomeMatchesPage({
       {!loading && !error && chronologicalMatches.length === 0 && (
         <section className="bg-[#111827] border border-slate-800 rounded-2xl p-8 text-center space-y-3">
           <p className="text-base font-bold text-slate-200">
-            لا توجد مباريات مطابقة للبحث بتاريخ {selectedDate}
+            لا توجد مباريات اليوم
           </p>
           <p className="text-xs sm:text-sm text-slate-400">
-            جرّب تغيير التاريخ إلى الغد أو إزالة التصفية لعرض جميع المباريات المتاحة.
+            يمكنك إزالة التصفية لعرض مباريات اليوم كاملة.
           </p>
           {(selectedCategory !== 'all' || selectedLeagueSlug !== 'all' || searchQuery) && (
             <button
