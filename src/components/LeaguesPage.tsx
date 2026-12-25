@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, RefreshCw, Search, Star } from 'lucide-react';
 import { buildCompetitionMeta, CATEGORY_LABELS_AR, SUPPORTED_LEAGUES } from '../shared/arabicNames.ts';
 import {
   formatKickoffTimeAr,
+  getIsoDateOffset,
   type FavoriteLeagueItem,
 } from '../shared/favoritesAndPrefs.ts';
 import type {
@@ -52,6 +53,8 @@ export function LeaguesPage({
 }: LeaguesPageProps) {
   const [leagueSearch, setLeagueSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CompetitionCategory>('all');
+  const [manualHomeId, setManualHomeId] = useState('');
+  const [manualAwayId, setManualAwayId] = useState('');
 
 
   // Merge today's discovered competitions with SUPPORTED_LEAGUES
@@ -124,10 +127,33 @@ export function LeaguesPage({
 
   const leagueDailyMatches = useMemo(() => {
     if (!activeLeagueSlug || !dailyMatches?.matches) return [];
+    const today = getIsoDateOffset(0);
     return [...dailyMatches.matches]
-      .filter((m) => m.competitionSlug === activeLeagueSlug)
+      .filter((m) => m.competitionSlug === activeLeagueSlug && m.date.slice(0, 10) === today)
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [activeLeagueSlug, dailyMatches]);
+
+  const manualHomeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return leagueDailyMatches.filter((match) => {
+      if (seen.has(match.homeTeamId)) return false;
+      seen.add(match.homeTeamId);
+      return true;
+    });
+  }, [leagueDailyMatches]);
+
+  const manualAwayOptions = useMemo(() => {
+    const seen = new Set<string>();
+    return leagueDailyMatches.filter((match) => {
+      if (seen.has(match.awayTeamId)) return false;
+      seen.add(match.awayTeamId);
+      return true;
+    });
+  }, [leagueDailyMatches]);
+
+  const manualSelectedMatch = leagueDailyMatches.find(
+    (match) => match.homeTeamId === manualHomeId && match.awayTeamId === manualAwayId
+  ) ?? null;
 
   // LEAGUE DETAIL VIEW (Matches for clicked league)
   if (activeLeagueSlug && activeLeague) {
@@ -299,6 +325,32 @@ export function LeaguesPage({
           )}
         </section>
 
+        <section className="bg-[#111827] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">اختيار يدوي لفريقين من مباريات اليوم</h2>
+            <p className="text-xs text-slate-400 mt-1">الاختيار محصور في المواجهات المسجلة اليوم فقط، ولا يشمل المباريات القادمة.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1.5 text-xs text-slate-300">
+              <span>الفريق المضيف</span>
+              <select value={manualHomeId} onChange={(event) => setManualHomeId(event.target.value)} className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100">
+                <option value="">اختر الفريق المضيف</option>
+                {manualHomeOptions.map((match) => <option key={match.eventId} value={match.homeTeamId}>{match.homeTeamNameAr}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs text-slate-300">
+              <span>الفريق الضيف</span>
+              <select value={manualAwayId} onChange={(event) => setManualAwayId(event.target.value)} className="w-full min-h-[44px] bg-[#090D16] border border-slate-700 rounded-xl px-3 text-sm text-slate-100">
+                <option value="">اختر الفريق الضيف</option>
+                {manualAwayOptions.map((match) => <option key={match.eventId} value={match.awayTeamId}>{match.awayTeamNameAr}</option>)}
+              </select>
+            </label>
+          </div>
+          <button type="button" disabled={!manualSelectedMatch} onClick={() => manualSelectedMatch && onSelectMatch(manualSelectedMatch)} className="min-h-[44px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-sm font-bold disabled:cursor-not-allowed">
+            فتح تحليل المواجهة المختارة
+          </button>
+          {manualHomeId && manualAwayId && !manualSelectedMatch && <p className="text-xs text-amber-300">الفريقان المختاران ليسا مواجهة مسجلة اليوم. اختر زوجاً متطابقاً من مباريات اليوم.</p>}
+        </section>
       </div>
     );
   }
