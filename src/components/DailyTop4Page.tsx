@@ -12,7 +12,7 @@ import {
   Target,
   XCircle,
 } from 'lucide-react';
-import { safeFetchJson } from '../shared/safeFetchJson.ts';
+import { SafeFetchError, safeFetchJson } from '../shared/safeFetchJson.ts';
 import type {
   DailyMatchItem,
   DailyTop4ExcludedMatch,
@@ -131,6 +131,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const [report, setReport] = useState<DailyTop4Report | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorRequest, setErrorRequest] = useState<{ url: string; status: number | null } | null>(null);
   const [activeTab, setActiveTab] = useState<TransparencyTab>('runners_up');
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
   const loadReport = useCallback(async (dateStr: string, forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
+    setErrorRequest(null);
     try {
       const data = await safeFetchJson<DailyTop4Report>(
         forceRefresh ? '/api/daily-top4/refresh' : '/api/daily/initialize',
@@ -169,6 +171,10 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
       setReport(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر الاتصال بالخادم');
+      setErrorRequest({
+        url: err instanceof SafeFetchError ? err.requestUrl : (forceRefresh ? '/api/daily-top4/refresh' : '/api/daily/initialize'),
+        status: err instanceof SafeFetchError ? err.status : null,
+      });
     } finally {
       setLoading(false);
     }
@@ -367,12 +373,19 @@ export function DailyTop4Page({ initialDate, onOpenMatchAnalysis }: DailyTop4Pag
       {/* Error State */}
       {!loading && errorMsg && (
         <section role="alert" className="bg-red-950/30 border border-red-800/70 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0 space-y-2">
             <h2 className="text-sm font-bold text-red-300">
               {errorMsg.includes('ما لقيناش مباريات فمصدر البيانات')
                 ? 'ما لقيناش مباريات فمصدر البيانات'
                 : 'تعذر جلب المباريات'}
             </h2>
+            {errorRequest && (
+              <div className="rounded-lg border border-red-900/60 bg-black/20 p-3 text-[11px] text-red-100 space-y-1">
+                <p><strong>الطلب الذي فشل:</strong> {errorRequest.url}</p>
+                <p><strong>HTTP Status:</strong> {errorRequest.status ?? 'غير متاح'}</p>
+                <p className="break-all whitespace-pre-wrap"><strong>تفاصيل المصدر:</strong> {errorMsg}</p>
+              </div>
+            )}
           </div>
           {!errorMsg.includes('ما لقيناش مباريات فمصدر البيانات') && (
             <button
