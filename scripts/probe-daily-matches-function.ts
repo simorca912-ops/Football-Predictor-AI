@@ -1,4 +1,4 @@
-import { getDailyMatchesByDate, invalidateFootballDataCache } from '../server/footballData.ts';
+import { findNearestFutureDateWithMatches, getDailyMatchesByDate, invalidateFootballDataCache } from '../server/footballData.ts';
 
 const dates = ['2026-12-20', '2026-12-26'];
 
@@ -40,3 +40,13 @@ for (const date of dates) {
     }));
   }
 }
+
+invalidateFootballDataCache();
+const nearest = await findNearestFutureDateWithMatches('2026-12-25', 14);
+console.log('APP_NEAREST_DATE_RESULT ' + JSON.stringify({
+  requestedDate: '2026-12-25',
+  nearestDate: nearest?.date ?? null,
+  verifiedMatches: nearest?.data.matches.length ?? 0,
+  unverifiedMatches: nearest?.data.unverifiedItems.length ?? 0,
+  totalMatches: nearest ? nearest.data.matches.length + nearest.data.unverifiedItems.length : 0,
+}));
