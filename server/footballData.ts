@@ -4446,7 +4446,7 @@ export async function findNearestFutureDateWithMatches(
   startDate: string,
   maxDays = 14
 ): Promise<{ date: string; data: DailyMatchesResponse } | null> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
     throw new Error('صيغة التاريخ غير صحيحة للبحث عن أقرب مباريات');
   }
   const start = new Date(`${startDate}T12:00:00.000Z`);
