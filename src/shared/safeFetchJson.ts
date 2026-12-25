@@ -8,6 +8,7 @@ export class SafeFetchError extends Error {
     this.name = 'SafeFetchError';
     this.status = status;
     this.requestUrl = requestUrl;
+    this.isHtmlResponse = isHtmlResponse;
   }
 }
 
