@@ -38,7 +38,7 @@ jobs:
           };
           const catalog = await request(catalogUrl);
           const refs = Array.isArray(catalog.data?.items) ? catalog.data.items.map(x => x.$ref || "") : [];
-          const catalogSlugs = refs.map(ref => ref.match(/\\/leagues\\/([^/?]+)/i)?.[1]).filter(Boolean);
+          const catalogSlugs = refs.map(ref => ref.match(/\/leagues\/([^/?]+)/i)?.[1]).filter(Boolean);
           console.log(JSON.stringify({
             test: "ESPN soccer league catalog",
             status: catalog.status,
