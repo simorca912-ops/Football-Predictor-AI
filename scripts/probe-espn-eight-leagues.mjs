@@ -31,7 +31,7 @@ try {
  const response=await fetch(catalogUrl,{headers:{Accept:"application/json","User-Agent":"FootballPredictorAI-ESPN-Coverage-Probe/1.0"},signal:AbortSignal.timeout(20000)});
  const raw=await response.text(); let data=null; try{data=JSON.parse(raw)}catch{}
  const refs=Array.isArray(data?.items)?data.items.map(x=>x?.$ref||""):[];
- catalog={status:response.status,count:data?.count??null,itemCount:refs.length,slugs:refs.map(x=>x.match(/\\/leagues\\/([^/?]+)/)?.[1]).filter(Boolean),error:data?.error?.message||data?.message||null};
+ catalog={status:response.status,count:data?.count??null,itemCount:refs.length,slugs:refs.map(x=>x.match(/\/leagues\/([^/?]+)/)?.[1]).filter(Boolean),error:data?.error?.message||data?.message||null};
 } catch(e) { catalog.error=String(e); }
 const jobs=[];
 for(const league of leagues){
