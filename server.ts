@@ -65,8 +65,8 @@ const BETTING_SLIP_CACHE_VERSION = 6;
 async function loadDailyHome(date: string) {
   return loadCloudFirst('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${date}`, () => loadDailyHomeReport(date));
 }
-async function saveDailyHome(report: Awaited<ReturnType<typeof generateDailyTop4Report>>) {
-  await saveCloudAndLocal('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${report.date}`, report, () => saveDailyHomeReport(report));
+async function saveDailyHome(report: Awaited<ReturnType<typeof generateDailyTop4Report>>, requestedDate = report.date) {
+  await saveCloudAndLocal('daily_home', `v${DAILY_HOME_SNAPSHOT_VERSION}:${requestedDate}`, report, () => saveDailyHomeReport(report, requestedDate));
 }
 async function loadAnalysis(date: string, matchKey: string): Promise<unknown | null> {
   const versionedKey = `v${MATCH_ANALYSIS_CACHE_VERSION}:${date}:${matchKey}`;
@@ -242,18 +242,18 @@ function buildDailyHomeRefreshSummary(
   };
 }
 
-async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
+async function precomputeDailyHomeReport(date: string, forceRefresh = false, snapshotRequestDate = date) {
   if (activeDailyHomePrecompute?.date === date) {
     if (!forceRefresh) return activeDailyHomePrecompute.promise;
     // Wait for an in-flight preparation, then deliberately rebuild it from current providers.
     await activeDailyHomePrecompute.promise.catch(() => null);
   }
   if (!forceRefresh) {
-    const stored = await loadDailyHome(date);
+    const stored = await loadDailyHome(snapshotRequestDate);
     if (stored) return stored;
   }
 
-  const previousReport = forceRefresh ? await loadDailyHome(date) : null;
+  const previousReport = forceRefresh ? await loadDailyHome(snapshotRequestDate) : null;
   lastDailyHomePrecomputeStartedAt = Date.now();
   const promise = (async () => {
     console.info('[Daily Home Precompute] Starting background preparation', { date, forceRefresh });
@@ -264,7 +264,7 @@ async function precomputeDailyHomeReport(date: string, forceRefresh = false) {
       : generatedReport;
 
     // Store only the shortlist. Full match analysis is generated when the user opens a fixture.
-    await saveDailyHome(report);
+    await saveDailyHome(report, snapshotRequestDate);
     console.info('[Daily Home Precompute] Saved prepared daily report', {
       date,
       selectedCount: report.selectedCount,
@@ -394,7 +394,7 @@ async function precomputeDailyHomeReportWithNearestFixtures(date: string, forceR
     const nearest = await findNearestFutureDateWithMatches(date, 14);
     if (!nearest) throw error;
 
-    const report = await precomputeDailyHomeReport(nearest.date, forceRefresh);
+    const report = await precomputeDailyHomeReport(nearest.date, forceRefresh, date);
     console.info('[Daily Home Precompute] Current date is empty; showing nearest fixture date', {
       requestedDate: date,
       displayedDate: nearest.date,
