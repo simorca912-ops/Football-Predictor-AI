@@ -12,6 +12,7 @@ import {
   generateDailyTop4Report,
   getBacktestReport,
   getDailyMatchesByDate,
+  findNearestFutureDateWithMatches,
   getMatchStatusByEventId,
   getLeagueTeamsAndFixtures,
   isValidLeagueSlug,
@@ -383,12 +384,6 @@ let activeDailyInitialization: { date: string; promise: Promise<DailyInitializat
  * removes prior-day data, then prepares and persists today's homepage and slips.
  * Repeated opens on the same date only read the saved reports.
  */
-function addMoroccoCalendarDays(date: string, days: number): string {
-  const value = new Date(`${date}T12:00:00.000Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
 /**
  * Keep the normal current-day feed as the first choice. Only when ESPN
  * successfully responds with no fixtures do we scan upcoming dates and
@@ -401,27 +396,16 @@ async function precomputeDailyHomeReportWithNearestFixtures(date: string, forceR
     const message = error instanceof Error ? error.message : String(error);
     if (!message.includes('ما لقيناش مباريات فمصدر البيانات')) throw error;
 
-    for (let offset = 1; offset <= 14; offset += 1) {
-      const candidateDate = addMoroccoCalendarDays(date, offset);
-      try {
-        const fixtures = await getDailyMatchesByDate(candidateDate);
-        if (fixtures.matches.length + fixtures.unverifiedItems.length === 0) continue;
+    const nearest = await findNearestFutureDateWithMatches(date, 14);
+    if (!nearest) throw error;
 
-        const report = await precomputeDailyHomeReport(candidateDate, forceRefresh);
-        console.info('[Daily Home Precompute] Current date is empty; showing nearest fixture date', {
-          requestedDate: date,
-          displayedDate: candidateDate,
-          fixtureCount: fixtures.matches.length + fixtures.unverifiedItems.length,
-        });
-        return report;
-      } catch (candidateError) {
-        const candidateMessage = candidateError instanceof Error ? candidateError.message : String(candidateError);
-        if (candidateMessage.includes('ما لقيناش مباريات فمصدر البيانات')) continue;
-        throw candidateError;
-      }
-    }
-
-    throw error;
+    const report = await precomputeDailyHomeReport(nearest.date, forceRefresh);
+    console.info('[Daily Home Precompute] Current date is empty; showing nearest fixture date', {
+      requestedDate: date,
+      displayedDate: nearest.date,
+      fixtureCount: nearest.data.matches.length + nearest.data.unverifiedItems.length,
+    });
+    return report;
   }
 }
 
