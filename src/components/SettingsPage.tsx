@@ -546,6 +546,44 @@ export function SettingsPage({
         <h2 className="text-sm font-bold text-emerald-400">تفضيلات العرض</h2>
 
         <div className="divide-y divide-slate-800/80">
+          {/* Default Date Mode */}
+          <div className="py-3.5 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-100">التاريخ الافتراضي في الرئيسية</p>
+              <p className="text-xs text-slate-400">
+                اختر قائمة المباريات التي تظهر عند فتح التطبيق.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1 p-1 bg-[#090D16] border border-slate-800 rounded-xl self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdatePreferences({ ...preferences, defaultDateMode: 'today' })
+                }
+                className={`min-h-[36px] px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  preferences.defaultDateMode === 'today'
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdatePreferences({ ...preferences, defaultDateMode: 'tomorrow' })
+                }
+                className={`min-h-[36px] px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  preferences.defaultDateMode === 'tomorrow'
+                    ? 'bg-emerald-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                غداً
+              </button>
+            </div>
+          </div>
+
           {/* Show English Names */}
           <div className="py-3.5 flex items-center justify-between gap-4">
             <div>
