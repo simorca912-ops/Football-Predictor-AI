@@ -169,11 +169,7 @@ export default function App() {
   const [subView, setSubView] = useState<SubView>('none');
   const [activeLeagueSlug, setActiveLeagueSlug] = useState<string | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState<string>(() =>
-    loadUserPreferences().defaultDateMode === 'tomorrow'
-      ? getIsoDateOffset(1)
-      : getIsoDateOffset(0)
-  );
+  const selectedDate = getIsoDateOffset(0);
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
@@ -707,7 +703,6 @@ export default function App() {
           /* PAGE 2: LEAGUES */
           <LeaguesPage
             selectedDate={selectedDate}
-            onChangeDate={setSelectedDate}
             dailyMatches={dailyMatches}
             dailyLoading={dailyLoading}
             dailyError={dailyError}
