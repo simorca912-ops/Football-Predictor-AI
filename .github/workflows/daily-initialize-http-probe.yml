@@ -1,6 +1,7 @@
 name: Daily Initialization HTTP Runtime Probe
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - "diagnostics/daily-init-runtime-probe"
