@@ -13,7 +13,6 @@ import type {
 import { TeamLogo } from './TeamLogo.tsx';
 
 interface LeaguesPageProps {
-  selectedDate: string;
   dailyMatches: DailyMatchesResponse | null;
   dailyLoading: boolean;
   dailyError: string | null;
@@ -37,7 +36,6 @@ const CATEGORY_ORDER: Exclude<CompetitionCategory, 'all'>[] = [
 ];
 
 export function LeaguesPage({
-  selectedDate,
   dailyMatches,
   dailyLoading,
   dailyError,
@@ -55,7 +53,7 @@ export function LeaguesPage({
   const [selectedCategory, setSelectedCategory] = useState<CompetitionCategory>('all');
 
 
-  // Merge discovered competitions for selectedDate with SUPPORTED_LEAGUES
+  // Merge today's discovered competitions with SUPPORTED_LEAGUES
   const allLeagues = useMemo(() => {
     const map = new Map<
       string,
@@ -295,8 +293,6 @@ export function LeaguesPage({
             <div className="bg-[#111827] border border-slate-800 rounded-2xl p-6 text-center space-y-2">
               <p className="text-sm font-semibold text-slate-200">
                 لا توجد مباريات اليوم في {activeLeague.nameAr}
-              </p>
-              <p className="text-xs text-slate-400">
               </p>
             </div>
           )}
