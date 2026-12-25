@@ -8,7 +8,7 @@ export interface FavoriteLeagueItem {
 }
 
 export interface UserPreferences {
-  defaultDateMode: 'today';
+  defaultDateMode: 'today' | 'tomorrow';
   showEnglishNames: boolean;
   showDeepAuditLink: boolean;
 }
@@ -119,7 +119,7 @@ export function loadUserPreferences(): UserPreferences {
     if (!raw) return DEFAULT_PREFERENCES;
     const parsed = JSON.parse(raw);
     return {
-      defaultDateMode: 'today',
+      defaultDateMode: parsed?.defaultDateMode === 'tomorrow' ? 'tomorrow' : 'today',
       showEnglishNames:
         typeof parsed?.showEnglishNames === 'boolean'
           ? parsed.showEnglishNames
