@@ -1,0 +1,20 @@
+name: ESPN Eight Leagues Coverage Probe
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/espn-eight-leagues-coverage.yml"
+      - "scripts/probe-espn-eight-leagues.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  espn-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+      - name: Probe ESPN fixtures and historical results
+        run: node scripts/probe-espn-eight-leagues.mjs
