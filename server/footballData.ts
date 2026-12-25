@@ -4442,6 +4442,30 @@ async function runWithTimeout<T>(promise: Promise<T>, ms: number, label: string)
   }
 }
 
+export async function findNearestFutureDateWithMatches(
+  startDate: string,
+  maxDays = 14
+): Promise<{ date: string; data: DailyMatchesResponse } | null> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) {
+    throw new Error('صيغة التاريخ غير صحيحة للبحث عن أقرب مباريات');
+  }
+  const start = new Date(`${startDate}T12:00:00.000Z`);
+  for (let offset = 1; offset <= maxDays; offset += 1) {
+    const candidate = new Date(start);
+    candidate.setUTCDate(candidate.getUTCDate() + offset);
+    const date = candidate.toISOString().slice(0, 10);
+    try {
+      const data = await getDailyMatchesByDate(date);
+      if (data.matches.length + data.unverifiedItems.length > 0) return { date, data };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('ما لقيناش مباريات فمصدر البيانات')) continue;
+      throw error;
+    }
+  }
+  return null;
+}
+
 export async function generateDailyTop4Report(
   dateInput?: string,
   bypassCache = false
