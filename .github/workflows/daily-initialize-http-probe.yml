@@ -1,0 +1,33 @@
+name: Daily Initialization HTTP Runtime Probe
+
+on:
+  push:
+    branches:
+      - "diagnostics/daily-init-runtime-probe"
+  pull_request:
+    paths:
+      - "scripts/probe-daily-initialize-http.ts"
+      - ".github/workflows/daily-initialize-http-probe.yml"
+      - "server.ts"
+      - "server/footballData.ts"
+      - "src/components/DailyTop4Page.tsx"
+      - "src/shared/safeFetchJson.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  app-http-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: Run the real application server and call its initialization endpoint
+        run: npx tsx scripts/probe-daily-initialize-http.ts
