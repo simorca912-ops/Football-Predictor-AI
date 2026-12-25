@@ -24,7 +24,7 @@ export function BettingSlipPage({
 }: BettingSlipPageProps) {
   const todayIso = useMemo(() => getIsoDateOffset(0), []);
 
-  const [slipDate, setSlipDate] = useState<string>(initialDate || todayIso);
+  const slipDate = initialDate || todayIso;
   const [report, setReport] = useState<BettingSlipReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
