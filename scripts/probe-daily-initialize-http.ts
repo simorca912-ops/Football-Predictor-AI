@@ -11,7 +11,7 @@ let serverOutput = '';
 child.stdout.on('data', (chunk) => { serverOutput += chunk.toString(); });
 child.stderr.on('data', (chunk) => { serverOutput += chunk.toString(); });
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 try {
   let response = null;
