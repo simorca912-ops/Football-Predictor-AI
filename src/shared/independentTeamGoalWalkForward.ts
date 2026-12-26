@@ -33,6 +33,11 @@ export interface TeamGoalWalkForwardMarketMetrics {
   abstentions: number;
   insufficientHistory: number;
   noConservativeEdge: number;
+  abstentionReasons: Record<string, number>;
+  maxAttackHistory: number;
+  maxDefenceHistory: number;
+  maxCombinedHistory: number;
+  maxBaselineHistory: number;
   meanPredictedProbability: number | null;
   observedFrequency: number | null;
 }
@@ -108,6 +113,7 @@ function metrics(
   abstentions: number,
   insufficientHistory: number,
   noConservativeEdge: number,
+  diagnostics: { reasons: Record<string, number>; maxAttack: number; maxDefence: number; maxCombined: number; maxBaseline: number },
 ): TeamGoalWalkForwardMarketMetrics {
   const n = rows.length;
   const hits = rows.filter((row) => (row.p >= 0.5) === (row.actual === 1)).length;
@@ -137,6 +143,11 @@ function metrics(
     abstentions,
     insufficientHistory,
     noConservativeEdge,
+    abstentionReasons: diagnostics.reasons,
+    maxAttackHistory: diagnostics.maxAttack,
+    maxDefenceHistory: diagnostics.maxDefence,
+    maxCombinedHistory: diagnostics.maxCombined,
+    maxBaselineHistory: diagnostics.maxBaseline,
     meanPredictedProbability: n ? rows.reduce((sum, row) => sum + row.p, 0) / n : null,
     observedFrequency: n ? rows.reduce((sum, row) => sum + row.actual, 0) / n : null,
   };
@@ -160,7 +171,7 @@ export function runTeamGoalWalkForward(
   const keys = ['home_team_over_0_5', 'home_team_over_1_5', 'away_team_over_0_5', 'away_team_over_1_5'];
   const rowsByMarket = new Map<string, ScoredPrediction[]>(keys.map((key) => [key, []]));
   const predictions: TeamGoalWalkForwardReport['predictions'] = [];
-  const counts = new Map(keys.map((key) => [key, { abstentions: 0, insufficientHistory: 0, noConservativeEdge: 0 }]));
+  const counts = new Map(keys.map((key) => [key, { abstentions: 0, insufficientHistory: 0, noConservativeEdge: 0, reasons: {} as Record<string, number>, maxAttack: 0, maxDefence: 0, maxCombined: 0, maxBaseline: 0 }]));
 
   for (const target of ordered) {
     const bundle = buildTeamGoalResearchBundle(ordered, target);
@@ -174,8 +185,13 @@ export function runTeamGoalWalkForward(
           target.kickoffUtc, target.competitionId, baseline, config,
         );
         const counter = counts.get(estimate.marketKey)!;
+        counter.maxAttack = Math.max(counter.maxAttack, estimate.attackSampleSize);
+        counter.maxDefence = Math.max(counter.maxDefence, estimate.defenceSampleSize);
+        counter.maxCombined = Math.max(counter.maxCombined, estimate.sampleSize);
+        counter.maxBaseline = Math.max(counter.maxBaseline, estimate.baselineSampleSize);
         if (!estimate.eligible) {
           counter.abstentions++;
+          counter.reasons[estimate.reason ?? 'unknown'] = (counter.reasons[estimate.reason ?? 'unknown'] ?? 0) + 1;
           if (estimate.reason === 'insufficient_team_or_opponent_history' ||
               estimate.reason === 'insufficient_effective_sample' ||
               estimate.reason === 'insufficient_baseline_sample') counter.insufficientHistory++;
@@ -212,7 +228,7 @@ export function runTeamGoalWalkForward(
     fixtureCount: ordered.length,
     marketMetrics: keys.map((key) => {
       const count = counts.get(key)!;
-      return metrics(key, rowsByMarket.get(key)!, count.abstentions, count.insufficientHistory, count.noConservativeEdge);
+      return metrics(key, rowsByMarket.get(key)!, count.abstentions, count.insufficientHistory, count.noConservativeEdge, { reasons: count.reasons, maxAttack: count.maxAttack, maxDefence: count.maxDefence, maxCombined: count.maxCombined, maxBaseline: count.maxBaseline });
     }),
     predictions,
   };
