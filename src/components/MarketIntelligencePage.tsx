@@ -22,9 +22,9 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
 }
 
 const MARKET_LABELS: Record<ThreeMarketKey, string> = {
-  TOTAL_O0.5: 'أكثر من 0.5 هدف للمباراة',
-  H_U3.5: 'أقل من 3.5 أهداف للمحلي',
-  A_U3.5: 'أقل من 3.5 أهداف للزائر',
+  'TOTAL_O0.5': 'أكثر من 0.5 هدف للمباراة',
+  'H_U3.5': 'أقل من 3.5 أهداف للمحلي',
+  'A_U3.5': 'أقل من 3.5 أهداف للزائر',
 };
 
 export function MarketIntelligencePage({ fixtures, livePredictions = [], excludedEventIds = [], scheduleRevisionLedgerAvailable = null, loading = false, loadError = null }: MarketIntelligencePageProps) {
