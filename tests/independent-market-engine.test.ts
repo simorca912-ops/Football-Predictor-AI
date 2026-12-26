@@ -9,6 +9,7 @@ import {
 
 const config: MarketEngineConfig = {
   minimumSampleSize: 100,
+  minimumBaselineSampleSize: 100,
   priorStrength: 20,
   recencyHalfLifeDays: 180,
   minimumConservativeEdge: 0.01,
@@ -28,7 +29,7 @@ function sampleRows(successes: number, total: number, kickoff = '2026-12-20T12:0
 }
 
 test('independent estimator rejects invalid baselines', () => {
-  assert.throws(() => estimateIndependentMarket('home_team_over_15', [], '2026-12-26T12:00:00Z', 'league-a', 1.2, config));
+  assert.throws(() => estimateIndependentMarket('home_team_over_15', [], '2026-12-26T12:00:00Z', 'league-a', { probability: 1.2, sampleSize: 200 }, config));
 });
 
 test('estimator excludes future, incomplete, odds-contaminated and duplicate event rows', () => {
@@ -39,9 +40,16 @@ test('estimator excludes future, incomplete, odds-contaminated and duplicate eve
     { ...sampleRows(1, 1)[0], eventId: 'odds', oddsUsed: true },
     { ...sampleRows(1, 1)[0], eventId: 'event-0', observedOutcome: false },
   ];
-  const result = estimateIndependentMarket('home_team_over_15', rows, '2026-12-26T12:00:00Z', 'league-a', 0.7, config);
+  const result = estimateIndependentMarket('home_team_over_15', rows, '2026-12-26T12:00:00Z', 'league-a', { probability: 0.7, sampleSize: 200 }, config);
   assert.equal(result.sampleSize, 100);
   assert.equal(result.eligible, true);
+});
+
+test('market remains ineligible when the independent baseline cohort is too small', () => {
+  const result = estimateIndependentMarket('home_team_over_15', sampleRows(90, 120), '2026-12-26T12:00:00Z', 'league-a', { probability: 0.7, sampleSize: 99 }, config);
+  assert.equal(result.eligible, false);
+  assert.equal(result.reason, 'insufficient_baseline_sample');
+  assert.equal(result.baselineSampleSize, 99);
 });
 
 test('market remains ineligible below minimum historical sample size', () => {
@@ -66,7 +74,7 @@ test('selector chooses the strongest eligible conservative edge and ignores cand
     observations,
     '2026-12-26T12:00:00Z',
     'league-a',
-    { home_team_over_15: 0.7, weak_market: 0.6 },
+    { home_team_over_15: { probability: 0.7, sampleSize: 200 }, weak_market: { probability: 0.6, sampleSize: 200 } },
     config,
   );
   assert.equal(result.status, 'selected');
@@ -80,7 +88,7 @@ test('selector abstains rather than forcing a pick when no candidate clears the 
     sampleRows(70, 120),
     '2026-12-26T12:00:00Z',
     'league-a',
-    { home_team_over_15: 0.7 },
+    { home_team_over_15: { probability: 0.7, sampleSize: 200 } },
     config,
   );
   assert.equal(result.status, 'abstain');
