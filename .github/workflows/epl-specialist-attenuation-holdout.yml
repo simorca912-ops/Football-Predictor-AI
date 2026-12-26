@@ -1,0 +1,37 @@
+name: EPL specialist attenuation holdout research
+
+on:
+  push:
+    branches: [research/epl-specialist-attenuation-holdout-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      # Same-day fixtures are batched in the research script; this workflow reruns all safeguards on each correction.
+      - name: Run attenuation and chronological holdout experiment
+        run: npx tsx scripts/eplSpecialistAttenuationHoldout.ts
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: epl-specialist-attenuation-holdout
+          path: artifacts/epl-specialist-attenuation-holdout.json
+          if-no-files-found: error
+          retention-days: 30
