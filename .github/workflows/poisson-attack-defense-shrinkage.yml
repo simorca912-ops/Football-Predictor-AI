@@ -1,0 +1,36 @@
+name: Poisson attack-defense shrinkage research
+
+on:
+  push:
+    branches: [research/poisson-attack-defense-walkforward-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      - name: Run chronological attack-defense shrinkage experiment
+        run: npx tsx scripts/poissonAttackDefenseShrinkageOof.ts
+      - name: Upload research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poisson-attack-defense-shrinkage
+          path: artifacts/poisson-attack-defense-shrinkage-oof.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -4113,7 +4113,7 @@ async function computePreMatchRedCardMultiplier(
 export async function runHistoricalWalkForwardBacktest(
   slug: string,
   maxMatches = 8,
-  options?: { targetEventId?: string; persist?: boolean; audit?: { priorBufferMs: number; homeHistoryLimit: number; excludedByReason: Record<string, Set<string>> } }
+  options?: { targetEventId?: string; persist?: boolean; audit?: { priorBufferMs: number; homeHistoryLimit: number; excludedByReason: Record<string, Set<string>>; recentOverallBlendWeight?: number } }
 ): Promise<{
   league: LeagueInfo;
   addedCount: number;
@@ -4266,6 +4266,7 @@ export async function runHistoricalWalkForwardBacktest(
       leagueAvgConcededForVenue: leagueAvgAwayGoals,
       congestionPenaltyFactor: 1.0,
       venue: 'home',
+      recentOverallBlendWeight: options?.audit?.recentOverallBlendWeight,
     });
     const awayStrength = computeTeamStrengths({
       last5Matches: awayPrior5,
@@ -4276,6 +4277,7 @@ export async function runHistoricalWalkForwardBacktest(
       leagueAvgConcededForVenue: leagueAvgHomeGoals,
       congestionPenaltyFactor: 1.0,
       venue: 'away',
+      recentOverallBlendWeight: options?.audit?.recentOverallBlendWeight,
     });
 
     const homeRank = historicalContext.rankByTeamId.get(homeId) ?? null;
