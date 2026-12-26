@@ -2,7 +2,7 @@ name: Market Discovery Historical Collection
 
 on:
   push:
-    branches: ["research/football-market-discovery-20261223"]
+    branches: ["research/selector-10k-26market-20261226"]
     paths:
       - ".github/scripts/collect-market-discovery-history.mjs"
       - ".github/workflows/market-discovery-history.yml"
