@@ -33,7 +33,7 @@ function buildRows(fs:Fixture[]):Row[]{
   const awayForm=h&&a?Math.max(.65,Math.min(1.45,aSignal)):1;
   const total=f.lambdaHome+f.lambdaAway;
   const profile=total>=3.25?'open':total<=2.25?'closed':'balanced';
-  out.push({f,lh:f.lambdaHome,la:f.lambdaAway,profile,historyHome:h?.n??0,historyAway:a?.n??0});
+  out.push({f,lh:f.lambdaHome,la:f.lambdaAway,formHome:homeForm,formAway:awayForm,profile,historyHome:h?.n??0,historyAway:a?.n??0});
   // Only completed earlier cohort fixtures can enter history for later kickoffs.
   const time=Date.parse(f.kickoffUtc);
   if(Number.isFinite(time)){
