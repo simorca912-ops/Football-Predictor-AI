@@ -189,42 +189,37 @@ function summarizeStats(raw:any) {
 async function main() {
   const leagues=SUPPORTED_LEAGUES.map(x=>({slug:x.slug,name:x.nameEn,category:x.category}));
   assert(leagues.length===14,'Unexpected SUPPORTED_LEAGUES count; refusing silent scope drift');
+  // Use the exact annual ESPN scoreboard request pattern verified by the coverage probe.
+  // Monthly date-range requests returned no normalized fixtures in Run #13, so do not rely on them.
   const fetchResults=await mapLimit(leagues,4,async league=>{
-    const results:Fixture[]=[]; const coverage:any[]=[];
-    for(const season of SEASONS){
-      let eventsReturned=0, accepted=0, monthRequests=0;
+    const results:Fixture[]=[];
+    const yearlyCoverage:any[]=[];
+    for(const year of [2023,2024,2025,2026]){
+      const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${year}&limit=1000`;
       try{
-        const seasonStart=Date.parse(season.start), seasonEnd=Date.parse(season.end);
-        let cursor=new Date(seasonStart);
-        while(cursor.getTime()<seasonEnd){
-          const monthStart=Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth(),1);
-          const nextMonth=Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,1);
-          const rangeStart=Math.max(seasonStart,monthStart);
-          const rangeEnd=Math.min(seasonEnd-86_400_000,nextMonth-86_400_000);
-          const startDate=new Date(rangeStart).toISOString().slice(0,10).replaceAll('-','');
-          const endDate=new Date(rangeEnd).toISOString().slice(0,10).replaceAll('-','');
-          const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${startDate}-${endDate}&limit=1000`;
-          monthRequests++;
-          try {
-            const payload=await getJson(url);
-            assert(Array.isArray(payload.events),`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response missing events array`);
-            assert(payload.events.length<1000,`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response hit 1000-event cap`);
-            eventsReturned+=payload.events.length;
-            for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
-          } catch(error) {
-            const message=error instanceof Error?error.message:String(error);
-            failures.push({league:league.slug,stage:'scoreboard-month',error:`${season.label} ${startDate}-${endDate}: ${message}`});
-          }
-          cursor=new Date(nextMonth);
+        const payload=await getJson(url);
+        assert(Array.isArray(payload.events),`${league.slug} ${year}: ESPN response missing events array`);
+        assert(payload.events.length<1000,`${league.slug} ${year}: ESPN response hit 1000-event cap`);
+        let accepted=0;
+        for(const event of payload.events){
+          const f=normalize(event,league.slug,league.name);
+          if(f){results.push(f);accepted++;}
         }
-        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:failures.some(x=>x.league===league.slug&&x.stage==='scoreboard-month'&&x.error.startsWith(`${season.label}:`))?'partial':'ok'});
+        yearlyCoverage.push({year,eventsReturned:payload.events.length,completedFixturesAccepted:accepted,status:'ok'});
       }catch(error){
         const message=error instanceof Error?error.message:String(error);
-        failures.push({league:league.slug,stage:'scoreboard',error:`${season.label}: ${message}`});
-        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:'failed',error:message});
+        failures.push({league:league.slug,year,stage:'scoreboard-year',error:message});
+        yearlyCoverage.push({year,eventsReturned:0,completedFixturesAccepted:0,status:'failed',error:message});
       }
     }
-    return {league,fixtures:results,coverage};
+    const unique=[...new Map(results.map(f=>[f.eventId,f])).values()];
+    const seasonCoverage=SEASONS.map(season=>({
+      season:season.label,
+      yearRequests:yearlyCoverage.filter(y=>season.years.includes(y.year)),
+      completedSeasonFixturesAccepted:unique.filter(f=>f.season===season.label).length,
+      status:yearlyCoverage.filter(y=>season.years.includes(y.year)).every(y=>y.status==='ok')?'ok':'partial'
+    }));
+    return {league,fixtures:unique,coverage:seasonCoverage,yearlyCoverage};
   });
   // Partial collection is intentional: retain all successful month windows and disclose gaps.
   const all=[...new Map(fetchResults.flatMap(x=>x.fixtures).map(f=>[f.eventId,f])).values()]
