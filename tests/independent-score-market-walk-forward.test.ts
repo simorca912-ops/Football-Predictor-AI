@@ -20,7 +20,8 @@ const config = {
 test('evaluates 20 semantically distinct full-time score markets', () => {
   assert.equal(SCORE_DERIVED_MARKET_KEYS.length, 20);
   assert.equal(new Set(SCORE_DERIVED_MARKET_KEYS).size, 20);
-  const report = runScoreMarketWalkForward(Array.from({ length: 180 }, (_, i) => fixture(i)), config);
+  const rows = Array.from({ length: 180 }, (_, i) => fixture(i));
+  const report = runScoreMarketWalkForward(rows, config);
   assert.equal(report.marketMetrics.length, 20);
   assert.ok(report.fixtureCount === 180);
   assert.ok(report.predictions.every((p) => rows.some((f) => f.eventId === p.eventId && f.kickoffUtc === p.kickoffUtc)));
