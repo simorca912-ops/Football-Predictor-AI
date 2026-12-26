@@ -184,7 +184,10 @@ export default function App() {
   const [dailyError, setDailyError] = useState<string | null>(null);
   const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[]; scheduleRevisionLedgerAvailable: boolean | null }>({ forecasts: [], excludedEventIds: [], scheduleRevisionLedgerAvailable: null });
   const [independentMarketFeedError, setIndependentMarketFeedError] = useState<string | null>(null);
-  const [independentMarketFeedLoading, setIndependentMarketFeedLoading] = useState(false);\n  const [threeMarketPredictions, setThreeMarketPredictions] = useState<ThreeMarketPrediction[]>([]);\n  const [threeMarketLoading, setThreeMarketLoading] = useState(false);\n  const [threeMarketError, setThreeMarketError] = useState<string | null>(null);
+  const [independentMarketFeedLoading, setIndependentMarketFeedLoading] = useState(false);
+  const [threeMarketPredictions, setThreeMarketPredictions] = useState<ThreeMarketPrediction[]>([]);
+  const [threeMarketLoading, setThreeMarketLoading] = useState(false);
+  const [threeMarketError, setThreeMarketError] = useState<string | null>(null);
 
   const [selectedMatch, setSelectedMatch] = useState<SelectedMatchContext | null>(null);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
