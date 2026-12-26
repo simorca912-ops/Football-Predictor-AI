@@ -82,6 +82,22 @@ function deriveScoreOutcome(key: string, match: CompletedMarketMatch): boolean |
     'aw-o25': away > home && total >= 3,
     'aw-u25': away > home && total <= 2,
     'aw-u35': away > home && total <= 3,
+    'ft_over_1_5': total >= 2,
+    'ft_over_2_5': total >= 3,
+    'btts_yes': home >= 1 && away >= 1,
+    'btts_no': home === 0 || away === 0,
+    'ft_over_3_5': total >= 4,
+    'home_team_over_0_5': home >= 1,
+    'home_team_over_1_5': home >= 2,
+    'away_team_over_0_5': away >= 1,
+    'away_team_over_1_5': away >= 2,
+    'home_clean_sheet': away === 0,
+    'away_clean_sheet': home === 0,
+    'home_win_to_nil': home > away && away === 0,
+    'away_win_to_nil': away > home && home === 0,
+    'ft_home_win': home > away,
+    'ft_draw': home === away,
+    'ft_away_win': away > home,
   };
   return Object.prototype.hasOwnProperty.call(exact, key) ? exact[key] : null;
 }
@@ -116,6 +132,20 @@ function derivePeriodOutcome(key: string, match: CompletedMarketMatch): boolean 
     'home-second-score-no': period.secondHome === 0,
     'away-second-score-yes': period.secondAway >= 1,
     'away-second-score-no': period.secondAway === 0,
+    'ht_over_0_5': firstTotal >= 1,
+    'ht_over_1_5': firstTotal >= 2,
+    'ht_over_2_5': firstTotal >= 3,
+    'ht_home_score': period.firstHome >= 1,
+    'ht_away_score': period.firstAway >= 1,
+    'ht_home_win': period.firstHome > period.firstAway,
+    'ht_draw': period.firstHome === period.firstAway,
+    'ht_away_win': period.firstAway > period.firstHome,
+    'sh_over_0_5': secondTotal >= 1,
+    'sh_over_1_5': secondTotal >= 2,
+    'sh_home_score': period.secondHome >= 1,
+    'sh_away_score': period.secondAway >= 1,
+    home_both_halves: period.firstHome >= 1 && period.secondHome >= 1,
+    away_both_halves: period.firstAway >= 1 && period.secondAway >= 1,
   };
   return Object.prototype.hasOwnProperty.call(exact, key) ? exact[key] : null;
 }
