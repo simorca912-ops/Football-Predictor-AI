@@ -143,7 +143,7 @@ export function indexMarketForecastRecords(values: unknown): Map<string, MarketF
  */
 export function parseMarketScheduleRevisionLedger(body: string): string[] {
   const ids = new Set<string>();
-  for (const [index, line] of body.split(/\\r?\\n/).entries()) {
+  for (const [index, line] of body.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     let value: unknown;
     try {
