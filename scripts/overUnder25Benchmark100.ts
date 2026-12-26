@@ -152,7 +152,40 @@ function fitByLogLoss(train: Fixture[], model: Model, grid: Params[]): Params {
   return grid.map(params => ({ params, loss: mean(train.map(f => logLoss(overProbability(f, model, params), actualOver(f)))) }))
     .sort((a, b) => a.loss - b.loss)[0].params;
 }
-async function main() {
+
+function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
+  const raw = (f: Fixture[]) => f.map(x => {
+    const total = x.lambdaHome + x.lambdaAway, diff = Math.abs(x.lambdaHome - x.lambdaAway);
+    return [x.lambdaHome, x.lambdaAway, total, diff, total * total, x.lambdaHome * x.lambdaAway];
+  });
+  const trainRaw = raw(train), valRaw = raw(validation);
+  const means = trainRaw[0].map((_, j) => mean(trainRaw.map(row => row[j])));
+  const scales = trainRaw[0].map((_, j) => Math.sqrt(mean(trainRaw.map(row => (row[j] - means[j]) ** 2))) || 1);
+  const transform = (rows: number[][]) => rows.map(row => [1, ...row.map((x, j) => (x - means[j]) / scales[j])]);
+  const X = transform(trainRaw), VX = transform(valRaw), ys = train.map(actualOver);
+  const sigmoid = (x: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
+  const models = [0.001, 0.01, 0.1, 1].map(lambda => {
+    const w = Array(X[0].length).fill(0) as number[];
+    for (let iter = 0; iter < 2500; iter++) {
+      const grad = Array(w.length).fill(0) as number[];
+      for (let i = 0; i < X.length; i++) {
+        const p = sigmoid(X[i].reduce((s, x, j) => s + x * w[j], 0)), err = p - ys[i];
+        for (let j = 0; j < w.length; j++) grad[j] += err * X[i][j];
+      }
+      for (let j = 0; j < w.length; j++) {
+        grad[j] = grad[j] / X.length + (j === 0 ? 0 : lambda * w[j]);
+        w[j] -= 0.08 * grad[j];
+      }
+    }
+    const trainP = X.map(row => sigmoid(row.reduce((s, x, j) => s + x * w[j], 0)));
+    const loss = mean(trainP.map((p, i) => logLoss(p, ys[i])));
+    return { lambda, w, loss };
+  }).sort((a, b) => a.loss - b.loss);
+  const best = models[0], valP = VX.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0)));
+  const threshold = fitThreshold(train, X.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0))), 'balancedAccuracy');
+  return { selectedL2: best.lambda, trainingLogLoss: best.loss, coefficients: best.w, thresholdSelectedOnTrain: threshold, first100Raw: score(validation, valP), first100BalancedThreshold: score(validation, valP, threshold), fullValidation339Raw: score(validation, valP) };
+}
+\nasync function main() {
   const raw = await readFile(INPUT, 'utf8');
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
   const fixtures = JSON.parse(raw) as Fixture[];
@@ -201,7 +234,7 @@ async function main() {
       full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
     };
   }
-  const report = {
+  results['LambdaLogisticMeta'] = fitLambdaLogistic(train, validation.slice(0, 100));\n  const report = {
     status: 'EXPLORATORY_ONLY',
     target: 'Binary match total goals: Over 2.5 (3+) versus Under 2.5 (0-2)',
     source: 'Frozen 933 ESPN-derived pre-kickoff lambda cohort; no odds or bookmaker data',
