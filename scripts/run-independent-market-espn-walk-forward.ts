@@ -191,7 +191,7 @@ const output = {
   generatedAt: new Date().toISOString(),
   source: 'ESPN public soccer scoreboard',
   yearsRequested: YEARS,
-  method: 'Strict chronological walk-forward; team-conditioned goal markets use earlier role-matched history; broad 20-market score audit uses disjoint older baseline/newer model cohorts and a Bonferroni-adjusted 95% conservative gate across 20 candidates.',
+  method: 'Strict chronological walk-forward; team-goal markets use earlier role-matched history; the contextual 20-market score audit uses target-team role-matched fixtures and a competition baseline excluding both target teams; a separate league-level prevalence diagnostic is retained for comparison only.',
   config: CONFIG,
   contextualConfig: { ...CONTEXTUAL_CONFIG, minimumRoleSamples: MINIMUM_ROLE_SAMPLES },
   status: allFixtures.length ? 'COMPLETED_WITH_EXPLICIT_MARKET_QUALIFICATION' : 'NO_VERIFIED_FIXTURES',
