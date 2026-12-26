@@ -6,7 +6,6 @@ const INPUT='research-data/top5-exact-score-frozen-933.json';
 const OUTPUT='artifacts/top5-discrete-weibull.json';
 const EPS=1e-12;
 function fail(s:string):never{throw new Error('[TOP5_DISCRETE_WEIBULL_ABORT] '+s)}
-function logFact(n:number){let s=0;for(let i=2;i<=n;i++)s+=Math.log(i);return s}
 function poisson(l:number,max=60){const out:number[]=[];let p=Math.exp(-l),sum=p;out.push(p);for(let k=1;k<=max;k++){p*=l/k;out.push(p);sum+=p;if(1-sum<1e-11)break}return out}
 function dwQForMean(mean:number,beta:number){
  if(!(mean>0)||!(beta>0))fail('invalid mean or beta');
