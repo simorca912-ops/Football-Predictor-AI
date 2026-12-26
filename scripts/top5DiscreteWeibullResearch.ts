@@ -16,7 +16,7 @@ function dwQForMean(mean:number,beta:number){
 }
 function discreteWeibull(mean:number,beta:number){
  const q=dwQForMean(mean,beta),out:number[]=[];
- for(let k=0;k<=80;k++){const s0=Math.pow(q,Math.pow(k,beta)),s1=Math.pow(q,Math.pow(k+1,beta));out.push(Math.max(0,s0-s1));if(s1<1e-11)break}
+ for(let k=0;k<=5000;k++){const s0=Math.pow(q,Math.pow(k,beta)),s1=Math.pow(q,Math.pow(k+1,beta));out.push(Math.max(0,s0-s1));if(s1<1e-13)break}
  const total=out.reduce((a,b)=>a+b,0);
  if(total<.999999||total>1.000001)fail('discrete Weibull tail not normalized: '+total);
  return out.map(x=>x/total);
