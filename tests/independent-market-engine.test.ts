@@ -82,7 +82,7 @@ test('market abstains when its conservative lower bound does not beat baseline',
 
 test('selector chooses the strongest eligible conservative edge and ignores candidates without baselines', () => {
   const observations = [
-    ...sampleRows(92, 120),
+    ...sampleRows(110, 120),
     ...sampleRows(60, 120).map((row) => ({ ...row, marketKey: 'weak_market', eventId: `weak-${row.eventId}` })),
   ];
   const result = selectIndependentMarket(
