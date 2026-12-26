@@ -4,14 +4,16 @@ import {
   EVENT_STAT_MARKET_CATALOG,
   INDEPENDENT_MARKET_CATALOG,
   LEGACY_MARKET_CATALOG,
+  RESEARCH_MARKET_CATALOG,
   getMarketsByFamily,
   isMarketInputAvailable,
 } from '../src/shared/independentMarketCatalog.ts';
 
-test('catalogue contains all 41 legacy markets and 24 separately gated event-stat markets', () => {
+test('catalogue contains all 41 legacy markets, 30 research candidates, and 24 separately gated event-stat markets', () => {
   assert.equal(LEGACY_MARKET_CATALOG.length, 41);
+  assert.equal(RESEARCH_MARKET_CATALOG.length, 54);
   assert.equal(EVENT_STAT_MARKET_CATALOG.length, 24);
-  assert.equal(INDEPENDENT_MARKET_CATALOG.length, 65);
+  assert.equal(INDEPENDENT_MARKET_CATALOG.length, 95);
 });
 
 test('market keys are unique and every complement points to a registered market', () => {
