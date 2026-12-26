@@ -37,6 +37,7 @@ import { invalidateFootballDataCache } from './server/footballData.ts';
 import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/types.ts';
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile } from './server/poissonLearning.ts';
+import { parseMarketScheduleRevisionLedger } from './src/shared/marketIntelligence.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
