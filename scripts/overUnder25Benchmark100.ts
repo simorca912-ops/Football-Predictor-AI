@@ -304,7 +304,7 @@ async function main() {
     status: 'EXPLORATORY_ONLY',
     target: 'Asian total goals line 2.0: Over (3+) versus Under (0-1); exactly 2 goals is Push and excluded from binary model fitting and accuracy scoring.',
     source: 'Frozen 933 ESPN-derived pre-kickoff lambda cohort; no odds or bookmaker data',
-    split: { train: train.length, trainDecisiveForFit: fitTrain.length, trainPushesExcluded: train.length - fitTrain.length, validation: validation.length, validationPushes: validation.filter(f => f.actualHomeGoals + f.actualAwayGoals === 2).length, trainEnd: train.at(-1)!.matchDate, validation: validation.length, validationStart: validation[0].matchDate, first100Start: validation[0].matchDate, first100End: validation[99].matchDate },
+    split: { train: train.length, trainDecisiveForFit: fitTrain.length, trainPushesExcluded: train.length - fitTrain.length, validation: validation.length, validationPushes: validation.filter(f => f.actualHomeGoals + f.actualAwayGoals === 2).length, trainEnd: train.at(-1)!.matchDate, validationStart: validation[0].matchDate, first100Start: validation[0].matchDate, first100End: validation[99].matchDate },
     modelSelection: 'Each distribution parameter and classifier fitted on decisive training rows only (0-1 or 3+ goals); exactly 2 goals is Push and excluded. Platt maps fitted only on decisive training rows. Validation is not used for fitting.',
     decisionThreshold: 0.5,
     results,
