@@ -39,7 +39,12 @@ function normalize(event: RawEvent, league: string, leagueName: string): Fixture
   if (!Number.isFinite(time)) return null;
   const competitors = event.competitions?.[0]?.competitors ?? [];
   const h = competitors.find(x => x.homeAway === 'home'), a = competitors.find(x => x.homeAway === 'away');
-  const homeId = h?.team?.id ?? h?.id, awayId = a?.team?.id ?? a?.id;
+  const homeName = h?.team?.displayName ?? 'Home';
+  const awayName = a?.team?.displayName ?? 'Away';
+  // ESPN occasionally omits numeric team IDs in historical scoreboard payloads.
+  // Use stable team display names as a fallback key rather than discarding valid scored fixtures.
+  const homeId = h?.team?.id ?? h?.id ?? (homeName !== 'Home' ? `name:${homeName.toLowerCase()}` : undefined);
+  const awayId = a?.team?.id ?? a?.id ?? (awayName !== 'Away' ? `name:${awayName.toLowerCase()}` : undefined);
   const hg = Number(h?.score), ag = Number(a?.score);
   if (homeId === undefined || awayId === undefined || String(homeId) === String(awayId) ||
       ![hg, ag].every(x => Number.isInteger(x) && x >= 0)) return null;
