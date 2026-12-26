@@ -1,0 +1,36 @@
+name: Poisson three-market calibration research
+
+on:
+  push:
+    branches: [research/poisson-three-market-calibration-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  calibration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      - name: Run frozen three-market calibration walk-forward
+        run: npx tsx scripts/poissonThreeMarketCalibrationOof.ts
+      - name: Upload research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poisson-three-market-calibration
+          path: artifacts/poisson-three-market-calibration-oof.json
+          if-no-files-found: warn
+          retention-days: 30
