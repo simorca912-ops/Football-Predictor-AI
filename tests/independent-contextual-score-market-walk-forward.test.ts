@@ -92,3 +92,14 @@ test('deduplicates fixture event IDs and emits at most one selected market per t
   const selectedIds = report.selectedPicks.map((p) => p.eventId);
   assert.equal(new Set(selectedIds).size, selectedIds.length);
 });
+
+
+test('later fixtures cannot change an earlier target prediction', () => {
+  const fixtures = sampleFixtures();
+  const before = runContextualScoreMarketWalkForward(fixtures, config, 5);
+  const targetBefore = before.predictions.find((p) => p.eventId === 'target-fixture' && p.marketKey === 'home');
+  const later = row('future-fixture', 200, 'target-home', 'target-away', 0, 4);
+  const after = runContextualScoreMarketWalkForward([...fixtures, later], config, 5);
+  const targetAfter = after.predictions.find((p) => p.eventId === 'target-fixture' && p.marketKey === 'home');
+  assert.deepEqual(targetAfter, targetBefore);
+});
