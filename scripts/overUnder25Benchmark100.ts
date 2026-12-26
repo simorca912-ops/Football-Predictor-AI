@@ -14,7 +14,6 @@ const EPS = 1e-12;
 
 function fail(message: string): never { throw new Error('[OVER_UNDER_25_BENCHMARK] ' + message); }
 function mean(values: number[]): number { return values.reduce((s, x) => s + x, 0) / Math.max(1, values.length); }
-function logFactorial(k: number): number { let v = 0; for (let i = 2; i <= k; i++) v += Math.log(i); return v; }
 function poissonPmf(lambda: number): number[] {
   const out = [Math.exp(-lambda)];
   for (let k = 1; k < 5000; k++) {
@@ -150,11 +149,9 @@ async function main() {
     DiscreteWeibull: [0.65, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.8, 2.1].map(beta => ({ beta })),
   };
   const models = Object.keys(grids) as Model[];
-  const selected: Record<string, Params> = {};
   const results: Record<string, unknown> = {};
   for (const model of models) {
     const params = fitByLogLoss(train, model, grids[model]);
-    selected[model] = params;
     const trainP = train.map(f => overProbability(f, model, params));
     const calibration = fitPlatt(train, trainP);
     const first100 = validation.slice(0, 100);
