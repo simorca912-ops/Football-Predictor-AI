@@ -114,11 +114,11 @@ function addFeatures(fixtures: Fixture[], all: Fixture[]) {
         home:h, away:a,
         combined:{
           priorMatchesAvailable:Math.min(hf.played??0,af.played??0),
-          combinedGoalsForAvg:((hf.goalsForAvg??0)+(af.goalsForAvg??0))/2,
-          combinedGoalsAgainstAvg:((hf.goalsAgainstAvg??0)+(af.goalsAgainstAvg??0))/2,
-          bothFailedToScoreSeasonRate:((hf.failedToScoreRate??0)+(af.failedToScoreRate??0))/2,
-          bothCleanSheetSeasonRate:((hf.cleanSheetRate??0)+(af.cleanSheetRate??0))/2,
-          combinedUnder15Rate:((hf.under15Rate??0)+(af.under15Rate??0))/2,
+          combinedGoalsForAvg:hf.goalsForAvg===null||af.goalsForAvg===null?null:(hf.goalsForAvg+af.goalsForAvg)/2,
+          combinedGoalsAgainstAvg:hf.goalsAgainstAvg===null||af.goalsAgainstAvg===null?null:(hf.goalsAgainstAvg+af.goalsAgainstAvg)/2,
+          bothFailedToScoreSeasonRate:hf.failedToScoreRate===null||af.failedToScoreRate===null?null:(hf.failedToScoreRate+af.failedToScoreRate)/2,
+          bothCleanSheetSeasonRate:hf.cleanSheetRate===null||af.cleanSheetRate===null?null:(hf.cleanSheetRate+af.cleanSheetRate)/2,
+          combinedUnder15Rate:hf.under15Rate===null||af.under15Rate===null?null:(hf.under15Rate+af.under15Rate)/2,
           homeVenueGoalsForAvg:hv.goalsForAvg, awayVenueGoalsForAvg:av.goalsForAvg,
           homeVenueFailedToScoreRate:hv.failedToScoreRate, awayVenueFailedToScoreRate:av.failedToScoreRate,
         }
@@ -184,26 +184,28 @@ function summarizeStats(raw:any) {
 async function main() {
   const leagues=SUPPORTED_LEAGUES.map(x=>({slug:x.slug,name:x.nameEn,category:x.category}));
   assert(leagues.length===14,'Unexpected SUPPORTED_LEAGUES count; refusing silent scope drift');
-  const calendarYears=[2023,2024,2025,2026];
   const fetchResults=await mapLimit(leagues,4,async league=>{
     const results:Fixture[]=[]; const coverage:any[]=[];
-    for(const year of calendarYears){
+    for(const season of SEASONS){
+      const startDate=season.start.slice(0,10).replaceAll('-','');
+      const endDate=new Date(Date.parse(season.end)-86_400_000).toISOString().slice(0,10).replaceAll('-','');
       try{
-        const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${year}&limit=1000`;
+        const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${startDate}-${endDate}&limit=1000`;
         const payload=await getJson(url);
-        assert(Array.isArray(payload.events),`${league.slug} ${year}: ESPN response missing events array`);
-        assert(payload.events.length<1000,`${league.slug} ${year}: ESPN response hit 1000-event cap; dataset may be truncated`);
+        assert(Array.isArray(payload.events),`${league.slug} ${season.label}: ESPN response missing events array`);
+        assert(payload.events.length<1000,`${league.slug} ${season.label}: ESPN response hit 1000-event cap; dataset may be truncated`);
         let accepted=0;
         for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
-        coverage.push({year,eventsReturned:payload.events.length,completedSeasonFixturesAccepted:accepted,status:'ok'});
+        coverage.push({season:season.label,eventsReturned:payload.events.length,completedSeasonFixturesAccepted:accepted,status:'ok'});
       }catch(error){
         const message=error instanceof Error?error.message:String(error);
-        failures.push({league:league.slug,year,stage:'scoreboard',error:message});
-        coverage.push({year,status:'failed',error:message});
+        failures.push({league:league.slug,stage:'scoreboard',error:message});
+        coverage.push({season:season.label,status:'failed',error:message});
       }
     }
     return {league,fixtures:results,coverage};
   });
+  assert(!failures.some(x=>x.stage==='scoreboard'),'One or more ESPN season scoreboard requests failed; refusing an incomplete study.');
   const all=[...new Map(fetchResults.flatMap(x=>x.fixtures).map(f=>[f.eventId,f])).values()]
     .sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.eventId.localeCompare(b.eventId));
   const expectedKeys=leagues.flatMap(l=>SEASONS.map(s=>`${l.slug}:${s.label}`));
@@ -213,6 +215,14 @@ async function main() {
       zeroZero:all.filter(f=>f.league===league&&f.season===season&&f.totalGoals===0).length};
   });
   assert(all.length>1000,'Too few completed fixtures collected; check ESPN coverage');
+  const coverageByLeague=new Map<string,number[]>();
+  for(const row of coverage){const xs=coverageByLeague.get(row.league)??[];xs.push(row.completedFixtures);coverageByLeague.set(row.league,xs);}
+  const coverageAnomalies=[...coverageByLeague.entries()].flatMap(([league,counts])=>{
+    const sorted=[...counts].sort((a,b)=>a-b), median=sorted[1]??0;
+    return counts.map((count,i)=>({league,season:SEASONS[i].label,completedFixtures:count,leagueSeasonMedian:median,ratioToMedian:median?count/median:0}))
+      .filter(x=>x.ratioToMedian<0.65);
+  });
+  assert(coverageAnomalies.length===0,`Season coverage anomaly detected: ${JSON.stringify(coverageAnomalies)}`);
   const zeros=all.filter(f=>f.totalGoals===0);
   assert(zeros.length>50,'Too few 0-0 fixtures collected; refusing thin study');
   const controls=(goals:number)=>coverage.flatMap(c=>{
@@ -241,7 +251,7 @@ async function main() {
   const report={
     status:'EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
     scope:{source:'ESPN scoreboard and match summary endpoints',supportedCompetitionCount:leagues.length,competitions:leagues,
-      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),calendarYearsFetched:calendarYears,
+      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'one ESPN date-range scoreboard request per competition-season',coverageAnomalies,
       fixtureCount:all.length,zeroZeroCount:zeros.length,oneGoalMatchedControlCount:oneGoal.length,twoGoalMatchedControlCount:twoGoals.length,
       zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length},
     coverage,
