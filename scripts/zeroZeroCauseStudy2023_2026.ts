@@ -187,20 +187,31 @@ async function main() {
   const fetchResults=await mapLimit(leagues,4,async league=>{
     const results:Fixture[]=[]; const coverage:any[]=[];
     for(const season of SEASONS){
-      const startDate=season.start.slice(0,10).replaceAll('-','');
-      const endDate=new Date(Date.parse(season.end)-86_400_000).toISOString().slice(0,10).replaceAll('-','');
+      let eventsReturned=0, accepted=0, monthRequests=0;
       try{
-        const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${startDate}-${endDate}&limit=1000`;
-        const payload=await getJson(url);
-        assert(Array.isArray(payload.events),`${league.slug} ${season.label}: ESPN response missing events array`);
-        assert(payload.events.length<1000,`${league.slug} ${season.label}: ESPN response hit 1000-event cap; dataset may be truncated`);
-        let accepted=0;
-        for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
-        coverage.push({season:season.label,eventsReturned:payload.events.length,completedSeasonFixturesAccepted:accepted,status:'ok'});
+        const seasonStart=Date.parse(season.start), seasonEnd=Date.parse(season.end);
+        let cursor=new Date(seasonStart);
+        while(cursor.getTime()<seasonEnd){
+          const monthStart=Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth(),1);
+          const nextMonth=Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,1);
+          const rangeStart=Math.max(seasonStart,monthStart);
+          const rangeEnd=Math.min(seasonEnd-86_400_000,nextMonth-86_400_000);
+          const startDate=new Date(rangeStart).toISOString().slice(0,10).replaceAll('-','');
+          const endDate=new Date(rangeEnd).toISOString().slice(0,10).replaceAll('-','');
+          const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${startDate}-${endDate}&limit=1000`;
+          const payload=await getJson(url);
+          assert(Array.isArray(payload.events),`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response missing events array`);
+          assert(payload.events.length<1000,`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response hit 1000-event cap`);
+          eventsReturned+=payload.events.length;
+          monthRequests++;
+          for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
+          cursor=new Date(nextMonth);
+        }
+        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:'ok'});
       }catch(error){
         const message=error instanceof Error?error.message:String(error);
-        failures.push({league:league.slug,stage:'scoreboard',error:message});
-        coverage.push({season:season.label,status:'failed',error:message});
+        failures.push({league:league.slug,stage:'scoreboard',error:`${season.label}: ${message}`});
+        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:'failed',error:message});
       }
     }
     return {league,fixtures:results,coverage};
@@ -251,7 +262,7 @@ async function main() {
   const report={
     status:'EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
     scope:{source:'ESPN scoreboard and match summary endpoints',supportedCompetitionCount:leagues.length,competitions:leagues,
-      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'one ESPN date-range scoreboard request per competition-season',coverageAnomalies,
+      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'monthly ESPN date-range scoreboard requests per competition-season',coverageAnomalies,
       fixtureCount:all.length,zeroZeroCount:zeros.length,oneGoalMatchedControlCount:oneGoal.length,twoGoalMatchedControlCount:twoGoals.length,
       zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length},
     coverage,
