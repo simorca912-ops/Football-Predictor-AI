@@ -4,6 +4,7 @@ import {
   indexMarketForecastRecords,
   matchesMarketForecastFixture,
   parseMarketForecastRecord,
+  parseMarketScheduleRevisionLedger,
 } from '../src/shared/marketIntelligence.ts';
 
 function validRecord(overrides: Record<string, unknown> = {}) {
@@ -121,8 +122,7 @@ test('rejects Arm B selection when Arm A abstained', () => {
 });
 
 
-test('parses permanent schedule exclusions and ignores duplicate event IDs', async () => {
-  const { parseMarketScheduleRevisionLedger } = await import('../src/shared/marketIntelligence.ts');
+test('parses permanent schedule exclusions and ignores duplicate event IDs', () => {
   const row = (eventId: string, revisionId: string) => JSON.stringify({
     schema_version: 'prospective-schedule-revision-v1',
     revision_id: revisionId,
@@ -136,7 +136,7 @@ test('parses permanent schedule exclusions and ignores duplicate event IDs', asy
   );
 });
 
-test('fails closed on malformed or non-immutable schedule revision rows', async () => {
+test('fails closed on malformed or non-immutable schedule revision rows', () => {
   const { parseMarketScheduleRevisionLedger } = await import('../src/shared/marketIntelligence.ts');
   assert.throws(() => parseMarketScheduleRevisionLedger('{bad json'), /Invalid schedule revision JSONL row/);
   assert.throws(() => parseMarketScheduleRevisionLedger(JSON.stringify({
