@@ -80,12 +80,14 @@ export function estimateIndependentMarket(
   observations: readonly HistoricalMarketObservation[],
   targetKickoffUtc: string,
   competitionId: string,
+  baselineProbability: number,
   config: MarketEngineConfig = DEFAULT_MARKET_ENGINE_CONFIG,
 ): MarketEstimate {
   const targetTime = validTimestamp(targetKickoffUtc);
   if (!targetTime) {
     return { marketKey, sampleSize: 0, effectiveSampleSize: 0, baselineProbability: 0, estimatedProbability: 0, lowerBound95: 0, conservativeEdge: 0, eligible: false, reason: 'invalid_target_kickoff' };
   }
+  if (!Number.isFinite(baselineProbability) || baselineProbability < 0 || baselineProbability > 1) throw new Error('Invalid independent market baseline');
   if (!Number.isInteger(config.minimumSampleSize) || config.minimumSampleSize < 1 ||
       !Number.isFinite(config.priorStrength) || config.priorStrength <= 0 ||
       !Number.isFinite(config.recencyHalfLifeDays) || config.recencyHalfLifeDays <= 0 ||
@@ -113,10 +115,9 @@ export function estimateIndependentMarket(
   const weightSquareSum = usable.reduce((sum, row) => sum + row.weight * row.weight, 0);
   const effectiveSampleSize = weightSquareSum > 0 ? (weightSum * weightSum) / weightSquareSum : 0;
   const weightedSuccesses = usable.reduce((sum, row) => sum + (row.outcome ? row.weight : 0), 0);
-  const baselineProbability = weightSum > 0 ? weightedSuccesses / weightSum : 0;
   const posteriorProbability = weightSum > 0
     ? (weightedSuccesses + config.priorStrength * baselineProbability) / (weightSum + config.priorStrength)
-    : 0;
+    : baselineProbability;
   const lowerBound95 = wilsonLowerBound(
     clampProbability(posteriorProbability) * effectiveSampleSize,
     effectiveSampleSize,
@@ -142,11 +143,13 @@ export function selectIndependentMarket(
   observations: readonly HistoricalMarketObservation[],
   targetKickoffUtc: string,
   competitionId: string,
+  baselinesByMarket: Readonly<Record<string, number>>,
   config: MarketEngineConfig = DEFAULT_MARKET_ENGINE_CONFIG,
 ): IndependentMarketSelection {
   const uniqueKeys = [...new Set(marketKeys)].filter(Boolean);
   const estimates = uniqueKeys
-    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, config))
+    .filter((key) => Number.isFinite(baselinesByMarket[key]))
+    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, baselinesByMarket[key], config))
     .sort((a, b) => b.conservativeEdge - a.conservativeEdge || b.lowerBound95 - a.lowerBound95 || a.marketKey.localeCompare(b.marketKey));
   const selected = estimates.find((estimate) => estimate.eligible);
   if (!selected) {
