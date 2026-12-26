@@ -1,8 +1,8 @@
-name: Lambda Meta threshold diagnostics and Over Under 2.0 benchmark
+name: Class-weighted Lambda Meta and Over Under 2.0 benchmark
 
 on:
   push:
-    branches: [research/lambda-meta-threshold-diagnostics-20261226]
+    branches: [research/lambda-meta-class-weighted-20261226]
     paths:
       - 'scripts/overUnder25Benchmark100.ts'
       - 'research-data/top5-exact-score-frozen-933.json'
@@ -35,12 +35,12 @@ jobs:
         run: npm run lint
       - name: Regression tests
         run: npm test
-      - name: Run 100-match Over/Under 2.0 benchmark
+      - name: Run full Over/Under 2.0 benchmark and class-weighted comparison
         run: npx tsx scripts/overUnder25Benchmark100.ts
       - name: Upload machine-readable report
         uses: actions/upload-artifact@v4
         with:
-          name: lambda-meta-threshold-diagnostics-20
+          name: lambda-meta-class-weighted-20
           path: artifacts/over-under-20-benchmark-100.json
           if-no-files-found: error
           retention-days: 30
