@@ -22,6 +22,16 @@ const CONFIG = {
   zScore: 1.96,
 };
 
+// Research-only sensitivity scenarios. The primary CONFIG above remains unchanged.
+// Keep the independent baseline and conservative-edge requirements fixed while
+// varying only history volume and recency half-life.
+const SENSITIVITY_CONFIGS = [
+  { name: 'sample_60_half_life_365d', minimumSampleSize: 60, recencyHalfLifeDays: 365 },
+  { name: 'sample_60_half_life_730d', minimumSampleSize: 60, recencyHalfLifeDays: 730 },
+  { name: 'sample_80_half_life_730d', minimumSampleSize: 80, recencyHalfLifeDays: 730 },
+  { name: 'sample_100_half_life_730d', minimumSampleSize: 100, recencyHalfLifeDays: 730 },
+] as const;
+
 const loaded = await Promise.all(COMPETITIONS.map(async (competition) => {
   try {
     const fixtures = await fetchEspnCompletedFixtures(competition.id, YEARS);
@@ -36,6 +46,32 @@ const loaded = await Promise.all(COMPETITIONS.map(async (competition) => {
 }));
 const allFixtures = loaded.flatMap((entry) => entry.fixtures);
 const overall = runTeamGoalWalkForward(allFixtures, CONFIG);
+const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
+  const report = runTeamGoalWalkForward(allFixtures, {
+    ...CONFIG,
+    minimumSampleSize: scenario.minimumSampleSize,
+    recencyHalfLifeDays: scenario.recencyHalfLifeDays,
+  });
+  return {
+    scenario: scenario.name,
+    minimumSampleSize: scenario.minimumSampleSize,
+    minimumAttackAndDefenceSamples: Math.ceil(scenario.minimumSampleSize / 2),
+    effectiveSampleSizeFloor: scenario.minimumSampleSize * 0.7,
+    recencyHalfLifeDays: scenario.recencyHalfLifeDays,
+    marketMetrics: report.marketMetrics.map((market) => ({
+      marketKey: market.marketKey,
+      predictions: market.predictions,
+      accuracy: market.accuracy,
+      baselineAccuracy: market.baselineAccuracy,
+      accuracyLift: market.accuracyLift,
+      brierSkill: market.brierSkill,
+      logLossSkill: market.logLossSkill,
+      ece: market.ece,
+      abstentions: market.abstentions,
+      abstentionReasons: market.abstentionReasons,
+    })),
+  };
+});
 const byCompetition = loaded.map((entry) => ({
   competitionId: entry.competition.id,
   competitionName: entry.competition.name,
@@ -64,6 +100,7 @@ const output = {
     error: entry.error,
   })),
   overall,
+  sensitivity,
   byCompetition,
   qualification,
   limitations: [
@@ -80,6 +117,7 @@ console.log(JSON.stringify({
   totalFixtures: output.totalFixtures,
   competitions: output.competitions,
   markets: overall.marketMetrics,
+  sensitivity,
   qualification,
 }, null, 2));
 
