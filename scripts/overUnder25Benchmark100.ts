@@ -211,13 +211,13 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
     const total = x.lambdaHome + x.lambdaAway, diff = Math.abs(x.lambdaHome - x.lambdaAway);
     return [x.lambdaHome, x.lambdaAway, total, diff, total * total, x.lambdaHome * x.lambdaAway];
   });
-  const trainRaw = raw(train), valRaw = raw(validation);
-  const means = trainRaw[0].map((_, j) => mean(trainRaw.map(row => row[j])));
-  const scales = trainRaw[0].map((_, j) => Math.sqrt(mean(trainRaw.map(row => (row[j] - means[j]) ** 2))) || 1);
-  const transform = (rows: number[][]) => rows.map(row => [1, ...row.map((x, j) => (x - means[j]) / scales[j])]);
-  const X = transform(trainRaw), VX = transform(valRaw), ys = train.map(actualOver);
   const sigmoid = (x: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
-  const models = [0.001, 0.01, 0.1, 1].map(lambda => {
+  const fitModel = (rows: Fixture[], lambda: number) => {
+    const trainRaw = raw(rows);
+    const means = trainRaw[0].map((_, j) => mean(trainRaw.map(row => row[j])));
+    const scales = trainRaw[0].map((_, j) => Math.sqrt(mean(trainRaw.map(row => (row[j] - means[j]) ** 2))) || 1);
+    const transform = (items: number[][]) => items.map(row => [1, ...row.map((x, j) => (x - means[j]) / scales[j])]);
+    const X = transform(trainRaw), ys = rows.map(actualOver);
     const w = Array(X[0].length).fill(0) as number[];
     for (let iter = 0; iter < 2500; iter++) {
       const grad = Array(w.length).fill(0) as number[];
@@ -230,13 +230,54 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
         w[j] -= 0.08 * grad[j];
       }
     }
-    const trainP = X.map(row => sigmoid(row.reduce((s, x, j) => s + x * w[j], 0)));
-    const loss = mean(trainP.map((p, i) => logLoss(p, ys[i])));
-    return { lambda, w, loss };
-  }).sort((a, b) => a.loss - b.loss);
-  const best = models[0], valP = VX.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0)));
-  const threshold = fitThreshold(train, X.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0))), 'balancedAccuracy');
-  return { selectedL2: best.lambda, trainingLogLoss: best.loss, trainingDecisiveRows: train.length, trainingOverRatePct: 100 * mean(ys), coefficients: best.w, thresholdSelectedOnTrain: threshold, first100Raw: score(validation.slice(0, 100), valP.slice(0, 100)), first100BalancedThreshold: score(validation.slice(0, 100), valP.slice(0, 100), threshold), fullValidation339Raw: score(validation, valP), fullValidation339BalancedThreshold: score(validation, valP, threshold), validationThresholdDiagnosticOnly: [0.50,0.55,0.60,0.65,0.68,0.70,0.75,0.80,0.85,0.90].map(t => ({ threshold: t, metrics: score(validation, valP, t) })) };
+    return { lambda, w, means, scales, trainLogLoss: mean(X.map((row, i) => logLoss(sigmoid(row.reduce((s, x, j) => s + x * w[j], 0)), ys[i]))) };
+  };
+  const predict = (model: ReturnType<typeof fitModel>, rows: Fixture[]) => {
+    const features = raw(rows).map(row => [1, ...row.map((x, j) => (x - model.means[j]) / model.scales[j])]);
+    return features.map(row => sigmoid(row.reduce((s, x, j) => s + x * model.w[j], 0)));
+  };
+
+  // Expanding-window walk-forward folds. Every fold is scored only on rows later than its fit window.
+  const lambdas = [0.001,  0.01, 0.1, 1, 10];
+  const foldStarts = [0.60, 0.70, 0.80, 0.90].map(x => Math.floor(train.length * x));
+  const cvByLambda = lambdas.map(lambda => {
+    const oofRows: Fixture[] = [], oofProbabilities: number[] = [];
+    const foldReports = [];
+    for (let fold = 0; fold < foldStarts.length; fold++) {
+      const fitEnd = foldStarts[fold];
+      const validationEnd = fold + 1 < foldStarts.length ? foldStarts[fold + 1] : train.length;
+      const fitRows = train.slice(0, fitEnd), validationRows = train.slice(fitEnd, validationEnd);
+      if (fitRows.length < 30 || validationRows.length === 0) continue;
+      const model = fitModel(fitRows, lambda), probabilities = predict(model, validationRows);
+      oofRows.push(...validationRows); oofProbabilities.push(...probabilities);
+      foldReports.push({ fitRows: fitRows.length, validationRows: validationRows.length, logLoss: mean(probabilities.map((p, i) => logLoss(p, actualOver(validationRows[i])))) });
+    }
+    return { lambda, oofRows, oofProbabilities, oofLogLoss: mean(oofProbabilities.map((p, i) => logLoss(p, actualOver(oofRows[i])))), foldReports };
+  }).sort((a, b) => a.oofLogLoss - b.oofLogLoss);
+  const selected = cvByLambda[0];
+  const threshold = fitThreshold(selected.oofRows, selected.oofProbabilities, 'balancedAccuracy');
+  const finalModel = fitModel(train, selected.lambda);
+  const valP = predict(finalModel, validation);
+  const first100 = validation.slice(0, 100), first100P = valP.slice(0, 100);
+  return {
+    selectedL2: selected.lambda,
+    selectionMethod: 'expanding-window walk-forward CV on decisive training rows only; L2 selected by out-of-fold LogLoss',
+    crossValidationRows: selected.oofRows.length,
+    crossValidationLogLoss: selected.oofLogLoss,
+    crossValidationBalancedThreshold: threshold,
+    crossValidationThresholdScore: score(selected.oofRows, selected.oofProbabilities, threshold),
+    crossValidationByL2: cvByLambda.map(x => ({ lambda: x.lambda, oofLogLoss: x.oofLogLoss, folds: x.foldReports })),
+    finalFitTrainingLogLoss: finalModel.trainLogLoss,
+    trainingDecisiveRows: train.length,
+    trainingOverRatePct: 100 * mean(train.map(actualOver)),
+    coefficients: finalModel.w,
+    thresholdSelectedOnTrain: threshold,
+    first100Raw: score(first100, first100P),
+    first100BalancedThreshold: score(first100, first100P, threshold),
+    fullValidation339Raw: score(validation, valP),
+    fullValidation339BalancedThreshold: score(validation, valP, threshold),
+    validationThresholdDiagnosticOnly: [0.50,0.55,0.60,0.65,0.68,0.70,0.75,0.80,0.85,0.90].map(t => ({ threshold: t, metrics: score(validation, valP, t) })),
+  };
 }
 
 async function main() {
