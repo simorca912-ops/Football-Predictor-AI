@@ -1,0 +1,36 @@
+name: EPL specialist team-profile walk-forward research
+
+on:
+  push:
+    branches: [research/epl-specialist-team-profile-walkforward-20261223]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Production build check
+        run: npm run build
+      - name: Run EPL specialist walk-forward experiment
+        run: npx tsx scripts/eplSpecialistTeamProfileWalkForward.ts
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: epl-specialist-team-profile-walkforward
+          path: artifacts/epl-specialist-team-profile-walkforward.json
+          if-no-files-found: error
+          retention-days: 30
