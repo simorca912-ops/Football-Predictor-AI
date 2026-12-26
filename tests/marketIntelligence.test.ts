@@ -137,7 +137,6 @@ test('parses permanent schedule exclusions and ignores duplicate event IDs', () 
 });
 
 test('fails closed on malformed or non-immutable schedule revision rows', () => {
-  const { parseMarketScheduleRevisionLedger } = await import('../src/shared/marketIntelligence.ts');
   assert.throws(() => parseMarketScheduleRevisionLedger('{bad json'), /Invalid schedule revision JSONL row/);
   assert.throws(() => parseMarketScheduleRevisionLedger(JSON.stringify({
     schema_version: 'prospective-schedule-revision-v1',
