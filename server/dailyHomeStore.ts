@@ -12,11 +12,25 @@ const TIME_ZONE = 'Africa/Casablanca';
 
 // Bump this whenever the daily analysis pipeline or provider fallback chain changes.
 // Legacy plain-report snapshots are deliberately rejected and regenerated.
-export const DAILY_HOME_SNAPSHOT_VERSION = 10;
+export const DAILY_HOME_SNAPSHOT_VERSION = 11;
 
 interface StoredDailyHomeSnapshot {
   snapshotVersion: number;
+  requestedDate: string;
   report: DailyTop4Report;
+}
+
+function isValidDateKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function isWithinNearestFixtureWindow(requestedDate: string, reportDate: string): boolean {
+  if (!isValidDateKey(requestedDate) || !isValidDateKey(reportDate) || reportDate < requestedDate) return false;
+  const [year, month, day] = requestedDate.split('-').map(Number);
+  const latestAllowed = new Date(Date.UTC(year, month - 1, day + 14)).toISOString().slice(0, 10);
+  return reportDate <= latestAllowed;
 }
 
 export function isCurrentDailyHomeSnapshot(
@@ -28,8 +42,10 @@ export function isCurrentDailyHomeSnapshot(
   const report = snapshot.report;
   return (
     snapshot.snapshotVersion === DAILY_HOME_SNAPSHOT_VERSION &&
+    snapshot.requestedDate === expectedDate &&
     Boolean(report) &&
-    report?.date === expectedDate &&
+    typeof report?.date === 'string' &&
+    isWithinNearestFixtureWindow(expectedDate, report.date) &&
     Array.isArray(report.selectedMatches)
   );
 }
@@ -75,7 +91,7 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
     const needsSave = parsed.report.selectedMatches.some(
       (match) => (match as typeof match & { analysisDataVersion?: number }).analysisDataVersion !== CURRENT_ANALYSIS_DATA_VERSION
     );
-    if (needsSave) saveDailyHomeReport(migratedReport);
+    if (needsSave) saveDailyHomeReport(migratedReport, today);
     return migratedReport;
   } catch {
     clearDailyHomeReport();
@@ -83,14 +99,18 @@ export function loadDailyHomeReport(dateKey = getMoroccoDateKey()): DailyTop4Rep
   }
 }
 
-export function saveDailyHomeReport(report: DailyTop4Report): void {
+export function saveDailyHomeReport(report: DailyTop4Report, requestedDate = getMoroccoDateKey()): void {
   const today = getMoroccoDateKey();
-  if (report.date !== today) {
-    throw new Error(`Refusing to save stale daily home report: ${report.date}; current Morocco date is ${today}`);
+  if (requestedDate !== today) {
+    throw new Error(`Refusing to save a daily home snapshot for a non-current request date: ${requestedDate}; current Morocco date is ${today}`);
+  }
+  if (!isWithinNearestFixtureWindow(requestedDate, report.date)) {
+    throw new Error(`Refusing to save an out-of-window daily home report: requested ${requestedDate}, report ${report.date}`);
   }
 
   const snapshot: StoredDailyHomeSnapshot = {
     snapshotVersion: DAILY_HOME_SNAPSHOT_VERSION,
+    requestedDate,
     report,
   };
   fs.mkdirSync(DATA_DIR, { recursive: true });
