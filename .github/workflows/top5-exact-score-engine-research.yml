@@ -1,0 +1,31 @@
+name: Top 5 Exact Score Engine Research
+on:
+  push:
+    branches:
+      - research/top5-exact-score-engine-20261226
+    paths:
+      - 'scripts/top5ExactScoreEngineResearch.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - 'research-data/top5-exact-score-frozen-933-manifest.json'
+      - '.github/workflows/top5-exact-score-engine-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npx tsx scripts/top5ExactScoreEngineResearch.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: top5-exact-score-engine-research
+          path: artifacts/top5-exact-score-engine-research.json
+          if-no-files-found: error
