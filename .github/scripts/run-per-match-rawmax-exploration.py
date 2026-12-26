@@ -83,7 +83,7 @@ def main():
         team[(comp,home)].append({"date":m["date"],"gf":m["homeFT"],"ga":m["awayFT"]})
         team[(comp,away)].append({"date":m["date"],"gf":m["awayFT"],"ga":m["homeFT"]})
         league[comp].append(m)
-    rows=predictions[:args.n]
+    rows=predictions[-args.n:]
     if len(rows)<args.n: raise SystemExit(f"Only {len(rows)} eligible rows; requested {args.n}")
     n=len(rows); hits=sum(x["label"] for x in rows); acc=hits/n
     brier=statistics.mean((x["probability"]-x["label"])**2 for x in rows)
