@@ -75,7 +75,7 @@ test('market remains ineligible below minimum historical sample size', () => {
 });
 
 test('market abstains when its conservative lower bound does not beat baseline', () => {
-  const result = estimateIndependentMarket('home_team_over_15', sampleRows(70, 100), '2026-12-26T12:00:00Z', 'league-a', { probability: 0.7, sampleSize: 200 }, config);
+  const result = estimateIndependentMarket('home_team_over_15', sampleRows(70, 100), '2026-12-26T12:00:00Z', 'league-a', makeBaseline(0.7, 200), config);
   assert.equal(result.eligible, false);
   assert.equal(result.reason, 'no_conservative_edge');
 });
@@ -90,7 +90,7 @@ test('selector chooses the strongest eligible conservative edge and ignores cand
     observations,
     '2026-12-26T12:00:00Z',
     'league-a',
-    { home_team_over_15: { probability: 0.7, sampleSize: 200 }, weak_market: makeBaseline(0.6) },
+    { home_team_over_15: makeBaseline(0.7, 200), weak_market: makeBaseline(0.6) },
     config,
   );
   assert.equal(result.status, 'selected');
@@ -104,7 +104,7 @@ test('selector abstains rather than forcing a pick when no candidate clears the 
     sampleRows(70, 120),
     '2026-12-26T12:00:00Z',
     'league-a',
-    { home_team_over_15: { probability: 0.7, sampleSize: 200 } },
+    { home_team_over_15: makeBaseline(0.7, 200) },
     config,
   );
   assert.equal(result.status, 'abstain');
