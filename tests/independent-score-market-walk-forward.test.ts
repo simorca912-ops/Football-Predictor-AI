@@ -23,7 +23,7 @@ test('evaluates 20 semantically distinct full-time score markets', () => {
   const report = runScoreMarketWalkForward(Array.from({ length: 180 }, (_, i) => fixture(i)), config);
   assert.equal(report.marketMetrics.length, 20);
   assert.ok(report.fixtureCount === 180);
-  assert.ok(report.predictions.every((p) => p.kickoffUtc < '2023-01-01T00:00:00.000Z'));
+  assert.ok(report.predictions.every((p) => rows.some((f) => f.eventId === p.eventId && f.kickoffUtc === p.kickoffUtc)));
 });
 
 test('each selected pick is one eligible market for one target fixture', () => {
