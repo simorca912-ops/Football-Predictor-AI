@@ -75,9 +75,7 @@ test('target bundle creates role-matched team history and a disjoint competition
     fixture('baseline-1', 5, 'x5', 'x6'),
     fixture('baseline-2', 6, 'x7', 'x8', 0, 2),
     fixture('future', 21, 'home-target', 'x9'),
-    fixture('wrong-league', 7, 'x10', 'x11').constructor === Object
-      ? { ...fixture('wrong-league', 7, 'x10', 'x11'), competitionId: 'esp.1' }
-      : fixture('wrong-league', 7, 'x10', 'x11'),
+    { ...fixture('wrong-league', 7, 'x10', 'x11'), competitionId: 'esp.1' },
   ];
   const bundle = buildTeamGoalResearchBundle(history, target);
   assert.equal(bundle.observations.length, 4);
