@@ -1,0 +1,46 @@
+name: Low Goals Multiclass Research Benchmark
+
+on:
+  push:
+    branches: [research/low-goals-multiclass-20261226]
+    paths:
+      - 'scripts/lowGoalsMulticlass20.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - 'research-data/top5-exact-score-frozen-933-manifest.json'
+      - '.github/workflows/low-goals-multiclass-20.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/lowGoalsMulticlass20.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - 'research-data/top5-exact-score-frozen-933-manifest.json'
+      - '.github/workflows/low-goals-multiclass-20.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Run Low Goals multiclass benchmark
+        run: npx tsx scripts/lowGoalsMulticlass20.ts
+      - name: Upload machine-readable report
+        uses: actions/upload-artifact@v4
+        with:
+          name: low-goals-multiclass-20
+          path: artifacts/low-goals-multiclass-20.json
+          if-no-files-found: error
+          retention-days: 30
