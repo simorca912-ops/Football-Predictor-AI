@@ -4,7 +4,7 @@ import type { ThreeMarketPrediction, ThreeMarketKey } from '../shared/threeMarke
 
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
-  forecastRecords?: unknown;
+  livePredictions?: ThreeMarketPrediction[];
   excludedEventIds?: string[];
   scheduleRevisionLedgerAvailable?: boolean | null;
   loading?: boolean;
@@ -21,16 +21,18 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   return true;
 }
 
-export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEventIds = [], scheduleRevisionLedgerAvailable = null, loading = false, loadError = null }: MarketIntelligencePageProps) {
+const MARKET_LABELS: Record<ThreeMarketKey, string> = {
+  TOTAL_O0.5: 'أكثر من 0.5 هدف للمباراة',
+  H_U3.5: 'أقل من 3.5 أهداف للمحلي',
+  A_U3.5: 'أقل من 3.5 أهداف للزائر',
+};
+
+export function MarketIntelligencePage({ fixtures, livePredictions = [], excludedEventIds = [], scheduleRevisionLedgerAvailable = null, loading = false, loadError = null }: MarketIntelligencePageProps) {
   const permanentlyExcluded = new Set(excludedEventIds);
-  const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
+  const predictionsByEvent = new Map(livePredictions.map((prediction) => [prediction.eventId, prediction]));
   const upcoming = fixtures.filter((match) => {
     if (scheduleRevisionLedgerAvailable !== true) return false;
-    if (!isEligibleUpcomingFixture(match) || permanentlyExcluded.has(match.eventId)) return false;
-    const savedForecast = forecastsByEvent.get(match.eventId);
-    if (!savedForecast) return true;
-    // A changed kickoff or team identity invalidates the fixture; never show it as a fresh pick.
-    return matchesMarketForecastFixture(savedForecast, match);
+    return isEligibleUpcomingFixture(match) && !permanentlyExcluded.has(match.eventId);
   });
   const matchedForecastCount = upcoming.filter((match) => predictionsByEvent.has(match.eventId)).length;
   return (
