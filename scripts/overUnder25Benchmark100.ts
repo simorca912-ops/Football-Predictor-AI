@@ -118,6 +118,18 @@ function fitThreshold(rows: Fixture[], probabilities: number[], objective: 'accu
   }
   return best.threshold;
 }
+function selectiveScore(rows: Fixture[], probabilities: number[], confidenceThreshold: number) {
+  const selected = rows.map((f, i) => ({ actual: actualOver(f), probability: probabilities[i], pick: probabilities[i] >= confidenceThreshold ? 1 : probabilities[i] <= 1 - confidenceThreshold ? 0 : null }))
+    .filter(x => x.pick !== null);
+  const over = selected.filter(x => x.pick === 1), under = selected.filter(x => x.pick === 0);
+  const correct = selected.filter(x => x.pick === x.actual).length;
+  return {
+    selected: selected.length, coveragePct: 100 * selected.length / Math.max(1, rows.length),
+    accuracyPct: selected.length ? 100 * correct / selected.length : null,
+    overPicks: over.length, overPrecisionPct: over.length ? 100 * over.filter(x => x.actual === 1).length / over.length : null,
+    underPicks: under.length, underPrecisionPct: under.length ? 100 * under.filter(x => x.actual === 0).length / under.length : null,
+  };
+}
 function fitPlatt(rows: Fixture[], probabilities: number[]) {
   const xs = probabilities.map(p => Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p)));
   const ys = rows.map(actualOver);
@@ -185,6 +197,7 @@ async function main() {
         balancedAccuracy: { threshold: balancedThreshold, first100: score(first100, valP, balancedThreshold) },
       },
       first100Platt: score(first100, calibratedP),
+      first100SelectiveFrontier: [0.55, 0.60, 0.65, 0.70, 0.75, 0.80].map(t => ({ confidenceThreshold: t, ...selectiveScore(first100, valP, t) })),
       full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
     };
   }
