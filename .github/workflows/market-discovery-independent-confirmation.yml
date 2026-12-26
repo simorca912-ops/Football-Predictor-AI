@@ -1,0 +1,56 @@
+name: Independent Production Poisson Market Confirmation
+
+on:
+  push:
+    branches: ["research/football-market-discovery-20261223"]
+    paths:
+      - ".github/scripts/collect-independent-market-confirmation.mjs"
+      - ".github/scripts/evaluate-production-poisson-markets.ts"
+      - ".github/scripts/evaluate-production-poisson-confirmation.py"
+      - ".github/workflows/market-discovery-independent-confirmation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-discovery-independent-confirmation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  confirmation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect independent ESPN competition cohort
+        run: node .github/scripts/collect-independent-market-confirmation.mjs
+      - name: Generate predictions with the existing production Poisson source
+        run: MARKET_DATASET_PATH=artifacts/market-discovery-independent-confirmation-matches.json PRODUCTION_POISSON_OUTPUT_PATH=artifacts/production-poisson-independent-confirmation-predictions.json npx --yes tsx@4.21.0 .github/scripts/evaluate-production-poisson-markets.ts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install confirmation dependencies
+        run: python -m pip install --disable-pip-version-check numpy scipy
+      - name: Check confirmation evaluator syntax
+        run: python -m py_compile .github/scripts/evaluate-production-poisson-confirmation.py
+      - name: Run preregistered independent confirmation
+        run: python .github/scripts/evaluate-production-poisson-confirmation.py
+      - name: Upload independent confirmation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-poisson-independent-confirmation
+          path: |
+            artifacts/market-discovery-independent-confirmation-matches.json
+            artifacts/market-discovery-independent-confirmation-matches.md
+            artifacts/production-poisson-independent-confirmation-predictions.json
+            artifacts/production-poisson-independent-confirmation-results.json
+            artifacts/production-poisson-independent-confirmation-results.md
+          if-no-files-found: error
+          retention-days: 30

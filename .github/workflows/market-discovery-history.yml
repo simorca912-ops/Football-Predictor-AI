@@ -1,0 +1,35 @@
+name: Market Discovery Historical Collection
+
+on:
+  push:
+    branches: ["research/football-market-discovery-20261223"]
+    paths:
+      - ".github/scripts/collect-market-discovery-history.mjs"
+      - ".github/workflows/market-discovery-history.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect ESPN historical fixtures
+        run: node .github/scripts/collect-market-discovery-history.mjs
+      - name: Upload historical dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          path: |
+            artifacts/market-discovery-historical-matches.json
+            artifacts/market-discovery-historical-matches.md
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,60 @@
+name: Fourth Cohort 44-Market Exploration
+
+on:
+  push:
+    branches: ["research/football-market-discovery-20261223"]
+    paths:
+      - ".github/scripts/explore-production-poisson-fourth-all-markets.py"
+      - ".github/scripts/explore-production-poisson-fourth-derived-markets.py"
+      - ".github/scripts/combine-production-poisson-fourth-market-exploration.py"
+      - ".github/workflows/market-discovery-fourth-all-markets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fourth-cohort-44-market-exploration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download fourth independent cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: production-poisson-fourth-independent-confirmation
+          run-id: 51434255932
+          github-token: ${{ github.token }}
+          path: artifacts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check numpy scipy
+      - name: Compile evaluators
+        run: |
+          python -m py_compile .github/scripts/explore-production-poisson-fourth-all-markets.py
+          python -m py_compile .github/scripts/explore-production-poisson-fourth-derived-markets.py
+          python -m py_compile .github/scripts/combine-production-poisson-fourth-market-exploration.py
+      - name: Explore 30 existing markets
+        run: python .github/scripts/explore-production-poisson-fourth-all-markets.py
+      - name: Explore 14 derived markets
+        run: python .github/scripts/explore-production-poisson-fourth-derived-markets.py
+      - name: Apply combined Holm correction across 44 hypotheses
+        run: python .github/scripts/combine-production-poisson-fourth-market-exploration.py
+      - name: Upload combined exploration
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-poisson-fourth-combined-44-market-exploration
+          path: |
+            artifacts/production-poisson-fourth-combined-market-exploration.json
+            artifacts/production-poisson-fourth-combined-market-exploration.md
+          if-no-files-found: error
+          retention-days: 30

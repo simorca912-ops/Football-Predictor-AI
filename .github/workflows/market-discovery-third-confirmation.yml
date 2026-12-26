@@ -1,0 +1,57 @@
+name: Third Independent Production Poisson Confirmation
+
+on:
+  push:
+    branches: ["research/football-market-discovery-20261223"]
+    paths:
+      - ".github/scripts/collect-third-market-confirmation.mjs"
+      - ".github/scripts/evaluate-production-poisson-third-confirmation.py"
+      - ".github/scripts/evaluate-production-poisson-markets.ts"
+      - ".github/workflows/market-discovery-third-confirmation.yml"
+      - "research/PRODUCTION_POISSON_THIRD_CONFIRMATION_PREREGISTRATION.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-discovery-third-confirmation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  confirmation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect third independent ESPN competition cohort
+        run: node .github/scripts/collect-third-market-confirmation.mjs
+      - name: Generate predictions with unchanged production Poisson
+        run: MARKET_DATASET_PATH=artifacts/market-discovery-third-confirmation-matches.json PRODUCTION_POISSON_OUTPUT_PATH=artifacts/production-poisson-third-confirmation-predictions.json npx --yes tsx@4.21.0 .github/scripts/evaluate-production-poisson-markets.ts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install evaluation dependencies
+        run: python -m pip install --disable-pip-version-check numpy scipy
+      - name: Compile evaluator
+        run: python -m py_compile .github/scripts/evaluate-production-poisson-third-confirmation.py
+      - name: Run preregistered confirmation
+        run: python .github/scripts/evaluate-production-poisson-third-confirmation.py
+      - name: Upload third confirmation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-poisson-third-independent-confirmation
+          path: |
+            artifacts/market-discovery-third-confirmation-matches.json
+            artifacts/market-discovery-third-confirmation-matches.md
+            artifacts/production-poisson-third-confirmation-predictions.json
+            artifacts/production-poisson-third-confirmation-results.json
+            artifacts/production-poisson-third-confirmation-results.md
+          if-no-files-found: error
+          retention-days: 30

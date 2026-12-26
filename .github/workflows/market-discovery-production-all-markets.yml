@@ -1,0 +1,51 @@
+name: Production Poisson 27-Market Exploration
+
+on:
+  push:
+    branches: ["research/football-market-discovery-20261223"]
+    paths:
+      - ".github/scripts/explore-production-poisson-all-markets.py"
+      - ".github/workflows/market-discovery-production-all-markets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production-poisson-all-market-exploration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download the independent confirmation cohort
+        uses: actions/download-artifact@v4
+        with:
+          name: production-poisson-independent-confirmation
+          run-id: 51431173128
+          github-token: ${{ github.token }}
+          path: artifacts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install exploration dependencies
+        run: python -m pip install --disable-pip-version-check numpy scipy
+      - name: Check exploration evaluator syntax
+        run: python -m py_compile .github/scripts/explore-production-poisson-all-markets.py
+      - name: Explore all production Poisson markets
+        run: python .github/scripts/explore-production-poisson-all-markets.py
+      - name: Upload exploratory market ranking
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-poisson-27-market-exploration
+          path: |
+            artifacts/production-poisson-all-market-exploration.json
+            artifacts/production-poisson-all-market-exploration.md
+          if-no-files-found: error
+          retention-days: 30
