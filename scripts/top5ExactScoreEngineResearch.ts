@@ -44,7 +44,7 @@ function dist(r:R,model:string,q:any={}):number[]{
  for(const c of r.c){let p=0;
   if(model==='pois')p=c.base;
   else if(model==='dc'){let t=1,rho=q.rho;if(c.h===0&&c.a===0)t=1-lh*la*rho;else if(c.h===0&&c.a===1)t=1+lh*rho;else if(c.h===1&&c.a===0)t=1+la*rho;else if(c.h===1&&c.a===1)t=1-rho;p=c.base*Math.max(0,t)}
-  else if(model==='bi'){const lc=Math.min(q.lc,Math.min(lh,la)*0.95),l1=Math.max(EPS,lh-lc),l2=Math.max(EPS,la-lc);for(let k=0;k<=Math.min(c.h,c.a);k++)p+=Math.exp(-(l1+l2+lc)+(c.h-k)*Math.log(l1)-lf(c.h-k)+(c.a-k)*Math.log(l2)-lf(c.a-k)+(lc>0?k*Math.log(lc)-lf(k):(k===0?0:-Infinity))}
+  else if(model==='bi'){const lc=Math.min(q.lc,Math.min(lh,la)*0.95),l1=Math.max(EPS,lh-lc),l2=Math.max(EPS,la-lc);for(let k=0;k<=Math.min(c.h,c.a);k++)p+=Math.exp(-(l1+l2+lc)+(c.h-k)*Math.log(l1)-lf(c.h-k)+(c.a-k)*Math.log(l2)-lf(c.a-k)+(lc>0?k*Math.log(lc)-lf(k):(k===0?0:-Infinity))) }
   else if(model==='nb'){const shape=q.shape;const nb=(k:number,l:number)=>Math.exp(gamma(k+shape)-gamma(shape)-lf(k)+shape*Math.log(shape/(shape+l))+k*Math.log(l/(shape+l)));p=nb(c.h,lh)*nb(c.a,la)}
   else if(model==='zip'){const pi=q.pi,zi=(k:number,l:number)=>k===0?pi+(1-pi)*pois(0,l):(1-pi)*pois(k,l);p=zi(c.h,lh)*zi(c.a,la)}
   raw.push(p);mass+=p
