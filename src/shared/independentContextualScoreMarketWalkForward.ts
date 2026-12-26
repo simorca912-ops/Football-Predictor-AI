@@ -91,6 +91,20 @@ function isHomeSpecific(key: string): boolean {
 function isAwaySpecific(key: string): boolean {
   return ['away_team_over_0_5', 'away_team_over_1_5', 'away_clean_sheet', 'away_win_to_nil'].includes(key);
 }
+function beforeKickoff<T extends { kickoffUtc: string }>(
+  rows: readonly T[],
+  kickoffUtc: string,
+  limit = 500,
+): T[] {
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (rows[mid].kickoffUtc < kickoffUtc) low = mid + 1;
+    else high = mid;
+  }
+  return rows.slice(Math.max(0, low - limit), low);
+}
 
 export function runContextualScoreMarketWalkForward(
   fixtures: readonly IndependentEspnFixture[],
@@ -116,6 +130,23 @@ export function runContextualScoreMarketWalkForward(
     .sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc) || a.eventId.localeCompare(b.eventId));
 
   const fixtureByEvent = new Map(ordered.map((fixture) => [fixture.eventId, fixture]));
+  const competitionHistory = new Map<string, IndependentEspnFixture[]>();
+  const homeRoleHistory = new Map<string, IndependentEspnFixture[]>();
+  const awayRoleHistory = new Map<string, IndependentEspnFixture[]>();
+  const historyKey = (competitionId: string, teamId: string) => `${competitionId}:${teamId}`;
+  for (const fixture of ordered) {
+    const competitionRows = competitionHistory.get(fixture.competitionId) ?? [];
+    competitionRows.push(fixture);
+    competitionHistory.set(fixture.competitionId, competitionRows);
+    const homeKey = historyKey(fixture.competitionId, fixture.homeTeamId);
+    const homeRows = homeRoleHistory.get(homeKey) ?? [];
+    homeRows.push(fixture);
+    homeRoleHistory.set(homeKey, homeRows);
+    const awayKey = historyKey(fixture.competitionId, fixture.awayTeamId);
+    const awayRows = awayRoleHistory.get(awayKey) ?? [];
+    awayRows.push(fixture);
+    awayRoleHistory.set(awayKey, awayRows);
+  }
   const outcomes = new Map<string, Map<string, boolean>>();
   for (const f of ordered) {
     const values = new Map<string, boolean>();
@@ -133,12 +164,22 @@ export function runContextualScoreMarketWalkForward(
   const selectedPicks: Prediction[] = [];
 
   for (const target of ordered) {
-    const prior = ordered.filter((f) => f.competitionId === target.competitionId && f.kickoffUtc < target.kickoffUtc);
-    const baselineFixtures = prior.filter((f) =>
-      f.homeTeamId !== target.homeTeamId && f.awayTeamId !== target.homeTeamId &&
-      f.homeTeamId !== target.awayTeamId && f.awayTeamId !== target.awayTeamId);
-    const homeRole = prior.filter((f) => f.homeTeamId === target.homeTeamId);
-    const awayRole = prior.filter((f) => f.awayTeamId === target.awayTeamId);
+    const priorCompetition = beforeKickoff(competitionHistory.get(target.competitionId) ?? [], target.kickoffUtc, 5000);
+    const baselineFixtures: IndependentEspnFixture[] = [];
+    for (let i = priorCompetition.length - 1; i >= 0 && baselineFixtures.length < 500; i--) {
+      const f = priorCompetition[i];
+      if (f.homeTeamId === target.homeTeamId || f.awayTeamId === target.homeTeamId ||
+          f.homeTeamId === target.awayTeamId || f.awayTeamId === target.awayTeamId) continue;
+      baselineFixtures.push(f);
+    }
+    const homeRole = beforeKickoff(
+      homeRoleHistory.get(historyKey(target.competitionId, target.homeTeamId)) ?? [],
+      target.kickoffUtc,
+    );
+    const awayRole = beforeKickoff(
+      awayRoleHistory.get(historyKey(target.competitionId, target.awayTeamId)) ?? [],
+      target.kickoffUtc,
+    );
     const roleEvents = new Map<string, Set<'home' | 'away'>>();
     for (const f of homeRole) {
       const roles = roleEvents.get(f.eventId) ?? new Set<'home' | 'away'>();
