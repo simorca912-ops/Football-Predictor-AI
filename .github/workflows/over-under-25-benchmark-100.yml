@@ -1,0 +1,46 @@
+name: Over Under 2.5 100-match research benchmark
+
+on:
+  push:
+    branches: [research/over-under-25-benchmark-100-20261226]
+    paths:
+      - 'scripts/overUnder25Benchmark100.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - 'research-data/top5-exact-score-frozen-933-manifest.json'
+      - '.github/workflows/over-under-25-benchmark-100.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/overUnder25Benchmark100.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - 'research-data/top5-exact-score-frozen-933-manifest.json'
+      - '.github/workflows/over-under-25-benchmark-100.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check
+        run: npm run lint
+      - name: Regression tests
+        run: npm test
+      - name: Run 100-match Over/Under 2.5 benchmark
+        run: npx tsx scripts/overUnder25Benchmark100.ts
+      - name: Upload machine-readable report
+        uses: actions/upload-artifact@v4
+        with:
+          name: over-under-25-benchmark-100
+          path: artifacts/over-under-25-benchmark-100.json
+          if-no-files-found: error
+          retention-days: 30
