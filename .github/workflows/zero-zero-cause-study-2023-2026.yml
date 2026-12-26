@@ -28,11 +28,15 @@ jobs:
         run: npm run lint
       - name: Run sequential coverage probe for all supported leagues and seasons
         run: npx tsx scripts/espnScoreboardProbe.ts
-      - name: Upload coverage report
+      - name: Run descriptive study on all successfully collected month windows
+        run: npx tsx scripts/zeroZeroCauseStudy2023_2026.ts
+      - name: Upload coverage and study reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: zero-zero-coverage-2023-2026
-          path: artifacts/zero-zero-coverage-2023-2026.json
+          name: zero-zero-study-and-coverage-2023-2026
+          path: |
+            artifacts/zero-zero-coverage-2023-2026.json
+            artifacts/zero-zero-cause-study-2023-2026.json
           if-no-files-found: warn
           retention-days: 14
