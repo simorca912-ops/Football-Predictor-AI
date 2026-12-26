@@ -111,7 +111,8 @@ const scoreMarketWalkForward = runScoreMarketWalkForward(allFixtures, {
   priorStrength: 30,
   recencyHalfLifeDays: 730,
   minimumConservativeEdge: 0.01,
-  zScore: 1.96,
+  // Bonferroni family-wise 95% gate across the 20 simultaneous candidates.
+  zScore: 2.807,
 });
 const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
   const report = runTeamGoalWalkForward(allFixtures, {
@@ -171,7 +172,7 @@ const output = {
   generatedAt: new Date().toISOString(),
   source: 'ESPN public soccer scoreboard',
   yearsRequested: YEARS,
-  method: 'Strict chronological walk-forward; each target uses only earlier completed fixtures from the same competition; team and opponent histories are role-matched; baseline excludes fixtures involving either target team.',
+  method: 'Strict chronological walk-forward; team-conditioned goal markets use earlier role-matched history; broad 20-market score audit uses disjoint older baseline/newer model cohorts and a Bonferroni-adjusted 95% conservative gate across 20 candidates.',
   config: CONFIG,
   status: allFixtures.length ? 'COMPLETED_WITH_EXPLICIT_MARKET_QUALIFICATION' : 'NO_VERIFIED_FIXTURES',
   totalFixtures: allFixtures.length,
@@ -190,7 +191,7 @@ const output = {
   limitations: [
     'This is a research-only goal-market audit, not a live prediction service.',
     'Markets below 1,000 qualified walk-forward predictions are not considered qualified evidence.',
-    'The broad score-market audit evaluates 20 semantically distinct full-time-score outcomes using disjoint older-baseline and newer-model cohorts; no odds, implied odds, or Poisson outputs enter this engine.',
+    'The broad score-market audit evaluates 20 semantically distinct full-time-score outcomes using disjoint older-baseline and newer-model cohorts and a Bonferroni-adjusted 95% family-wise conservative gate across 20 candidates; no odds, implied odds, or Poisson outputs enter this engine.',
     'No claim of predictive edge is made from raw accuracy alone; compare accuracy lift, Brier skill, LogLoss skill, ECE and uncertainty.',
   ],
 };
