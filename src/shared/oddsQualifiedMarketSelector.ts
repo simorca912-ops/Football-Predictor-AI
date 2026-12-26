@@ -33,6 +33,7 @@ export interface LiveMarketOddsQuote {
 
 export interface OddsQualifiedSelectorOptions {
   nowUtc: string;
+  targetKickoffUtc: string;
   minimumOdds?: number;
   maximumOdds?: number;
   minimumSampleSize?: number;
@@ -60,6 +61,8 @@ export interface OddsQualifiedMarketAbstention {
   selectedMarket: null;
   reason:
     | 'invalid_now'
+    | 'invalid_target_kickoff'
+    | 'kickoff_not_future'
     | 'invalid_odds_band'
     | 'no_eligible_model_estimates'
     | 'no_fresh_open_odds_in_target_band'
@@ -108,6 +111,9 @@ export function selectOddsQualifiedMarket(
 ): OddsQualifiedMarketSelection {
   const now = timestamp(options.nowUtc);
   if (now === null) return abstain('invalid_now', 0, estimates.length);
+  const targetKickoff = timestamp(options.targetKickoffUtc);
+  if (targetKickoff === null) return abstain('invalid_target_kickoff', 0, estimates.length);
+  if (targetKickoff <= now) return abstain('kickoff_not_future', 0, estimates.length);
 
   const minimumOdds = options.minimumOdds ?? 1.5;
   const maximumOdds = options.maximumOdds ?? 1.7;
@@ -149,7 +155,7 @@ export function selectOddsQualifiedMarket(
         typeof quote.bookmaker !== 'string' || !quote.bookmaker.trim()) continue;
 
     const captured = timestamp(quote.capturedAtUtc);
-    if (captured === null || captured > now || now - captured > maximumQuoteAgeMs) continue;
+    if (captured === null || captured > now || captured >= targetKickoff || now - captured > maximumQuoteAgeMs) continue;
 
     const existing = bestQuoteByKey.get(quote.marketKey);
     // For the same market, retain the freshest in-band quote. This does not
