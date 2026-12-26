@@ -1,8 +1,8 @@
-name: Over Under 2.0 100-match research benchmark
+name: Lambda Meta threshold diagnostics and Over Under 2.0 benchmark
 
 on:
   push:
-    branches: [research/over-under-25-benchmark-100-20261226]
+    branches: [research/lambda-meta-threshold-diagnostics-20261226]
     paths:
       - 'scripts/overUnder25Benchmark100.ts'
       - 'research-data/top5-exact-score-frozen-933.json'
@@ -40,7 +40,7 @@ jobs:
       - name: Upload machine-readable report
         uses: actions/upload-artifact@v4
         with:
-          name: over-under-20-benchmark-100
+          name: lambda-meta-threshold-diagnostics-20
           path: artifacts/over-under-20-benchmark-100.json
           if-no-files-found: error
           retention-days: 30
