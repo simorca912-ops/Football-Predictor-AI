@@ -1,0 +1,30 @@
+name: Top 5 Discrete Weibull Research
+on:
+  push:
+    branches:
+      - research/top5-discrete-weibull-20261226
+    paths:
+      - 'scripts/top5DiscreteWeibullResearch.ts'
+      - 'research-data/top5-exact-score-frozen-933.json'
+      - '.github/workflows/top5-discrete-weibull.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npx tsx scripts/top5DiscreteWeibullResearch.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: top5-discrete-weibull-research
+          path: artifacts/top5-discrete-weibull.json
+          if-no-files-found: error
