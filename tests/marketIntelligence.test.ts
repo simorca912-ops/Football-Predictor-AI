@@ -119,3 +119,31 @@ test('rejects Arm B selection when Arm A abstained', () => {
     arm_b: { status: 'selected', selected_market: 'TOTAL_U3.5', selected_probability: 0.81 },
   })), null);
 });
+
+
+test('parses permanent schedule exclusions and ignores duplicate event IDs', async () => {
+  const { parseMarketScheduleRevisionLedger } = await import('../src/shared/marketIntelligence.ts');
+  const row = (eventId: string, revisionId: string) => JSON.stringify({
+    schema_version: 'prospective-schedule-revision-v1',
+    revision_id: revisionId,
+    event_id: eventId,
+    forecast_bytes_changed: false,
+    odds_used: false,
+  });
+  assert.deepEqual(
+    parseMarketScheduleRevisionLedger([row('event-b', 'rev-2'), row('event-a', 'rev-1'), row('event-b', 'rev-3')].join('\\n')),
+    ['event-a', 'event-b'],
+  );
+});
+
+test('fails closed on malformed or non-immutable schedule revision rows', async () => {
+  const { parseMarketScheduleRevisionLedger } = await import('../src/shared/marketIntelligence.ts');
+  assert.throws(() => parseMarketScheduleRevisionLedger('{bad json'), /Invalid schedule revision JSONL row/);
+  assert.throws(() => parseMarketScheduleRevisionLedger(JSON.stringify({
+    schema_version: 'prospective-schedule-revision-v1',
+    revision_id: 'rev-1',
+    event_id: 'event-a',
+    forecast_bytes_changed: true,
+    odds_used: false,
+  })), /Invalid schedule revision record/);
+});
