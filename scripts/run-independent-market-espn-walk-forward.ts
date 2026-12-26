@@ -13,7 +13,7 @@ const COMPETITIONS = [
   { id: 'ned.1', name: 'Dutch Eredivisie' },
   { id: 'por.1', name: 'Portuguese Primeira Liga' },
 ] as const;
-const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027] as const;
+const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026] as const;
 const MINIMUM_QUALIFIED_PICKS = 1000;
 const CONFIG = {
   minimumSampleSize: 100,
@@ -139,47 +139,6 @@ const contextualSelectedPredictions: AuditPrediction[] = scoreMarketWalkForward.
 const contextualByCompetition = summarizePredictionGroups(contextualSelectedPredictions, 'competitionId');
 const contextualBySeason = summarizePredictionGroups(contextualSelectedPredictions, 'season');
 
-const prospectiveHoldoutYear = 2027;
-const prospectiveHoldoutFixtures = allFixtures.filter((fixture) =>
-  new Date(fixture.kickoffUtc).getUTCFullYear() === prospectiveHoldoutYear);
-const prospectiveHoldoutPredictions: AuditPrediction[] = scoreMarketWalkForward.predictions
-  .filter((pick) => new Date(pick.kickoffUtc).getUTCFullYear() === prospectiveHoldoutYear)
-  .map((pick) => ({
-    competitionId: pick.competitionId,
-    kickoffUtc: pick.kickoffUtc,
-    marketKey: pick.marketKey,
-    probability: pick.probability,
-    baselineProbability: pick.baselineProbability,
-    actual: pick.actual,
-  }));
-const prospectiveHoldoutSelectedPicks: AuditPrediction[] = scoreMarketWalkForward.selectedPicks
-  .filter((pick) => new Date(pick.kickoffUtc).getUTCFullYear() === prospectiveHoldoutYear)
-  .map((pick) => ({
-    competitionId: pick.competitionId,
-    kickoffUtc: pick.kickoffUtc,
-    marketKey: pick.marketKey,
-    probability: pick.probability,
-    baselineProbability: pick.baselineProbability,
-    actual: pick.actual,
-  }));
-const prospectiveHoldout = {
-  year: prospectiveHoldoutYear,
-  status: prospectiveHoldoutFixtures.length ? 'COLLECTING_FRESH_YEAR_HOLDOUT' : 'AWAITING_COMPLETED_FIXTURES',
-  fixtureCount: prospectiveHoldoutFixtures.length,
-  candidatePredictions: prospectiveHoldoutPredictions.length,
-  selectedPicks: prospectiveHoldoutSelectedPicks.length,
-  selectedPickDiagnostics: summarizePredictionGroups(prospectiveHoldoutSelectedPicks, 'competitionId'),
-  byMarket: SCORE_DERIVED_MARKET_KEYS.map((marketKey) => ({
-    marketKey,
-    predictions: prospectiveHoldoutPredictions.filter((prediction) => prediction.marketKey === marketKey).length,
-    selectedPicks: prospectiveHoldoutSelectedPicks.filter((prediction) => prediction.marketKey === marketKey).length,
-    selectedPickMetrics: summarizePredictionGroups(
-      prospectiveHoldoutSelectedPicks.filter((prediction) => prediction.marketKey === marketKey),
-      'competitionId',
-    ),
-  })),
-  selectedPickRecords: prospectiveHoldoutSelectedPicks,
-};
 const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
   const report = runTeamGoalWalkForward(allFixtures, {
     ...CONFIG,
@@ -261,7 +220,6 @@ const output = {
     byCompetition: contextualByCompetition,
     bySeason: contextualBySeason,
   },
-  prospectiveHoldout2027: prospectiveHoldout,
   leagueLevelScoreMarketDiagnostic,
   scoreMarketCandidateKeys: SCORE_DERIVED_MARKET_KEYS,
   sensitivity,
@@ -276,7 +234,6 @@ const output = {
     'The contextual audit applies a Bonferroni-adjusted 95% family-wise conservative gate across 20 candidates; no odds, implied odds, or Poisson outputs enter either research evaluator.',
     'Contextual history windows are capped at 500 latest role-matched fixtures per target-team role; the independent competition baseline scans at most 5,000 prior competition fixtures and retains at most 500 eligible fixtures excluding both target teams.',
     'The contextual role-history minimum is 20 unique prior events for each required role; these caps and floors are fixed diagnostics and must be reported with every result.',
-    'The 2027 calendar-year cohort is a fresh prospective-era holdout; its outcomes are evaluated only from strictly earlier match history, and its results are reported separately from 2020-2026 exploration.',
     'No claim of predictive edge is made from raw accuracy alone; compare accuracy lift, Brier skill, LogLoss skill, ECE and uncertainty.',
   ],
 };
@@ -323,12 +280,6 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...scoreMarketWalkForward.marketMetrics.map((m) =>
       `| ${m.marketKey} | ${m.eligiblePredictions} | ${m.accuracy === null ? 'N/A' : (m.accuracy * 100).toFixed(2) + '%'} | ${m.baselineAccuracy === null ? 'N/A' : (m.baselineAccuracy * 100).toFixed(2) + '%'} | ${m.accuracyLift === null ? 'N/A' : (m.accuracyLift * 100).toFixed(2) + 'pp'} | ${m.brierSkill === null ? 'N/A' : (m.brierSkill * 100).toFixed(2) + '%'} | ${m.logLossSkill === null ? 'N/A' : (m.logLossSkill * 100).toFixed(2) + '%'} | ${m.ece === null ? 'N/A' : (m.ece * 100).toFixed(2) + '%'} | ${m.abstentions} |`),
-    '',
-    '## Fresh 2027 holdout cohort',
-    '',
-    `Status: ${prospectiveHoldout.status} | Completed fixtures: ${prospectiveHoldout.fixtureCount} | Eligible candidate predictions: ${prospectiveHoldout.candidatePredictions} | Selected picks: ${prospectiveHoldout.selectedPicks}`,
-    '',
-    'This cohort is kept separate from the 2020-2026 exploratory results. All features for each target fixture use only earlier completed fixtures.',
     '',
     '## ESPN source coverage',
     '',
