@@ -57,7 +57,7 @@ export const DEFAULT_MARKET_ENGINE_CONFIG: Readonly<MarketEngineConfig> = {
 };
 
 function validTimestamp(value: string): number | null {
-  if (!/(Z|[+-]\d{2}:\\d{2})$/.test(value)) return null;
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
