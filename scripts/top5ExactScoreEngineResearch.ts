@@ -86,3 +86,5 @@ main().catch(e=>{console.error(e);process.exitCode=1});
 // Research workflow trigger: isolated Top-5 tournament only.
 
 // Trigger run with corrected dependency installation.
+
+// rerun after bivariate PMF syntax fix
