@@ -8,6 +8,7 @@ import {
 import {
   EVENT_STAT_MARKET_CATALOG,
   LEGACY_MARKET_CATALOG,
+  RESEARCH_MARKET_CATALOG,
 } from '../src/shared/independentMarketCatalog.ts';
 
 const completeMatch: CompletedMarketMatch = {
@@ -32,6 +33,13 @@ const completeMatch: CompletedMarketMatch = {
 test('all legacy score and period markets have deterministic outcomes with complete inputs', () => {
   const outcomes = LEGACY_MARKET_CATALOG.map((market) => deriveMarketOutcome(market.key, completeMatch));
   assert.equal(outcomes.length, 41);
+  assert.equal(outcomes.every((outcome) => typeof outcome === 'boolean'), true);
+});
+
+test('all 30 research-discovery candidates have deterministic outcomes with verified inputs', () => {
+  const outcomes = RESEARCH_MARKET_CATALOG.filter((market) => market.family !== 'event_statistics')
+    .map((market) => deriveMarketOutcome(market.key, completeMatch));
+  assert.equal(outcomes.length, 30);
   assert.equal(outcomes.every((outcome) => typeof outcome === 'boolean'), true);
 });
 
