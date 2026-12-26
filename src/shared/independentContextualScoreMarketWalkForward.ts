@@ -115,6 +115,7 @@ export function runContextualScoreMarketWalkForward(
     Number.isInteger(f.awayGoals) && f.awayGoals >= 0)
     .sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc) || a.eventId.localeCompare(b.eventId));
 
+  const fixtureByEvent = new Map(ordered.map((fixture) => [fixture.eventId, fixture]));
   const outcomes = new Map<string, Map<string, boolean>>();
   for (const f of ordered) {
     const values = new Map<string, boolean>();
@@ -175,7 +176,7 @@ export function runContextualScoreMarketWalkForward(
           ? awayRoleSamples >= minimumRoleSamples
           : homeRoleSamples >= minimumRoleSamples && awayRoleSamples >= minimumRoleSamples;
       const observations: HistoricalMarketObservation[] = selectedRole.flatMap(([eventId]) => {
-        const f = prior.find((row) => row.eventId === eventId);
+        const f = fixtureByEvent.get(eventId);
         const outcome = outcomes.get(eventId)?.get(key);
         if (!f || outcome === undefined) return [];
         return [{
