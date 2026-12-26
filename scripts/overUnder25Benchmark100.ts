@@ -104,8 +104,19 @@ function score(rows: Fixture[], probabilities: number[], threshold = 0.5) {
     predictedOver: predictions.filter(x => x === 1).length, predictedUnder: predictions.filter(x => x === 0).length,
     overRecallPct: tp + fn ? 100 * tp / (tp + fn) : null,
     underRecallPct: tn + fp ? 100 * tn / (tn + fp) : null,
+    balancedAccuracyPct: 50 * ((tp + fn ? tp / (tp + fn) : 0) + (tn + fp ? tn / (tn + fp) : 0)),
     confusion: { trueOver: tp, falseOver: fp, trueUnder: tn, missedOver: fn },
   };
+}
+function fitThreshold(rows: Fixture[], probabilities: number[], objective: 'accuracy' | 'balancedAccuracy') {
+  let best = { threshold: 0.5, value: -1 };
+  for (let step = 30; step <= 70; step++) {
+    const threshold = step / 100;
+    const metrics = score(rows, probabilities, threshold);
+    const value = objective === 'accuracy' ? metrics.accuracyPct : metrics.balancedAccuracyPct;
+    if (value > best.value + 1e-9 || (Math.abs(value - best.value) < 1e-9 && Math.abs(threshold - 0.5) < Math.abs(best.threshold - 0.5))) best = { threshold, value };
+  }
+  return best.threshold;
 }
 function fitPlatt(rows: Fixture[], probabilities: number[]) {
   const xs = probabilities.map(p => Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p)));
@@ -160,6 +171,8 @@ async function main() {
     const params = fitByLogLoss(train, model, grids[model]);
     const trainP = train.map(f => overProbability(f, model, params));
     const calibration = fitPlatt(train, trainP);
+    const accuracyThreshold = fitThreshold(train, trainP, 'accuracy');
+    const balancedThreshold = fitThreshold(train, trainP, 'balancedAccuracy');
     const first100 = validation.slice(0, 100);
     const valP = first100.map(f => overProbability(f, model, params));
     const calibratedP = valP.map(calibration.apply);
@@ -167,6 +180,10 @@ async function main() {
       selectedOnTrainOnly: params,
       trainOnlyPlatt: { intercept: calibration.intercept, slope: calibration.slope },
       first100Raw: score(first100, valP),
+      trainSelectedThresholds: {
+        accuracy: { threshold: accuracyThreshold, first100: score(first100, valP, accuracyThreshold) },
+        balancedAccuracy: { threshold: balancedThreshold, first100: score(first100, valP, balancedThreshold) },
+      },
       first100Platt: score(first100, calibratedP),
       full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
     };
