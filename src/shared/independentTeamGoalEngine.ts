@@ -132,7 +132,7 @@ export function estimateTeamGoalMarket(
   }
 
   const seen = new Set<string>();
-  const samples: Array<{ outcome: boolean; weight: number; source: 'attack' | 'defence' }> = [];
+  const samples: Array<{ eventId: string; outcome: boolean; weight: number; source: 'attack' | 'defence' }> = [];
   for (const row of observations) {
     if (!row.complete || row.oddsUsed === true || row.competitionId !== competitionId) continue;
     const isAttack = row.teamId === teamId && row.side === side;
@@ -146,13 +146,14 @@ export function estimateTeamGoalMarket(
     const ageDays = (targetTime - kickoff) / 86_400_000;
     const weight = Math.pow(0.5, ageDays / config.recencyHalfLifeDays);
     samples.push({
+      eventId: row.eventId,
       outcome: (isAttack ? row.goalsFor : row.goalsAgainst) >= threshold,
       weight,
       source: isAttack ? 'attack' : 'defence',
     });
   }
 
-  if (samples.some((sample) => baselineIds.includes(sample.eventId as never))) {
+  if (samples.some((sample) => baselineIds.includes(sample.eventId))) {
     return emptyEstimate(marketKey, teamId, opponentId, threshold, baselineProbability, baselineSampleSize, 'overlapping_baseline_cohort');
   }
 
