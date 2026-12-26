@@ -130,6 +130,52 @@ function selectiveScore(rows: Fixture[], probabilities: number[], confidenceThre
     underPicks: under.length, underPrecisionPct: under.length ? 100 * under.filter(x => x.actual === 0).length / under.length : null,
   };
 }
+
+function classifierFeatures(f: Fixture[], variant: 'total' | 'split' | 'full') {
+  return f.map(row => {
+    const h = row.lambdaHome, a = row.lambdaAway, total = h + a, diff = h - a;
+    if (variant === 'total') return [Math.log(total), total * total / 10];
+    if (variant === 'split') return [Math.log(total), diff, diff * diff];
+    return [Math.log(h), Math.log(a), total, diff, total * total / 10, h * a];
+  });
+}
+function fitLogistic(train: Fixture[], variant: 'total' | 'split' | 'full', ridge: number) {
+  const raw = classifierFeatures(train, variant), width = raw[0].length;
+  const means = Array.from({length: width}, (_,j) => mean(raw.map(x => x[j])));
+  const scales = Array.from({length: width}, (_,j) => Math.sqrt(mean(raw.map(x => (x[j]-means[j])**2))) || 1);
+  const x = raw.map(row => [1, ...row.map((v,j) => (v-means[j])/scales[j])]);
+  const y = train.map(actualOver), dim = width+1;
+  let b = Array(dim).fill(0) as number[];
+  const sigmoid = (v:number) => 1/(1+Math.exp(-Math.max(-30,Math.min(30,v))));
+  for(let iter=0;iter<100;iter++){
+    const g=Array(dim).fill(0) as number[], h=Array.from({length:dim},()=>Array(dim).fill(0) as number[]);
+    for(let i=0;i<x.length;i++){
+      const p=sigmoid(x[i].reduce((s,v,j)=>s+v*b[j],0)), w=Math.max(1e-8,p*(1-p)), e=p-y[i];
+      for(let j=0;j<dim;j++){g[j]+=x[i][j]*e;for(let k=0;k<dim;k++)h[j][k]+=w*x[i][j]*x[i][k];}
+    }
+    for(let j=1;j<dim;j++){g[j]+=ridge*b[j];h[j][j]+=ridge;}
+    const delta=solveLinear(h,g);
+    let change=0;for(let j=0;j<dim;j++){b[j]-=delta[j];change+=Math.abs(delta[j]);}
+    if(change<1e-7)break;
+  }
+  return {variant,ridge,b,means,scales};
+}
+function solveLinear(matrix:number[][], vector:number[]) {
+  const n=vector.length, a=matrix.map((row,i)=>[...row,vector[i]]);
+  for(let i=0;i<n;i++){
+    let pivot=i;for(let r=i+1;r<n;r++)if(Math.abs(a[r][i])>Math.abs(a[pivot][i]))pivot=r;
+    [a[i],a[pivot]]=[a[pivot],a[i]];
+    const div=a[i][i];if(Math.abs(div)<1e-12)continue;
+    for(let j=i;j<=n;j++)a[i][j]/=div;
+    for(let r=0;r<n;r++)if(r!==i){const m=a[r][i];for(let j=i;j<=n;j++)a[r][j]-=m*a[i][j];}
+  }
+  return a.map(row=>row[n]);
+}
+function predictLogistic(model:ReturnType<typeof fitLogistic>, rows:Fixture[]) {
+  const sigmoid=(v:number)=>1/(1+Math.exp(-Math.max(-30,Math.min(30,v))));
+  return classifierFeatures(rows,model.variant).map(row=>sigmoid([1,...row.map((v,j)=>(v-model.means[j])/model.scales[j])].reduce((s,v,j)=>s+v*model.b[j],0)));
+}
+
 function fitPlatt(rows: Fixture[], probabilities: number[]) {
   const xs = probabilities.map(p => Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p)));
   const ys = rows.map(actualOver);
@@ -212,6 +258,16 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
   };
   const models = Object.keys(grids) as Model[];
   const results: Record<string, unknown> = {};
+  const logisticResults: Record<string, unknown> = {};
+  for (const variant of ['total','split','full'] as const) {
+    for (const ridge of [0.01,0.1,1,10,100]) {
+      const model=fitLogistic(train,variant,ridge), trainP=predictLogistic(model,train);
+      const trainLoss=mean(trainP.map((p,i)=>logLoss(p,actualOver(train[i]))));
+      const first100=validation.slice(0,100), valP=predictLogistic(model,first100);
+      const threshold=fitThreshold(train,trainP,'balancedAccuracy');
+      logisticResults[variant+'_ridge_'+ridge]={trainLogLoss:trainLoss,threshold,first100:score(first100,valP,threshold),first100Raw:score(first100,valP)};
+    }
+  }
   for (const model of models) {
     const params = fitByLogLoss(train, model, grids[model]);
     const trainP = train.map(f => overProbability(f, model, params));
@@ -242,6 +298,7 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
     modelSelection: 'Each distribution parameter selected by training binary LogLoss only. Platt maps fitted only on the 594 training rows. Validation is not used for fitting.',
     decisionThreshold: 0.5,
     results,
+    trainedLogisticClassifiers: logisticResults,
     guardrails: { oddsUsed: false, holdoutUsedForFitting: false, productionChanged: false, poissonChanged: false, uiChanged: false, merged: false },
     limitations: ['Only the first 100 chronological validation fixtures are the requested pilot; not enough for adoption.', 'The 933 cohort is exploratory and spans 10 leagues.', 'Bivariate dependence and zero-inflation parameters may select their null values; this is a valid no-gain outcome.', 'Dixon-Coles low-score corrections preserve total probability of 0, 1, and 2 goals collectively, so they cannot alter the Over/Under 2.5 probability under the standard tau correction.'],
   };
