@@ -149,7 +149,7 @@ export function selectIndependentMarket(
   const uniqueKeys = [...new Set(marketKeys)].filter(Boolean);
   const estimates = uniqueKeys
     .filter((key) => Number.isFinite(baselinesByMarket[key]))
-    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, baselinesByMarket[key], config))
+    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, baselinesByMarket[key] as number, config))
     .sort((a, b) => b.conservativeEdge - a.conservativeEdge || b.lowerBound95 - a.lowerBound95 || a.marketKey.localeCompare(b.marketKey));
   const selected = estimates.find((estimate) => estimate.eligible);
   if (!selected) {
