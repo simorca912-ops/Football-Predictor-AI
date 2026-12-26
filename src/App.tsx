@@ -273,7 +273,7 @@ export default function App() {
     const controller = new AbortController();
     setIndependentMarketFeedLoading(true);
     setIndependentMarketFeedError(null);
-    void safeFetchJson<{ forecasts: unknown[]; excludedEventIds: string[] }>(
+    void safeFetchJson<{ forecasts: unknown[]; excludedEventIds: string[]; scheduleRevisionLedgerAvailable?: boolean }>(
       '/api/market-intelligence/prospective',
       { signal: controller.signal },
       'تعذر تحميل سجل التوقعات المستقل'
