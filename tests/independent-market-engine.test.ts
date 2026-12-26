@@ -16,7 +16,11 @@ const config: MarketEngineConfig = {
   zScore: 1.96,
 };
 
-function makeBaseline(probability: number, sampleSize = 200) {\n  return { probability, sampleSize, eventIds: Array.from({ length: sampleSize }, (_, index) => `baseline-${index}`) };\n}\n\nfunction sampleRows(successes: number, total: number, kickoff = '2026-12-20T12:00:00.000Z'): HistoricalMarketObservation[] {
+function makeBaseline(probability: number, sampleSize = 200) {
+  return { probability, sampleSize, eventIds: Array.from({ length: sampleSize }, (_, index) => `baseline-${index}`) };
+}
+
+function sampleRows(successes: number, total: number, kickoff = '2026-12-20T12:00:00.000Z'): HistoricalMarketObservation[] {
   return Array.from({ length: total }, (_, index) => ({
     marketKey: 'home_team_over_15',
     kickoffUtc: kickoff,
