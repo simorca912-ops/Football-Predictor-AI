@@ -205,7 +205,7 @@ async function main() {
     }
     return {league,fixtures:results,coverage};
   });
-  assert(!failures.some(x=>x.stage==='scoreboard'),'One or more ESPN season scoreboard requests failed; refusing an incomplete study.');
+  assert(!failures.some(x=>x.stage==='scoreboard'),`ESPN season scoreboard failures: ${JSON.stringify(failures.filter(x=>x.stage==='scoreboard'))}`);
   const all=[...new Map(fetchResults.flatMap(x=>x.fixtures).map(f=>[f.eventId,f])).values()]
     .sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.eventId.localeCompare(b.eventId));
   const expectedKeys=leagues.flatMap(l=>SEASONS.map(s=>`${l.slug}:${s.label}`));
