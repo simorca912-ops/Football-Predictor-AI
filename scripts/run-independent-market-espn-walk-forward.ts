@@ -11,7 +11,7 @@ const COMPETITIONS = [
   { id: 'ned.1', name: 'Dutch Eredivisie' },
   { id: 'por.1', name: 'Portuguese Primeira Liga' },
 ] as const;
-const YEARS = [2023, 2024, 2025, 2026] as const;
+const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026] as const;
 const MINIMUM_QUALIFIED_PICKS = 1000;
 const CONFIG = {
   minimumSampleSize: 100,
