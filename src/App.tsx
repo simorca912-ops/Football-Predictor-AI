@@ -33,6 +33,7 @@ import {
   type FavoriteLeagueItem,
   type UserPreferences,
 } from './shared/favoritesAndPrefs.ts';
+import type { ThreeMarketPrediction } from './shared/threeMarketSelector.ts';
 import type {
   DailyMatchesResponse,
   DailyMatchItem,
@@ -713,11 +714,11 @@ export default function App() {
         ) : activeTab === 'intelligence' ? (
           <MarketIntelligencePage
             fixtures={dailyMatches?.matches ?? []}
-            forecastRecords={independentMarketFeed.forecasts}
+            livePredictions={threeMarketPredictions}
             excludedEventIds={independentMarketFeed.excludedEventIds}
             scheduleRevisionLedgerAvailable={independentMarketFeed.scheduleRevisionLedgerAvailable}
-            loading={dailyLoading || independentMarketFeedLoading}
-            loadError={dailyError || independentMarketFeedError}
+            loading={dailyLoading || independentMarketFeedLoading || threeMarketLoading}
+            loadError={dailyError || independentMarketFeedError || threeMarketError}
           />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
