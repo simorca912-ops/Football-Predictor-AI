@@ -71,7 +71,10 @@ test('team-specific markets require only the matching target-team role history',
   assert.equal(homeGoal?.homeRoleSamples, 20);
   assert.equal(homeGoal?.awayRoleSamples, 0);
   const awayGoal = report.predictions.find((p) => p.eventId === 'target-fixture' && p.marketKey === 'away_team_over_0_5');
-  assert.equal(awayGoal, undefined);
+  assert.ok(awayGoal);
+  assert.equal(awayGoal?.homeRoleSamples, 0);
+  assert.equal(awayGoal?.awayRoleSamples, 20);
+  assert.equal(awayGoal?.actual, false);
 });
 
 test('does not count a prior head-to-head fixture twice in role history', () => {
