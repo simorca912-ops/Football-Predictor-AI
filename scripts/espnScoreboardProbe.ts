@@ -69,6 +69,27 @@ for (const league of SUPPORTED_LEAGUES) {
     await sleep(250);
   }
 
+  if (league.slug === 'sco.1') {
+    for (const year of YEARS) {
+      const rows = eventsByYear.get(year) ?? [];
+      const dates = rows.map(event => event.date).filter((date): date is string => typeof date === 'string').sort();
+      const inSeason = rows.filter(event => {
+        const t = Date.parse(event.date ?? '');
+        return Number.isFinite(t) && t >= Date.parse(SEASONS[0].start) && t < Date.parse(SEASONS[0].end);
+      });
+      console.log(JSON.stringify({
+        type: 'SCOTTISH_DATE_DIAGNOSTIC',
+        year,
+        eventCount: rows.length,
+        datedCount: dates.length,
+        minDate: dates[0] ?? null,
+        maxDate: dates[dates.length - 1] ?? null,
+        eventsInside2023_24Window: inSeason.length,
+        sampleDates: dates.slice(0, 3).concat(dates.slice(-3)),
+      }));
+    }
+  }
+
   const unique = new Map<string, RawEvent>();
   for (const rows of eventsByYear.values()) for (const event of rows) if (event.id) unique.set(String(event.id), event);
 
