@@ -7,7 +7,7 @@ type Fixture = {
   walkForwardAsOf:boolean; sourceCohort:string;
 };
 type TeamMatch={time:number;gf:number;ga:number};
-type Row={f:Fixture;lh:number;la:number;profile:'closed'|'balanced'|'open';historyHome:number;historyAway:number};
+type Row={f:Fixture;lh:number;la:number;formHome:number;formAway:number;profile:'closed'|'balanced'|'open';historyHome:number;historyAway:number};
 const INPUT='research-data/top5-exact-score-frozen-933.json';
 const OUTPUT='artifacts/top5-adaptive-open-closed.json';
 const EPS=1e-12;
@@ -49,7 +49,7 @@ function buildRows(fs:Fixture[]):Row[]{
   const lg=league.get(f.league)??[],avg=lg.length?lg.reduce((s,x)=>s+x,0)/lg.length:1.35;
   const hs=h&&a?Math.max(.65,Math.min(1.45,((h.gf+a.ga)/2)/Math.max(.3,avg))):1;
   const as=a&&h?Math.max(.65,Math.min(1.45,((a.gf+h.ga)/2)/Math.max(.3,avg))):1;
-  rows.push({f,lh:f.lambdaHome,la:f.lambdaAway,profile:(f.lambdaHome*hs+f.lambdaAway*as)>=3.25?'open':(f.lambdaHome*hs+f.lambdaAway*as)<=2.25?'closed':'balanced',historyHome:h?.n??0,historyAway:a?.n??0});
+  rows.push({f,lh:f.lambdaHome,la:f.lambdaAway,formHome:hs,formAway:as,profile:(f.lambdaHome*hs+f.lambdaAway*as)>=3.25?'open':(f.lambdaHome*hs+f.lambdaAway*as)<=2.25?'closed':'balanced',historyHome:h?.n??0,historyAway:a?.n??0});
   const t=Date.parse(f.kickoffUtc);
   const add=(id:string,gf:number,ga:number)=>history.set(id,[...(history.get(id)??[]),{time:t,gf,ga}]);
   add(f.homeTeamId,f.actualHomeGoals,f.actualAwayGoals);add(f.awayTeamId,f.actualAwayGoals,f.actualHomeGoals);
@@ -58,7 +58,7 @@ function buildRows(fs:Fixture[]):Row[]{
  return rows;
 }
 function split(rows:Row[]){const dates=[...new Set(rows.map(x=>x.f.matchDate))].sort();let cut=1,best=Infinity;for(let i=1;i<dates.length;i++){const n=rows.filter(x=>x.f.matchDate<dates[i]).length,d=Math.abs(n-Math.floor(rows.length*.637));if(d<best){best=d;cut=i}}return {train:rows.filter(x=>x.f.matchDate<dates[cut]),test:rows.filter(x=>x.f.matchDate>=dates[cut])}}
-function adjusted(r:Row,alpha:number){const f=r.f;const h=Math.max(.65,Math.min(1.45,r.lh/Math.max(.1,f.lambdaHome)));const a=Math.max(.65,Math.min(1.45,r.la/Math.max(.1,f.lambdaAway)));return [f.lambdaHome*Math.pow(h,alpha),f.lambdaAway*Math.pow(a,alpha)] as const}
+function adjusted(r:Row,alpha:number){const f=r.f;return [f.lambdaHome*Math.pow(r.formHome,alpha),f.lambdaAway*Math.pow(r.formAway,alpha)] as const}
 function predict(lh:number,la:number){const mh=maxGoals(lh),ma=maxGoals(la),scores:{h:number;a:number;p:number}[]=[];let mass=0;for(let h=0;h<=mh;h++)for(let a=0;a<=ma;a++){const p=pmf(h,lh)*pmf(a,la);scores.push({h,a,p});mass+=p}if(mass<.999999)fail('score grid tail mass not captured');return scores.map(x=>({...x,p:x.p/mass}))}
 function metrics(rows:Row[],alpha:number){let top1=0,top3=0,top5=0,ll=0,brier=0;const groups:Record<string,{n:number;top5:number}>={closed:{n:0,top5:0},balanced:{n:0,top5:0},open:{n:0,top5:0}};for(const r of rows){const [lh,la]=adjusted(r,alpha),s=predict(lh,la),o=topOrder(s.map(x=>x.p)),idx=s.findIndex(x=>x.h===r.f.actualHomeGoals&&x.a===r.f.actualAwayGoals);if(idx<0)fail('actual score outside dynamic grid');const t=o.indexOf(idx);top1+=Number(t===0);top3+=Number(t<3);top5+=Number(t<5);ll-=Math.log(Math.max(EPS,s[idx].p));brier+=s.reduce((v,x,i)=>v+(x.p-(i===idx?1:0))**2,0);groups[r.profile].n++;groups[r.profile].top5+=Number(t<5)}const n=rows.length;return {n,top1:top1/n,top3:top3/n,top5:top5/n,logLoss:ll/n,brier:brier/n,byProfile:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,{n:v.n,top5:v.n?v.top5/v.n:null}]))}}
 async function main(){const fs=JSON.parse(await readFile(INPUT,'utf8')) as Fixture[];if(fs.length!==933)fail('frozen cohort count mismatch');const rows=buildRows(fs),sp=split(rows);if(sp.train.length<500||sp.test.length<250||sp.train.at(-1)!.f.matchDate>=sp.test[0].f.matchDate)fail('date split failed');const candidates=[0,.1,.2,.3,.4,.5];const tuned=candidates.map(alpha=>({alpha,metrics:metrics(sp.train,alpha)})).sort((a,b)=>b.metrics.top5-a.metrics.top5||a.metrics.logLoss-b.metrics.logLoss);const alpha=tuned[0].alpha,baseline=metrics(sp.test,0),adaptive=metrics(sp.test,alpha);const report={status:'EXPLORATORY_ONLY',purpose:'Adaptive open/balanced/closed exact-score ranking using strictly prior team form from the frozen cohort. Not production.',input:{fixtures:fs.length,firstDate:rows[0].f.matchDate,lastDate:rows.at(-1)!.f.matchDate},split:{train:sp.train.length,test:sp.test.length,trainEnd:sp.train.at(-1)!.f.matchDate,testStart:sp.test[0].f.matchDate,sameDayLeakage:false},history:{minimumPriorMatches:3,rollingWindow:5,recencyWeight:.72,historyOnlyBeforeSixHourCutoff:true,teamsWithInsufficientHistoryUseOriginalLambdas:true},tuning:{objective:'training Top-5; LogLoss tie-break',candidates:tuned},selectedAlpha:alpha,baseline,adaptive,delta:{top1:adaptive.top1-baseline.top1,top3:adaptive.top3-baseline.top3,top5:adaptive.top5-baseline.top5,logLoss:adaptive.logLoss-baseline.logLoss,brier:adaptive.brier-baseline.brier},guardrails:{oddsUsed:false,holdoutOpened:false,productionChanged:false,poissonChanged:false,uiChanged:false,merged:false}};await mkdir('artifacts',{recursive:true});await writeFile(OUTPUT,JSON.stringify(report,null,2)+'\n');console.log('[TOP5_ADAPTIVE_REPORT]',JSON.stringify(report,null,2))}
