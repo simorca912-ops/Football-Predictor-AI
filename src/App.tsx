@@ -181,7 +181,7 @@ export default function App() {
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
-  const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[] }>({ forecasts: [], excludedEventIds: [] });
+  const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[]; scheduleRevisionLedgerAvailable: boolean | null }>({ forecasts: [], excludedEventIds: [], scheduleRevisionLedgerAvailable: null });
   const [independentMarketFeedError, setIndependentMarketFeedError] = useState<string | null>(null);
   const [independentMarketFeedLoading, setIndependentMarketFeedLoading] = useState(false);
 
@@ -282,11 +282,13 @@ export default function App() {
         setIndependentMarketFeed({
           forecasts: Array.isArray(data.forecasts) ? data.forecasts : [],
           excludedEventIds: Array.isArray(data.excludedEventIds) ? data.excludedEventIds.filter((id): id is string => typeof id === 'string') : [],
+          scheduleRevisionLedgerAvailable: data.scheduleRevisionLedgerAvailable === true,
         });
       }
     }).catch((error) => {
       if (controller.signal.aborted) return;
-      setIndependentMarketFeedError(error instanceof Error ? error.message : 'تعذر تحميل سجل المحرك المستقل');
+      setIndependentMarketFeed({ forecasts: [], excludedEventIds: [], scheduleRevisionLedgerAvailable: false });
+      setIndependentMarketFeedError(error instanceof Error ? error.message : 'تعذر تحميل سجل استبعادات المواعيد');
     }).finally(() => {
       if (!controller.signal.aborted) setIndependentMarketFeedLoading(false);
     });
@@ -667,6 +669,7 @@ export default function App() {
             fixtures={dailyMatches?.matches ?? []}
             forecastRecords={independentMarketFeed.forecasts}
             excludedEventIds={independentMarketFeed.excludedEventIds}
+            scheduleRevisionLedgerAvailable={independentMarketFeed.scheduleRevisionLedgerAvailable}
             loading={dailyLoading || independentMarketFeedLoading}
             loadError={dailyError || independentMarketFeedError}
           />
