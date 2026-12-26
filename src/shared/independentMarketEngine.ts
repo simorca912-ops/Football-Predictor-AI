@@ -2,7 +2,8 @@
  * Research-only empirical selector for the independent market engine.
  *
  * Inputs must be a point-in-time slice of completed, identity-verified matches.
- * The caller is responsible for obtaining the slice without look-ahead. This
+ * The caller is responsible for obtaining the slice without look-ahead and
+ * supplying a baseline from a separate, pre-kickoff reference cohort. This
  * module independently enforces timestamps, completeness, odds exclusion,
  * minimum sample size, and a conservative lower-bound edge gate.
  *
@@ -56,7 +57,7 @@ export const DEFAULT_MARKET_ENGINE_CONFIG: Readonly<MarketEngineConfig> = {
 };
 
 function validTimestamp(value: string): number | null {
-  if (!/(Z|[+-]\\d{2}:\\d{2})$/.test(value)) return null;
+  if (!/(Z|[+-]\d{2}:\\d{2})$/.test(value)) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
