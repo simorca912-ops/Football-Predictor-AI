@@ -131,7 +131,7 @@ test('parses permanent schedule exclusions and ignores duplicate event IDs', asy
     odds_used: false,
   });
   assert.deepEqual(
-    parseMarketScheduleRevisionLedger([row('event-b', 'rev-2'), row('event-a', 'rev-1'), row('event-b', 'rev-3')].join('\\n')),
+    parseMarketScheduleRevisionLedger([row('event-b', 'rev-2'), row('event-a', 'rev-1'), row('event-b', 'rev-3')].join('\n')),
     ['event-a', 'event-b'],
   );
 });
