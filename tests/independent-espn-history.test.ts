@@ -31,8 +31,15 @@ test('ESPN parser keeps completed, valid fixtures and deduplicates event IDs', a
       {
         id: 'one', date: '2026-01-01T12:00:00Z',
         competitions: [{ status: { type: { completed: true } }, competitors: [
-          { id: 'h', homeAway: 'home', score: '2' },
-          { id: 'a', homeAway: 'away', score: '1' },
+          { id: 'competitor-home-one', team: { id: 'home-stable' }, homeAway: 'home', score: '2' },
+          { id: 'competitor-away-one', team: { id: 'away-stable' }, homeAway: 'away', score: '1' },
+        ] }],
+      },
+      {
+        id: 'two', date: '2026-01-04T12:00:00Z',
+        competitions: [{ status: { type: { completed: true } }, competitors: [
+          { id: 'competitor-home-two', team: { id: 'home-stable' }, homeAway: 'home', score: '1' },
+          { id: 'competitor-away-two', team: { id: 'away-stable' }, homeAway: 'away', score: '0' },
         ] }],
       },
       {
@@ -53,9 +60,12 @@ test('ESPN parser keeps completed, valid fixtures and deduplicates event IDs', a
   };
   const fetchImpl = async () => new Response(JSON.stringify(payload), { status: 200 });
   const result = await fetchEspnCompletedFixtures('eng.1', [2026], { fetchImpl });
-  assert.equal(result.length, 1);
+  assert.equal(result.length, 2);
   assert.equal(result[0].eventId, 'one');
   assert.equal(result[0].homeGoals, 2);
+  assert.equal(result[0].homeTeamId, 'home-stable');
+  assert.equal(result[1].homeTeamId, 'home-stable');
+  assert.equal(result[1].awayTeamId, 'away-stable');
 });
 
 test('ESPN parser fails closed on HTTP errors and potentially truncated seasons', async () => {
