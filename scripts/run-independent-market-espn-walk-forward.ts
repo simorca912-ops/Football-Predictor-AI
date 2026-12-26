@@ -26,10 +26,17 @@ const CONFIG = {
 // Keep the independent baseline and conservative-edge requirements fixed while
 // varying only history volume and recency half-life.
 const SENSITIVITY_CONFIGS = [
+  // Lower history floors and longer half-lives are diagnostics only. The
+  // conservative edge and independent baseline minimum remain unchanged.
+  { name: 'sample_40_half_life_730d', minimumSampleSize: 40, recencyHalfLifeDays: 730 },
+  { name: 'sample_50_half_life_730d', minimumSampleSize: 50, recencyHalfLifeDays: 730 },
   { name: 'sample_60_half_life_365d', minimumSampleSize: 60, recencyHalfLifeDays: 365 },
   { name: 'sample_60_half_life_730d', minimumSampleSize: 60, recencyHalfLifeDays: 730 },
+  { name: 'sample_60_half_life_1095d', minimumSampleSize: 60, recencyHalfLifeDays: 1095 },
   { name: 'sample_80_half_life_730d', minimumSampleSize: 80, recencyHalfLifeDays: 730 },
+  { name: 'sample_80_half_life_1095d', minimumSampleSize: 80, recencyHalfLifeDays: 1095 },
   { name: 'sample_100_half_life_730d', minimumSampleSize: 100, recencyHalfLifeDays: 730 },
+  { name: 'sample_100_half_life_1095d', minimumSampleSize: 100, recencyHalfLifeDays: 1095 },
 ] as const;
 
 const loaded = await Promise.all(COMPETITIONS.map(async (competition) => {
