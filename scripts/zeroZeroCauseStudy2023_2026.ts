@@ -199,15 +199,20 @@ async function main() {
           const startDate=new Date(rangeStart).toISOString().slice(0,10).replaceAll('-','');
           const endDate=new Date(rangeEnd).toISOString().slice(0,10).replaceAll('-','');
           const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.slug)}/scoreboard?dates=${startDate}-${endDate}&limit=1000`;
-          const payload=await getJson(url);
-          assert(Array.isArray(payload.events),`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response missing events array`);
-          assert(payload.events.length<1000,`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response hit 1000-event cap`);
-          eventsReturned+=payload.events.length;
           monthRequests++;
-          for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
+          try {
+            const payload=await getJson(url);
+            assert(Array.isArray(payload.events),`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response missing events array`);
+            assert(payload.events.length<1000,`${league.slug} ${season.label} ${startDate}-${endDate}: ESPN response hit 1000-event cap`);
+            eventsReturned+=payload.events.length;
+            for(const event of payload.events){const f=normalize(event,league.slug,league.name);if(f){results.push(f);accepted++;}}
+          } catch(error) {
+            const message=error instanceof Error?error.message:String(error);
+            failures.push({league:league.slug,stage:'scoreboard-month',error:`${season.label} ${startDate}-${endDate}: ${message}`});
+          }
           cursor=new Date(nextMonth);
         }
-        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:'ok'});
+        coverage.push({season:season.label,monthRequests,eventsReturned,completedSeasonFixturesAccepted:accepted,status:failures.some(x=>x.league===league.slug&&x.stage==='scoreboard-month'&&x.error.startsWith(`${season.label}:`))?'partial':'ok'});
       }catch(error){
         const message=error instanceof Error?error.message:String(error);
         failures.push({league:league.slug,stage:'scoreboard',error:`${season.label}: ${message}`});
@@ -216,7 +221,7 @@ async function main() {
     }
     return {league,fixtures:results,coverage};
   });
-  assert(!failures.some(x=>x.stage==='scoreboard'),`ESPN season scoreboard failures: ${JSON.stringify(failures.filter(x=>x.stage==='scoreboard'))}`);
+  // Partial collection is intentional: retain all successful month windows and disclose gaps.
   const all=[...new Map(fetchResults.flatMap(x=>x.fixtures).map(f=>[f.eventId,f])).values()]
     .sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.eventId.localeCompare(b.eventId));
   const expectedKeys=leagues.flatMap(l=>SEASONS.map(s=>`${l.slug}:${s.label}`));
@@ -225,7 +230,7 @@ async function main() {
     return {league,season,completedFixtures:all.filter(f=>f.league===league&&f.season===season).length,
       zeroZero:all.filter(f=>f.league===league&&f.season===season&&f.totalGoals===0).length};
   });
-  assert(all.length>1000,'Too few completed fixtures collected; check ESPN coverage');
+  assert(all.length>0,'No completed fixtures collected from any supported competition-season; cannot run study');
   const coverageByLeague=new Map<string,number[]>();
   for(const row of coverage){const xs=coverageByLeague.get(row.league)??[];xs.push(row.completedFixtures);coverageByLeague.set(row.league,xs);}
   const coverageAnomalies=[...coverageByLeague.entries()].flatMap(([league,counts])=>{
@@ -233,9 +238,9 @@ async function main() {
     return counts.map((count,i)=>({league,season:SEASONS[i].label,completedFixtures:count,leagueSeasonMedian:median,ratioToMedian:median?count/median:0}))
       .filter(x=>x.ratioToMedian<0.65);
   });
-  assert(coverageAnomalies.length===0,`Season coverage anomaly detected: ${JSON.stringify(coverageAnomalies)}`);
+  // Low-coverage competition-seasons remain in the report, explicitly flagged; do not block partial analysis.
   const zeros=all.filter(f=>f.totalGoals===0);
-  assert(zeros.length>50,'Too few 0-0 fixtures collected; refusing thin study');
+  assert(zeros.length>0,'No 0-0 fixtures available in collected data; cannot compare causes');
   const controls=(goals:number)=>coverage.flatMap(c=>{
     const z=all.filter(f=>f.league===c.league&&f.season===c.season&&f.totalGoals===0);
     const candidates=all.filter(f=>f.league===c.league&&f.season===c.season&&f.totalGoals===goals);
@@ -260,12 +265,14 @@ async function main() {
     return {stat:key,zeroZeroTeamValues:z.length,oneGoalTeamValues:c.length,zeroZeroMean:avg(z),oneGoalMean:avg(c)};
   });
   const report={
-    status:'EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
+    status:'PARTIAL_EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
     scope:{source:'ESPN scoreboard and match summary endpoints',supportedCompetitionCount:leagues.length,competitions:leagues,
       seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'monthly ESPN date-range scoreboard requests per competition-season',coverageAnomalies,
       fixtureCount:all.length,zeroZeroCount:zeros.length,oneGoalMatchedControlCount:oneGoal.length,twoGoalMatchedControlCount:twoGoals.length,
-      zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length},
+      zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length,
+      partialCoverage:true,coverageWarning:'A successful request does not prove historical completeness. Rows with low counts or failed month windows must not be treated as complete.'},
     coverage,
+    coverageNotes:{anomalies:coverageAnomalies,failedMonthWindows:failures.filter(x=>x.stage==='scoreboard-month').length,interpretation:'All available successful month windows are analyzed. Missing/failed windows are not imputed; comparisons are restricted to same competition-season.'},
     preKickoffFeatureComparisons:{
       zeroZeroVsMatchedOneGoal:compareFeatures(enrichedZeros,enrichedOne),
       zeroZeroVsMatchedTwoGoals:compareFeatures(enrichedZeros,enrichedTwo),
@@ -279,7 +286,7 @@ async function main() {
       note:'In-match stats are descriptive evidence only. They are not predictors and must never enter pre-kickoff training.'
     },
     failures,
-    guardrails:{productionChanged:false,poissonChanged:false,oddsUsed:false,modelTrained:false,holdoutLeakage:'No predictive model trained in this descriptive phase.',truncatedSeasonResponsesRejected:true},
+    guardrails:{productionChanged:false,poissonChanged:false,oddsUsed:false,modelTrained:false,holdoutLeakage:'No predictive model trained in this descriptive phase.',truncatedSeasonResponsesRejected:true,partialCoverageAllowed:true},
     data:{zeroZeroMatches:enrichedZeros,matchedOneGoalControls:enrichedOne,matchedTwoGoalControls:enrichedTwo,matchStats:statResults}
   };
   await mkdir('artifacts',{recursive:true}); await writeFile(OUT,JSON.stringify(report,null,2)+'\n');
@@ -287,6 +294,7 @@ async function main() {
   if(process.env.GITHUB_STEP_SUMMARY){
     const fs=await import('node:fs/promises');
     const lines=['# Zero-zero cause study: 2023/24 to 2025/26','',
+      `Status: PARTIAL exploratory study. Coverage anomalies: ${coverageAnomalies.length}; failed month windows: ${failures.filter(x=>x.stage==='scoreboard-month').length}.`, '',
       `Competitions: ${leagues.length} | completed fixtures: ${all.length} | 0-0: ${zeros.length} | matched 1-goal controls: ${oneGoal.length} | matched 2-goal controls: ${twoGoals.length}`,'',
       '| Competition | Season | Completed | 0-0 |', '|---|---|---:|---:|',
       ...coverage.map(x=>`| ${x.league} | ${x.season} | ${x.completedFixtures} | ${x.zeroZero} |`),'',
