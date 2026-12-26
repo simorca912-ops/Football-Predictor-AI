@@ -231,7 +231,8 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
   const threshold = fitThreshold(train, X.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0))), 'balancedAccuracy');
   return { selectedL2: best.lambda, trainingLogLoss: best.loss, coefficients: best.w, thresholdSelectedOnTrain: threshold, first100Raw: score(validation.slice(0, 100), valP.slice(0, 100)), first100BalancedThreshold: score(validation.slice(0, 100), valP.slice(0, 100), threshold), fullValidation339Raw: score(validation, valP) };
 }
-\nasync function main() {
+
+async function main() {
   const raw = await readFile(INPUT, 'utf8');
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
   const fixtures = JSON.parse(raw) as Fixture[];
@@ -290,7 +291,8 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
       full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
     };
   }
-  results['LambdaLogisticMeta'] = fitLambdaLogistic(train, validation);\n  const report = {
+  results['LambdaLogisticMeta'] = fitLambdaLogistic(train, validation);
+  const report = {
     status: 'EXPLORATORY_ONLY',
     target: 'Binary match total goals: Over 2.5 (3+) versus Under 2.5 (0-2)',
     source: 'Frozen 933 ESPN-derived pre-kickoff lambda cohort; no odds or bookmaker data',
