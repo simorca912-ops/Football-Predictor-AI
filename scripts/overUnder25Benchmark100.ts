@@ -61,7 +61,7 @@ function convolve(a: number[], b: number[]): number[] {
   return normalize(out);
 }
 function overProbability(f: Fixture, model: Model, params: Params = {}): number {
-  const marginal = (mu: number): number => {
+  const marginal = (mu: number): number[] => {
     if (model === 'NegativeBinomial') return negativeBinomialPmf(mu, params.shape ?? 10);
     if (model === 'DiscreteWeibull') return discreteWeibullPmf(mu, params.beta ?? 1);
     if (model === 'ZeroInflatedPoisson') {
