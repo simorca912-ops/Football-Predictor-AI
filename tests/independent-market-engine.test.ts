@@ -69,7 +69,7 @@ test('market remains ineligible when the independent baseline cohort is too smal
 });
 
 test('market remains ineligible below minimum historical sample size', () => {
-  const result = estimateIndependentMarket('home_team_over_15', sampleRows(90, 99), '2026-12-26T12:00:00Z', 'league-a', { probability: 0.7, sampleSize: 200 }, config);
+  const result = estimateIndependentMarket('home_team_over_15', sampleRows(90, 99), '2026-12-26T12:00:00Z', 'league-a', makeBaseline(0.7), config);
   assert.equal(result.eligible, false);
   assert.equal(result.reason, 'insufficient_sample');
 });
