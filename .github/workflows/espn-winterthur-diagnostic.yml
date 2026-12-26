@@ -1,0 +1,186 @@
+name: ESPN Winterthur and production schedule diagnostics
+on:
+  push:
+    branches:
+      - diagnostics/espn-winterthur-600-audit
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  espn-schedule-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Winterthur schedule with and without season parameter
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          BASE="https://site.api.espn.com/apis/site/v2/sports/soccer/sui.1/teams/20996/schedule"
+          ALL_BASE="https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/20996/schedule"
+          curl --fail --show-error --silent --location "$BASE" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-no-season.json
+          curl --fail --show-error --silent --location "$BASE?season=2025" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-season-2025.json
+          curl --fail --show-error --silent --location "$ALL_BASE" -H 'Accept: application/json' -H 'User-Agent: FootballPredictorAI-Diagnostic/1.0' -o audit/winterthur-all-competitions.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const noSeason = JSON.parse(fs.readFileSync('audit/winterthur-no-season.json','utf8'));
+          const withSeason = JSON.parse(fs.readFileSync('audit/winterthur-season-2025.json','utf8'));
+          const allCompetitions = JSON.parse(fs.readFileSync('audit/winterthur-all-competitions.json','utf8'));
+          const targetId = '743158';
+          const target = (noSeason.events ?? []).find(e => String(e.id) === targetId);
+          if (!target) throw new Error('Target event 743158 missing from no-season response');
+          const kickoff = Date.parse(target.date);
+          const cutoff = kickoff - 6 * 60 * 60 * 1000;
+          const seasonOf = e => e.season?.year ?? e.competitions?.[0]?.season?.year ?? e.league?.season?.year ?? null;
+          const prior = (events) => (events ?? [])
+            .filter(e => e.competitions?.[0]?.status?.type?.completed === true)
+            .filter(e => Number.isFinite(Date.parse(e.date)) && Date.parse(e.date) < cutoff)
+            .sort((a,b) => Date.parse(a.date)-Date.parse(b.date));
+          const report = {
+            target: { id: targetId, date: target.date, season: target.season ?? null },
+            sixHourCutoff: new Date(cutoff).toISOString(),
+            noSeason: {
+              returnedEvents: (noSeason.events ?? []).length,
+              seasonMeta: noSeason.season ?? null,
+              requestedSeason: noSeason.requestedSeason ?? null,
+              completedPriorBeforeCutoff: prior(noSeason.events).length,
+              priorIds: prior(noSeason.events).map(e => ({id:String(e.id),date:e.date,seasonYear:seasonOf(e)}))
+            },
+            season2025: {
+              returnedEvents: (withSeason.events ?? []).length,
+              seasonMeta: withSeason.season ?? null,
+              requestedSeason: withSeason.requestedSeason ?? null,
+              completedPriorBeforeCutoff: prior(withSeason.events).length,
+              priorIds: prior(withSeason.events).map(e => ({id:String(e.id),date:e.date,seasonYear:seasonOf(e)}))
+            },
+            allCompetitions: {
+              returnedEvents: (allCompetitions.events ?? []).length,
+              completedPriorBeforeCutoff: prior(allCompetitions.events).length,
+              priorIds: prior(allCompetitions.events).map(e => ({
+                id:String(e.id),date:e.date,seasonYear:seasonOf(e),
+                leagueName:e.competitions?.[0]?.competitors?.[0]?.team?.displayName ?? null,
+                competition:e.competitions?.[0]?.series?.name ?? e.league?.name ?? null
+              }))
+            }
+          };
+          fs.writeFileSync('audit/winterthur-season-comparison.json',JSON.stringify(report,null,2)+'\n');
+          console.log('WINTERTHUR_SEASON_COMPARISON');
+          console.log(JSON.stringify(report,null,2));
+          NODE
+      - name: Audit five upcoming teams through the same production schedule inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const leagues = ['eng.1','esp.1','por.1','ksa.1','ind.1','tur.1','fra.1','ger.1','ned.1','bel.1','sui.1','usa.1'];
+          const base = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+          const get = async (url) => {
+            const res = await fetch(url, {headers:{'User-Agent':'FootballPredictorAI-Diagnostic/1.0','Accept':'application/json'}});
+            if (!res.ok) throw new Error('HTTP '+res.status+' '+url);
+            return await res.json();
+          };
+          const now = Date.now();
+          const candidates = [];
+          for (const slug of leagues) {
+            try {
+              const data = await get(`${base}/${slug}/teams`);
+              const teamRows = data.sports?.[0]?.leagues?.[0]?.teams ?? [];
+              const foundFixtures = await Promise.all(teamRows.map(async row => {
+                const team = row.team ?? row;
+                if (!team.id) return null;
+                try {
+                  const schedule = await get(`${base}/${slug}/teams/${team.id}/schedule?fixture=true`);
+                  const ev = (schedule.events ?? [])
+                    .filter(e => Date.parse(e.date) >= now && e.competitions?.[0]?.status?.type?.state !== 'post')
+                    .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))[0];
+                  return ev ? {event:ev,team} : null;
+                } catch { return null; }
+              }));
+              const found = foundFixtures.find(Boolean);
+              if (!found) {
+                console.log('NO_UPCOMING_TEAM_FIXTURE',slug,'teamsChecked',teamRows.length);
+                continue;
+              }
+              const ev = found.event;
+              const comp = ev.competitions?.[0];
+              const home = comp?.competitors?.find(c=>c.homeAway==='home');
+              const away = comp?.competitors?.find(c=>c.homeAway==='away');
+              if (home?.id && away?.id) candidates.push({slug,event:ev,home,away,leagueSeason:ev.season ?? null});
+            } catch (e) {
+              console.log('LEAGUE_SKIP',slug,String(e));
+            }
+          }
+          const selected = candidates.slice(0,5);
+          if (selected.length < 5) throw new Error('Only '+selected.length+' distinct leagues returned upcoming fixtures; need five for a valid comparison.');
+          const report = [];
+          for (const item of selected) {
+            let standings = null;
+            try { standings = await get(`https://site.api.espn.com/apis/v2/sports/soccer/${item.slug}/standings`); } catch {}
+            const entries = standings?.children?.[0]?.standings?.entries ?? [];
+            for (const side of [item.home,item.away]) {
+              const teamId = String(side.id);
+              const [all, league, fixtures, detail] = await Promise.all([
+                get(`${base}/all/teams/${teamId}/schedule`).catch(()=>null),
+                get(`${base}/${item.slug}/teams/${teamId}/schedule`).catch(()=>null),
+                get(`${base}/${item.slug}/teams/${teamId}/schedule?fixture=true`).catch(()=>null),
+                get(`${base}/${item.slug}/teams/${teamId}`).catch(()=>null)
+              ]);
+              const merged = new Map();
+              for (const ev of [...(all?.events ?? []),...(league?.events ?? [])]) {
+                if (ev.id && ev.competitions?.[0]?.status?.type?.completed) merged.set(String(ev.id),ev);
+              }
+              const completed = [...merged.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+              const leagueCompleted = (league?.events ?? []).filter(ev=>ev.competitions?.[0]?.status?.type?.completed === true);
+              const entry = entries.find(x=>String(x.team?.id)===teamId);
+              const stat = (arr, keys) => {
+                const found=(arr??[]).find(s=>keys.includes(s.name)||keys.includes(s.abbreviation)||keys.includes(s.displayName));
+                const n=Number(found?.value ?? found?.displayValue);
+                return Number.isFinite(n)?n:null;
+              };
+              const standingGP=stat(entry?.stats,['gamesPlayed','GP','Games Played']);
+              const recordStats=detail?.team?.record?.items?.[0]?.stats ?? [];
+              const recordGP=stat(recordStats,['gamesPlayed','GP','Games Played']);
+              const seasonYear=item.leagueSeason?.year ?? item.event.season?.year ?? null;
+              const seasonEvents=completed.filter(ev=>{
+                const y=ev.season?.year ?? ev.competitions?.[0]?.season?.year ?? null;
+                return seasonYear===null || y===null || Number(y)===Number(seasonYear);
+              });
+              report.push({
+                league:item.slug,
+                fixtureId:String(item.event.id),
+                fixtureDate:item.event.date,
+                fixtureSeason:item.leagueSeason,
+                teamId,
+                team:side.team?.displayName ?? side.team?.name ?? null,
+                homeAway:side.homeAway,
+                productionInputs:{
+                  allScheduleReturned:(all?.events??[]).length,
+                  allScheduleCompletedEvents:(all?.events??[]).filter(ev=>ev.competitions?.[0]?.status?.type?.completed === true).length,
+                  leagueScheduleReturned:(league?.events??[]).length,
+                  leagueScheduleCompletedEvents:leagueCompleted.length,
+                  fixtureScheduleReturned:(fixtures?.events??[]).length,
+                  uniqueCompletedScheduleEvents:completed.length,
+                  currentSeasonCompletedEvents:seasonEvents.length,
+                  last10RecordsAvailable:Math.min(10,completed.length),
+                  last5DetailedRecordsAvailable:Math.min(5,completed.length)
+                },
+                seasonPlayedAccordingToESPN:{
+                  standingsGamesPlayed:standingGP,
+                  teamRecordGamesPlayed:recordGP
+                },
+                note:'The production code merges completed events from all+league schedules, uses last 5 for detailed summaries and builds last 10 from completedEvents. Season splits come from the team record endpoint, not by counting this schedule.'
+              });
+            }
+          }
+          fs.writeFileSync('audit/production-five-team-schedule-audit.json',JSON.stringify({generatedAt:new Date().toISOString(),teams:report},null,2)+'\n');
+          console.log('PRODUCTION_FIVE_TEAM_AUDIT');
+          console.log(JSON.stringify(report,null,2));
+          NODE
+      - name: Upload original ESPN responses and production audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: espn-season-and-production-schedule-audit
+          path: audit/
+          if-no-files-found: error
+          retention-days: 30
