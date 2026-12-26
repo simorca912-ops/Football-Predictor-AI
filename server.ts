@@ -577,40 +577,70 @@ async function startServer() {
   app.use('/api', apiRateLimit);
   app.use(express.json({ limit: '100kb' }));
 
-  // Read-only independent market ledger. The public research JSONL is separate from all Poisson stores.
+  // The legacy prospective ledger belongs to an older selector and must never be
+  // presented as output from the independent market engine merged in PR #176.
+  // Until a genuine live connector exists, return no forecasts and fail closed
+  // when the permanent schedule-revision ledger cannot be verified.
   app.get('/api/market-intelligence/prospective', topFivePollingRateLimit, async (_req, res) => {
-    const readResearchJsonl = async (file: 'forecasts.jsonl' | 'schedule-revisions.jsonl') => {
-      const url = `https://raw.githubusercontent.com/simorca912-ops/Football-Predictor-AI/research/best-market-intelligence-shadow-20261223/research/prospective-ledger/${file}`;
-      const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'text/plain' } });
-      if (response.status === 404) return [] as Array<Record<string, unknown>>;
-      if (!response.ok) throw new Error(`Research ledger fetch failed (${response.status})`);
-      const body = await response.text();
-      if (body.length > 12_000_000) throw new Error('Research ledger exceeds the safe response limit');
-      return body.split(/\r?\n/).filter(Boolean).map((line) => {
-        const value: unknown = JSON.parse(line);
-        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid research ledger row');
-        return value as Record<string, unknown>;
-      });
+    const readScheduleRevisionEventIds = async (): Promise<string[]> => {
+      const branch = 'research/best-market-intelligence-shadow-20261223';
+      const filePath = 'research/prospective-ledger/schedule-revisions.jsonl';
+      const urls = [
+        `https://api.github.com/repos/simorca912-ops/Football-Predictor-AI/contents/${filePath}?ref=${encodeURIComponent(branch)}`,
+        `https://raw.githubusercontent.com/simorca912-ops/Football-Predictor-AI/${branch}/${filePath}`,
+      ];
+      let lastError: Error | null = null;
+      for (const url of urls) {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const response = await fetch(url, {
+              cache: 'no-store',
+              headers: { Accept: url.includes('api.github.com') ? 'application/vnd.github.raw' : 'text/plain' },
+              signal: AbortSignal.timeout(8_000),
+            });
+            if (!response.ok) {
+              if (response.status === 404) throw new Error('Schedule revision ledger was not found');
+              if (response.status === 429 || response.status >= 500) {
+                lastError = new Error(`Schedule revision source returned HTTP ${response.status}`);
+                continue;
+              }
+              throw new Error(`Schedule revision source returned HTTP ${response.status}`);
+            }
+            const body = await response.text();
+            if (body.length > 12_000_000) throw new Error('Schedule revision ledger exceeds the safe response limit');
+            return parseMarketScheduleRevisionLedger(body);
+          } catch (error) {
+            lastError = error instanceof Error ? error : new Error('Schedule revision ledger is unavailable');
+          }
+        }
+      }
+      throw lastError ?? new Error('Schedule revision ledger is unavailable');
     };
 
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      const [forecasts, revisions] = await Promise.all([
-        readResearchJsonl('forecasts.jsonl'),
-        readResearchJsonl('schedule-revisions.jsonl'),
-      ]);
-      const excludedEventIds = [...new Set(revisions.map((row) => String(row.event_id || '')).filter(Boolean))];
-      res.setHeader('Cache-Control', 'no-store');
+      const excludedEventIds = await readScheduleRevisionEventIds();
       res.json({
-        schema_version: 'independent-market-feed-v1',
-        source: 'public-research-branch-ledger',
-        forecasts,
+        schema_version: 'independent-market-feed-v2',
+        source: 'independent-engine-live-connector-pending',
+        status: 'awaiting_live_engine_connector',
+        forecasts: [],
         excludedEventIds,
-        forecastCount: forecasts.length,
+        forecastCount: 0,
         permanentlyExcludedCount: excludedEventIds.length,
+        scheduleRevisionLedgerAvailable: true,
       });
     } catch (error) {
-      res.status(503).json({
-        error: error instanceof Error ? error.message : 'Independent market ledger is unavailable',
+      console.error('[Independent market feed] Schedule revision ledger unavailable; hiding fixtures until verified:', error);
+      res.json({
+        schema_version: 'independent-market-feed-v2',
+        source: 'independent-engine-live-connector-pending',
+        status: 'schedule_revision_ledger_unavailable',
+        forecasts: [],
+        excludedEventIds: [],
+        forecastCount: 0,
+        permanentlyExcludedCount: 0,
+        scheduleRevisionLedgerAvailable: false,
       });
     }
   });
