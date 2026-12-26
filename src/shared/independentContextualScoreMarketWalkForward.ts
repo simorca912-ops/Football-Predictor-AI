@@ -138,10 +138,16 @@ export function runContextualScoreMarketWalkForward(
       f.homeTeamId !== target.awayTeamId && f.awayTeamId !== target.awayTeamId);
     const homeRole = prior.filter((f) => f.homeTeamId === target.homeTeamId);
     const awayRole = prior.filter((f) => f.awayTeamId === target.awayTeamId);
-    const roleEvents = new Map<string, 'home' | 'away'>();
-    for (const f of homeRole) roleEvents.set(f.eventId, 'home');
+    const roleEvents = new Map<string, Set<'home' | 'away'>>();
+    for (const f of homeRole) {
+      const roles = roleEvents.get(f.eventId) ?? new Set<'home' | 'away'>();
+      roles.add('home');
+      roleEvents.set(f.eventId, roles);
+    }
     for (const f of awayRole) {
-      if (!roleEvents.has(f.eventId)) roleEvents.set(f.eventId, 'away');
+      const roles = roleEvents.get(f.eventId) ?? new Set<'home' | 'away'>();
+      roles.add('away');
+      roleEvents.set(f.eventId, roles);
     }
 
     const eligible: Prediction[] = [];
@@ -156,13 +162,18 @@ export function runContextualScoreMarketWalkForward(
         sampleSize: baselineValues.length,
         eventIds: baselineIds,
       };
-      const selectedRole = [...roleEvents.entries()].filter(([eventId, role]) => {
-        if (isHomeSpecific(key)) return role === 'home';
-        if (isAwaySpecific(key)) return role === 'away';
+      const selectedRole = [...roleEvents.entries()].filter(([, roles]) => {
+        if (isHomeSpecific(key)) return roles.has('home');
+        if (isAwaySpecific(key)) return roles.has('away');
         return true;
       });
-      const homeRoleSamples = selectedRole.filter(([, role]) => role === 'home').length;
-      const awayRoleSamples = selectedRole.filter(([, role]) => role === 'away').length;
+      const homeRoleSamples = selectedRole.filter(([, roles]) => roles.has('home')).length;
+      const awayRoleSamples = selectedRole.filter(([, roles]) => roles.has('away')).length;
+      const roleHistorySufficient = isHomeSpecific(key)
+        ? homeRoleSamples >= minimumRoleSamples
+        : isAwaySpecific(key)
+          ? awayRoleSamples >= minimumRoleSamples
+          : homeRoleSamples >= minimumRoleSamples && awayRoleSamples >= minimumRoleSamples;
       const observations: HistoricalMarketObservation[] = selectedRole.flatMap(([eventId]) => {
         const f = prior.find((row) => row.eventId === eventId);
         const outcome = outcomes.get(eventId)?.get(key);
@@ -174,9 +185,7 @@ export function runContextualScoreMarketWalkForward(
       });
       const estimate = estimateIndependentMarket(key, observations, target.kickoffUtc, target.competitionId, baseline, config);
       const reasons = reasonsByMarket.get(key)!;
-      const reason = homeRoleSamples < minimumRoleSamples || awayRoleSamples < minimumRoleSamples
-        ? 'insufficient_role_matched_team_history'
-        : estimate.reason;
+      const reason = !roleHistorySufficient ? 'insufficient_role_matched_team_history' : estimate.reason;
       if (reason || !estimate.eligible) {
         const actualReason = reason ?? 'ineligible';
         reasons[actualReason] = (reasons[actualReason] ?? 0) + 1;
