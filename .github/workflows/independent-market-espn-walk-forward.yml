@@ -1,0 +1,41 @@
+name: Independent ESPN market walk-forward audit
+
+on:
+  push:
+    branches: ["research/independent-market-engine-catalog-20261226"]
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "server/independentEspnHistory.ts"
+      - "src/shared/independentTeamGoalEngine.ts"
+      - "src/shared/independentTeamGoalWalkForward.ts"
+      - "scripts/run-independent-market-espn-walk-forward.ts"
+      - "tests/independent-*.test.ts"
+      - ".github/workflows/independent-market-espn-walk-forward.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  walk-forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run ESPN walk-forward audit
+        run: npx tsx scripts/run-independent-market-espn-walk-forward.ts
+      - name: Upload research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-market-espn-walk-forward
+          path: artifacts/independent-market-walk-forward.json
+          if-no-files-found: warn
+          retention-days: 14
