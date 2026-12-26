@@ -1,11 +1,13 @@
 export class SafeFetchError extends Error {
   public readonly status: number;
   public readonly isHtmlResponse: boolean;
+  public readonly requestUrl: string;
 
-  constructor(message: string, status: number, isHtmlResponse = false) {
+  constructor(message: string, status: number, requestUrl: string, isHtmlResponse = false) {
     super(message);
     this.name = 'SafeFetchError';
     this.status = status;
+    this.requestUrl = requestUrl;
     this.isHtmlResponse = isHtmlResponse;
   }
 }
@@ -37,6 +39,7 @@ export async function safeFetchJson<T>(
     throw new SafeFetchError(
       `الخادم أعاد صفحة HTML بدلاً من بيانات JSON (رمز الاستجابة ${res.status}). يرجى إعادة المحاولة بعد لحظات.`,
       res.status,
+      typeof input === 'string' ? input : String(input),
       true
     );
   }
@@ -56,6 +59,7 @@ export async function safeFetchJson<T>(
       throw new SafeFetchError(
         `استجابة الخادم غير صالحة بصيغة JSON (رمز الاستجابة ${res.status}).`,
         res.status,
+        typeof input === 'string' ? input : String(input),
         false
       );
     }
@@ -70,6 +74,7 @@ export async function safeFetchJson<T>(
     throw new SafeFetchError(
       errorField || `${fallbackErrorMsg} (رمز الاستجابة ${res.status})`,
       res.status,
+      typeof input === 'string' ? input : String(input),
       false
     );
   }
@@ -78,6 +83,7 @@ export async function safeFetchJson<T>(
     throw new SafeFetchError(
       `${fallbackErrorMsg} (استجابة فارغة من الخادم)`,
       res.status,
+      typeof input === 'string' ? input : String(input),
       false
     );
   }
