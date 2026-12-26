@@ -9,7 +9,7 @@ type Model = 'Poisson' | 'BivariatePoisson' | 'NegativeBinomial' | 'ZeroInflated
 type Params = { shape?: number; pi?: number; beta?: number; common?: number };
 const INPUT = 'research-data/top5-exact-score-frozen-933.json';
 const MANIFEST = 'research-data/top5-exact-score-frozen-933-manifest.json';
-const OUTPUT = 'artifacts/over-under-25-benchmark-100.json';
+const OUTPUT = 'artifacts/over-under-20-benchmark-100.json';
 const EPS = 1e-12;
 
 function fail(message: string): never { throw new Error('[OVER_UNDER_25_BENCHMARK] ' + message); }
@@ -83,23 +83,30 @@ function overProbability(f: Fixture, model: Model, params: Params = {}): number 
     const independent = convolve(h, a), total = Array(independent.length + 2 * c.length).fill(0) as number[];
     for (let i = 0; i < independent.length; i++) for (let j = 0; j < c.length; j++) total[i + 2 * j] += independent[i] * c[j];
     const p = normalize(total);
-    return Math.max(0, Math.min(1, 1 - p[0] - p[1] - p[2]));
+    const over = Math.max(0, 1 - p[0] - p[1] - p[2]);
+    return over / Math.max(EPS, 1 - p[2]);
   }
   const total = convolve(marginal(f.lambdaHome), marginal(f.lambdaAway));
-  return Math.max(0, Math.min(1, 1 - total[0] - total[1] - total[2]));
+  const over = Math.max(0, 1 - total[0] - total[1] - total[2]);
+  return over / Math.max(EPS, 1 - total[2]);
 }
 function actualOver(f: Fixture): number { return Number(f.actualHomeGoals + f.actualAwayGoals >= 3); }
 function logLoss(p: number, y: number): number { return -Math.log(Math.max(EPS, y ? p : 1 - p)); }
 function score(rows: Fixture[], probabilities: number[], threshold = 0.5) {
-  const labels = rows.map(actualOver), predictions = probabilities.map(p => Number(p >= threshold));
+  const decisive = rows.map((f, i) => ({ fixture: f, probability: probabilities[i] }))
+    .filter(x => x.fixture.actualHomeGoals + x.fixture.actualAwayGoals !== 2);
+  const labels = decisive.map(x => actualOver(x.fixture));
+  const predictions = decisive.map(x => Number(x.probability >= threshold));
+  const probs = decisive.map(x => x.probability);
   const tp = labels.filter((y, i) => y === 1 && predictions[i] === 1).length;
   const tn = labels.filter((y, i) => y === 0 && predictions[i] === 0).length;
   const fp = predictions.filter((p, i) => p === 1 && labels[i] === 0).length;
   const fn = predictions.filter((p, i) => p === 0 && labels[i] === 1).length;
   return {
-    n: rows.length, accuracyPct: 100 * mean(predictions.map((p, i) => Number(p === labels[i]))),
-    brier: mean(probabilities.map((p, i) => (p - labels[i]) ** 2)),
-    logLoss: mean(probabilities.map((p, i) => logLoss(p, labels[i]))),
+    n: decisive.length, pushes: rows.length - decisive.length,
+    accuracyPct: 100 * mean(predictions.map((p, i) => Number(p === labels[i]))),
+    brier: mean(probs.map((p, i) => (p - labels[i]) ** 2)),
+    logLoss: mean(probs.map((p, i) => logLoss(p, labels[i]))),
     actualOver: labels.filter(x => x === 1).length, actualUnder: labels.filter(x => x === 0).length,
     predictedOver: predictions.filter(x => x === 1).length, predictedUnder: predictions.filter(x => x === 0).length,
     overRecallPct: tp + fn ? 100 * tp / (tp + fn) : null,
@@ -119,18 +126,18 @@ function fitThreshold(rows: Fixture[], probabilities: number[], objective: 'accu
   return best.threshold;
 }
 function selectiveScore(rows: Fixture[], probabilities: number[], confidenceThreshold: number) {
-  const selected = rows.map((f, i) => ({ actual: actualOver(f), probability: probabilities[i], pick: probabilities[i] >= confidenceThreshold ? 1 : probabilities[i] <= 1 - confidenceThreshold ? 0 : null }))
-    .filter(x => x.pick !== null);
+  const selected = rows.map((f, i) => ({ actual: actualOver(f), probability: probabilities[i], total: f.actualHomeGoals + f.actualAwayGoals }))
+    .filter(x => x.total !== 2 && (x.probability >= confidenceThreshold || x.probability <= 1 - confidenceThreshold))
+    .map(x => ({ ...x, pick: x.probability >= confidenceThreshold ? 1 : 0 }));
   const over = selected.filter(x => x.pick === 1), under = selected.filter(x => x.pick === 0);
   const correct = selected.filter(x => x.pick === x.actual).length;
   return {
-    selected: selected.length, coveragePct: 100 * selected.length / Math.max(1, rows.length),
+    selected: selected.length, coveragePct: 100 * selected.length / Math.max(1, rows.filter(f => f.actualHomeGoals + f.actualAwayGoals !== 2).length),
     accuracyPct: selected.length ? 100 * correct / selected.length : null,
     overPicks: over.length, overPrecisionPct: over.length ? 100 * over.filter(x => x.actual === 1).length / over.length : null,
     underPicks: under.length, underPrecisionPct: under.length ? 100 * under.filter(x => x.actual === 0).length / under.length : null,
   };
 }
-
 function classifierFeatures(f: Fixture[], variant: 'total' | 'split' | 'full') {
   return f.map(row => {
     const h = row.lambdaHome, a = row.lambdaAway, total = h + a, diff = h - a;
@@ -249,6 +256,7 @@ async function main() {
   }
   fixtures.sort((a, b) => a.matchDate.localeCompare(b.matchDate) || a.kickoffUtc.localeCompare(b.kickoffUtc) || a.fixtureId.localeCompare(b.fixtureId));
   const train = fixtures.slice(0, 594), validation = fixtures.slice(594);
+  const fitTrain = train.filter(f => f.actualHomeGoals + f.actualAwayGoals !== 2);
   if (train.length !== 594 || validation.length !== 339 || train.at(-1)!.matchDate >= validation[0].matchDate) fail('chronological split mismatch');
   const grids: Record<string, Params[]> = {
     Poisson: [{}],
@@ -262,19 +270,19 @@ async function main() {
   const logisticResults: Record<string, unknown> = {};
   for (const variant of ['total','split','full'] as const) {
     for (const ridge of [0.01,0.1,1,10,100]) {
-      const model=fitLogistic(train,variant,ridge), trainP=predictLogistic(model,train);
-      const trainLoss=mean(trainP.map((p,i)=>logLoss(p,actualOver(train[i]))));
+      const model=fitLogistic(fitTrain,variant,ridge), trainP=predictLogistic(model,fitTrain);
+      const trainLoss=mean(trainP.map((p,i)=>logLoss(p,actualOver(fitTrain[i]))));
       const first100=validation.slice(0,100), valP=predictLogistic(model,first100);
-      const threshold=fitThreshold(train,trainP,'balancedAccuracy');
+      const threshold=fitThreshold(fitTrain,trainP,'balancedAccuracy');
       logisticResults[variant+'_ridge_'+ridge]={trainLogLoss:trainLoss,threshold,first100:score(first100,valP,threshold),first100Raw:score(first100,valP)};
     }
   }
   for (const model of models) {
-    const params = fitByLogLoss(train, model, grids[model]);
-    const trainP = train.map(f => overProbability(f, model, params));
-    const calibration = fitPlatt(train, trainP);
-    const accuracyThreshold = fitThreshold(train, trainP, 'accuracy');
-    const balancedThreshold = fitThreshold(train, trainP, 'balancedAccuracy');
+    const params = fitByLogLoss(fitTrain, model, grids[model]);
+    const trainP = fitTrain.map(f => overProbability(f, model, params));
+    const calibration = fitPlatt(fitTrain, trainP);
+    const accuracyThreshold = fitThreshold(fitTrain, trainP, 'accuracy');
+    const balancedThreshold = fitThreshold(fitTrain, trainP, 'balancedAccuracy');
     const first100 = validation.slice(0, 100);
     const valP = first100.map(f => overProbability(f, model, params));
     const calibratedP = valP.map(calibration.apply);
@@ -291,18 +299,18 @@ async function main() {
       full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
     };
   }
-  results['LambdaLogisticMeta'] = fitLambdaLogistic(train, validation);
+  results['LambdaLogisticMeta'] = fitLambdaLogistic(fitTrain, validation);
   const report = {
     status: 'EXPLORATORY_ONLY',
-    target: 'Binary match total goals: Over 2.5 (3+) versus Under 2.5 (0-2)',
+    target: 'Asian total goals line 2.0: Over (3+) versus Under (0-1); exactly 2 goals is Push and excluded from binary model fitting and accuracy scoring.',
     source: 'Frozen 933 ESPN-derived pre-kickoff lambda cohort; no odds or bookmaker data',
-    split: { train: train.length, trainEnd: train.at(-1)!.matchDate, validation: validation.length, validationStart: validation[0].matchDate, first100Start: validation[0].matchDate, first100End: validation[99].matchDate },
-    modelSelection: 'Each distribution parameter selected by training binary LogLoss only. Platt maps fitted only on the 594 training rows. Validation is not used for fitting.',
+    split: { train: train.length, trainDecisiveForFit: fitTrain.length, trainPushesExcluded: train.length - fitTrain.length, validation: validation.length, validationPushes: validation.filter(f => f.actualHomeGoals + f.actualAwayGoals === 2).length, trainEnd: train.at(-1)!.matchDate, validation: validation.length, validationStart: validation[0].matchDate, first100Start: validation[0].matchDate, first100End: validation[99].matchDate },
+    modelSelection: 'Each distribution parameter and classifier fitted on decisive training rows only (0-1 or 3+ goals); exactly 2 goals is Push and excluded. Platt maps fitted only on decisive training rows. Validation is not used for fitting.',
     decisionThreshold: 0.5,
     results,
     trainedLogisticClassifiers: logisticResults,
     guardrails: { oddsUsed: false, holdoutUsedForFitting: false, productionChanged: false, poissonChanged: false, uiChanged: false, merged: false },
-    limitations: ['Only the first 100 chronological validation fixtures are the requested pilot; not enough for adoption.', 'The 933 cohort is exploratory and spans 10 leagues.', 'Bivariate dependence and zero-inflation parameters may select their null values; this is a valid no-gain outcome.', 'Dixon-Coles low-score corrections preserve total probability of 0, 1, and 2 goals collectively, so they cannot alter the Over/Under 2.5 probability under the standard tau correction.'],
+    limitations: ['Exactly 2 total goals is a Push: excluded from model fitting, threshold fitting, accuracy, Brier and LogLoss; report includes the Push count.', 'Only the first 100 chronological validation fixtures are the requested pilot; not enough for adoption.', 'The 933 cohort is exploratory and spans 10 leagues.', 'Bivariate dependence and zero-inflation parameters may select their null values; this is a valid no-gain outcome.', 'Dixon-Coles low-score corrections can alter the split between 0-1, exactly 2, and 3+ only if they change the 2-goal mass; standard tau corrections preserve the relevant aggregate low-score mass in common parameterizations.'],
   };
   await mkdir('artifacts', { recursive: true });
   await writeFile(OUTPUT, JSON.stringify(report, null, 2) + '\n');
