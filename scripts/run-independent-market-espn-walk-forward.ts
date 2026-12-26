@@ -127,6 +127,17 @@ const MINIMUM_ROLE_SAMPLES = 20;
 const scoreMarketWalkForward = runContextualScoreMarketWalkForward(
   allFixtures, CONTEXTUAL_CONFIG, MINIMUM_ROLE_SAMPLES,
 );
+
+const contextualSelectedPredictions: AuditPrediction[] = scoreMarketWalkForward.selectedPicks.map((pick) => ({
+  competitionId: pick.competitionId,
+  kickoffUtc: pick.kickoffUtc,
+  marketKey: pick.marketKey,
+  probability: pick.probability,
+  baselineProbability: pick.baselineProbability,
+  actual: pick.actual,
+}));
+const contextualByCompetition = summarizePredictionGroups(contextualSelectedPredictions, 'competitionId');
+const contextualBySeason = summarizePredictionGroups(contextualSelectedPredictions, 'season');
 const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
   const report = runTeamGoalWalkForward(allFixtures, {
     ...CONFIG,
@@ -204,6 +215,10 @@ const output = {
   })),
   overall,
   scoreMarketWalkForward,
+  contextualSelectedPickDiagnostics: {
+    byCompetition: contextualByCompetition,
+    bySeason: contextualBySeason,
+  },
   leagueLevelScoreMarketDiagnostic,
   scoreMarketCandidateKeys: SCORE_DERIVED_MARKET_KEYS,
   sensitivity,
@@ -216,6 +231,8 @@ const output = {
     'The match-contextual score-market audit conditions on the target home team\'s prior home fixtures and target away team\'s prior away fixtures; its competition baseline excludes all fixtures involving either target team.',
     'The separate league-level score-market diagnostic is not a match-specific prediction engine and must not be used to claim match-contextual performance.',
     'The contextual audit applies a Bonferroni-adjusted 95% family-wise conservative gate across 20 candidates; no odds, implied odds, or Poisson outputs enter either research evaluator.',
+    'Contextual history windows are capped at 500 latest role-matched fixtures per target-team role; the independent competition baseline scans at most 5,000 prior competition fixtures and retains at most 500 eligible fixtures excluding both target teams.',
+    'The contextual role-history minimum is 20 unique prior events for each required role; these caps and floors are fixed diagnostics and must be reported with every result.',
     'No claim of predictive edge is made from raw accuracy alone; compare accuracy lift, Brier skill, LogLoss skill, ECE and uncertainty.',
   ],
 };
