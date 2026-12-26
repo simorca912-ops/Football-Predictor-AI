@@ -1,0 +1,57 @@
+name: Selector 26-Market 10k Exploratory Evaluation
+
+on:
+  push:
+    branches: ["research/selector-10k-26market-evaluation-20261226"]
+    paths:
+      - ".github/workflows/selector-10k-26market-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout selector research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile selector evaluator
+        run: python -m py_compile .github/scripts/run-per-match-rawmax-exploration.py
+      - name: Run selector unit tests
+        run: python .github/scripts/test-per-match-best-market-selector.py
+      - name: Download expanded ESPN historical archive
+        uses: actions/download-artifact@v4
+        with:
+          name: market-discovery-historical-matches
+          run-id: 51965385091
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: historical-input
+      - name: Verify 10,000 valid full-time matches
+        run: |
+          python - <<'PY'
+          import json
+          p='historical-input/market-discovery-historical-matches.json'
+          d=json.load(open(p,encoding='utf-8'))
+          n=d.get('totals',{}).get('validFullTimeMatches',0)
+          print(json.dumps(d.get('totals',{}),indent=2))
+          if n < 10000:
+              raise SystemExit(f'Insufficient valid FT matches: {n}; need >=10000')
+          PY
+      - name: Run free-choice 26-market selector on 10,000 chronological matches
+        run: |
+          python .github/scripts/run-per-match-rawmax-exploration.py historical-input/market-discovery-historical-matches.json --n 10000 --output selector-10k-26market-results.json
+      - name: Upload selector evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: selector-10k-26market-results
+          path: selector-10k-26market-results.json
+          if-no-files-found: error
+          retention-days: 30
