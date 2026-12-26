@@ -22,15 +22,22 @@ export interface HistoricalMarketObservation {
 
 export interface MarketEngineConfig {
   minimumSampleSize: number;
+  minimumBaselineSampleSize: number;
   priorStrength: number;
   recencyHalfLifeDays: number;
   minimumConservativeEdge: number;
   zScore: number;
 }
 
+export interface MarketBaseline {
+  probability: number;
+  sampleSize: number;
+}
+
 export interface MarketEstimate {
   marketKey: string;
   sampleSize: number;
+  baselineSampleSize: number;
   effectiveSampleSize: number;
   baselineProbability: number;
   estimatedProbability: number;
@@ -50,6 +57,7 @@ export interface IndependentMarketSelection {
 
 export const DEFAULT_MARKET_ENGINE_CONFIG: Readonly<MarketEngineConfig> = {
   minimumSampleSize: 100,
+  minimumBaselineSampleSize: 100,
   priorStrength: 30,
   recencyHalfLifeDays: 180,
   minimumConservativeEdge: 0.01,
@@ -81,15 +89,16 @@ export function estimateIndependentMarket(
   observations: readonly HistoricalMarketObservation[],
   targetKickoffUtc: string,
   competitionId: string,
-  baselineProbability: number,
+  baseline: MarketBaseline,
   config: MarketEngineConfig = DEFAULT_MARKET_ENGINE_CONFIG,
 ): MarketEstimate {
   const targetTime = validTimestamp(targetKickoffUtc);
   if (!targetTime) {
-    return { marketKey, sampleSize: 0, effectiveSampleSize: 0, baselineProbability: 0, estimatedProbability: 0, lowerBound95: 0, conservativeEdge: 0, eligible: false, reason: 'invalid_target_kickoff' };
+    return { marketKey, sampleSize: 0, baselineSampleSize: baseline.sampleSize, effectiveSampleSize: 0, baselineProbability: baseline.probability, estimatedProbability: 0, lowerBound95: 0, conservativeEdge: 0, eligible: false, reason: 'invalid_target_kickoff' };
   }
-  if (!Number.isFinite(baselineProbability) || baselineProbability < 0 || baselineProbability > 1) throw new Error('Invalid independent market baseline');
-  if (!Number.isInteger(config.minimumSampleSize) || config.minimumSampleSize < 1 ||
+  if (!Number.isFinite(baseline.probability) || baseline.probability < 0 || baseline.probability > 1 || !Number.isInteger(baseline.sampleSize) || baseline.sampleSize < 0) throw new Error('Invalid independent market baseline');
+  const baselineProbability = baseline.probability;
+  if (!Number.isInteger(config.minimumSampleSize) || !Number.isInteger(config.minimumBaselineSampleSize) || config.minimumBaselineSampleSize < 1 || config.minimumSampleSize < 1 ||
       !Number.isFinite(config.priorStrength) || config.priorStrength <= 0 ||
       !Number.isFinite(config.recencyHalfLifeDays) || config.recencyHalfLifeDays <= 0 ||
       !Number.isFinite(config.minimumConservativeEdge) || config.minimumConservativeEdge < 0 ||
@@ -126,8 +135,11 @@ export function estimateIndependentMarket(
   );
   const conservativeEdge = lowerBound95 - baselineProbability;
 
+  if (baseline.sampleSize < config.minimumBaselineSampleSize) {
+    return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_baseline_sample' };
+  }
   if (sampleSize < config.minimumSampleSize) {
-    return { marketKey, sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_sample' };
+    return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_sample' };
   }
   if (effectiveSampleSize < config.minimumSampleSize * 0.7) {
     return { marketKey, sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_effective_sample' };
@@ -144,13 +156,13 @@ export function selectIndependentMarket(
   observations: readonly HistoricalMarketObservation[],
   targetKickoffUtc: string,
   competitionId: string,
-  baselinesByMarket: Readonly<Record<string, number>>,
+  baselinesByMarket: Readonly<Record<string, MarketBaseline>>,
   config: MarketEngineConfig = DEFAULT_MARKET_ENGINE_CONFIG,
 ): IndependentMarketSelection {
   const uniqueKeys = [...new Set(marketKeys)].filter(Boolean);
   const estimates = uniqueKeys
-    .filter((key) => Number.isFinite(baselinesByMarket[key]))
-    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, baselinesByMarket[key] as number, config))
+    .filter((key) => baselinesByMarket[key] !== undefined)
+    .map((key) => estimateIndependentMarket(key, observations, targetKickoffUtc, competitionId, baselinesByMarket[key], config))
     .sort((a, b) => b.conservativeEdge - a.conservativeEdge || b.lowerBound95 - a.lowerBound95 || a.marketKey.localeCompare(b.marketKey));
   const selected = estimates.find((estimate) => estimate.eligible);
   if (!selected) {
