@@ -5,6 +5,7 @@ on:
     branches: [research/zero-zero-cause-study-2023-2026]
     paths:
       - 'scripts/zeroZeroCauseStudy2023_2026.ts'
+      - 'scripts/espnScoreboardProbe.ts'
       - '.github/workflows/zero-zero-cause-study-2023-2026.yml'
       - 'src/shared/arabicNames.ts'
   workflow_dispatch:
@@ -25,5 +26,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check
         run: npm run lint
-      - name: Probe one ESPN calendar-year scoreboard request (eng.1, 2023)
+      - name: Probe full 2023/24 season via calendar-year requests (eng.1)
         run: npx tsx scripts/espnScoreboardProbe.ts
