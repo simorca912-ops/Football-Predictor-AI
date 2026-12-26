@@ -90,3 +90,5 @@ main().catch(e=>{console.error(e);process.exitCode=1});
 // rerun after bivariate PMF syntax fix
 
 // Bootstrap lift is candidate minus baseline; keep the sign convention explicit.
+
+// rerun after correcting bootstrap sign.
