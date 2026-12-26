@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fetchEspnCompletedFixtures } from '../server/independentEspnHistory.ts';
 import { runTeamGoalWalkForward } from '../src/shared/independentTeamGoalWalkForward.ts';
 import { runScoreMarketWalkForward, SCORE_DERIVED_MARKET_KEYS } from '../src/shared/independentScoreMarketWalkForward.ts';
+import { runContextualScoreMarketWalkForward } from '../src/shared/independentContextualScoreMarketWalkForward.ts';
 
 const COMPETITIONS = [
   { id: 'eng.1', name: 'English Premier League' },
@@ -105,7 +106,15 @@ const loaded = await Promise.all(COMPETITIONS.map(async (competition) => {
 }));
 const allFixtures = loaded.flatMap((entry) => entry.fixtures);
 const overall = runTeamGoalWalkForward(allFixtures, CONFIG);
-const scoreMarketWalkForward = runScoreMarketWalkForward(allFixtures, {
+const leagueLevelScoreMarketDiagnostic = runScoreMarketWalkForward(allFixtures, {
+  minimumSampleSize: 40,
+  minimumBaselineSampleSize: 100,
+  priorStrength: 30,
+  recencyHalfLifeDays: 730,
+  minimumConservativeEdge: 0.01,
+  zScore: 2.807,
+});
+const scoreMarketWalkForward = runContextualScoreMarketWalkForward(allFixtures, {
   minimumSampleSize: 40,
   minimumBaselineSampleSize: 100,
   priorStrength: 30,
@@ -113,7 +122,7 @@ const scoreMarketWalkForward = runScoreMarketWalkForward(allFixtures, {
   minimumConservativeEdge: 0.01,
   // Bonferroni family-wise 95% gate across the 20 simultaneous candidates.
   zScore: 2.807,
-});
+}, 20);
 const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
   const report = runTeamGoalWalkForward(allFixtures, {
     ...CONFIG,
@@ -184,6 +193,7 @@ const output = {
   })),
   overall,
   scoreMarketWalkForward,
+  leagueLevelScoreMarketDiagnostic,
   scoreMarketCandidateKeys: SCORE_DERIVED_MARKET_KEYS,
   sensitivity,
   byCompetition,
@@ -191,7 +201,9 @@ const output = {
   limitations: [
     'This is a research-only goal-market audit, not a live prediction service.',
     'Markets below 1,000 qualified walk-forward predictions are not considered qualified evidence.',
-    'The broad score-market audit evaluates 20 semantically distinct full-time-score outcomes using disjoint older-baseline and newer-model cohorts and a Bonferroni-adjusted 95% family-wise conservative gate across 20 candidates; no odds, implied odds, or Poisson outputs enter this engine.',
+    'The match-contextual score-market audit conditions on the target home team\'s prior home fixtures and target away team\'s prior away fixtures; its competition baseline excludes all fixtures involving either target team.',
+    'The separate league-level score-market diagnostic is not a match-specific prediction engine and must not be used to claim match-contextual performance.',
+    'The contextual audit applies a Bonferroni-adjusted 95% family-wise conservative gate across 20 candidates; no odds, implied odds, or Poisson outputs enter either research evaluator.',
     'No claim of predictive edge is made from raw accuracy alone; compare accuracy lift, Brier skill, LogLoss skill, ECE and uncertainty.',
   ],
 };
@@ -203,8 +215,13 @@ console.log(JSON.stringify({
   competitions: output.competitions,
   markets: overall.marketMetrics,
   scoreMarketWalkForward: {
+    scope: scoreMarketWalkForward.scope,
     marketMetrics: scoreMarketWalkForward.marketMetrics,
     selectedPickSummary: scoreMarketWalkForward.selectedPickSummary,
+  },
+  leagueLevelScoreMarketDiagnostic: {
+    marketMetrics: leagueLevelScoreMarketDiagnostic.marketMetrics,
+    selectedPickSummary: leagueLevelScoreMarketDiagnostic.selectedPickSummary,
   },
   sensitivity,
   qualification,
