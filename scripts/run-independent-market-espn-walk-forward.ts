@@ -114,7 +114,7 @@ const leagueLevelScoreMarketDiagnostic = runScoreMarketWalkForward(allFixtures, 
   minimumConservativeEdge: 0.01,
   zScore: 2.807,
 });
-const scoreMarketWalkForward = runContextualScoreMarketWalkForward(allFixtures, {
+const CONTEXTUAL_CONFIG = {
   minimumSampleSize: 40,
   minimumBaselineSampleSize: 100,
   priorStrength: 30,
@@ -122,7 +122,11 @@ const scoreMarketWalkForward = runContextualScoreMarketWalkForward(allFixtures, 
   minimumConservativeEdge: 0.01,
   // Bonferroni family-wise 95% gate across the 20 simultaneous candidates.
   zScore: 2.807,
-}, 20);
+};
+const MINIMUM_ROLE_SAMPLES = 20;
+const scoreMarketWalkForward = runContextualScoreMarketWalkForward(
+  allFixtures, CONTEXTUAL_CONFIG, MINIMUM_ROLE_SAMPLES,
+);
 const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
   const report = runTeamGoalWalkForward(allFixtures, {
     ...CONFIG,
@@ -177,12 +181,19 @@ const qualification = overall.marketMetrics.map((market) => ({
   minimumRequired: MINIMUM_QUALIFIED_PICKS,
   qualifiedForEvidenceReview: market.predictions >= MINIMUM_QUALIFIED_PICKS,
 }));
+const contextualQualification = scoreMarketWalkForward.marketMetrics.map((market) => ({
+  marketKey: market.marketKey,
+  predictions: market.eligiblePredictions,
+  minimumRequired: MINIMUM_QUALIFIED_PICKS,
+  qualifiedForEvidenceReview: market.eligiblePredictions >= MINIMUM_QUALIFIED_PICKS,
+}));
 const output = {
   generatedAt: new Date().toISOString(),
   source: 'ESPN public soccer scoreboard',
   yearsRequested: YEARS,
   method: 'Strict chronological walk-forward; team-conditioned goal markets use earlier role-matched history; broad 20-market score audit uses disjoint older baseline/newer model cohorts and a Bonferroni-adjusted 95% conservative gate across 20 candidates.',
   config: CONFIG,
+  contextualConfig: { ...CONTEXTUAL_CONFIG, minimumRoleSamples: MINIMUM_ROLE_SAMPLES },
   status: allFixtures.length ? 'COMPLETED_WITH_EXPLICIT_MARKET_QUALIFICATION' : 'NO_VERIFIED_FIXTURES',
   totalFixtures: allFixtures.length,
   competitions: loaded.map((entry) => ({
@@ -198,6 +209,7 @@ const output = {
   sensitivity,
   byCompetition,
   qualification,
+  contextualQualification,
   limitations: [
     'This is a research-only goal-market audit, not a live prediction service.',
     'Markets below 1,000 qualified walk-forward predictions are not considered qualified evidence.',
@@ -225,6 +237,7 @@ console.log(JSON.stringify({
   },
   sensitivity,
   qualification,
+  contextualQualification,
 }, null, 2));
 
 if (process.env.GITHUB_STEP_SUMMARY) {
