@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer';
 const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
-const MATCHES_PER_LEAGUE = 400;
+const MATCHES_PER_LEAGUE = 410;
 const LEAGUES = [
   'eng.1','eng.2','eng.3','eng.4','esp.1','esp.2','ger.1','ger.2',
   'ita.1','ita.2','fra.1','fra.2','ned.1','por.1','sco.1','usa.1',
