@@ -142,13 +142,13 @@ export function estimateIndependentMarket(
     return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_sample' };
   }
   if (effectiveSampleSize < config.minimumSampleSize * 0.7) {
-    return { marketKey, sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_effective_sample' };
+    return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'insufficient_effective_sample' };
   }
   if (conservativeEdge < config.minimumConservativeEdge) {
-    return { marketKey, sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'no_conservative_edge' };
+    return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: false, reason: 'no_conservative_edge' };
   }
 
-  return { marketKey, sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: true, reason: null };
+  return { marketKey, sampleSize, baselineSampleSize: baseline.sampleSize, effectiveSampleSize, baselineProbability, estimatedProbability: posteriorProbability, lowerBound95, conservativeEdge, eligible: true, reason: null };
 }
 
 export function selectIndependentMarket(
