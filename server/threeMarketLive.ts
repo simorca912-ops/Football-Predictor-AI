@@ -8,7 +8,7 @@ export interface ThreeMarketLiveOptions extends EspnHistoryFetchOptions {
 }
 
 const historyCache = new Map<string, { expiresAt: number; promise: ReturnType<typeof fetchEspnCompletedFixtures> }>();
-const HISTORY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const HISTORY_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // ESPN score history is reused across repeated tab visits.
 
 function validateFixture(value: unknown): value is LiveMarketFixtureInput {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
