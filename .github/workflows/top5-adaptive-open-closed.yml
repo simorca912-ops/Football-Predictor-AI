@@ -28,3 +28,5 @@ jobs:
           name: top5-adaptive-open-closed-research
           path: artifacts/top5-adaptive-open-closed.json
           if-no-files-found: error
+
+# rerun after correcting adaptive row feature typing
