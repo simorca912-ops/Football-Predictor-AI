@@ -152,8 +152,8 @@ function compareFeatures(zero:any[], control:any[]) {
   const a=numericFeatureRows(zero), b=numericFeatureRows(control);
   const keys=Object.keys(a[0]??{});
   return keys.map(key=>{
-    const av=a.map(x=>x[key]).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x));
-    const bv=b.map(x=>x[key]).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x));
+    const av=a.map(x=>(x as Record<string, unknown>)[key]).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x));
+    const bv=b.map(x=>(x as Record<string, unknown>)[key]).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x));
     const mean=(v:number[])=>v.length?v.reduce((s,x)=>s+x,0)/v.length:null;
     const ma=mean(av), mb=mean(bv);
     const variance=(v:number[],m:number)=>v.length>1?v.reduce((s,x)=>s+(x-m)**2,0)/(v.length-1):0;
