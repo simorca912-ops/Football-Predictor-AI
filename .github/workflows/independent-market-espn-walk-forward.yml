@@ -3,6 +3,8 @@ name: Independent ESPN market walk-forward audit
 on:
   push:
     branches: ["research/independent-market-engine-catalog-20261226"]
+  schedule:
+    - cron: "17 4 * * 1"
   pull_request:
     branches: ["main"]
     paths:
