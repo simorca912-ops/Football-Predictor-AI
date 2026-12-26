@@ -38,6 +38,7 @@ import type { DailyTop4RefreshSummary, DailyTop4Report } from './src/shared/type
 import { buildHistoricalPredictionResponse } from './src/shared/historicalPrediction.ts';
 import { buildPoissonLearningProfile } from './server/poissonLearning.ts';
 import { parseMarketScheduleRevisionLedger } from './src/shared/marketIntelligence.ts';
+import { generateThreeMarketLivePredictions } from './server/threeMarketLive.ts';
 import { loadBacktestStore, restoreBacktestStoreFromCloud } from './server/backtestStore.ts';
 import { startHistorical600Export, getHistorical600Export, getHistorical600ExportResult } from './server/historical600Export.ts';
 
@@ -642,6 +643,31 @@ async function startServer() {
         forecastCount: 0,
         permanentlyExcludedCount: 0,
         scheduleRevisionLedgerAvailable: false,
+      });
+    }
+  });
+
+  // Live inference for the three markets retained after the 10k selector evaluation.
+  // This route uses a separate score-history implementation and never imports production Poisson.
+  app.post('/api/market-intelligence/predict', topFivePollingRateLimit, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const forecasts = await generateThreeMarketLivePredictions(req.body?.fixtures);
+      res.json({
+        schema_version: 'three-market-live-v1',
+        source: 'espn-completed-score-history',
+        model_version: 'selector-three-market-v1',
+        odds_used: false,
+        generated_at: new Date().toISOString(),
+        forecasts,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Independent market inference failed';
+      const invalidRequest = message.startsWith('Invalid live market fixture request') || message.startsWith('Duplicate event IDs');
+      console.error('[Three-market selector] Live inference failed:', error);
+      res.status(invalidRequest ? 400 : 502).json({
+        error: invalidRequest ? message : 'تعذر جلب سجل النتائج السابق من ESPN لتوليد توقع مستقل',
+        source: 'espn-completed-score-history',
       });
     }
   });
