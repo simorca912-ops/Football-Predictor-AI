@@ -16,6 +16,7 @@ export interface IndependentMarketDefinition {
   family: MarketInputFamily;
   availability: MarketAvailability;
   legacyUiMarket: boolean;
+  researchCandidate: boolean;
   outcome: string;
   complementOf?: string;
 }
@@ -64,6 +65,39 @@ const legacyMarkets = [
   { key: 'away-second-score-no', labelAr: 'الزائر لا يسجل في الفترة الثانية', family: 'period_score', availability: 'period_data_required', outcome: 'period2_away_goals = 0', complementOf: 'away-second-score-yes' },
 ] as const;
 
+const researchMarkets = [
+  { key: 'ft_over_1_5', labelAr: 'أكثر من 1.5 هدف (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'total_goals >= 2' },
+  { key: 'ft_over_2_5', labelAr: 'أكثر من 2.5 هدف (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'total_goals >= 3' },
+  { key: 'btts_yes', labelAr: 'الفريقان يسجلان (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals >= 1 and away_goals >= 1' },
+  { key: 'btts_no', labelAr: 'الفريقان لا يسجلان (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals = 0 or away_goals = 0' },
+  { key: 'ft_over_3_5', labelAr: 'أكثر من 3.5 هدف (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'total_goals >= 4' },
+  { key: 'home_team_over_0_5', labelAr: 'المحلي يسجل هدفاً على الأقل', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals >= 1' },
+  { key: 'home_team_over_1_5', labelAr: 'المحلي يسجل هدفين على الأقل', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals >= 2' },
+  { key: 'away_team_over_0_5', labelAr: 'الزائر يسجل هدفاً على الأقل', family: 'full_time_score', availability: 'score_derived', outcome: 'away_goals >= 1' },
+  { key: 'away_team_over_1_5', labelAr: 'الزائر يسجل هدفين على الأقل', family: 'full_time_score', availability: 'score_derived', outcome: 'away_goals >= 2' },
+  { key: 'home_clean_sheet', labelAr: 'المحلي يحافظ على نظافة شباكه', family: 'full_time_score', availability: 'score_derived', outcome: 'away_goals = 0' },
+  { key: 'away_clean_sheet', labelAr: 'الزائر يحافظ على نظافة شباكه', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals = 0' },
+  { key: 'home_win_to_nil', labelAr: 'فوز المحلي دون استقبال أهداف', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals > away_goals and away_goals = 0' },
+  { key: 'away_win_to_nil', labelAr: 'فوز الزائر دون استقبال أهداف', family: 'full_time_score', availability: 'score_derived', outcome: 'away_goals > home_goals and home_goals = 0' },
+  { key: 'ft_home_win', labelAr: 'فوز المحلي (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals > away_goals' },
+  { key: 'ft_draw', labelAr: 'التعادل (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'home_goals = away_goals' },
+  { key: 'ft_away_win', labelAr: 'فوز الزائر (سوق البحث)', family: 'full_time_score', availability: 'score_derived', outcome: 'away_goals > home_goals' },
+  { key: 'ht_over_0_5', labelAr: 'أكثر من 0.5 هدف في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_total_goals >= 1' },
+  { key: 'ht_over_1_5', labelAr: 'أكثر من 1.5 هدف في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_total_goals >= 2' },
+  { key: 'ht_over_2_5', labelAr: 'أكثر من 2.5 هدف في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_total_goals >= 3' },
+  { key: 'ht_home_score', labelAr: 'المحلي يسجل في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_home_goals >= 1' },
+  { key: 'ht_away_score', labelAr: 'الزائر يسجل في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_away_goals >= 1' },
+  { key: 'ht_home_win', labelAr: 'فوز المحلي في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_home_goals > period1_away_goals' },
+  { key: 'ht_draw', labelAr: 'التعادل في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_home_goals = period1_away_goals' },
+  { key: 'ht_away_win', labelAr: 'فوز الزائر في الفترة الأولى المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period1_away_goals > period1_home_goals' },
+  { key: 'sh_over_0_5', labelAr: 'أكثر من 0.5 هدف في الفترة الثانية المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period2_total_goals >= 1' },
+  { key: 'sh_over_1_5', labelAr: 'أكثر من 1.5 هدف في الفترة الثانية المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period2_total_goals >= 2' },
+  { key: 'sh_home_score', labelAr: 'المحلي يسجل في الفترة الثانية المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period2_home_goals >= 1' },
+  { key: 'sh_away_score', labelAr: 'الزائر يسجل في الفترة الثانية المؤكدة', family: 'period_score', availability: 'period_data_required', outcome: 'period2_away_goals >= 1' },
+  { key: 'home_both_halves', labelAr: 'المحلي يسجل في الفترتين المؤكدتين', family: 'period_score', availability: 'period_data_required', outcome: 'period1_home_goals >= 1 and period2_home_goals >= 1' },
+  { key: 'away_both_halves', labelAr: 'الزائر يسجل في الفترتين المؤكدتين', family: 'period_score', availability: 'period_data_required', outcome: 'period1_away_goals >= 1 and period2_away_goals >= 1' },
+] as const;
+
 const eventStatMarkets = [
   ...[7.5, 8.5, 9.5, 10.5, 11.5, 12.5].flatMap((line) => [
     { key: `corners_over_${String(line).replace('.', '_')}`, labelAr: `أكثر من ${line} ركنية`, outcome: `total_corners > ${line}` },
@@ -81,11 +115,13 @@ const eventStatMarkets = [
 }));
 
 export const INDEPENDENT_MARKET_CATALOG: readonly IndependentMarketDefinition[] = [
-  ...legacyMarkets.map((market) => ({ ...market, legacyUiMarket: true })),
-  ...eventStatMarkets,
+  ...legacyMarkets.map((market) => ({ ...market, legacyUiMarket: true, researchCandidate: false })),
+  ...researchMarkets.map((market) => ({ ...market, legacyUiMarket: false, researchCandidate: true })),
+  ...eventStatMarkets.map((market) => ({ ...market, researchCandidate: true })),
 ];
 
 export const LEGACY_MARKET_CATALOG = INDEPENDENT_MARKET_CATALOG.filter((market) => market.legacyUiMarket);
+export const RESEARCH_MARKET_CATALOG = INDEPENDENT_MARKET_CATALOG.filter((market) => market.researchCandidate);
 export const EVENT_STAT_MARKET_CATALOG = INDEPENDENT_MARKET_CATALOG.filter((market) => market.family === 'event_statistics');
 
 export function getMarketsByFamily(family: MarketInputFamily): readonly IndependentMarketDefinition[] {
