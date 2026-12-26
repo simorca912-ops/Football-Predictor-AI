@@ -97,6 +97,24 @@ test('deduplicates fixture event IDs and emits at most one selected market per t
 });
 
 
+test('changing the target match final score cannot change its pre-match probabilities', () => {
+  const fixtures = sampleFixtures();
+  const before = runContextualScoreMarketWalkForward(fixtures, config, 5);
+  const targetBefore = before.predictions.find((p) => p.eventId === 'target-fixture' && p.marketKey === 'home');
+  assert.ok(targetBefore);
+
+  const changedTarget = fixtures.map((fixture) => fixture.eventId === 'target-fixture'
+    ? { ...fixture, homeGoals: 0, awayGoals: 4 }
+    : fixture);
+  const after = runContextualScoreMarketWalkForward(changedTarget, config, 5);
+  const targetAfter = after.predictions.find((p) => p.eventId === 'target-fixture' && p.marketKey === 'home');
+  assert.ok(targetAfter);
+  assert.equal(targetAfter?.probability, targetBefore?.probability);
+  assert.equal(targetAfter?.baselineProbability, targetBefore?.baselineProbability);
+  assert.equal(targetAfter?.conservativeEdge, targetBefore?.conservativeEdge);
+  assert.notEqual(targetAfter?.actual, targetBefore?.actual);
+});
+
 test('later fixtures cannot change an earlier target prediction', () => {
   const fixtures = sampleFixtures();
   const before = runContextualScoreMarketWalkForward(fixtures, config, 5);
