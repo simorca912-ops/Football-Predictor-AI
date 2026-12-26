@@ -16,7 +16,7 @@ permissions:
 jobs:
   study:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,5 +26,13 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check
         run: npm run lint
-      - name: Probe full 2023/24 season via calendar-year requests (eng.1)
+      - name: Run sequential coverage probe for all supported leagues and seasons
         run: npx tsx scripts/espnScoreboardProbe.ts
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zero-zero-coverage-2023-2026
+          path: artifacts/zero-zero-coverage-2023-2026.json
+          if-no-files-found: warn
+          retention-days: 14
