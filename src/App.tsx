@@ -33,6 +33,7 @@ import {
   type FavoriteLeagueItem,
   type UserPreferences,
 } from './shared/favoritesAndPrefs.ts';
+import type { ThreeMarketPrediction } from './shared/threeMarketSelector.ts';
 import type {
   DailyMatchesResponse,
   DailyMatchItem,
@@ -181,9 +182,12 @@ export default function App() {
   const [dailyMatches, setDailyMatches] = useState<DailyMatchesResponse | null>(null);
   const [dailyLoading, setDailyLoading] = useState<boolean>(true);
   const [dailyError, setDailyError] = useState<string | null>(null);
-  const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[] }>({ forecasts: [], excludedEventIds: [] });
+  const [independentMarketFeed, setIndependentMarketFeed] = useState<{ forecasts: unknown[]; excludedEventIds: string[]; scheduleRevisionLedgerAvailable: boolean | null }>({ forecasts: [], excludedEventIds: [], scheduleRevisionLedgerAvailable: null });
   const [independentMarketFeedError, setIndependentMarketFeedError] = useState<string | null>(null);
   const [independentMarketFeedLoading, setIndependentMarketFeedLoading] = useState(false);
+  const [threeMarketPredictions, setThreeMarketPredictions] = useState<ThreeMarketPrediction[]>([]);
+  const [threeMarketLoading, setThreeMarketLoading] = useState(false);
+  const [threeMarketError, setThreeMarketError] = useState<string | null>(null);
 
   const [selectedMatch, setSelectedMatch] = useState<SelectedMatchContext | null>(null);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
@@ -273,7 +277,7 @@ export default function App() {
     const controller = new AbortController();
     setIndependentMarketFeedLoading(true);
     setIndependentMarketFeedError(null);
-    void safeFetchJson<{ forecasts: unknown[]; excludedEventIds: string[] }>(
+    void safeFetchJson<{ forecasts: unknown[]; excludedEventIds: string[]; scheduleRevisionLedgerAvailable?: boolean }>(
       '/api/market-intelligence/prospective',
       { signal: controller.signal },
       'تعذر تحميل سجل التوقعات المستقل'
@@ -282,16 +286,64 @@ export default function App() {
         setIndependentMarketFeed({
           forecasts: Array.isArray(data.forecasts) ? data.forecasts : [],
           excludedEventIds: Array.isArray(data.excludedEventIds) ? data.excludedEventIds.filter((id): id is string => typeof id === 'string') : [],
+          scheduleRevisionLedgerAvailable: data.scheduleRevisionLedgerAvailable === true,
         });
       }
     }).catch((error) => {
       if (controller.signal.aborted) return;
-      setIndependentMarketFeedError(error instanceof Error ? error.message : 'تعذر تحميل سجل المحرك المستقل');
+      setIndependentMarketFeed({ forecasts: [], excludedEventIds: [], scheduleRevisionLedgerAvailable: false });
+      setIndependentMarketFeedError(error instanceof Error ? error.message : 'تعذر تحميل سجل استبعادات المواعيد');
     }).finally(() => {
       if (!controller.signal.aborted) setIndependentMarketFeedLoading(false);
     });
     return () => controller.abort();
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'intelligence' || !dailyMatches || independentMarketFeed.scheduleRevisionLedgerAvailable !== true) {
+      setThreeMarketPredictions([]);
+      setThreeMarketError(null);
+      setThreeMarketLoading(false);
+      return;
+    }
+    const excluded = new Set(independentMarketFeed.excludedEventIds);
+    const fixtures = dailyMatches.matches.filter((match) =>
+      match.statusState === 'pre' && match.verifiedTeamsData && !excluded.has(match.eventId));
+    if (fixtures.length === 0) {
+      setThreeMarketPredictions([]);
+      setThreeMarketError(null);
+      setThreeMarketLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setThreeMarketLoading(true);
+    setThreeMarketError(null);
+    void safeFetchJson<{ forecasts: ThreeMarketPrediction[] }>(
+      '/api/market-intelligence/predict',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fixtures: fixtures.map((match) => ({
+          eventId: match.eventId,
+          kickoffUtc: match.date,
+          competitionId: match.competitionSlug,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        })) }),
+        signal: controller.signal,
+      },
+      'تعذر توليد توقعات الأسواق المستقلة'
+    ).then((data) => {
+      if (!controller.signal.aborted) setThreeMarketPredictions(Array.isArray(data.forecasts) ? data.forecasts : []);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      setThreeMarketPredictions([]);
+      setThreeMarketError(error instanceof Error ? error.message : 'تعذر جلب سجل النتائج السابق');
+    }).finally(() => {
+      if (!controller.signal.aborted) setThreeMarketLoading(false);
+    });
+    return () => controller.abort();
+  }, [activeTab, dailyMatches, independentMarketFeed.scheduleRevisionLedgerAvailable, independentMarketFeed.excludedEventIds]);
 
   const runPredictionForMatch = useCallback(
     async (ctx: SelectedMatchContext, forceRefresh = false) => {
@@ -665,10 +717,11 @@ export default function App() {
         ) : activeTab === 'intelligence' ? (
           <MarketIntelligencePage
             fixtures={dailyMatches?.matches ?? []}
-            forecastRecords={independentMarketFeed.forecasts}
+            livePredictions={threeMarketPredictions}
             excludedEventIds={independentMarketFeed.excludedEventIds}
-            loading={dailyLoading || independentMarketFeedLoading}
-            loadError={dailyError || independentMarketFeedError}
+            scheduleRevisionLedgerAvailable={independentMarketFeed.scheduleRevisionLedgerAvailable}
+            loading={dailyLoading || independentMarketFeedLoading || threeMarketLoading}
+            loadError={dailyError || independentMarketFeedError || threeMarketError}
           />
         ) : activeTab === 'betting-slip' ? (
           /* NEW PAGE: BETTING SLIP GENERATOR ("ورقة الرهانات") */
