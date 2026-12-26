@@ -135,3 +135,31 @@ export function indexMarketForecastRecords(values: unknown): Map<string, MarketF
   }
   return indexed;
 }
+
+
+/** Parse the immutable schedule-revision JSONL and return event IDs that must
+ * remain excluded. Invalid non-empty rows fail closed instead of silently
+ * allowing a previously rescheduled fixture back into the candidate list.
+ */
+export function parseMarketScheduleRevisionLedger(body: string): string[] {
+  const ids = new Set<string>();
+  for (const [index, line] of body.split(/\\r?\\n/).entries()) {
+    if (!line.trim()) continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      throw new Error(`Invalid schedule revision JSONL row ${index + 1}`);
+    }
+    if (!isRecord(value) ||
+        value.schema_version !== 'prospective-schedule-revision-v1' ||
+        typeof value.revision_id !== 'string' || !value.revision_id.trim() ||
+        typeof value.event_id !== 'string' || !value.event_id.trim() ||
+        value.forecast_bytes_changed !== false ||
+        value.odds_used !== false) {
+      throw new Error(`Invalid schedule revision record at line ${index + 1}`);
+    }
+    ids.add(value.event_id);
+  }
+  return [...ids].sort();
+}
