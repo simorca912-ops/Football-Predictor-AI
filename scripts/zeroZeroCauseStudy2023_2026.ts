@@ -19,11 +19,11 @@ type RawEvent = {
   }>;
 };
 type TeamMatch = { kickoffUtc: string; competition: string; season: string; teamId: string; venue: 'home'|'away'; gf: number; ga: number };
-const SEASONS = [
+const SEASONS: Array<{ label: string; start: string; end: string; years: number[] }> = [
   { label: '2023/24', start: '2023-07-01T00:00:00.000Z', end: '2024-07-01T00:00:00.000Z', years: [2023, 2024] },
   { label: '2024/25', start: '2024-07-01T00:00:00.000Z', end: '2025-07-01T00:00:00.000Z', years: [2024, 2025] },
   { label: '2025/26', start: '2025-07-01T00:00:00.000Z', end: '2026-07-01T00:00:00.000Z', years: [2025, 2026] },
-] as const;
+];
 const OUT = 'artifacts/zero-zero-cause-study-2023-2026.json';
 const TIMEOUT_MS = 25_000;
 const failures: Array<{ league: string; year?: number; eventId?: string; stage: string; error: string }> = [];
@@ -221,7 +221,7 @@ async function main() {
     }));
     return {league,fixtures:unique,coverage:seasonCoverage,yearlyCoverage};
   });
-  // Partial collection is intentional: retain all successful month windows and disclose gaps.
+  // Partial collection is intentional: retain all successful annual requests and disclose gaps.
   const all=[...new Map(fetchResults.flatMap(x=>x.fixtures).map(f=>[f.eventId,f])).values()]
     .sort((a,b)=>a.kickoffUtc.localeCompare(b.kickoffUtc)||a.eventId.localeCompare(b.eventId));
   const expectedKeys=leagues.flatMap(l=>SEASONS.map(s=>`${l.slug}:${s.label}`));
@@ -267,12 +267,12 @@ async function main() {
   const report={
     status:'PARTIAL_EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
     scope:{source:'ESPN scoreboard and match summary endpoints',supportedCompetitionCount:leagues.length,competitions:leagues,
-      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'monthly ESPN date-range scoreboard requests per competition-season',coverageAnomalies,
+      seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'annual ESPN scoreboard requests per competition, filtered to season date boundaries',coverageAnomalies,
       fixtureCount:all.length,zeroZeroCount:zeros.length,oneGoalMatchedControlCount:oneGoal.length,twoGoalMatchedControlCount:twoGoals.length,
       zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length,
       partialCoverage:true,coverageWarning:'A successful request does not prove historical completeness. Rows with low counts or failed month windows must not be treated as complete.'},
     coverage,
-    coverageNotes:{anomalies:coverageAnomalies,failedMonthWindows:failures.filter(x=>x.stage==='scoreboard-month').length,interpretation:'All available successful month windows are analyzed. Missing/failed windows are not imputed; comparisons are restricted to same competition-season.'},
+    coverageNotes:{anomalies:coverageAnomalies,failedYearRequests:failures.filter(x=>x.stage==='scoreboard-year').length,interpretation:'All available successful annual requests are analyzed. Missing/failed windows are not imputed; comparisons are restricted to same competition-season.'},
     preKickoffFeatureComparisons:{
       zeroZeroVsMatchedOneGoal:compareFeatures(enrichedZeros,enrichedOne),
       zeroZeroVsMatchedTwoGoals:compareFeatures(enrichedZeros,enrichedTwo),
@@ -294,7 +294,7 @@ async function main() {
   if(process.env.GITHUB_STEP_SUMMARY){
     const fs=await import('node:fs/promises');
     const lines=['# Zero-zero cause study: 2023/24 to 2025/26','',
-      `Status: PARTIAL exploratory study. Coverage anomalies: ${coverageAnomalies.length}; failed month windows: ${failures.filter(x=>x.stage==='scoreboard-month').length}.`, '',
+      `Status: PARTIAL exploratory study. Coverage anomalies: ${coverageAnomalies.length}; failed year requests: ${failures.filter(x=>x.stage==='scoreboard-year').length}.`, '',
       `Competitions: ${leagues.length} | completed fixtures: ${all.length} | 0-0: ${zeros.length} | matched 1-goal controls: ${oneGoal.length} | matched 2-goal controls: ${twoGoals.length}`,'',
       '| Competition | Season | Completed | 0-0 |', '|---|---|---:|---:|',
       ...coverage.map(x=>`| ${x.league} | ${x.season} | ${x.completedFixtures} | ${x.zeroZero} |`),'',
