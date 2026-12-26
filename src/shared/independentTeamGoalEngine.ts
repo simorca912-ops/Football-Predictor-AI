@@ -153,7 +153,8 @@ export function estimateTeamGoalMarket(
     });
   }
 
-  if (samples.some((sample) => baselineIds.includes(sample.eventId))) {
+  const baselineIdSet = new Set(baselineIds);
+  if (samples.some((sample) => baselineIdSet.has(sample.eventId))) {
     return emptyEstimate(marketKey, teamId, opponentId, threshold, baselineProbability, baselineSampleSize, 'overlapping_baseline_cohort');
   }
 
