@@ -30,11 +30,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: market-discovery-historical-matches
-          run-id: 51965385091
+          run-id: 51965478360
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           path: historical-input
-      - name: Verify 10,000 valid full-time matches
+      - name: Verify expanded archive includes 10,000 valid full-time matches
         run: |
           python - <<'PY'
           import json
@@ -45,7 +45,7 @@ jobs:
           if n < 10000:
               raise SystemExit(f'Insufficient valid FT matches: {n}; need >=10000')
           PY
-      - name: Run free-choice 26-market selector on 10,000 chronological matches
+      - name: Run free-choice 26-market selector on latest 10,000 eligible chronological matches
         run: |
           python .github/scripts/run-per-match-rawmax-exploration.py historical-input/market-discovery-historical-matches.json --n 10000 --output selector-10k-26market-results.json
       - name: Upload selector evaluation report
