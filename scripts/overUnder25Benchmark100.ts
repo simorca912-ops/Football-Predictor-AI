@@ -1,0 +1,186 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+
+type Fixture = {
+  fixtureId: string; matchDate: string; kickoffUtc: string; lambdaHome: number; lambdaAway: number;
+  actualHomeGoals: number; actualAwayGoals: number; sourceCohort: string; walkForwardAsOf: boolean; historyCutoffUtc: string;
+};
+type Model = 'Poisson' | 'BivariatePoisson' | 'NegativeBinomial' | 'ZeroInflatedPoisson' | 'DiscreteWeibull';
+type Params = { shape?: number; pi?: number; beta?: number; common?: number };
+const INPUT = 'research-data/top5-exact-score-frozen-933.json';
+const MANIFEST = 'research-data/top5-exact-score-frozen-933-manifest.json';
+const OUTPUT = 'artifacts/over-under-25-benchmark-100.json';
+const EPS = 1e-12;
+
+function fail(message: string): never { throw new Error('[OVER_UNDER_25_BENCHMARK] ' + message); }
+function mean(values: number[]): number { return values.reduce((s, x) => s + x, 0) / Math.max(1, values.length); }
+function logFactorial(k: number): number { let v = 0; for (let i = 2; i <= k; i++) v += Math.log(i); return v; }
+function poissonPmf(lambda: number): number[] {
+  const out = [Math.exp(-lambda)];
+  for (let k = 1; k < 5000; k++) {
+    out.push(out[k - 1] * lambda / k);
+    if (k > lambda + 10 && 1 - out.reduce((s, x) => s + x, 0) < 1e-13) break;
+  }
+  return normalize(out);
+}
+function negativeBinomialPmf(mu: number, shape: number): number[] {
+  const out = [Math.pow(shape / (shape + mu), shape)];
+  for (let k = 1; k < 5000; k++) {
+    out.push(out[k - 1] * ((shape + k - 1) / k) * (mu / (shape + mu)));
+    if (k > mu + 10 && 1 - out.reduce((s, x) => s + x, 0) < 1e-13) break;
+  }
+  return normalize(out);
+}
+function discreteWeibullPmf(mu: number, beta: number): number[] {
+  let low = 1e-8, high = 50;
+  for (let i = 0; i < 90; i++) {
+    const s = (low + high) / 2;
+    let expected = 0;
+    for (let k = 1; k < 20000; k++) {
+      const tail = Math.exp(-s * Math.pow(k, beta));
+      expected += tail;
+      if (tail < 1e-14) break;
+    }
+    if (expected > mu) low = s; else high = s;
+  }
+  const scale = (low + high) / 2, out: number[] = [];
+  for (let k = 0; k < 20000; k++) {
+    const p = Math.exp(-scale * Math.pow(k, beta)) - Math.exp(-scale * Math.pow(k + 1, beta));
+    out.push(Math.max(0, p));
+    if (k > mu + 20 && Math.exp(-scale * Math.pow(k + 1, beta)) < 1e-13) break;
+  }
+  return normalize(out);
+}
+function normalize(values: number[]): number[] {
+  const total = values.reduce((s, x) => s + x, 0);
+  if (!(total > 0) || !Number.isFinite(total)) fail('invalid probability mass');
+  return values.map(x => x / total);
+}
+function convolve(a: number[], b: number[]): number[] {
+  const out = Array(a.length + b.length - 1).fill(0) as number[];
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) out[i + j] += a[i] * b[j];
+  return normalize(out);
+}
+function overProbability(f: Fixture, model: Model, params: Params = {}): number {
+  const marginal = (mu: number): number => {
+    if (model === 'NegativeBinomial') return negativeBinomialPmf(mu, params.shape ?? 10);
+    if (model === 'DiscreteWeibull') return discreteWeibullPmf(mu, params.beta ?? 1);
+    if (model === 'ZeroInflatedPoisson') {
+      const pi = params.pi ?? 0, p = poissonPmf(mu).map(x => x * (1 - pi));
+      p[0] += pi;
+      return normalize(p);
+    }
+    return poissonPmf(mu);
+  };
+  if (model === 'BivariatePoisson') {
+    const common = Math.max(0, Math.min(params.common ?? 0, Math.min(f.lambdaHome, f.lambdaAway) * 0.95));
+    const h = poissonPmf(f.lambdaHome - common), a = poissonPmf(f.lambdaAway - common), c = poissonPmf(common);
+    const independent = convolve(h, a), total = Array(independent.length + 2 * c.length).fill(0) as number[];
+    for (let i = 0; i < independent.length; i++) for (let j = 0; j < c.length; j++) total[i + 2 * j] += independent[i] * c[j];
+    const p = normalize(total);
+    return Math.max(0, Math.min(1, 1 - p[0] - p[1] - p[2]));
+  }
+  const total = convolve(marginal(f.lambdaHome), marginal(f.lambdaAway));
+  return Math.max(0, Math.min(1, 1 - total[0] - total[1] - total[2]));
+}
+function actualOver(f: Fixture): number { return Number(f.actualHomeGoals + f.actualAwayGoals >= 3); }
+function logLoss(p: number, y: number): number { return -Math.log(Math.max(EPS, y ? p : 1 - p)); }
+function score(rows: Fixture[], probabilities: number[], threshold = 0.5) {
+  const labels = rows.map(actualOver), predictions = probabilities.map(p => Number(p >= threshold));
+  const tp = labels.filter((y, i) => y === 1 && predictions[i] === 1).length;
+  const tn = labels.filter((y, i) => y === 0 && predictions[i] === 0).length;
+  const fp = predictions.filter((p, i) => p === 1 && labels[i] === 0).length;
+  const fn = predictions.filter((p, i) => p === 0 && labels[i] === 1).length;
+  return {
+    n: rows.length, accuracyPct: 100 * mean(predictions.map((p, i) => Number(p === labels[i]))),
+    brier: mean(probabilities.map((p, i) => (p - labels[i]) ** 2)),
+    logLoss: mean(probabilities.map((p, i) => logLoss(p, labels[i]))),
+    actualOver: labels.filter(x => x === 1).length, actualUnder: labels.filter(x => x === 0).length,
+    predictedOver: predictions.filter(x => x === 1).length, predictedUnder: predictions.filter(x => x === 0).length,
+    overRecallPct: tp + fn ? 100 * tp / (tp + fn) : null,
+    underRecallPct: tn + fp ? 100 * tn / (tn + fp) : null,
+    confusion: { trueOver: tp, falseOver: fp, trueUnder: tn, missedOver: fn },
+  };
+}
+function fitPlatt(rows: Fixture[], probabilities: number[]) {
+  const xs = probabilities.map(p => Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p)));
+  const ys = rows.map(actualOver);
+  let intercept = 0, slope = 1;
+  const sigmoid = (x: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
+  for (let iter = 0; iter < 100; iter++) {
+    let g0 = 0, g1 = 0, h00 = 1e-6, h01 = 0, h11 = 1e-6;
+    for (let i = 0; i < xs.length; i++) {
+      const p = sigmoid(intercept + slope * xs[i]), error = p - ys[i], weight = p * (1 - p);
+      g0 += error; g1 += error * xs[i]; h00 += weight; h01 += weight * xs[i]; h11 += weight * xs[i] * xs[i];
+    }
+    const det = h00 * h11 - h01 * h01;
+    const d0 = (h11 * g0 - h01 * g1) / det, d1 = (-h01 * g0 + h00 * g1) / det;
+    intercept -= d0; slope -= d1;
+    if (Math.abs(d0) + Math.abs(d1) < 1e-8) break;
+  }
+  return { intercept, slope, apply: (p: number) => sigmoid(intercept + slope * Math.log(Math.max(EPS, p) / Math.max(EPS, 1 - p))) };
+}
+function fitByLogLoss(train: Fixture[], model: Model, grid: Params[]): Params {
+  return grid.map(params => ({ params, loss: mean(train.map(f => logLoss(overProbability(f, model, params), actualOver(f)))) }))
+    .sort((a, b) => a.loss - b.loss)[0].params;
+}
+async function main() {
+  const raw = await readFile(INPUT, 'utf8');
+  const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
+  const fixtures = JSON.parse(raw) as Fixture[];
+  const hash = createHash('sha256').update(raw).digest('hex');
+  if (fixtures.length !== manifest.fixtureCount || hash !== manifest.inputSha256 || manifest.holdoutRowsRead !== 0) fail('frozen cohort manifest/hash mismatch');
+  const ids = new Set<string>();
+  for (const f of fixtures) {
+    if (!f.fixtureId || ids.has(f.fixtureId)) fail('duplicate or missing fixture id');
+    ids.add(f.fixtureId);
+    if (!f.walkForwardAsOf || f.sourceCohort !== 'exploratory-933') fail('fixture is not marked walk-forward');
+    if (Date.parse(f.historyCutoffUtc) >= Date.parse(f.kickoffUtc)) fail('pre-kickoff barrier violation');
+    if (!(f.lambdaHome > 0 && f.lambdaAway > 0)) fail('invalid frozen lambda');
+    if (![f.actualHomeGoals, f.actualAwayGoals].every(x => Number.isInteger(x) && x >= 0)) fail('invalid final score');
+  }
+  fixtures.sort((a, b) => a.matchDate.localeCompare(b.matchDate) || a.kickoffUtc.localeCompare(b.kickoffUtc) || a.fixtureId.localeCompare(b.fixtureId));
+  const train = fixtures.slice(0, 594), validation = fixtures.slice(594);
+  if (train.length !== 594 || validation.length !== 339 || train.at(-1)!.matchDate >= validation[0].matchDate) fail('chronological split mismatch');
+  const grids: Record<string, Params[]> = {
+    Poisson: [{}],
+    BivariatePoisson: Array.from({ length: 20 }, (_, i) => ({ common: i * 0.025 })),
+    NegativeBinomial: [2, 3, 4, 6, 10, 20, 50, 100, 1000].map(shape => ({ shape })),
+    ZeroInflatedPoisson: [0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.15].map(pi => ({ pi })),
+    DiscreteWeibull: [0.65, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.8, 2.1].map(beta => ({ beta })),
+  };
+  const models = Object.keys(grids) as Model[];
+  const selected: Record<string, Params> = {};
+  const results: Record<string, unknown> = {};
+  for (const model of models) {
+    const params = fitByLogLoss(train, model, grids[model]);
+    selected[model] = params;
+    const trainP = train.map(f => overProbability(f, model, params));
+    const calibration = fitPlatt(train, trainP);
+    const first100 = validation.slice(0, 100);
+    const valP = first100.map(f => overProbability(f, model, params));
+    const calibratedP = valP.map(calibration.apply);
+    results[model] = {
+      selectedOnTrainOnly: params,
+      trainOnlyPlatt: { intercept: calibration.intercept, slope: calibration.slope },
+      first100Raw: score(first100, valP),
+      first100Platt: score(first100, calibratedP),
+      full339Raw: score(validation, validation.map(f => overProbability(f, model, params))),
+    };
+  }
+  const report = {
+    status: 'EXPLORATORY_ONLY',
+    target: 'Binary match total goals: Over 2.5 (3+) versus Under 2.5 (0-2)',
+    source: 'Frozen 933 ESPN-derived pre-kickoff lambda cohort; no odds or bookmaker data',
+    split: { train: train.length, trainEnd: train.at(-1)!.matchDate, validation: validation.length, validationStart: validation[0].matchDate, first100Start: validation[0].matchDate, first100End: validation[99].matchDate },
+    modelSelection: 'Each distribution parameter selected by training binary LogLoss only. Platt maps fitted only on the 594 training rows. Validation is not used for fitting.',
+    decisionThreshold: 0.5,
+    results,
+    guardrails: { oddsUsed: false, holdoutUsedForFitting: false, productionChanged: false, poissonChanged: false, uiChanged: false, merged: false },
+    limitations: ['Only the first 100 chronological validation fixtures are the requested pilot; not enough for adoption.', 'The 933 cohort is exploratory and spans 10 leagues.', 'Bivariate dependence and zero-inflation parameters may select their null values; this is a valid no-gain outcome.', 'Dixon-Coles low-score corrections preserve total probability of 0, 1, and 2 goals collectively, so they cannot alter the Over/Under 2.5 probability under the standard tau correction.'],
+  };
+  await mkdir('artifacts', { recursive: true });
+  await writeFile(OUTPUT, JSON.stringify(report, null, 2) + '\n');
+  console.log('[OVER_UNDER_25_BENCHMARK_100]', JSON.stringify(report, null, 2));
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
