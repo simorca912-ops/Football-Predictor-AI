@@ -1,6 +1,6 @@
 import { BrainCircuit, CircleHelp, ShieldCheck, Target } from 'lucide-react';
 import type { DailyMatchItem } from '../shared/types.ts';
-import { indexMarketForecastRecords, matchesMarketForecastFixture } from '../shared/marketIntelligence.ts';
+import type { ThreeMarketPrediction, ThreeMarketKey } from '../shared/threeMarketSelector.ts';
 
 interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
@@ -32,7 +32,7 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
     // A changed kickoff or team identity invalidates the fixture; never show it as a fresh pick.
     return matchesMarketForecastFixture(savedForecast, match);
   });
-  const matchedForecastCount = upcoming.filter((match) => forecastsByEvent.has(match.eventId)).length;
+  const matchedForecastCount = upcoming.filter((match) => predictionsByEvent.has(match.eventId)).length;
   return (
     <section dir="rtl" className="space-y-5">
       <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/35 via-[#111827] to-[#111827] p-5 sm:p-7">
@@ -85,14 +85,7 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
         ) : (
           <div className="grid gap-2">
             {upcoming.map((match) => {
-              const forecast = forecastsByEvent.get(match.eventId);
-              const forecastMatchesFixture = Boolean(forecast && matchesMarketForecastFixture(forecast, match));
-              const armA = forecast ? forecast.arm_a ?? {
-                status: forecast.status,
-                selected_market: forecast.selected_market,
-                selected_probability: forecast.selected_probability,
-              } : undefined;
-              const armB = forecast?.arm_b;
+              const prediction = predictionsByEvent.get(match.eventId);
               return (
               <article key={match.eventId} className="rounded-xl border border-slate-800 bg-[#111827] p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400">
@@ -105,19 +98,14 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
                   <span className="text-sm font-bold text-slate-100">{match.awayTeamNameAr || match.awayTeamNameEn}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  {forecastMatchesFixture && armA ? (
-                    <>
-                      <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${armA.status === 'selected' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>
-                        A الأساسي · {armA.status === 'selected' ? `${armA.selected_market} · ${(armA.selected_probability! * 100).toFixed(1)}%` : 'امتنع'}
-                      </span>
-                      {armB ? (
-                        <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${armB.status === 'selected' ? 'border-cyan-500/25 bg-cyan-500/10 text-cyan-200' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>
-                          B المحافظ · {armB.status === 'selected' ? `${armB.selected_market} · ${(armB.selected_probability! * 100).toFixed(1)}%` : 'امتنع'}
-                        </span>
-                      ) : null}
-                    </>
+                  {prediction?.status === 'selected' && prediction.selectedMarket && prediction.selectedProbability !== null ? (
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-200">
+                      {MARKET_LABELS[prediction.selectedMarket]} · {(prediction.selectedProbability * 100).toFixed(1)}%
+                    </span>
+                  ) : prediction?.status === 'abstain' ? (
+                    <span className="rounded-full border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300">امتنع المحرك: بيانات سابقة غير كافية</span>
                   ) : (
-                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">في انتظار سجل توقع مستقل موثّق</span>
+                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">جاري حساب الأسواق الثلاثة</span>
                   )}
                 </div>
               </article>
@@ -137,10 +125,10 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
             ? 'تعذر التحقق من سجل تغييرات المواعيد. لذلك أخفينا المباريات مؤقتاً، ولن نعرض أي مباراة حتى نتأكد أنها لم تُستبعد سابقاً.'
             : matchedForecastCount > 0
               ? `تم التحقق من ${matchedForecastCount} سجل توقع مطابق لمعرّف المباراة والموعد والفريقين. السجلات المخالفة أو التي لا تجتاز شرط الست ساعات أو شرط منع الأودز لا تظهر هنا.`
-              : 'المباريات المعروضة من المصدر العام وليست توقعات. سجل التوقعات القديم لا يُستخدم هنا لأنه تابع لمحرك سابق. المحرك المستقل الجديد لم يُربط بعد بمسار توقعات مباشر.'}
+              : 'المباريات من المصدر العام، والتوقعات تُحسب الآن بشكل مستقل من نتائج ESPN السابقة. المحرك يختار بين ثلاثة أسواق فقط، ويمتنع إذا لم تتوفر عينة تاريخية كافية.'}
         </p>
         <p className="mt-4 inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
-          {scheduleRevisionLedgerAvailable !== true ? 'المباريات مخفية حتى التحقق من الاستبعادات' : matchedForecastCount > 0 ? 'عرض سجلات موثّقة فقط، وليس تفعيل إنتاجي' : 'غير مفعّل للتوقعات المباشرة'}
+          {scheduleRevisionLedgerAvailable !== true ? 'المباريات مخفية حتى التحقق من الاستبعادات' : matchedForecastCount > 0 ? 'توقعات مستقلة من سجل ESPN السابق' : 'المحرك المستقل يعمل عند توفر تاريخ كافٍ'}
         </p>
       </div>
     </section>
