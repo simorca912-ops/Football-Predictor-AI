@@ -63,8 +63,9 @@ function normalizedFixture(event: EspnEvent, competitionId: string): Independent
   const competitors = event.competitions?.[0]?.competitors ?? [];
   const home = competitors.find((item) => item.homeAway === 'home');
   const away = competitors.find((item) => item.homeAway === 'away');
-  const homeTeamId = home?.id ?? home?.team?.id;
-  const awayTeamId = away?.id ?? away?.team?.id;
+  // The nested team.id is the stable team identity; competitor.id can be an event-scoped competitor record.
+  const homeTeamId = home?.team?.id ?? home?.id;
+  const awayTeamId = away?.team?.id ?? away?.id;
   const homeGoals = Number(home?.score);
   const awayGoals = Number(away?.score);
   if (homeTeamId === undefined || awayTeamId === undefined || String(homeTeamId) === String(awayTeamId)) return null;
