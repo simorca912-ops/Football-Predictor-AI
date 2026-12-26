@@ -236,7 +236,7 @@ function fitLambdaLogistic(train: Fixture[], validation: Fixture[]) {
   }).sort((a, b) => a.loss - b.loss);
   const best = models[0], valP = VX.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0)));
   const threshold = fitThreshold(train, X.map(row => sigmoid(row.reduce((s, x, j) => s + x * best.w[j], 0))), 'balancedAccuracy');
-  return { selectedL2: best.lambda, trainingLogLoss: best.loss, coefficients: best.w, thresholdSelectedOnTrain: threshold, first100Raw: score(validation.slice(0, 100), valP.slice(0, 100)), first100BalancedThreshold: score(validation.slice(0, 100), valP.slice(0, 100), threshold), fullValidation339Raw: score(validation, valP) };
+  return { selectedL2: best.lambda, trainingLogLoss: best.loss, trainingDecisiveRows: train.length, trainingOverRatePct: 100 * mean(ys), coefficients: best.w, thresholdSelectedOnTrain: threshold, first100Raw: score(validation.slice(0, 100), valP.slice(0, 100)), first100BalancedThreshold: score(validation.slice(0, 100), valP.slice(0, 100), threshold), fullValidation339Raw: score(validation, valP), fullValidation339BalancedThreshold: score(validation, valP, threshold), validationThresholdDiagnosticOnly: [0.50,0.55,0.60,0.65,0.68,0.70,0.75,0.80,0.85,0.90].map(t => ({ threshold: t, metrics: score(validation, valP, t) })) };
 }
 
 async function main() {
