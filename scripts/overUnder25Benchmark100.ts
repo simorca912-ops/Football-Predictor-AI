@@ -30,25 +30,31 @@ function negativeBinomialPmf(mu: number, shape: number): number[] {
   }
   return normalize(out);
 }
+const discreteWeibullCache = new Map<string, number[]>();
 function discreteWeibullPmf(mu: number, beta: number): number[] {
+  const cacheKey = mu.toFixed(4) + ':' + beta;
+  const cached = discreteWeibullCache.get(cacheKey);
+  if (cached) return cached;
   let low = 1e-8, high = 50;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 55; i++) {
     const s = (low + high) / 2;
     let expected = 0;
-    for (let k = 1; k < 20000; k++) {
+    for (let k = 1; k < 3000; k++) {
       const tail = Math.exp(-s * Math.pow(k, beta));
       expected += tail;
-      if (tail < 1e-14) break;
+      if (tail < 1e-12) break;
     }
     if (expected > mu) low = s; else high = s;
   }
   const scale = (low + high) / 2, out: number[] = [];
-  for (let k = 0; k < 20000; k++) {
+  for (let k = 0; k < 3000; k++) {
     const p = Math.exp(-scale * Math.pow(k, beta)) - Math.exp(-scale * Math.pow(k + 1, beta));
     out.push(Math.max(0, p));
-    if (k > mu + 20 && Math.exp(-scale * Math.pow(k + 1, beta)) < 1e-13) break;
+    if (k > mu + 20 && Math.exp(-scale * Math.pow(k + 1, beta)) < 1e-12) break;
   }
-  return normalize(out);
+  const result = normalize(out);
+  discreteWeibullCache.set(cacheKey, result);
+  return result;
 }
 function normalize(values: number[]): number[] {
   const total = values.reduce((s, x) => s + x, 0);
