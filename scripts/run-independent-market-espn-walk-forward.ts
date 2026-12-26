@@ -39,6 +39,57 @@ const SENSITIVITY_CONFIGS = [
   { name: 'sample_100_half_life_1095d', minimumSampleSize: 100, recencyHalfLifeDays: 1095 },
 ] as const;
 
+type AuditPrediction = { competitionId: string; kickoffUtc: string; marketKey: string; probability: number; baselineProbability: number; actual: boolean };
+
+function summarizePredictionGroups(
+  predictions: readonly AuditPrediction[],
+  groupBy: 'competitionId' | 'season',
+) {
+  const groups = new Map<string, AuditPrediction[]>();
+  for (const prediction of predictions) {
+    const key = groupBy === 'competitionId'
+      ? prediction.competitionId
+      : new Date(prediction.kickoffUtc).getUTCFullYear().toString();
+    const rows = groups.get(key) ?? [];
+    rows.push(prediction);
+    groups.set(key, rows);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([group, rows]) => {
+    const n = rows.length;
+    const hits = rows.filter((row) => (row.probability >= 0.5) === row.actual).length;
+    const baselineHits = rows.filter((row) => (row.baselineProbability >= 0.5) === row.actual).length;
+    const candidateBrier = rows.reduce((sum, row) => sum + (row.probability - Number(row.actual)) ** 2, 0) / n;
+    const baselineBrier = rows.reduce((sum, row) => sum + (row.baselineProbability - Number(row.actual)) ** 2, 0) / n;
+    const candidateLogLoss = rows.reduce((sum, row) => {
+      const p = Math.min(1 - 1e-12, Math.max(1e-12, row.probability));
+      return sum - (Number(row.actual) * Math.log(p) + Number(!row.actual) * Math.log(1 - p));
+    }, 0) / n;
+    const baselineLogLoss = rows.reduce((sum, row) => {
+      const p = Math.min(1 - 1e-12, Math.max(1e-12, row.baselineProbability));
+      return sum - (Number(row.actual) * Math.log(p) + Number(!row.actual) * Math.log(1 - p));
+    }, 0) / n;
+    let calibrationError = 0;
+    for (let bin = 0; bin < 10; bin++) {
+      const selected = rows.filter((row) => row.probability >= bin / 10 &&
+        (bin === 9 ? row.probability <= 1 : row.probability < (bin + 1) / 10));
+      if (!selected.length) continue;
+      const meanProbability = selected.reduce((sum, row) => sum + row.probability, 0) / selected.length;
+      const observedRate = selected.filter((row) => row.actual).length / selected.length;
+      calibrationError += selected.length / n * Math.abs(meanProbability - observedRate);
+    }
+    return {
+      group,
+      predictions: n,
+      accuracy: hits / n,
+      baselineAccuracy: baselineHits / n,
+      accuracyLift: (hits - baselineHits) / n,
+      brierSkill: baselineBrier > 0 ? 1 - candidateBrier / baselineBrier : null,
+      logLossSkill: baselineLogLoss > 0 ? 1 - candidateLogLoss / baselineLogLoss : null,
+      ece: calibrationError,
+    };
+  });
+}
+
 const loaded = await Promise.all(COMPETITIONS.map(async (competition) => {
   try {
     const fixtures = await fetchEspnCompletedFixtures(competition.id, YEARS);
@@ -76,6 +127,21 @@ const sensitivity = SENSITIVITY_CONFIGS.map((scenario) => {
       ece: market.ece,
       abstentions: market.abstentions,
       abstentionReasons: market.abstentionReasons,
+    })),
+    // Robustness diagnostics for every sensitivity setting, not only the frozen primary CONFIG.
+    byMarketAndCompetition: report.marketMetrics.map((market) => ({
+      marketKey: market.marketKey,
+      groups: summarizePredictionGroups(
+        report.predictions.filter((prediction) => prediction.marketKey === market.marketKey),
+        'competitionId',
+      ),
+    })),
+    byMarketAndSeason: report.marketMetrics.map((market) => ({
+      marketKey: market.marketKey,
+      groups: summarizePredictionGroups(
+        report.predictions.filter((prediction) => prediction.marketKey === market.marketKey),
+        'season',
+      ),
     })),
   };
 });
