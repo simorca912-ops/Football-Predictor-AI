@@ -6,6 +6,7 @@ interface MarketIntelligencePageProps {
   fixtures: DailyMatchItem[];
   forecastRecords?: unknown;
   excludedEventIds?: string[];
+  scheduleRevisionLedgerAvailable?: boolean | null;
   loading?: boolean;
   loadError?: string | null;
 }
@@ -20,10 +21,11 @@ function isEligibleUpcomingFixture(match: DailyMatchItem): boolean {
   return true;
 }
 
-export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEventIds = [], loading = false, loadError = null }: MarketIntelligencePageProps) {
+export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEventIds = [], scheduleRevisionLedgerAvailable = null, loading = false, loadError = null }: MarketIntelligencePageProps) {
   const permanentlyExcluded = new Set(excludedEventIds);
   const forecastsByEvent = indexMarketForecastRecords(forecastRecords);
   const upcoming = fixtures.filter((match) => {
+    if (scheduleRevisionLedgerAvailable !== true) return false;
     if (!isEligibleUpcomingFixture(match) || permanentlyExcluded.has(match.eventId)) return false;
     const savedForecast = forecastsByEvent.get(match.eventId);
     if (!savedForecast) return true;
@@ -76,6 +78,8 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
           <div role="status" className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">جاري تحميل مباريات اليوم...</div>
         ) : loadError ? (
           <div role="alert" className="rounded-xl border border-rose-500/20 bg-[#111827] p-5 text-center text-sm text-rose-200">تعذر تحميل مباريات اليوم: {loadError}</div>
+        ) : scheduleRevisionLedgerAvailable !== true ? (
+          <div className="rounded-xl border border-amber-500/20 bg-[#111827] p-5 text-center text-sm text-amber-200">تم إخفاء المباريات مؤقتاً حتى نتحقق من سجل تغييرات المواعيد، حتى لا نعيد إدخال مباراة مستبعدة.</div>
         ) : upcoming.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-5 text-center text-sm text-slate-400">لا توجد حالياً مباريات قادمة موثقة في قائمة اليوم.</div>
         ) : (
@@ -127,14 +131,16 @@ export function MarketIntelligencePage({ fixtures, forecastRecords, excludedEven
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-slate-300">
           <BrainCircuit className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-base font-bold text-white">{matchedForecastCount > 0 ? 'سجل التوقعات المستقلة' : 'المحرك قيد الربط المستقل'}</h2>
+        <h2 className="mt-4 text-base font-bold text-white">{scheduleRevisionLedgerAvailable !== true ? 'سجل استبعادات المواعيد غير متاح' : matchedForecastCount > 0 ? 'سجل التوقعات المستقلة' : 'المحرك قيد الربط المستقل'}</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-400">
-          {matchedForecastCount > 0
-            ? `تم التحقق من ${matchedForecastCount} سجل توقع مطابق لمعرّف المباراة والموعد والفريقين. السجلات المخالفة أو التي لا تجتاز شرط الست ساعات أو شرط منع الأودز لا تظهر هنا.`
-            : 'المباريات أعلاه قائمة من المصدر العام وليست توقعات. لم يصل بعد سجل مستقل مطابق للمباريات الحالية. أي مباراة موجودة في سجل تغييرات المواعيد تُستبعد نهائياً من العرض ولا يعاد إدخالها.'}
+          {scheduleRevisionLedgerAvailable !== true
+            ? 'تعذر التحقق من سجل تغييرات المواعيد. لذلك أخفينا المباريات مؤقتاً، ولن نعرض أي مباراة حتى نتأكد أنها لم تُستبعد سابقاً.'
+            : matchedForecastCount > 0
+              ? `تم التحقق من ${matchedForecastCount} سجل توقع مطابق لمعرّف المباراة والموعد والفريقين. السجلات المخالفة أو التي لا تجتاز شرط الست ساعات أو شرط منع الأودز لا تظهر هنا.`
+              : 'المباريات المعروضة من المصدر العام وليست توقعات. سجل التوقعات القديم لا يُستخدم هنا لأنه تابع لمحرك سابق. المحرك المستقل الجديد لم يُربط بعد بمسار توقعات مباشر.'}
         </p>
         <p className="mt-4 inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
-          {matchedForecastCount > 0 ? 'عرض سجلات موثّقة فقط، وليس تفعيل إنتاجي' : 'غير مفعّل للتوقعات المباشرة'}
+          {scheduleRevisionLedgerAvailable !== true ? 'المباريات مخفية حتى التحقق من الاستبعادات' : matchedForecastCount > 0 ? 'عرض سجلات موثّقة فقط، وليس تفعيل إنتاجي' : 'غير مفعّل للتوقعات المباشرة'}
         </p>
       </div>
     </section>
