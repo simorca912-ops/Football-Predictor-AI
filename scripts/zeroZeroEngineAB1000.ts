@@ -93,7 +93,7 @@ async function main(){
   const [dataset,snapshotDoc]=await Promise.all([readJson(DATA),readJson(SNAP)]);
   const snapshots=new Map<string,J>(snapshotDoc.snapshots.map((x:J)=>[String(x.fixtureId),x]));
   const joined:J[]=dataset.matches.filter((x:J)=>snapshots.has(String(x.fixtureId)))
-    .sort((a:J,b:J)=>String(a.matchDate).localeCompare(String(b.matchDate))||String(a.fixtureId).localeCompare(String(b.fixtureId)));
+    .sort((a:J,b:J)=>(String(a.matchDate)<String(b.matchDate)?-1:String(a.matchDate)>String(b.matchDate)?1:String(a.fixtureId)<String(b.fixtureId)?-1:String(a.fixtureId)>String(b.fixtureId)?1:0));
   if(joined.length!==2382) abort('Frozen fixture/snapshot join changed: expected 2382, got '+joined.length);
   const training=joined.slice(0,TRAIN_N),test=joined.slice(-TEST_N),gap=joined.slice(TRAIN_N,-TEST_N);
   if(training.length!==1300||test.length!==1000||gap.length!==82) abort('Unexpected chronological cohort sizes.');
