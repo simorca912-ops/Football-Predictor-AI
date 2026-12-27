@@ -176,6 +176,25 @@ function collectStats(node:any, out:any[], seen:Set<any>) {
   }
   for (const [k,v] of Object.entries(node)) if (k!=='statistics') collectStats(v,out,seen);
 }
+function summarizeTimeline(raw:any) {
+  const arrays = {
+    commentary: Array.isArray(raw?.commentary) ? raw.commentary : [],
+    keyEvents: Array.isArray(raw?.keyEvents) ? raw.keyEvents : [],
+    plays: Array.isArray(raw?.plays) ? raw.plays : [],
+  };
+  const clean = (x:any) => ({
+    minute: x?.time_display ?? x?.clock?.displayValue ?? x?.clock?.displayValue ?? x?.time ?? null,
+    period: x?.period?.number ?? x?.period ?? null,
+    type: x?.play_type_slug ?? x?.type?.text ?? x?.type?.name ?? x?.type ?? null,
+    text: x?.text ?? x?.play_text ?? x?.shortText ?? x?.description ?? null,
+    athlete: x?.athlete?.displayName ?? x?.athlete?.fullName ?? null,
+    team: x?.team?.displayName ?? x?.team?.name ?? null,
+  });
+  const timeline = Object.fromEntries(Object.entries(arrays).map(([k,v])=>[k,v.map(clean).filter((x:any)=>x.text || x.type)]));
+  const all = [...timeline.commentary, ...timeline.keyEvents, ...timeline.plays];
+  const unique = [...new Map(all.map((x:any)=>[JSON.stringify(x),x])).values()];
+  return {available:unique.length>0, counts:Object.fromEntries(Object.entries(timeline).map(([k,v])=>[k,(v as any[]).length])), events:unique};
+}
 function summarizeStats(raw:any) {
   const entries:any[]=[]; collectStats(raw,entries,new Set());
   const canonical:Record<string,any>={};
@@ -257,8 +276,8 @@ async function main() {
   const statTargets=zeros;
   const statResults=await mapLimit(statTargets,6,async f=>{
     const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(f.league)}/summary?event=${encodeURIComponent(f.eventId)}`;
-    try{const raw=await getJson(url);return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:summarizeStats(raw)};}
-    catch(error){const message=error instanceof Error?error.message:String(error);failures.push({league:f.league,eventId:f.eventId,stage:'match-summary',error:message});return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:{available:false,canonical:{},rawEntries:[],rawStatEntryCount:0},error:message};}
+    try{const raw=await getJson(url);return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:summarizeStats(raw),timeline:summarizeTimeline(raw)};}
+    catch(error){const message=error instanceof Error?error.message:String(error);failures.push({league:f.league,eventId:f.eventId,stage:'match-summary',error:message});return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:{available:false,canonical:{},rawEntries:[],rawStatEntryCount:0},timeline:{available:false,counts:{commentary:0,keyEvents:0,plays:0},events:[]},error:message};}
   });
   const zeroStat=statResults.filter(x=>x.stats.available);
   const statKeys=[...new Set(statResults.flatMap(x=>Object.keys(x.stats.canonical)))];
