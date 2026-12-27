@@ -152,18 +152,20 @@ async function main(){
       const opp=s.teamStatistics?.find((x:any)=>String(x.teamId)!==String(teamId));
       const ownComp=s.competitors?.find((x:any)=>String(x.teamId)===String(teamId));
       const oppComp=s.competitors?.find((x:any)=>String(x.teamId)!==String(teamId));
-      if(!own||!opp||!ownComp||!oppComp||ownComp.goals===null||oppComp.goals===null) continue;
+      if(!own||!opp) continue;
       const os=own.stats||[],ps=opp.stats||[];
       const ownShots=stat(os,'totalShots'),ownSot=stat(os,'shotsOnTarget');
       const oppShots=stat(ps,'totalShots'),oppSot=stat(ps,'shotsOnTarget');
-      if(ownShots===null||ownSot===null||oppShots===null||oppSot===null) continue;
-      rows.push({gf:ownComp.goals,ga:oppComp.goals,shots:ownShots,sot:ownSot,oppShots,oppSot,
+      const goalsFor=n(game.gf)??ownComp?.goals??null,goalsAgainst=n(game.ga)??oppComp?.goals??null;
+      if(ownShots===null||ownSot===null||oppShots===null||oppSot===null||goalsFor===null||goalsAgainst===null) continue;
+      const htAvailable=Boolean(s.hasHalftimeScores&&ownComp?.halftimeGoals!==null&&ownComp?.halftimeGoals!==undefined&&oppComp?.halftimeGoals!==null&&oppComp?.halftimeGoals!==undefined);
+      rows.push({gf:goalsFor,ga:goalsAgainst,shots:ownShots,sot:ownSot,oppShots,oppSot,
         saves:stat(os,'saves'),blocked:stat(os,'blockedShots'),oppBlocked:stat(ps,'blockedShots'),
         corners:stat(os,'wonCorners'),passPct:stat(os,'passPct'),tackles:stat(os,'effectiveTackles'),
         interceptions:stat(os,'interceptions'),clearances:stat(os,'effectiveClearance'),fouls:stat(os,'foulsCommitted'),
-        ht0:s.hasHalftimeScores&&s.competitors.every((x:any)=>x.halftimeGoals===0),
-        htAvailable:s.hasHalftimeScores,htFor:s.hasHalftimeScores?ownComp.halftimeGoals:null,
-        htAgainst:s.hasHalftimeScores?oppComp.halftimeGoals:null});
+        ht0:htAvailable&&s.competitors.every((x:any)=>x.halftimeGoals===0),
+        htAvailable,htFor:htAvailable?ownComp.halftimeGoals:null,
+        htAgainst:htAvailable?oppComp.halftimeGoals:null});
     }
     const count=rows.length,sum=(k:string)=>rows.reduce((z,x)=>z+(typeof x[k]==='number'?x[k]:0),0);
     const known=(k:string)=>rows.filter(x=>typeof x[k]==='number').length;
