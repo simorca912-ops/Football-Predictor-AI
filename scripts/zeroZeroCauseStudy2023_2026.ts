@@ -179,12 +179,23 @@ function collectStats(node:any, out:any[], seen:Set<any>) {
 function summarizeStats(raw:any) {
   const entries:any[]=[]; collectStats(raw,entries,new Set());
   const canonical:Record<string,any>={};
-  const patterns:Record<string,RegExp>={shots:/\b(total shots|shots)\b/i,shotsOnTarget:/shots on target|on target/i,corners:/corner/i,possession:/possession/i,xg:/expected goals|\bxg\b/i,fouls:/fouls?/i,yellowCards:/yellow cards?/i,redCards:/red cards?/i,saves:/saves?/i,offsides:/offsides?/i,blockedShots:/blocked shots?/i,passes:/passes completed|total passes/i};
+  const patterns:Record<string,RegExp>={
+    shots:/^(totalshots|shots|shotsattempted|totalattempts)$/i,
+    shotsOnTarget:/^(shotsontarget|ontarget|shotsongoal|targetshots)$/i,
+    blockedShots:/^blockedshots$/i, shotsOffTarget:/^(shotsofftarget|offtarget)$/i,
+    corners:/corner/i, possession:/possession/i,
+    xg:/^(expectedgoals|xg|xgfor)$/i,
+    fouls:/foul/i, yellowCards:/^(yellowcards|yellowcard|yc)$/i,
+    redCards:/^(redcards|redcard|rc)$/i, saves:/^saves?$/i,
+    offsides:/offsides?/i, passes:/^(passescompleted|totalpasses|passes)$/i
+  };
   for (const e of entries) {
-    const key=String(e.key??e.label??'');
-    for (const [name,re] of Object.entries(patterns)) if (re.test(key)) (canonical[name]??=[]).push(e);
+    const rawKey=String(e.key??e.label??'');
+    const key=rawKey.toLowerCase().replace(/[^a-z]/g,'');
+    for (const [name,re] of Object.entries(patterns)) if (re.test(key) || (name==='corners'&&/corner/i.test(rawKey)) || (name==='possession'&&/possession/i.test(rawKey)) || (name==='fouls'&&/foul/i.test(rawKey)) || (name==='offsides'&&/offside/i.test(rawKey))) (canonical[name]??=[]).push(e);
   }
-  return {available:entries.length>0,canonical,rawStatEntryCount:entries.length};
+  return {available:entries.length>0,canonical,rawEntries:entries,rawStatEntryCount:entries.length,
+    rawTopLevelKeys:raw&&typeof raw==='object'?Object.keys(raw):[]};
 }
 async function main() {
   const leagues=SUPPORTED_LEAGUES.map(x=>({slug:x.slug,name:x.nameEn,category:x.category}));
@@ -249,27 +260,31 @@ async function main() {
   });
   const oneGoal=controls(1), twoGoals=controls(2);
   const enrichedZeros=addFeatures(zeros,all), enrichedOne=addFeatures(oneGoal,all), enrichedTwo=addFeatures(twoGoals,all);
-  const statTargets=[...zeros,...oneGoal];
+  // This phase deliberately retrieves and analyzes only 0-0 matches.
+  const statTargets=zeros;
   const statResults=await mapLimit(statTargets,6,async f=>{
     const url=`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(f.league)}/summary?event=${encodeURIComponent(f.eventId)}`;
-    try{const raw=await getJson(url);return {eventId:f.eventId,league:f.league,season:f.season,totalGoals:f.totalGoals,stats:summarizeStats(raw)};}
-    catch(error){const message=error instanceof Error?error.message:String(error);failures.push({league:f.league,eventId:f.eventId,stage:'match-summary',error:message});return {eventId:f.eventId,league:f.league,season:f.season,totalGoals:f.totalGoals,stats:{available:false,canonical:{},rawStatEntryCount:0},error:message};}
+    try{const raw=await getJson(url);return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:summarizeStats(raw)};}
+    catch(error){const message=error instanceof Error?error.message:String(error);failures.push({league:f.league,eventId:f.eventId,stage:'match-summary',error:message});return {eventId:f.eventId,league:f.league,leagueName:f.leagueName,season:f.season,kickoffUtc:f.kickoffUtc,home:f.home,away:f.away,totalGoals:0,stats:{available:false,canonical:{},rawEntries:[],rawStatEntryCount:0},error:message};}
   });
-  const zeroStat=statResults.filter(x=>x.totalGoals===0&&x.stats.available);
-  const oneStat=statResults.filter(x=>x.totalGoals===1&&x.stats.available);
-  const statKeys=[...new Set([...zeroStat,...oneStat].flatMap(x=>Object.keys(x.stats.canonical)))];
-  const matchStatComparison=statKeys.map(key=>{
-    const collect=(rows:any[])=>rows.flatMap(x=>(x.stats.canonical[key]??[]).map((s:any)=>({team:s.team,value:Number(String(s.value??'').replace('%','').replace(',','.'))}))).filter(x=>Number.isFinite(x.value));
-    const z=collect(zeroStat),c=collect(oneStat);
-    const avg=(v:any[])=>v.length?v.reduce((s,x)=>s+x.value,0)/v.length:null;
-    return {stat:key,zeroZeroTeamValues:z.length,oneGoalTeamValues:c.length,zeroZeroMean:avg(z),oneGoalMean:avg(c)};
+  const zeroStat=statResults.filter(x=>x.stats.available);
+  const statKeys=[...new Set(statResults.flatMap(x=>Object.keys(x.stats.canonical)))];
+  const matchStatSummary=statKeys.map(key=>{
+    const rows=zeroStat.flatMap(x=>(x.stats.canonical[key]??[]).map((s:any)=>({league:x.league,team:s.team,value:Number(String(s.value??'').replace('%','').replace(',','.'))}))).filter(x=>Number.isFinite(x.value));
+    const avg=(v:any[])=>v.length?v.reduce((sum,x)=>sum+x.value,0)/v.length:null;
+    const byLeague=[...new Set(rows.map(x=>x.league))].map(league=>{const values=rows.filter(x=>x.league===league);return {league,teamValues:values.length,mean:avg(values)};});
+    return {stat:key,teamValues:rows.length,mean:avg(rows),byLeague};
+  });
+  const byLeagueStats=zeros.map(x=>x.league).filter((v,i,a)=>a.indexOf(v)===i).map(league=>{
+    const matches=statResults.filter(x=>x.league===league);
+    return {league,zeroZeroMatches:matches.length,withStats:matches.filter(x=>x.stats.available).length,
+      stats:matchStatSummary.map(s=>({stat:s.stat,...(s.byLeague.find(x=>x.league===league)??{teamValues:0,mean:null})}))};
   });
   const report={
     status:'PARTIAL_EXPLORATORY_DESCRIPTIVE_STUDY_ONLY',
     scope:{source:'ESPN scoreboard and match summary endpoints',supportedCompetitionCount:leagues.length,competitions:leagues,
       seasons:SEASONS.map(s=>({label:s.label,start:s.start,endExclusive:s.end})),fetchMode:'annual ESPN scoreboard requests per competition, filtered to season date boundaries',coverageAnomalies,
-      fixtureCount:all.length,zeroZeroCount:zeros.length,oneGoalMatchedControlCount:oneGoal.length,twoGoalMatchedControlCount:twoGoals.length,
-      zeroZeroSummaryRequests:zeros.length,oneGoalSummaryRequests:oneGoal.length,
+      fixtureCount:all.length,zeroZeroCount:zeros.length,zeroGoalControlsFetched:false,zeroZeroSummaryRequests:zeros.length,
       partialCoverage:true,coverageWarning:'A successful request does not prove historical completeness. Rows with low counts or failed month windows must not be treated as complete.'},
     coverage,
     coverageNotes:{anomalies:coverageAnomalies,failedYearRequests:failures.filter(x=>x.stage==='scoreboard-year').length,interpretation:'All available successful annual requests are analyzed. Missing/failed windows are not imputed; comparisons are restricted to same competition-season.'},
@@ -279,15 +294,14 @@ async function main() {
       note:'Only completed fixtures strictly before target kickoff in the same league-season contribute to team profiles. No target/future match data enters pre-kickoff features.'
     },
     inMatchDescriptiveStats:{
-      zeroZeroMatchesWithStats:zeroStat.length,matchedOneGoalMatchesWithStats:oneStat.length,
+      zeroZeroMatchesWithStats:zeroStat.length,
       zeroZeroStatsAvailabilityPct:100*zeroStat.length/Math.max(1,zeros.length),
-      oneGoalStatsAvailabilityPct:100*oneStat.length/Math.max(1,oneGoal.length),
-      comparison:matchStatComparison,
-      note:'In-match stats are descriptive evidence only. They are not predictors and must never enter pre-kickoff training.'
+      summary:matchStatSummary,byLeague:byLeagueStats,
+      note:'Only 0-0 match summaries were fetched. In-match stats are descriptive evidence only, never predictive pre-kickoff features.'
     },
     failures,
     guardrails:{productionChanged:false,poissonChanged:false,oddsUsed:false,modelTrained:false,holdoutLeakage:'No predictive model trained in this descriptive phase.',truncatedSeasonResponsesRejected:true,partialCoverageAllowed:true},
-    data:{zeroZeroMatches:enrichedZeros,matchedOneGoalControls:enrichedOne,matchedTwoGoalControls:enrichedTwo,matchStats:statResults}
+    data:{zeroZeroMatches:enrichedZeros,matchStats:statResults}
   };
   await mkdir('artifacts',{recursive:true}); await writeFile(OUT,JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({status:report.status,scope:report.scope,coverage,featureComparisons:report.preKickoffFeatureComparisons,inMatchStats:report.inMatchDescriptiveStats,failures,output:OUT},null,2));
@@ -295,13 +309,13 @@ async function main() {
     const fs=await import('node:fs/promises');
     const lines=['# Zero-zero cause study: 2023/24 to 2025/26','',
       `Status: PARTIAL exploratory study. Coverage anomalies: ${coverageAnomalies.length}; failed year requests: ${failures.filter(x=>x.stage==='scoreboard-year').length}.`, '',
-      `Competitions: ${leagues.length} | completed fixtures: ${all.length} | 0-0: ${zeros.length} | matched 1-goal controls: ${oneGoal.length} | matched 2-goal controls: ${twoGoals.length}`,'',
+      `Competitions: ${leagues.length} | completed fixtures scanned: ${all.length} | 0-0 matches analyzed: ${zeros.length} (no other score groups used for match-stat analysis)`,'',
       '| Competition | Season | Completed | 0-0 |', '|---|---|---:|---:|',
       ...coverage.map(x=>`| ${x.league} | ${x.season} | ${x.completedFixtures} | ${x.zeroZero} |`),'',
-      '## Strongest pre-kickoff feature differences: 0-0 vs matched one-goal controls','',
+      '## 0-0 match statistics, descriptive only','',
       '| Feature | 0-0 mean | Control mean | Standardized difference |','|---|---:|---:|---:|',
-      ...report.preKickoffFeatureComparisons.zeroZeroVsMatchedOneGoal.slice(0,12).map(x=>`| ${x.feature} | ${x.zeroZeroMean?.toFixed(3)??'n/a'} | ${x.controlMean?.toFixed(3)??'n/a'} | ${x.standardizedDifference?.toFixed(3)??'n/a'} |`),'',
-      `In-match stats available: 0-0 ${zeroStat.length}/${zeros.length}; one-goal controls ${oneStat.length}/${oneGoal.length}.`,'',
+      ...report.inMatchDescriptiveStats.summary.map(x=>`| ${x.stat} | ${x.mean?.toFixed(3)??'n/a'} | ${x.teamValues} | descriptive |`),'',
+      `In-match stats available: 0-0 ${zeroStat.length}/${zeros.length}.`,'',
       'In-match stats are descriptive only and are excluded from any pre-kickoff feature/training set. No model trained; no production files changed.'];
     await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
   }
