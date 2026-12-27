@@ -270,7 +270,7 @@ async function main() {
   const zeroStat=statResults.filter(x=>x.stats.available);
   const statKeys=[...new Set(statResults.flatMap(x=>Object.keys(x.stats.canonical)))];
   const matchStatSummary=statKeys.map(key=>{
-    const rows=zeroStat.flatMap(x=>(x.stats.canonical[key]??[]).map((s:any)=>({league:x.league,team:s.team,value:Number(String(s.value??'').replace('%','').replace(',','.'))}))).filter(x=>Number.isFinite(x.value));
+    const rows=zeroStat.flatMap(x=>((x.stats.canonical as Record<string, any>)[key]??[]).map((s:any)=>({league:x.league,team:s.team,value:Number(String(s.value??'').replace('%','').replace(',','.'))}))).filter(x=>Number.isFinite(x.value));
     const avg=(v:any[])=>v.length?v.reduce((sum,x)=>sum+x.value,0)/v.length:null;
     const byLeague=[...new Set(rows.map(x=>x.league))].map(league=>{const values=rows.filter(x=>x.league===league);return {league,teamValues:values.length,mean:avg(values)};});
     return {stat:key,teamValues:rows.length,mean:avg(rows),byLeague};
@@ -313,7 +313,7 @@ async function main() {
       '| Competition | Season | Completed | 0-0 |', '|---|---|---:|---:|',
       ...coverage.map(x=>`| ${x.league} | ${x.season} | ${x.completedFixtures} | ${x.zeroZero} |`),'',
       '## 0-0 match statistics, descriptive only','',
-      '| Feature | 0-0 mean | Control mean | Standardized difference |','|---|---:|---:|---:|',
+      '| الإحصائية | المتوسط | عدد قيم الفرق | الملاحظة |','|---|---:|---:|---|',
       ...report.inMatchDescriptiveStats.summary.map(x=>`| ${x.stat} | ${x.mean?.toFixed(3)??'n/a'} | ${x.teamValues} | descriptive |`),'',
       `In-match stats available: 0-0 ${zeroStat.length}/${zeros.length}.`,'',
       'In-match stats are descriptive only and are excluded from any pre-kickoff feature/training set. No model trained; no production files changed.'];
