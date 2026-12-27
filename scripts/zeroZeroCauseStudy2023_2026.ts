@@ -252,14 +252,7 @@ async function main() {
   // Low-coverage competition-seasons remain in the report, explicitly flagged; do not block partial analysis.
   const zeros=all.filter(f=>f.totalGoals===0);
   assert(zeros.length>0,'No 0-0 fixtures available in collected data; cannot compare causes');
-  const controls=(goals:number)=>coverage.flatMap(c=>{
-    const z=all.filter(f=>f.league===c.league&&f.season===c.season&&f.totalGoals===0);
-    const candidates=all.filter(f=>f.league===c.league&&f.season===c.season&&f.totalGoals===goals);
-    const n=Math.min(z.length,candidates.length);
-    return candidates.sort((a,b)=>stableHash(a.eventId).localeCompare(stableHash(b.eventId))).slice(0,n);
-  });
-  const oneGoal=controls(1), twoGoals=controls(2);
-  const enrichedZeros=addFeatures(zeros,all), enrichedOne=addFeatures(oneGoal,all), enrichedTwo=addFeatures(twoGoals,all);
+  const enrichedZeros=addFeatures(zeros,all);
   // This phase deliberately retrieves and analyzes only 0-0 matches.
   const statTargets=zeros;
   const statResults=await mapLimit(statTargets,6,async f=>{
@@ -288,11 +281,6 @@ async function main() {
       partialCoverage:true,coverageWarning:'A successful request does not prove historical completeness. Rows with low counts or failed month windows must not be treated as complete.'},
     coverage,
     coverageNotes:{anomalies:coverageAnomalies,failedYearRequests:failures.filter(x=>x.stage==='scoreboard-year').length,interpretation:'All available successful annual requests are analyzed. Missing/failed windows are not imputed; comparisons are restricted to same competition-season.'},
-    preKickoffFeatureComparisons:{
-      zeroZeroVsMatchedOneGoal:compareFeatures(enrichedZeros,enrichedOne),
-      zeroZeroVsMatchedTwoGoals:compareFeatures(enrichedZeros,enrichedTwo),
-      note:'Only completed fixtures strictly before target kickoff in the same league-season contribute to team profiles. No target/future match data enters pre-kickoff features.'
-    },
     inMatchDescriptiveStats:{
       zeroZeroMatchesWithStats:zeroStat.length,
       zeroZeroStatsAvailabilityPct:100*zeroStat.length/Math.max(1,zeros.length),
@@ -304,7 +292,7 @@ async function main() {
     data:{zeroZeroMatches:enrichedZeros,matchStats:statResults}
   };
   await mkdir('artifacts',{recursive:true}); await writeFile(OUT,JSON.stringify(report,null,2)+'\n');
-  console.log(JSON.stringify({status:report.status,scope:report.scope,coverage,featureComparisons:report.preKickoffFeatureComparisons,inMatchStats:report.inMatchDescriptiveStats,failures,output:OUT},null,2));
+  console.log(JSON.stringify({status:report.status,scope:report.scope,coverage,inMatchStats:report.inMatchDescriptiveStats,failures,output:OUT},null,2));
   if(process.env.GITHUB_STEP_SUMMARY){
     const fs=await import('node:fs/promises');
     const lines=['# Zero-zero cause study: 2023/24 to 2025/26','',
