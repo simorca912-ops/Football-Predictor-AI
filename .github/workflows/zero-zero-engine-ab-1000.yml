@@ -1,0 +1,58 @@
+name: Zero-zero Engine A/B 1000 (research only)
+
+on:
+  push:
+    branches:
+      - research/zero-zero-engine-ab-1000-20261227
+    paths:
+      - scripts/zeroZeroEngineAB1000.ts
+      - .github/workflows/zero-zero-engine-ab-1000.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: zero-zero-engine-ab-1000
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project dependencies
+        run: npm install --no-package-lock --no-save
+      - name: Download frozen 2,500-match production baseline dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: historical-2500-walk-forward-audit
+          run-id: 48175690681
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/walk-forward
+      - name: Download frozen pre-match feature snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: simou-hybrid-2500-feature-snapshots
+          run-id: 48143828270
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/snapshots
+      - name: Collect prior-match ESPN statistics and run paired A/B test
+        run: npx tsx scripts/zeroZeroEngineAB1000.ts
+      - name: Upload immutable A/B research outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zero-zero-engine-ab-1000-${{ github.run_id }}
+          path: |
+            artifacts/zero-zero-engine-ab-report.json
+            artifacts/zero-zero-engine-ab-predictions.json
+            artifacts/zero-zero-engine-ab-model.json
+            artifacts/zero-zero-engine-ab-feature-vectors.json
+          if-no-files-found: warn
+          retention-days: 90
