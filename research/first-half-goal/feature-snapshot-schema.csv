@@ -1,0 +1,1 @@
+prediction_id,feature_key,feature_type,feature_value_numeric,feature_value_text,feature_value_boolean,source_provider,source_record_id,source_observed_at_utc,source_available_at_utc,feature_window_start_utc,feature_window_end_utc
